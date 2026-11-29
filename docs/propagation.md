@@ -279,6 +279,34 @@ pending entry. A failure caused by shared code is fixed by a new change here,
 under a new tag that the wrapper adopts in a new adoption. A failure caused by
 the wrapper's own files opens a new change in the wrapper.
 
+### Dependency mirror end-to-end validation
+
+To verify the `sandbox-ref-37` dependency mirror delta end to end against a
+prepared installation of `sandbox-container` or any sibling wrapper (including
+host Python 3.9 `--container-mirror verify`, live HTTP `403`/`200` and `npm`
+checks, optional nested `systemd` + DNF `gpgcheck=1`, `offline` regression, and
+`provider` + `/mirror/` coexistence), use the two reference-only validators:
+
+- On **native Linux (Rocky Linux 9)**, **WSL**, or **inside a Windows Podman
+  Machine WSL distribution** (automatic `enter.sh` namespace re-entry, isolated
+  `0700` `XDG_DATA_HOME` mirror library):
+
+```bash
+bash tools/mirror-validate.sh [../codex-container]
+bash tools/mirror-validate.sh --require-nested ../claude-container
+bash tools/mirror-validate.sh --no-live .
+```
+
+- On **Windows (PowerShell 5.1 or PowerShell 7)** against the real `<name>.ps1`
+  entry (including Windows-drive `C:\...` profile import and overlap refusals,
+  cleaning up only profiles and folders it created):
+
+```powershell
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\codex-container
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container -RequireNested
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container -NoLive
+```
+
 ## Keeping the tool in step
 
 `tools/adoption-run.sh` reads only the tab-separated lines of

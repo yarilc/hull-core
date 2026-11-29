@@ -8,22 +8,22 @@ shared files changed (`sandbox-ref-37` shared-file delta is unaffected).
 
 Verified in the guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
 host Python `3.11.2`, plus offline Rocky Linux 9 image `c7307cfbcff9` with Python `3.9.25`),
-followed by real-host runs on Windows PowerShell 7.7.0 Core and native Rocky Linux 9
-(`tnetlabadm001`, Python `3.9.25`, Podman `5.8.0`):
+and on real hosts across Windows PowerShell 7.7.0 Core, native Rocky Linux 9
+(`tnetlabadm001`, Python `3.9.25`, Podman `5.8.0`), and WSL at `be37568` (`sandbox-ref-37`):
 
 | Check | Result |
 | --- | --- |
 | `bash -n tools/mirror-validate.sh`, `git diff --check`, `openspec validate add-mirror-delta-validation-scripts --strict` | Passed |
 | Host Python `3.11.2`: `tests.test_alignment`, `tests.test_image_pins`, `tests.test_propagate`, `tests.test_adoption_run`, `tests.test_mirror_validate` | 75 ran, 75 passed, 0 skipped, 0 failed (including ASCII/LF/PowerShell static checks and `LineEndings`) |
 | Rocky Linux 9 `Python 3.9.25` (`c7307cfbcff9`, non-root private `0700` tmpfs): `tests.test_mirror_validate` | 7 ran, 7 passed, 0 skipped, 0 failed |
+| Native Rocky Linux 9 (`tnetlabadm001`, Python `3.9.25`, at `be37568`): `bash tools/shellcheck.sh .`, `bash tools/powershell.sh .` | Passed (0 errors) |
+| Native Rocky Linux 9 (`tnetlabadm001`, Python `3.9.25`, at `be37568`): `bash tools/mirror-validate.sh .` | 22 passed, 0 failed, 0 skipped (full CLI, 5-ecosystem verify on Python `3.9.25`, live mirror session, nested Rocky 9 and AL2023 DNF `gpgcheck=1`, and offline regression; earlier `432b507` run `19/1/2` surfaced the `pypi`/`npm` `probe_path` and `TOOLCHAINS_DIR` fixes now verified) |
+| WSL (at `be37568`): `bash tools/mirror-validate.sh .` | 21 passed, 0 failed, 1 skipped |
 | Windows PowerShell 7.7.0 Core (`sandbox-container-mirror-validate-Core-20261130-001839.tar`): `.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container` | 23 passed, 0 failed, 1 skipped (only skip: `refuse widened worktree overlap: saved worktree scope is false`); passed `C:\...` custom profile import and 5-ecosystem verify (`maven`, `pypi`, `npm` with `probe_path: "ms"`, `cargo`, `go`), live mirror session (HTTP `403`/`200`, `npm install ms`), nested Rocky 9 and AL2023 DNF `gpgcheck=1`, and offline regression |
-| Native Rocky Linux 9 (`tnetlabadm001`, Python `3.9.25`, `sbx-mirror-validate-sandbox-container-tnetlabadm001-20261130-001504.tar.gz`, on `432b507`): `bash tools/mirror-validate.sh .` | 19 passed, 1 failed, 2 skipped — confirmed `--container-mirror verify` (`rocky9`, `al2023`) passes live on host Python `3.9.25`; the 1 failure (`pypi` `/simple/` double-path and `npm` packument size without `probe_path: "ms"`) and 2 skips (isolated `XDG_DATA_HOME` hiding `~/.local/share/sandbox-toolchains`) were then fixed in `tools/mirror-validate.sh` / `tools/mirror-validate.ps1` and covered in `tests/test_mirror_validate.py` |
-| `tools/shellcheck.sh .`, `tools/powershell.sh .` | Unavailable in the working session (pinned ShellCheck and PSScriptAnalyzer images absent offline) |
 
 Follow-up after closure:
-- Run `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .` on a host with the pinned linter images (pending).
-- Re-run `bash tools/mirror-validate.sh .` on native Rocky Linux 9 (`Python 3.9.25`) after the custom-profile and `TOOLCHAINS_DIR` fixes, and run on WSL against `sandbox-container` and sibling wrappers after propagation (pending).
-- Run `.\tools\mirror-validate.ps1 -Checkout <checkout>` on Windows PowerShell 5.1 against `sandbox-container` and sibling wrappers after propagation (pending; PowerShell 7.7.0 Core passed `23/0/1` on `sandbox-container`).
+- Run `bash tools/mirror-validate.sh` (native Rocky Linux 9 and WSL) and `.\tools\mirror-validate.ps1 -Checkout <checkout>` (Windows PowerShell 5.1 and 7) against the sibling wrappers after `sandbox-ref-37` propagation (pending).
+- Run `.\tools\mirror-validate.ps1 -Checkout <checkout>` on Windows PowerShell 5.1 against `sandbox-container` (pending; PowerShell 7.7.0 Core passed `23/0/1`).
 
 ## Reference tag `sandbox-ref-37`: 2026-11-29
 
@@ -71,8 +71,8 @@ Python `3.9.25`) as UID `1000:1000` on private `0700` tmpfs storage.
 
 ### Follow-up after tag
 
-- WSL native host: full unit discovery and runner modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default runtime, `--network-policy`, `--mux`, `--guard`, `--network`) at `sandbox-ref-37` — pending.
-- Native Linux host (Rocky 9, Python `3.9.25`, Podman `5.8.0`): `--container-mirror verify` passed live against `rocky9` and `al2023` on `432b507`; full unit discovery, runner modes, and post-fix `tools/mirror-validate.sh` rerun (5-ecosystem custom profile + nested engine) at `sandbox-ref-37` — pending.
+- WSL native host: `tools/mirror-validate.sh` passed (`21 passed, 0 failed, 1 skipped`) at `be37568`; full unit discovery and runner modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default runtime, `--network-policy`, `--mux`, `--guard`, `--network`) at `sandbox-ref-37` — pending.
+- Native Linux host (Rocky 9, Python `3.9.25`, Podman `5.8.0`): `tools/shellcheck.sh .`, `tools/powershell.sh .`, and `tools/mirror-validate.sh .` (`22 passed, 0 failed, 0 skipped`, including 5-ecosystem `--container-mirror verify` and nested Rocky 9/AL2023) passed at `be37568`; full unit discovery and runner modes at `sandbox-ref-37` — pending.
 - Windows host: single clean `.\tools\windows-validate.ps1 -Checkout <checkout>` on Windows PowerShell 5.1 — pending.
 
 ## Mirror Python 3.9 verification and setup-wrapper alignment (`fix-mirror-python39-verify-and-wrapper-test`): 2026-11-29

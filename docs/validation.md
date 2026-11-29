@@ -1,5 +1,26 @@
 # Validation record
 
+## Dependency mirror delta validation scripts (`add-mirror-delta-validation-scripts`): 2026-11-29
+
+Reference-only scripts (`tools/mirror-validate.sh`, `tools/mirror-validate.ps1`,
+`tests/test_mirror_validate.py`, and `docs/propagation.md` documentation); no
+shared files changed and `sandbox-ref-37` is unaffected.
+
+Verified in the guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+host Python `3.11.2`, plus offline Rocky Linux 9 image `c7307cfbcff9` with Python `3.9.25`).
+
+| Check in the working session | Result |
+| --- | --- |
+| `bash -n tools/mirror-validate.sh`, `git diff --check`, `openspec validate add-mirror-delta-validation-scripts --strict` | Passed |
+| Host Python `3.11.2`: `tests.test_alignment`, `tests.test_image_pins`, `tests.test_propagate`, `tests.test_adoption_run`, `tests.test_mirror_validate` | 75 ran, 75 passed, 0 skipped, 0 failed (including ASCII/LF/PowerShell static checks and `LineEndings`) |
+| Rocky Linux 9 `Python 3.9.25` (`c7307cfbcff9`, non-root private `0700` tmpfs): `tests.test_mirror_validate` | 7 ran, 7 passed, 0 skipped, 0 failed |
+| `tools/shellcheck.sh .`, `tools/powershell.sh .` | Unavailable in the working session (pinned ShellCheck and PSScriptAnalyzer images absent offline) |
+
+Follow-up after closure:
+- Run `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .` on a host with the pinned linter images (pending).
+- Run `bash tools/mirror-validate.sh` on native Rocky Linux 9 (`Python 3.9.25`) and WSL against `sandbox-container` and sibling wrappers after propagation (pending).
+- Run `.\tools\mirror-validate.ps1 -Checkout <checkout>` on Windows PowerShell 5.1 and PowerShell 7 against `sandbox-container` and sibling wrappers after propagation (pending).
+
 ## Reference tag `sandbox-ref-37`: 2026-11-29
 
 Carries `add-read-only-dependency-mirror`, `fix-mirror-build-context-and-windows-profiles`,

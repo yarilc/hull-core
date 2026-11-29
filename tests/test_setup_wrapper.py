@@ -258,10 +258,12 @@ class SetupWrapperTests(unittest.TestCase):
         # the shared helper validates the installation later.
         (release / 'network/bin').mkdir(mode=0o700, exist_ok=True)
         (release / 'network/bin/guard.sha256').write_text('c' * 64 + '\n')
-        for mode in ('offline', 'unrestricted'):
+        for mode in ('offline', 'mirror', 'unrestricted'):
             saved = self.value | {'network': mode, 'auth': 'none',
                                  'endpoint': 'default' if mode != 'unrestricted' else 'local',
-                                 'state_dir': str(self.base / 'state')}
+                                 'state_dir': str(self.base / 'state'),
+                                 'runtime_dir': str(self.base / 'egress-runtime') if mode == 'mirror' else '',
+                                 'proxy_image': 'a' * 64 if mode == 'mirror' else ''}
             (release / 'setup.json').write_text(json.dumps(saved))
             for override in (None, '', 'unrestricted', 'invalid', 'provider'):
                 with self.subTest(saved_mode=mode, override=override):
@@ -274,7 +276,7 @@ class SetupWrapperTests(unittest.TestCase):
                     self.assertEqual(result.returncode, 1, result.stderr)
                     self.assertEqual(result.stdout, '')
                     if override == 'invalid':
-                        self.assertIn('must be offline or unrestricted', result.stderr)
+                        self.assertIn('must be offline, mirror or unrestricted', result.stderr)
                         self.assertFalse(self.calls())
                     elif override == 'provider':
                         # The managed launcher refuses provider inputs it cannot validate.

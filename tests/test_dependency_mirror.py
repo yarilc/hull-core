@@ -20,8 +20,9 @@ from urllib.parse import urljoin
 from xml.etree import ElementTree
 
 from sandbox_profile import ROOT  # noqa: F401  (loads the shared network modules from a fixture)
-from mirror import (CHUNK, Client, HEADER_LIMIT, MAX_OBJECT, Rejected, forward_response, parse_request, parse_response,
-                    rewrite_index, route, upstream_request)
+import mirror
+from mirror import (CHUNK, Client, HEADER_LIMIT, MAX_OBJECT, Rejected, Request, forward_response, index_data,
+                    parse_request, parse_response, rewrite_index, route, upstream_request)
 from mirror_cache import Cache
 from mirror_policy import profile
 from mirror_settings import settings
@@ -335,6 +336,58 @@ class VerifiedUpstreamTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(Rejected, 'certificate-rejected'):
             await client.verify(value, value['upstreams'][0])
         self.assertEqual(self.observed, [])
+
+    async def test_verify_omits_python311_ssl_shutdown_timeout_and_bounds_timeouts(self):
+        client = Client(self.cert, resolver=self.resolve)
+        value = PROFILES['rocky']
+        seen_kwargs = []
+        real_open = mirror.asyncio.open_connection
+
+        async def recording_open(*args, **kwargs):
+            seen_kwargs.append(dict(kwargs))
+            return await real_open(*args, **kwargs)
+
+        with patch.object(mirror.asyncio, 'open_connection', recording_open):
+            with patch.object(mirror.sys, 'version_info', (3, 9, 25)):
+                await client.verify(value, value['upstreams'][0])
+            self.assertTrue(seen_kwargs)
+            self.assertTrue(all('ssl_shutdown_timeout' not in item for item in seen_kwargs))
+            seen_kwargs.clear()
+            if mirror.sys.version_info >= (3, 11):
+                await client.verify(value, value['upstreams'][0])
+                self.assertTrue(seen_kwargs)
+                self.assertTrue(all(item.get('ssl_shutdown_timeout') == 1 for item in seen_kwargs))
+
+        stalled = asyncio.StreamReader()
+        with patch.object(mirror, 'INDEX_TIMEOUT', 0.05), self.assertRaises(asyncio.TimeoutError):
+            await index_data(stalled, (200, {}, 10, False))
+
+        async def sink(_chunk):
+            pass
+
+        with patch.object(mirror, 'BODY_TIMEOUT', 0.05), self.assertRaises(asyncio.TimeoutError):
+            await forward_response(Request('GET', TARGET, {}), stalled, sink, (200, {}, 10, False))
+
+        closed = []
+
+        class SlowSocket:
+            def setblocking(self, _flag):
+                pass
+
+            def close(self):
+                closed.append(True)
+
+        async def never_connect(_sock, _address):
+            await asyncio.sleep(10)
+
+        loop = asyncio.get_running_loop()
+        destination = route(TARGET, PROFILES)
+        with patch.object(mirror, 'CONNECT_TIMEOUT', 0.05), \
+             patch.object(mirror.socket, 'socket', return_value=SlowSocket()), \
+             patch.object(loop, 'sock_connect', never_connect), \
+             self.assertRaises(asyncio.TimeoutError):
+            await client.connect(destination)
+        self.assertEqual(closed, [True])
 
 
 class CacheTests(unittest.IsolatedAsyncioTestCase):

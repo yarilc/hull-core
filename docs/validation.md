@@ -1,5 +1,80 @@
 # Validation record
 
+## Reference tag `sandbox-ref-37`: 2026-11-29
+
+Carries `add-read-only-dependency-mirror`, `fix-mirror-build-context-and-windows-profiles`,
+and `fix-mirror-python39-verify-and-wrapper-test` (plus reference-only
+`speed-up-wrapper-adoptions` and `close-changes-in-working-session`).
+
+Changed shared files since `sandbox-ref-36` (43 total: 10 added, 33 modified):
+- added: `network/mirror.py`, `network/mirror_cache.py`, `network/mirror_metadata.py`,
+  `network/mirror_policy.py`, `network/mirror_settings.py`, `setup/mirrors.py`,
+  `setup/mirror-catalog/al2023.json`, `setup/mirror-catalog/rocky9.json`,
+  `tests/test_dependency_mirror.py`, `tests/test_mirror_profiles.py`;
+- modified: `launcher/core.sh`, `launcher/windows/core.ps1`, `network/.containerignore`,
+  `network/Containerfile`, `network/README.md`, `network/control.py`, `network/guard.c`,
+  `network/mux.py`, `network/policy.py`, `network/proxy.py`, `network/qualification_probe.py`,
+  `network/qualification_proxy.py`, `network/qualification_records.py`, `network/qualify.py`,
+  `network/relay.py`, `network/revisions.py`, `network/session.py`, `setup/common.py`,
+  `setup/launch.py`, `setup/setup.py`, `setup/smoke.py`, `setup/toolchains.py`,
+  `tests/mux_fault_boundary.py`, `tests/test_alignment.py`, `tests/test_guard.py`,
+  `tests/test_launcher.py`, `tests/test_mux.py`, `tests/test_network_policy.py`,
+  `tests/test_qualification.py`, `tests/test_session.py`, `tests/test_setup.py`,
+  `tests/test_toolchains.py`, `tests/windows/shim_tests.ps1`.
+
+### Working session
+
+Guarded Linux/WSL2 session (`CONTAINER_HOST=tcp://127.0.0.1:2375`, rootless `cgroupfs`,
+kernel `6.6.87.2-microsoft-standard-WSL2`, host Python `3.11.2`). Containerized unit runs
+used offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9 (`c7307cfbcff9`,
+Python `3.9.25`) as UID `1000:1000` on private `0700` tmpfs storage.
+
+| Checklist entry | Working session result |
+| --- | --- |
+| Unit discovery (`python3 -B -m unittest discover -s tests`) + `test_agent_profile` + `test_alignment` + `test_dependency_mirror` + `test_mirror_profiles` + `test_session` + `test_toolchains` | Passed: 654 ran in `docgen:1.0.0` (528 passed, 86 skipped, 0 failures; 40 `git`-missing errors in `test_propagate`/`test_adoption_run`/`test_alignment.LineEndings` passed 40/40 on host); host unit run 111 ran (108 passed, 3 skipped, 0 failed); Rocky 9 Python `3.9.25` 15-module host sweep 350 ran (340 passed, 10 skipped, 0 failed) |
+| `bash tests/run-runtime.sh --setup` | Unavailable in the working session (`localhost/sandbox-container:latest` absent from session image store); `test_setup` (94/94) passed in unit discovery and on Python 3.9.25 |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/sandbox-container:latest` absent); pre-fix `3d6f264` passed on native Rocky 9 (2/2) |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/sandbox-container:latest` and `localhost/sandbox-container-guard-toolchain:development` absent); 28 contract tests passed in discovery, pre-fix `3d6f264` passed on native Rocky 9 (36 ran, 1 skipped) |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable in the working session (`localhost/sandbox-container:latest` absent); `test_launcher` and `test_wrapper` passed in unit discovery |
+| `bash tests/run-runtime.sh` (default runtime) | Unavailable in the working session (`localhost/sandbox-container:latest` absent); pre-fix `3d6f264` passed on native Rocky 9 (25 ran, 3 skipped) |
+| `bash tests/run-runtime.sh --network-policy` | Unavailable in the working session (`localhost/sandbox-container:latest` absent); `test_network_policy` passed in unit discovery |
+| `bash tests/run-runtime.sh --mux` | Unavailable in the working session (`localhost/sandbox-container:latest` absent); `test_mux` passed in unit discovery |
+| `bash tests/run-runtime.sh --guard` | Unavailable in the working session (`localhost/sandbox-container:latest` and `localhost/sandbox-container-guard-toolchain:development` absent); pre-fix `3d6f264` passed on native Rocky 9 (25 ran, 3 skipped) |
+| `bash tests/run-runtime.sh --network` | Unavailable in the working session (`localhost/sandbox-container:latest` absent); pre-fix `3d6f264` passed on native Rocky 9 (21 ran, 5 skipped) |
+| `tools/windows-validate.ps1` (Windows PowerShell 5.1) | Unavailable in the working session (Linux container); pre-fix `3d6f264` verified on Windows PowerShell 7.7.0 Core (2026-11-28); PowerShell 5.1 clean run pending |
+
+### Follow-up after tag
+
+- WSL native host: full unit discovery and runner modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default runtime, `--network-policy`, `--mux`, `--guard`, `--network`) at `sandbox-ref-37` — pending.
+- Native Linux host (Rocky 9, Python `3.9.25`, Podman `5.8.0`): full unit discovery and runner modes at `sandbox-ref-37`, plus `--container-mirror verify` against `rocky9`, `al2023`, and `langs-public` — pending.
+- Windows host: single clean `.\tools\windows-validate.ps1 -Checkout <checkout>` on Windows PowerShell 5.1 — pending.
+
+## Mirror Python 3.9 verification and setup-wrapper alignment (`fix-mirror-python39-verify-and-wrapper-test`): 2026-11-29
+
+Verified in the guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+rootless `cgroupfs`, kernel `6.6.87.2-microsoft-standard-WSL2`, host Python `3.11.2`,
+drvfs `/mnt/d/`), using offline `localhost/docgen:1.0.0` (Python `3.12.3`) and the
+offline Rocky Linux 9 image (`c7307cfbcff9`, Python `3.9.25`) as UID `1000:1000` on
+private `0700` tmpfs storage (`/work`, `/sandbox-test-tmp`).
+
+| Check in the working session | Result |
+| --- | --- |
+| `py_compile`, `git diff --check`, `openspec validate fix-mirror-python39-verify-and-wrapper-test --strict` | Passed |
+| Host Python `3.11.2`: `tests.test_agent_profile`, `tests.test_alignment`, `tests.test_image_pins`, `tests.test_dependency_mirror` (with `npm`), `tests.test_propagate`, `tests.test_adoption_run` | 111 ran: 108 passed, 3 skipped (2 auth-method skips on shell profile, 1 native-ancestor skip), 0 failed |
+| Rocky Linux 9 `Python 3.9.25` (`c7307cfbcff9`, private `0700` tmpfs): `test_mirror_profiles`, `test_dependency_mirror` (`RequestTests`, `UpstreamTests`, `VerifiedUpstreamTests`, `CacheTests`), `test_setup`, `test_setup_wrapper`, `test_toolchains`, `test_session`, `test_agent_profile`, `test_platform`, `test_qualification`, `test_windows_bootstrap`, `test_windows_enter`, `test_wrapper`, `test_engine`, `test_tls_client_hello`, `test_image_pins` | 350 ran: 340 passed, 10 skipped, 0 failed, 0 errors (including real TLS `Client.verify` without `asyncio.timeout`/`ssl_shutdown_timeout`, `index_data`/`forward_response`/`connect` timeout bounds, `verify_profiles` `asyncio.TimeoutError` reporting, and `test_setup_wrapper` saved `mirror` mode) |
+| Full unit discovery (`python3 -B -m unittest discover -s tests`) in offline `localhost/docgen:1.0.0` (Python `3.12.3`, non-root private `0700` tmpfs) | 654 ran: 528 passed, 86 skipped, 0 failures; the 40 errors are solely `FileNotFoundError: 'git'` in `test_propagate` (30), `test_adoption_run` (8), and `test_alignment.LineEndings` (2) because `git` is absent from `docgen:1.0.0`, and all 40 passed on the host above |
+| `tests/run-runtime.sh` modes (`--qualification`, `--network`, `--setup-runtime`, `--guard`, default runtime) | Unavailable in the working session: `localhost/sandbox-container:latest` and `localhost/sandbox-container-guard-toolchain:development` are absent from the session image store |
+
+Pre-fix real-host native Rocky Linux 9 validation on `3d6f264` (`5.14.0-687.12.1.el9_8.x86_64`,
+Podman `5.8.0`, `crun`, `systemd` `[memory pids]`, no IPv6, host Python `3.9.25`, 2026-11-29):
+- `--container-setup` (`mirror` mode, full refresh), `--container-mirror add rocky9`/`al2023`/`list`, `/tmp` protected-path refusal, live `mirror` session (Landlock ABI 6, `CapEff=0`, `NoNewPrivs=1`, `memory.max=4GiB`, `pids.max=512`, 6x HTTP `403` controls, `rocky9` and `al2023` `repomd.xml` HTTP `200` without IPv6, fresh-cache `npm install ms`), nested `systemd` + DNF `gpgcheck=1` (`tree`) on Rocky 9 and AL2023 (split CDN 91 MB), `--network=none` control, nested `podman build`, and `offline` regression all passed.
+- Native runner and lint harnesses on `3d6f264`: `--qualification` (36 ran, 1 skipped), `--network` (21 ran, 5 skipped), `--setup-runtime` (2 ran), `--guard` (25 ran, 3 skipped), default runtime (25 ran, 3 skipped), `tools/shellcheck.sh .` (0 warnings), `tools/powershell.sh .` (62 cases, 0 failed).
+- `--container-mirror verify` on `3d6f264` reproduced the Python 3.9 `asyncio.timeout` failure fixed by this change.
+
+Follow-up after closure:
+- On the native Rocky Linux 9 host (`Python 3.9.25`): pull `main`, refresh setup, and re-run `sandbox-container --container-mirror verify` against `rocky9`, `al2023`, and `langs-public` (pending).
+- Tag `sandbox-ref-37` after updating the reference parity row in `docs/network-contract.md` and recording the tag section here, then run full runner modes on WSL and native Linux as follow-up (pending).
+
 ## Mirror build context and Windows operator profiles (`fix-mirror-build-context-and-windows-profiles`): 2026-11-27
 
 Verified in the guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,

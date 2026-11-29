@@ -7,6 +7,7 @@ import json
 import re
 import socket
 import ssl
+import sys
 from urllib.parse import unquote, urljoin, urlsplit
 from xml.etree import ElementTree
 
@@ -19,6 +20,9 @@ MAX_OBJECT = 4 << 30
 MAX_INDEX = 4 << 20
 CHUNK = 16 * 1024
 HEADER_TIMEOUT = 10
+BODY_TIMEOUT = 300
+INDEX_TIMEOUT = 20
+CONNECT_TIMEOUT = 15
 TOKEN = re.compile(r"[A-Za-z0-9!#$%&'*+.^_`|~-]+")
 NUMBER = re.compile(r'[0-9]{1,12}')
 RANGE = re.compile(r'bytes=(?:[0-9]{1,12}-[0-9]{0,12}|-[0-9]{1,12})')
@@ -377,14 +381,16 @@ async def forward_response(request, reader, sink, response=None, cache_file=None
     has_body = request.method == 'GET' and status not in (204, 205, 304)
     output_chunks = has_body and length is None
     await sink(response_head(response, chunked=output_chunks))
+    async def stream():
+        async for data in body_chunks(reader, length, chunked):
+            if cache_file is not None:
+                cache_file.write(data)
+            await sink(f'{len(data):x}\r\n'.encode() + data + b'\r\n' if output_chunks else data)
+        if output_chunks:
+            await sink(b'0\r\n\r\n')
+
     if has_body:
-        async with asyncio.timeout(300):
-            async for data in body_chunks(reader, length, chunked):
-                if cache_file is not None:
-                    cache_file.write(data)
-                await sink(f'{len(data):x}\r\n'.encode() + data + b'\r\n' if output_chunks else data)
-            if output_chunks:
-                await sink(b'0\r\n\r\n')
+        await asyncio.wait_for(stream(), BODY_TIMEOUT)
 
 
 def cache_key(request, destination):
@@ -453,11 +459,14 @@ def metadata_link(raw, destination):
 async def index_data(reader, response):
     _, _, length, chunked = response
     data = bytearray()
-    async with asyncio.timeout(20):
+
+    async def read():
         async for chunk in body_chunks(reader, length, chunked):
             if len(data) + len(chunk) > MAX_INDEX:
                 raise Rejected('mirror-index-too-large')
             data.extend(chunk)
+
+    await asyncio.wait_for(read(), INDEX_TIMEOUT)
     return data
 
 
@@ -504,7 +513,9 @@ class Client:
             addresses = await asyncio.wait_for(asyncio.shield(query), 10)
         except PolicyError as error:
             raise Rejected(str(error)) from None
-        async with asyncio.timeout(15):
+        options = {'ssl_shutdown_timeout': 1} if sys.version_info >= (3, 11) else {}
+
+        async def attempt():
             for family, kind, protocol, address in addresses:
                 try:
                     peer = socket.socket(family, kind, protocol)
@@ -515,7 +526,7 @@ class Client:
                     await asyncio.wait_for(loop.sock_connect(peer, address), 5)
                     return await asyncio.open_connection(sock=peer, limit=HEADER_LIMIT, ssl=self.context,
                                                          server_hostname=host, ssl_handshake_timeout=5,
-                                                         ssl_shutdown_timeout=1)
+                                                         **options)
                 except ssl.SSLCertVerificationError:
                     peer.close()
                     raise Rejected('upstream-certificate-rejected') from None
@@ -524,7 +535,9 @@ class Client:
                 except BaseException:
                     peer.close()
                     raise
-        raise Rejected('mirror-upstream-unavailable')
+            raise Rejected('mirror-upstream-unavailable')
+
+        return await asyncio.wait_for(attempt(), CONNECT_TIMEOUT)
 
     @asynccontextmanager
     async def fetch(self, request, destination):

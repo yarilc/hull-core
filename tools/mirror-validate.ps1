@@ -30,14 +30,19 @@ $wrapperProfile = [IO.File]::ReadAllText($profileFile) | ConvertFrom-Json
 $name = [string]$wrapperProfile.name
 $P = [string]$wrapperProfile.env_prefix
 $nativeCmd = ''
-if ($null -ne $wrapperProfile.native -and $null -ne $wrapperProfile.native.command) {
-    $nativeCmd = [string]$wrapperProfile.native.command
+$nativeProp = $wrapperProfile.PSObject.Properties['native']
+if ($null -ne $nativeProp -and $null -ne $nativeProp.Value) {
+    $cmdProp = $nativeProp.Value.PSObject.Properties['command']
+    if ($null -ne $cmdProp -and $null -ne $cmdProp.Value) {
+        $nativeCmd = [string]$cmdProp.Value
+    }
 }
 $shellOption = ''
 if ($nativeCmd -cne 'bash') { $shellOption = '--container-shell' }
 $hasProvider = $false
-if ($null -ne $wrapperProfile.authentication) {
-    $authProps = @($wrapperProfile.authentication.PSObject.Properties)
+$authProp = $wrapperProfile.PSObject.Properties['auth']
+if ($null -ne $authProp -and $null -ne $authProp.Value) {
+    $authProps = @($authProp.Value.PSObject.Properties)
     if ($authProps.Count -gt 0) { $hasProvider = $true }
 }
 
@@ -45,9 +50,14 @@ $al2023Path = ''
 $al2023File = [IO.Path]::Combine($Checkout, 'setup', 'mirror-catalog', 'al2023.json')
 if (Test-Path -LiteralPath $al2023File) {
     $al2023Data = [IO.File]::ReadAllText($al2023File) | ConvertFrom-Json
-    if ($null -ne $al2023Data.upstreams -and @($al2023Data.upstreams).Count -gt 0) {
-        $alUri = [Uri]$al2023Data.upstreams[0].base_url
-        $al2023Path = $alUri.AbsolutePath.TrimStart('/')
+    $upstreamsProp = $al2023Data.PSObject.Properties['upstreams']
+    if ($null -ne $upstreamsProp -and @($upstreamsProp.Value).Count -gt 0) {
+        $firstUpstream = @($upstreamsProp.Value)[0]
+        $urlProp = $firstUpstream.PSObject.Properties['base_url']
+        if ($null -ne $urlProp -and $null -ne $urlProp.Value) {
+            $alUri = [Uri]([string]$urlProp.Value)
+            $al2023Path = $alUri.AbsolutePath.TrimStart('/')
+        }
     }
 }
 
@@ -326,16 +336,15 @@ try {
     }
     if ($machineReady) {
 
-    $setupProbe = Invoke-Probe @('-d', $distro, '-u', $user, '--cd', '~', '--exec', 'python3', '-I', '-c',
-        'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("network","unknown")); print("1" if d.get("worktree") else "0")',
-        $setupFile)
+    $setupProbe = Invoke-Probe @('-d', $distro, '-u', $user, '--exec', '/bin/sh', '-c', ('cd && cat -- ' + $setupFile))
     $savedMode = 'unknown'
     $savedWorktree = $false
-    if ($setupProbe.Code -eq 0 -and @($setupProbe.Output).Count -ge 1) {
-        $savedMode = ([string]$setupProbe.Output[0]).Trim()
-        if (@($setupProbe.Output).Count -ge 2 -and ([string]$setupProbe.Output[1]).Trim() -eq '1') {
-            $savedWorktree = $true
-        }
+    if ($setupProbe.Code -eq 0) {
+        $setupData = ($setupProbe.Output -join "`n") | ConvertFrom-Json
+        $netProp = $setupData.PSObject.Properties['network']
+        if ($null -ne $netProp -and $null -ne $netProp.Value) { $savedMode = [string]$netProp.Value }
+        $wtProp = $setupData.PSObject.Properties['worktree']
+        if ($null -ne $wtProp -and $wtProp.Value -eq $true) { $savedWorktree = $true }
     }
     Add-Result 'PASS' 'Saved installation preferences' ('saved mode: ' + $savedMode + '; worktree=' + $savedWorktree)
 
@@ -387,8 +396,8 @@ try {
   "default": false,
   "upstreams": [
     {"id": "maven", "ecosystem": "maven", "base_url": "https://repo1.maven.org/maven2/"},
-    {"id": "pypi", "ecosystem": "pypi", "base_url": "https://pypi.org/simple/", "artifact_bases": [{"base_url": "https://files.pythonhosted.org/packages/"}]},
-    {"id": "npm", "ecosystem": "npm", "base_url": "https://registry.npmjs.org/"},
+    {"id": "pypi", "ecosystem": "pypi", "base_url": "https://pypi.org/", "artifact_bases": [{"base_url": "https://files.pythonhosted.org/packages/"}]},
+    {"id": "npm", "ecosystem": "npm", "base_url": "https://registry.npmjs.org/", "probe_path": "ms"},
     {"id": "cargo", "ecosystem": "cargo", "base_url": "https://index.crates.io/", "artifact_bases": [{"base_url": "https://static.crates.io/crates/"}]},
     {"id": "go", "ecosystem": "go", "base_url": "https://proxy.golang.org/", "module_prefixes": ["golang.org/x/text"]}
   ]

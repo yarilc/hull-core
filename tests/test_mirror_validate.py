@@ -18,15 +18,17 @@ WRAPPER_STUB = r'''#!/usr/bin/env bash
 set -euo pipefail
 prefix="${STUB_PREFIX}"
 net_var="${prefix}_NETWORK"
+tc_var="${prefix}_TOOLCHAINS_DIR"
 mode="${!net_var:-}"
-printf 'mode=%s xdg=%s args=%s\n' "$mode" "${XDG_DATA_HOME:-}" "$*" >> "$STUB_LOG"
+tc_dir="${!tc_var:-}"
+printf 'mode=%s xdg=%s tc=%s args=%s\n' "$mode" "${XDG_DATA_HOME:-}" "$tc_dir" "$*" >> "$STUB_LOG"
 
 if [[ "${1:-}" == --container-mirror ]]; then
     sub="${2:-}"
     arg="${3:-}"
     case "$sub" in
         add)
-            if [[ "$arg" == /tmp/* ]]; then
+            if [[ "$arg" == /* && "$(dirname -- "$arg")" == /tmp ]]; then
                 echo "Unsafe protected path: /tmp" >&2
                 exit 1
             fi
@@ -137,7 +139,7 @@ class MirrorValidateShellTests(unittest.TestCase):
             'display_name': 'Fixture',
             'env_prefix': prefix,
             'native': {'command': native_cmd},
-            'authentication': auth or {},
+            'auth': auth or {},
         }
         (checkout / 'agent/profile.json').write_text(json.dumps(profile), encoding='utf-8')
         copy_line = 'COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/\n' \
@@ -190,6 +192,8 @@ class MirrorValidateShellTests(unittest.TestCase):
         stub = self.make_stub()
         setup_json = self.make_setup_json('mirror')
         real_library = self.home / '.local/share/sandbox-mirrors'
+        real_toolchains = self.home / '.local/share/sandbox-toolchains'
+        real_toolchains.mkdir(parents=True, mode=0o700)
         result = self.run_tool(checkout, stub, setup_json, 'SHELL_CONTAINER')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(real_library.exists(), 'real operator mirror library must stay untouched')
@@ -204,6 +208,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertTrue((self.logs / 'summary.txt').is_file())
         for line in calls.splitlines():
             self.assertIn(f'xdg={self.base}/sbx-mirror-validate-', line)
+            self.assertIn(f'tc={real_toolchains}', line)
 
     def test_agent_wrapper_uses_container_shell_and_checks_provider_coexistence(self):
         checkout = self.make_checkout(
@@ -278,10 +283,17 @@ class MirrorValidatePowerShellStaticTests(unittest.TestCase):
         text = raw.decode('ascii')
         self.assertIn('Set-StrictMode -Version 3', text)
         for token in ('[switch]$RequireNested', '[switch]$NoLive', 'agent', 'profile.json',
-                      '--container-shell', 'network/revisions.py', 'validate-mirror-langs',
+                      "Properties['auth']", '--container-shell', 'network/revisions.py',
+                      'validate-mirror-langs', '"https://pypi.org/"', '"probe_path": "ms"',
                       'UTF8Encoding($false)', 'RESULT '):
             self.assertIn(token, text)
+        self.assertNotIn('.authentication', text)
+        self.assertNotIn('https://pypi.org/simple/', text)
         self.assertNotIn('Write-Host', text)
+        sh_text = SH_TOOL.read_text(encoding='utf-8')
+        self.assertIn('"https://pypi.org/"', sh_text)
+        self.assertIn('"probe_path": "ms"', sh_text)
+        self.assertNotIn('https://pypi.org/simple/', sh_text)
 
 
 if __name__ == '__main__':

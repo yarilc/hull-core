@@ -86,7 +86,7 @@ profile = json.loads((root / 'agent/profile.json').read_text(encoding='utf-8'))
 name = profile['name']
 prefix = profile['env_prefix']
 native_cmd = profile.get('native', {}).get('command', '')
-has_provider = '1' if profile.get('authentication') else '0'
+has_provider = '1' if profile.get('auth') else '0'
 al2023_path = ''
 al_file = root / 'setup/mirror-catalog/al2023.json'
 if al_file.is_file():
@@ -105,6 +105,15 @@ if [[ "$native_command" != bash ]]; then
 fi
 
 managed_cmd=${command_override:-$HOME/.local/bin/$wrapper_name}
+toolchains_var="${env_prefix}_TOOLCHAINS_DIR"
+real_toolchains=${!toolchains_var:-}
+if [[ -z "$real_toolchains" ]]; then
+    if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
+        real_toolchains="${XDG_DATA_HOME}/sandbox-toolchains"
+    else
+        real_toolchains="$HOME/.local/share/sandbox-toolchains"
+    fi
+fi
 setup_json=${SANDBOX_MIRROR_VALIDATE_SETUP_JSON:-$HOME/.local/lib/$wrapper_name/current/setup.json}
 saved_mode='unknown'
 if [[ -f "$setup_json" ]]; then
@@ -168,13 +177,15 @@ run_wrapper() {
     local mode=$2
     local cwd=$3
     shift 3
-    if [[ -n "$mode" ]]; then
-        (cd -- "$cwd" && env XDG_DATA_HOME="$xdg_data" "${env_prefix}_NETWORK=$mode" "$managed_cmd" "$@") \
-            > "$logs/$logfile" 2>&1
-    else
-        (cd -- "$cwd" && env XDG_DATA_HOME="$xdg_data" "$managed_cmd" "$@") \
-            > "$logs/$logfile" 2>&1
+    local env_args=("XDG_DATA_HOME=$xdg_data")
+    if [[ -d "$real_toolchains" ]]; then
+        env_args+=("${env_prefix}_TOOLCHAINS_DIR=$real_toolchains")
     fi
+    if [[ -n "$mode" ]]; then
+        env_args+=("${env_prefix}_NETWORK=$mode")
+    fi
+    (cd -- "$cwd" && env "${env_args[@]}" "$managed_cmd" "$@") \
+        > "$logs/$logfile" 2>&1
 }
 
 last_line() {
@@ -327,8 +338,8 @@ cat > "$custom_profile" <<'EOF'
   "default": false,
   "upstreams": [
     {"id": "maven", "ecosystem": "maven", "base_url": "https://repo1.maven.org/maven2/"},
-    {"id": "pypi", "ecosystem": "pypi", "base_url": "https://pypi.org/simple/", "artifact_bases": [{"base_url": "https://files.pythonhosted.org/packages/"}]},
-    {"id": "npm", "ecosystem": "npm", "base_url": "https://registry.npmjs.org/"},
+    {"id": "pypi", "ecosystem": "pypi", "base_url": "https://pypi.org/", "artifact_bases": [{"base_url": "https://files.pythonhosted.org/packages/"}]},
+    {"id": "npm", "ecosystem": "npm", "base_url": "https://registry.npmjs.org/", "probe_path": "ms"},
     {"id": "cargo", "ecosystem": "cargo", "base_url": "https://index.crates.io/", "artifact_bases": [{"base_url": "https://static.crates.io/crates/"}]},
     {"id": "go", "ecosystem": "go", "base_url": "https://proxy.golang.org/", "module_prefixes": ["golang.org/x/text"]}
   ]

@@ -8,7 +8,7 @@ while retaining operator control of destinations and client package verification
 ## Requirements
 
 ### Requirement: Operator-managed mirror library
-The host SHALL provide `--container-mirror add <catalog-name|file>`, `list`, `remove <name>` and `verify [<name>]` through each wrapper. The private shared library SHALL store only validated, versioned profiles on protected native storage. The protected release SHALL supply the public catalog. Profiles SHALL identify named upstreams by ecosystem and approved HTTPS base URL.
+The host SHALL provide `--container-mirror add <catalog-name|file>`, `list`, `remove <name>` and `verify [<name>]` through each wrapper. The private shared library SHALL store only validated, versioned profiles on protected native storage. The protected release SHALL supply the public catalog. Profiles SHALL identify named upstreams by ecosystem and approved HTTPS base URL. Host verification SHALL work on Python 3.9+ and report probe failures, including timeouts, cleanly.
 
 #### Scenario: Catalog profile
 - **WHEN** the operator adds a name available in the protected catalog
@@ -38,6 +38,11 @@ The host SHALL provide `--container-mirror add <catalog-name|file>`, `list`, `re
 - **WHEN** the operator verifies an installed profile
 - **THEN** the command probes the index of each upstream using the mirror's outbound policy, reports each result and signals failure if any probe fails
 - **AND** removing the profile excludes it from subsequent launches
+
+#### Scenario: Verification on host Python 3.9 and on timeout
+- **WHEN** the operator runs `--container-mirror verify [<name>]` on a supported native Linux host running Python 3.9 (such as Rocky Linux 9)
+- **THEN** the probe connects and reads repository metadata without failing on Python 3.11-only `asyncio` APIs
+- **AND** if an upstream probe times out, the command prints `<profile> <upstream> failed upstream unavailable` and returns exit status `1` instead of raising an uncaught `asyncio.TimeoutError`
 
 ### Requirement: Launch-time mirror profile selection
 In mirror-enabled modes, the launcher SHALL resolve installed default profiles and installed profiles named by `.sandbox-mirrors.json` or eligible default toolchains. The workspace file SHALL have bounded size and exactly one `profiles` array of names. The launcher SHALL validate and snapshot the effective profiles before starting the session.

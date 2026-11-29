@@ -172,7 +172,7 @@ async def verify_profiles(installed, name, client):
             except Rejected as error:
                 print(f'{identifier} failed {error}')
                 status = 1
-            except (OSError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+            except (OSError, asyncio.TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
                 print(f'{identifier} failed upstream unavailable')
                 status = 1
             else:

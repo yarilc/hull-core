@@ -1,5 +1,6 @@
 """Mirror profile parsing and host library operations with synthetic inputs."""
 
+import asyncio
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
@@ -187,6 +188,17 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn('local base verified', output.getvalue())
         self.assertIn('local other failed unsafe-address', output.getvalue())
+
+    def test_verify_reports_timeout_as_unavailable(self):
+        value = sample()
+        value['upstreams'].append(value['upstreams'][0] | {'id': 'other'})
+        self.run_command('add', str(self.write(self.base / 'local.json', value)))
+        with patch.object(mirrors, 'Client') as factory, redirect_stdout(io.StringIO()) as output:
+            factory.return_value.verify = AsyncMock(side_effect=[asyncio.TimeoutError(), None])
+            status = mirrors.main(['verify', 'local'], self.env)
+        self.assertEqual(status, 1)
+        self.assertIn('local base failed upstream unavailable', output.getvalue())
+        self.assertIn('local other verified', output.getvalue())
 
     def test_windows_drive_operator_profiles_and_boundaries(self):
         drive = self.base / 'win-c'

@@ -118,7 +118,10 @@ elif args[0]=='version': print('4.9.3')
 elif args[:2]==['image','exists']:
     sys.exit(125 if os.environ.get('SETUP_TEST_FAIL')=='inspect' else 1 if os.environ.get('SETUP_TEST_MISSING')=='1' else 0)
 elif args[:2]==['image','inspect']:
-    print(os.environ.get('SETUP_TEST_TAG_COUNT','1') if 'RepoTags' in args[-2] else 'sha256:'+'a'*64)
+    if '{{.Os}} {{.Architecture}}' in args:
+        print(os.environ.get('SETUP_TEST_IMAGE_PLATFORM', 'linux ' + {'x86_64':'amd64','aarch64':'arm64'}[os.uname().machine]))
+    else:
+        print(os.environ.get('SETUP_TEST_TAG_COUNT','1') if 'RepoTags' in args[-2] else 'sha256:'+'a'*64)
 elif args[0] in ('build','pull','tag','untag'):
     if os.environ.get('SETUP_TEST_FAIL')==args[0]: sys.exit(125)
 elif args[0]=='run' and '--cidfile' in args:
@@ -961,13 +964,20 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         self.assertEqual(identity, 'sha256:' + 'b' * 64)
         calls = self.calls()
         pull = next(c for c in calls if c['args'][0] == 'pull')
-        self.assertEqual(pull['args'][1], 'docker.io/library/alpine@sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
+        self.assertEqual(pull['args'][1], 'docker.io/library/alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc')
         build = next(c for c in calls if c['args'][0] == 'build')
         self.assertIn('--pull=never', build['args'])
         self.assertTrue(all(c['maintenance'] == '1' for c in calls))
         with patch.object(setup, 'image_identity', return_value='sha256:' + 'b' * 64):
             with self.assertRaises(common.SetupError):
                 setup.build_image(release, 'Containerfile', 'localhost/test:failure', env | {'SETUP_TEST_FAIL': 'build'})
+
+    def test_setup_refuses_pinned_base_from_another_architecture_before_build(self):
+        _, release = self.release()
+        env = self.env | {name('MAINTENANCE'): '1', 'SETUP_TEST_IMAGE_PLATFORM': 'linux s390x'}
+        with self.assertRaisesRegex(common.SetupError, 'no verified native Linux'):
+            setup.build_image(release, 'Containerfile', 'localhost/test:foreign', env)
+        self.assertFalse(any(call['args'][0] in ('build', 'pull') for call in self.calls()))
 
     def test_setup_ignores_launch_only_switches_and_installs_the_launcher(self):
         _, release = self.release()
@@ -1014,6 +1024,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
             with self.assertRaisesRegex(common.SetupError, 'unavailable after preparation'):
                 setup.build_runtime(release, 'localhost/test:missing', env)
 
+    @patch.object(setup, 'require_native_image', new=lambda *_: None)
     def test_runtime_build_receives_host_ca_only_when_trusted(self):
         _, release = self.release()
         bundle = self.base / 'bundle.pem'
@@ -1049,6 +1060,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
             setup.prepare_artifacts(value, None, third, self.env, {'runtime': ''}, True, [])
         self.assertEqual({call.args[4] if len(call.args) > 4 else '' for call in build.call_args_list}, {''})
 
+    @patch.object(setup, 'require_native_image', new=lambda *_: None)
     def test_candidate_tags_are_recorded(self):
         _, release = self.release()
         for runtime in ('a' * 64, ''):
@@ -1061,6 +1073,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                 self.assertEqual(owned, [PROFILE.image('agent', 'setup-' + release.name),
                                          PROFILE.image('engine', 'setup-' + release.name)])
 
+    @patch.object(setup, 'require_native_image', new=lambda *_: None)
     def test_engine_image_and_seccomp_profile_are_prepared_in_every_mode(self):
         # container-setup: Mode-specific image and guard preparation / Engine image and profile recorded.
         _, release = self.release()
@@ -1238,6 +1251,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         with patch.object(setup.subprocess, 'run', side_effect=subprocess.TimeoutExpired('verify', 1)):
             self.assertEqual(setup.run_toolchain_verify(release, 'go', {}).returncode, 1)
 
+    @patch.object(setup, 'require_native_image', new=lambda *_: None)
     def test_mode_specific_artifacts_and_scoped_maintenance(self):
         _, release = self.release()
         value = self.value.copy()
@@ -1299,6 +1313,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         ignore.unlink()
         self.assertFalse(setup.proxy_reusable(previous, old, source=setup.SOURCE))
 
+    @patch.object(setup, 'require_native_image', new=lambda *_: None)
     def test_guard_reuse_requires_preflight_and_matching_source_identity(self):
         root, old = self.release()
         (old / 'network/bin').mkdir(mode=0o700)

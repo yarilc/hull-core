@@ -116,7 +116,10 @@ class Engine:
             else:
                 status, error = 125, 'Error: template: ps:1:24: cannot index slice/array with type string'
         elif args[:1] == ['info']:
-            output = self.seccomp + '\n'
+            if '.Host.Arch' in args[-1]:
+                output = f'true linux {os.uname().machine} false\n'
+            else:
+                output = self.seccomp + '\n'
         elif args[:1] == ['volume'] or args[:1] == ['rm']:
             pass
         elif args[:2] == ['run', '--detach']:
@@ -1087,7 +1090,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(sorted(common.TOOLCHAIN_CATALOG), files)
         self.assertLessEqual(set(common.TOOLCHAIN_CATALOG), set(common.MANIFEST))
         recipes = toolchains.catalog(directory)
-        self.assertEqual(sorted(recipes), sorted(Path(name).stem for name in files))
+        self.assertEqual(sorted(recipes), sorted(Path(name).stem for name in files if not name.endswith('.aarch64.json')))
         for toolchain, recipe in recipes.items():
             for source in recipe['sources']:
                 with self.subTest(toolchain=toolchain, source=source):
@@ -1103,6 +1106,21 @@ class ToolchainTests(unittest.TestCase):
                 self.assertEqual(recipes[toolchain].get('registries'), registries)
                 self.assertTrue(any('--container-mirror' in note for note in recipes[toolchain]['notes']))
                 self.assertFalse(any('use an unrestricted session' in note for note in recipes[toolchain]['notes']))
+
+    def test_release_catalog_selects_native_archive_and_refuses_unreviewed_recipes(self):
+        x86 = toolchains.catalog(architecture='x86_64')
+        arm = toolchains.catalog(architecture='aarch64')
+        self.assertIn('linux-x64', x86['node24']['sources'][0]['url'])
+        self.assertIn('linux-arm64', arm['node24']['sources'][0]['url'])
+        self.assertNotEqual(x86['node24']['sources'][0]['sha256'], arm['node24']['sources'][0]['sha256'])
+        self.assertEqual(arm['node24']['registries'], ['npm'])
+        with patch.object(toolchains.os, 'uname') as uname:
+            uname.return_value.machine = 'aarch64'
+            with self.assertRaisesRegex(common.SetupError, 'no reviewed native variant'):
+                toolchains.add(self.library, 'rust', self.env)
+            self.assertTrue(any('rust\tunavailable for Linux aarch64' in line
+                                for line in toolchains.listing(self.library, self.env)))
+        self.assertFalse(self.engine.calls)
 
     # Verification
 

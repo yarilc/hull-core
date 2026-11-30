@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sandbox_profile import NETWORK, PROFILE, ROOT, SHELL_FIXTURE, fixture_root, test_setting
 import agent_profile
 from agent_profile import NO_METHODS
-from revisions import MUX_PROTOCOL, TLS_ENFORCEMENT
+from revisions import GUARD_FILTERS, MUX_PROTOCOL, TLS_ENFORCEMENT
 
 DIGEST = 'c' * 64
 PROXY = 'b' * 64
@@ -58,7 +58,10 @@ if command == 'create':
     pathlib.Path(os.environ['FAKE_LOG'] + '.command').write_text(json.dumps([created[0], created[1:]]))
     print(os.environ.get('FAKE_CREATED', os.environ['FAKE_PROXY']))
 elif args[:2] == ['image', 'inspect']:
-    print(os.environ.get('FAKE_IMAGE_PROGRAM', '[["python3","/opt/sandbox-egress/proxy.py"],null]'))
+    if '{{.Os}} {{.Architecture}}' in args:
+        print(os.environ.get('FAKE_IMAGE_PLATFORM', 'linux ' + os.uname().machine))
+    else:
+        print(os.environ.get('FAKE_IMAGE_PROGRAM', '[["python3","/opt/sandbox-egress/proxy.py"],null]'))
 elif command == 'inspect':
     if args[-2] == '{{json .HostConfig}}':
         print(os.environ.get('FAKE_CONFIG', '{"PidsLimit":128,"Memory":268435456}'))
@@ -268,7 +271,9 @@ class SessionHelper(unittest.TestCase):
     def ready_env(self, ready=None):
         if not unix_sockets_available():
             self.skipTest('AF_UNIX unavailable; run on the host')
-        return {'FAKE_READY': ready or f'{POLICY_IDENTITY} guard={DIGEST} mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT}
+        filter_id = GUARD_FILTERS[os.uname().machine]
+        return {'FAKE_READY': ready or
+                f'{POLICY_IDENTITY} guard={DIGEST} mux={MUX_PROTOCOL} tls={TLS_ENFORCEMENT} filter={filter_id}'}
 
     def test_start_creates_verifies_and_records_the_owned_proxy(self):
         result = self.start(env=self.ready_env(), text=True)
@@ -279,12 +284,12 @@ class SessionHelper(unittest.TestCase):
         self.assertEqual((self.session / 'proxy.id').read_text(), PROXY + '\n')
         self.assertFalse((self.session / 'proxy.pending').exists())
         calls = self.engine_calls()
-        self.assertEqual([call[0] for call in calls], ['info', 'info', 'info', 'create', 'start', 'inspect', 'exec'])
-        self.assertEqual(calls[0], ['info', '--format', '{{.Host.CgroupControllers}}'])
-        self.assertEqual(calls[1], ['info', '--format', '{{.Host.Kernel}}'])
-        self.assertEqual(calls[2], ['info', '--format', '{{.Host.CgroupManager}}'])
+        self.assertEqual([call[0] for call in calls], ['image', 'info', 'info', 'info', 'create', 'start', 'inspect', 'exec'])
+        self.assertEqual(calls[1], ['info', '--format', '{{.Host.CgroupControllers}}'])
+        self.assertEqual(calls[2], ['info', '--format', '{{.Host.Kernel}}'])
+        self.assertEqual(calls[3], ['info', '--format', '{{.Host.CgroupManager}}'])
         self.assertNotIn('budget not enforced', result.stderr)
-        create = calls[3]
+        create = calls[4]
         self.assertNotIn('--ulimit', create)
         self.assertEqual(create[create.index('--name') + 1], PROFILE.state_name + '-' + self.session.name)
         self.assertEqual(create[create.index('type=tmpfs,destination=/run/secrets,ro=true') - 1], '--mount')
@@ -293,6 +298,12 @@ class SessionHelper(unittest.TestCase):
                        'EGRESS_PROFILE=fixture', 'EGRESS_SESSION=' + self.session.name):
             self.assertIn(option, create)
         self.assertEqual(create[-1], 'd' * 64)
+
+    def test_start_rejects_non_native_proxy_before_creation(self):
+        result = self.start(env=self.ready_env() | {'FAKE_IMAGE_PLATFORM': 'linux s390x'}, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('verified native Linux architecture', result.stderr)
+        self.assertFalse(any(call[0] == 'create' for call in self.engine_calls()))
 
     def test_proxy_budgets_follow_delegated_controllers(self):
         # network-egress: Proxy process budget falls back to the process rlimit. The
@@ -375,7 +386,7 @@ class SessionHelper(unittest.TestCase):
         create = next(call for call in self.engine_calls() if call[0] == 'create')
         self.assertEqual(create.count('--entrypoint'), 1)
         self.assertEqual(create[create.index('d' * 64) + 1:], [*step[:3], '-I', '/qualification-proxy.py'])
-        self.assertFalse(any(call[:2] == ['image', 'inspect'] for call in self.engine_calls()))
+        self.assertFalse(any('[{{json .Config.Entrypoint}},{{json .Config.Cmd}}]' in call for call in self.engine_calls()))
         # The step executes what the proxy image runs by itself: its entrypoint and default command.
         for program, expected in (('[["python3","/test/upstream.py"],null]', ['python3', '/test/upstream.py']),
                                   ('[null,["/bin/sh"]]', ['/bin/sh']),

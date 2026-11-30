@@ -1,5 +1,62 @@
 # Validation record
 
+## Reference tag `sandbox-ref-39` (2026-11-30)
+
+### Apple Silicon Podman Machine
+
+Change `support-macos-podman-machine` was developed on the Windows Podman
+Machine working session, Linux x86_64 on WSL2 6.6.87.2, rootless Podman 6.2.0
+with Netavark and `cgroupfs`. The real Apple Silicon `libkrun` target remains
+pending in the post-closure checklist.
+
+| Input | Selected digest and evidence |
+| --- | --- |
+| Reference runtime | Node 22 Bookworm Slim multi-platform index `sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d`. Docker Hub identifies [linux/amd64](https://hub.docker.com/layers/library/node/jod-bookworm-slim/images/sha256-aaa4b5baf1ecff3b283486bb1f90405cdda225a3e6f79660d2c559fa510a7292) and [linux/arm64](https://hub.docker.com/layers/library/node/22.23.4-bookworm-slim/images/sha256-a09c611805f0d53d16ca876bd550ec9a4ae0bce65036d270659892d068f59a7c) manifests in that index. |
+| Proxy | Python 3.11 Slim Bookworm multi-platform index `sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd` supersedes the amd64 child digest. [Published index and amd64 child](https://hub.docker.com/layers/library/python/3.11-slim-bookworm/images/sha256-061c190f3d5815b341a18dfe8a45771f8ba68c15a607ea56997fde3009ac4eec) |
+| Guard compiler | Alpine 3.20.10 multi-platform index `sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc` supersedes the amd64 child digest. [Published index and amd64 child](https://hub.docker.com/layers/library/alpine/3.20/images/sha256-c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e) |
+| Session engine | Existing Quay digest `sha256:e0da0a3aba6b332587c693dc206efa2dd2888dde286c280ef852cbad72c0e701`. The operator inspected that exact digest with Podman. The index lists linux/amd64 child `sha256:39a21e7832dbf018803aae152b421fc589563678e2559d36125a9cc4aba2617a` and linux/arm64 child `sha256:cf22cb4c0da4a0e918015f59bab712e281bc7098f959f7ea5cd3a2c5c92fa44e`. |
+| Nested systemd fixture | Rocky Linux 9 UBI Init linux/arm64 manifest `sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052`. [Publisher's ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052) |
+
+The Node 24 catalog uses the separately pinned ARM64 archive. The existing
+x86_64 catalog pins remain selected on x86_64. Go, Java, Maven, Python and
+Rust have no reviewed recipes in this release's ARM64 catalog. [Node 24.22.3 signed checksum list](https://nodejs.org/en/blog/release/v24.22.3/#shasums)
+
+The pinned guard compiler image and the reference runtime were absent here.
+Registry requests from the working session failed during DNS resolution or at
+the upstream gateway, so rebuilding them and executing real guard or
+qualification cases was unavailable. The available Podman engine uses the
+`cgroupfs` manager and the local systemd samples are amd64. Native ARM64
+compilation and nested systemd need the target host.
+
+Local qualification verifies direct IP and Unix IPC denial against the
+existing controlled peers, that the protected session has only a loopback
+interface, and explicit rejection of Linux alternate socket families such
+as AF_VSOCK. On Apple Silicon record the actual guest kernel, Podman, backend,
+Landlock ABI, active policy, image and guard identities. Run the fixed gate
+and review its evidence with the real terminal, share, mirror and nested
+systemd checks. Record any path that the gate cannot assess and treat it as
+an unavailable qualification target until the required denial is verified.
+
+| Working-session check | Result |
+| --- | --- |
+| Setup, guard and qualification fixtures, proxy, mirror profiles, toolchains, session engine and Windows bootstrap suites | 333 cases, 301 passed and 32 skipped. Ran on Python 3.12 using the available Docgen image with disposable private executable storage. The skips cover prepared-image and opt-in real runtime cases. |
+| Architecture checks, image pins and launcher alignment | Passed. Synthetic platform and ELF checks cover x86_64 and aarch64. The Mac transport tests use synthetic metadata, host/guest path fixtures, separate request and stdin streams, a Linux PTY, and real process signal handling. |
+| Proxy and setup pin refusal and private launch handoff | Targeted working-session regressions passed, including refusal of a foreign runtime base before image build, native proxy readiness identity, and signal and lease cleanup. |
+| Dependency mirror, propagation and repository alignment | 78 cases passed in the host Python 3.11 scope. |
+| Shared launcher and reference wrapper | 121 cases passed in the disposable Docgen container. The added foreign-base refusal also passed in a separate targeted run. |
+| Python 3.9 compatibility | 18 platform, macOS handoff and native catalog cases passed using the local Rocky Linux 9 image. |
+| Real `--guard` and `--qualification` runner modes | Unavailable. The local guard compiler image and the reference runtime were absent. |
+| ShellCheck and PSScriptAnalyzer | Unavailable. The pinned ShellCheck image was absent and registry DNS resolution failed. The PSScriptAnalyzer 1.24.0 acquisition returned HTTP 502. Bash syntax and synthetic Windows bootstrap tests ran in this session. |
+
+Select image refresh when rerunning setup on an older installation to adopt
+the reviewed runtime, proxy and guard-build indices together.
+
+Pending after closure:
+
+- Apple Silicon `libkrun` setup and session checks, native guard compilation and qualification, mirror, and nested systemd.
+- Native Linux and WSL runner modes `--shared`, `--setup`, `--setup-runtime`, `--wrapper`, `--qualification`, `--guard`, `--network`, and the default runtime mode.
+- Windows PowerShell validation and separate Codex adoption.
+
 ## Reference tag `sandbox-ref-38`: 2026-11-30
 
 Carries `fix-go-mirror-and-toolchain-catalog` (archived as

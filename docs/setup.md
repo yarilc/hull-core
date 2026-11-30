@@ -111,7 +111,8 @@ residual exfiltration notice and acknowledgement remain part of the shared
 setup code for profiles with authentication methods; see the
 [network contract](network-contract.md) and each agent wrapper's documentation.
 
-Restricted modes admit native Linux and WSL2 x86_64 with usable Landlock ABI >= 3,
+Restricted modes admit native Linux and WSL2 x86_64, and Linux aarch64 on Apple
+Silicon Podman Machine, with a matching guard and usable Landlock ABI >= 3,
 rootless same-host Unix Netavark/Podman >= 4.9 and standard OCI seccomp, followed
 by mandatory local qualification. There are no exact kernel pins or server upper
 bounds. Enabled SELinux/AppArmor is permitted without guaranteeing compatibility;
@@ -602,6 +603,48 @@ installation at `~/.local/lib/sandbox-container` in the distribution. When
 setup installed it elsewhere, set `SANDBOX_CONTAINER_WSL_INSTALLATION` to that
 absolute path. When the machine is recreated, the installation is gone, and a
 launch asks to rerun setup.
+
+## Apple Silicon Podman Machine
+
+Follow the [macOS entry instructions](../README.md#macos-with-podman-machine)
+from a Mac terminal. The selected `libkrun` machine must already be running
+and expose the same absolute writable project path in its Linux guest. Verify
+the parent share as well when worktree mode is enabled. Keep the Mac launcher
+checkout and machine control files outside the effective workspace.
+
+The host entry sends setup inputs to private staging in the guest. The guided
+workflow prepares and activates the release on Linux storage, with the usual
+review and rollback. Use native guest paths for settings, credentials, the
+mirror and toolchain libraries, CA bundles and launch policy. The guest uses
+its own rootless Podman service. macOS engine and SSH agent environment values
+are excluded by the entry.
+
+The catalog selects the reviewed Linux ARM64 archive for `node24`. Names
+without a reviewed native recipe are listed as unavailable before any fetch.
+An operator can still add a pinned native recipe from a protected guest path.
+The Rocky Linux and Amazon Linux RPM catalog examples currently use x86_64
+routes. An ARM64 RPM fixture needs an approved profile with the appropriate
+`aarch64` upstream paths and verified repository metadata.
+
+### ARM64 nested systemd check
+
+From the guest, prepare the disposable upstream Rocky Linux 9 init image and
+verify that Podman selected Linux ARM64. Its default command is `/sbin/init`.
+The guest's launch engine must delegate a cgroup v2 subtree with the systemd
+cgroup manager for this check.
+
+```bash
+sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052
+podman pull "$sample"
+podman image inspect --format '{{.Os}}/{{.Architecture}}' "$sample"
+SANDBOX_RUNTIME_TESTS=1 SANDBOX_TEST_SYSTEMD_SAMPLE="$sample" \
+  python3 -m unittest discover -s tests -p test_runtime.py -k test_systemd_runs_in_nested_containers
+```
+
+Run the check from the reference checkout inside the guest with the runtime
+and session-engine images prepared. It imports the exact local image, starts a
+nested systemd container, and checks a unit and its journal. The platform and
+manifest digest are published in the [Rocky Linux ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052).
 
 ## Readiness and authentication
 

@@ -279,6 +279,15 @@ pending entry. A failure caused by shared code is fixed by a new change here,
 under a new tag that the wrapper adopts in a new adoption. A failure caused by
 the wrapper's own files opens a new change in the wrapper.
 
+### macOS entry adoption
+
+When the checklist includes macOS, copy the Darwin dispatch from the reference
+Bash entry into the wrapper's Bash entry. The shared copy covers
+`launcher/macos/`, the guest setup inputs and the synthetic macOS tests.
+Use the [Apple Silicon checklist](../README.md#macos-with-podman-machine) as
+follow-up on a running rootless `libkrun` machine. Record the guest and
+the effective image and guard identities with the results.
+
 ### Dependency mirror end-to-end validation
 
 To verify the `sandbox-ref-37` dependency mirror delta end to end against a

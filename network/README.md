@@ -44,7 +44,8 @@ terminal, regular file, pipe or `/dev/null` (for example a journald socket).
 its output; a failed probe reports `sandbox egress guard probe failed (status N)`.
 The guard revision and required ABI are defined once for Python code in
 `network/revisions.py`; `tests/test_guard.py` checks that the C defines match.
-Native Linux and WSL2 x86_64 are eligible with usable ABI >= 3, standard OCI
+Native Linux and WSL2 x86_64, and Linux aarch64 on Apple Silicon Podman Machine,
+are eligible with a matching guard, usable ABI >= 3, standard OCI
 seccomp and rootless same-host Unix Netavark/Podman >= 4.9. Kernel releases are
 not pinned and stable server versions have no upper bound. SELinux/AppArmor
 enabled status alone is not rejection; compatibility is not guaranteed and
@@ -109,8 +110,8 @@ disable host policy. Proxy exhaustion never creates an unbounded replacement.
 The static single-threaded bootstrap validates terminal/pipe/file stdio (rejecting
 namespace/process/anonymous-inode handles and O_PATH capabilities) and closes
 all unrelated descriptors, queries ABI, validates private tmpfs roots, sets/checks
-no_new_privs, installs MAKE_SOCK/REFER filesystem rules and an additional native
-x86_64 seccomp filter, then runs the absolute application as its child. It does
+no_new_privs, installs MAKE_SOCK/REFER filesystem rules and an additional seccomp
+filter for the verified x86_64 or aarch64 ABI, then runs the absolute application as its child. It does
 not load shell, interpreter, NSS or dynamic library hooks before confinement.
 Failure exits 78; usage errors exit 64. Diagnostics go to stderr and
 arguments/stdin remain intact.
@@ -275,7 +276,7 @@ then run `<PREFIX>_MAINTENANCE=1 bash network/build-guard.sh /absolute/installed
 prints the exact name).
 The script uses the prepared immutable toolchain without network, atomically
 installs the static executable and writes its SHA-256 manifest. Startup validates
-trusted ownership/ancestors, digest, executable mode and static x86_64 ELF layout.
+trusted ownership/ancestors, digest, executable mode and static ELF layout for the verified native architecture.
 Builds remain operator maintenance; no compiler or socket is delegated to the agent.
 
 ## Component tests and enforcement evidence

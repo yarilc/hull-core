@@ -88,9 +88,15 @@ if [[ "$cmd" == *check-mirror.sh* ]]; then
     if grep -q 'NO_LIVE="1"' ./check-mirror.sh; then
         echo "CHECK_LIVE_REPOMD=SKIP skipped (--no-live)"
         echo "CHECK_LIVE_NPM=SKIP skipped (--no-live)"
+        echo "CHECK_LIVE_GO=SKIP skipped (--no-live)"
     else
         echo "CHECK_LIVE_REPOMD=PASS rocky9-baseos=4438B, al2023-core=3691B"
         echo "CHECK_LIVE_NPM=PASS npm install ms (ms(2h)=7200000)"
+        if [[ "${STUB_GO_PRESENT:-0}" == 1 ]]; then
+            echo "CHECK_LIVE_GO=PASS go get golang.org/x/text@v0.21.0 (GOSUMDB=sum.golang.org)"
+        else
+            echo "CHECK_LIVE_GO=SKIP go unavailable in session PATH"
+        fi
     fi
     exit 0
 fi
@@ -170,7 +176,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         path.write_text(json.dumps({'network': mode}), encoding='utf-8')
         return path
 
-    def run_tool(self, checkout, stub, setup_json, prefix, extra_args=(), nested_present=False):
+    def run_tool(self, checkout, stub, setup_json, prefix, extra_args=(), nested_present=False, go_present=False):
         env = dict(os.environ)
         env.update({
             'HOME': str(self.home),
@@ -180,6 +186,7 @@ class MirrorValidateShellTests(unittest.TestCase):
             'STUB_LOG': str(self.stub_log),
             'STUB_PREFIX': prefix,
             'STUB_NESTED_PRESENT': '1' if nested_present else '0',
+            'STUB_GO_PRESENT': '1' if go_present else '0',
         })
         return subprocess.run(
             ['bash', str(SH_TOOL), '--no-enter', '--command', str(stub), '--log-dir', str(self.logs),
@@ -200,6 +207,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertIn('RESULT PASS Build context preflight:', result.stdout)
         self.assertIn('RESULT PASS Mirror CLI: verify catalog profiles:', result.stdout)
         self.assertIn('RESULT PASS Mirror session: clean-cache npm install ms:', result.stdout)
+        self.assertIn('RESULT SKIP Mirror session: live go get with sumdb: go unavailable in session PATH', result.stdout)
         self.assertIn('RESULT SKIP Nested Rocky 9: systemd + DNF + build:', result.stdout)
         self.assertIn('RESULT PASS Offline session: no mirror listener:', result.stdout)
         self.assertNotIn('Provider coexistence:', result.stdout)
@@ -217,8 +225,9 @@ class MirrorValidateShellTests(unittest.TestCase):
         )
         stub = self.make_stub('agent-container')
         setup_json = self.make_setup_json('provider')
-        result = self.run_tool(checkout, stub, setup_json, 'AGENT_CONTAINER', nested_present=True)
+        result = self.run_tool(checkout, stub, setup_json, 'AGENT_CONTAINER', nested_present=True, go_present=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('RESULT PASS Mirror session: live go get with sumdb: go get golang.org/x/text@v0.21.0 (GOSUMDB=sum.golang.org)', result.stdout)
         self.assertIn('RESULT PASS Nested Rocky 9: systemd + DNF + build:', result.stdout)
         self.assertIn('RESULT PASS Nested AL2023: split CDN + DNF:', result.stdout)
         self.assertIn('RESULT PASS Provider coexistence: /mirror/ endpoint:', result.stdout)
@@ -254,6 +263,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertIn('RESULT SKIP Mirror CLI: verify catalog profiles: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Mirror CLI: verify custom 5-ecosystem profile: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Mirror session: live repomd.xml (Rocky 9 + AL2023): skipped (--no-live)', result.stdout)
+        self.assertIn('RESULT SKIP Mirror session: live go get with sumdb: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Nested Rocky 9: systemd + DNF + build: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT PASS Mirror session: negative HTTP 403 controls:', result.stdout)
         self.assertIn('RESULT PASS Offline session: no mirror listener:', result.stdout)
@@ -285,6 +295,7 @@ class MirrorValidatePowerShellStaticTests(unittest.TestCase):
         for token in ('[switch]$RequireNested', '[switch]$NoLive', 'agent', 'profile.json',
                       "Properties['auth']", '--container-shell', 'network/revisions.py',
                       'validate-mirror-langs', '"https://pypi.org/"', '"probe_path": "ms"',
+                      '"sumdb": {"base_url": "https://sum.golang.org/"}', 'CHECK_LIVE_GO',
                       'UTF8Encoding($false)', 'RESULT '):
             self.assertIn(token, text)
         self.assertNotIn('.authentication', text)
@@ -293,6 +304,8 @@ class MirrorValidatePowerShellStaticTests(unittest.TestCase):
         sh_text = SH_TOOL.read_text(encoding='utf-8')
         self.assertIn('"https://pypi.org/"', sh_text)
         self.assertIn('"probe_path": "ms"', sh_text)
+        self.assertIn('"sumdb": {"base_url": "https://sum.golang.org/"}', sh_text)
+        self.assertIn('CHECK_LIVE_GO', sh_text)
         self.assertNotIn('https://pypi.org/simple/', sh_text)
 
 

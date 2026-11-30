@@ -1,5 +1,32 @@
 # Validation record
 
+## Go separate sumdb origin, parent-prefix probes, and toolchain/mirror catalog alignment (`fix-go-mirror-and-toolchain-catalog`): 2026-11-30
+
+Shared changes (`network/mirror_policy.py`, `network/mirror.py`, `setup/common.py`,
+`setup/mirrors.py`, `setup/toolchains.py`, `setup/mirror-catalog/{maven-central,pypi,npm,crates-io}.json`,
+`setup/toolchain-catalog/{go,maven3.9,python3.13,node24,rust}.json`,
+`tests/test_dependency_mirror.py`, `tests/test_mirror_profiles.py`,
+`tests/test_toolchains.py`) plus reference-only updates (`tools/mirror-validate.sh`,
+`tools/mirror-validate.ps1`, `tests/test_mirror_validate.py`, `docs/setup.md`).
+
+Verified in the guarded Linux/WSL2 working session (`CONTAINER_HOST=tcp://127.0.0.1:2375`,
+rootless `cgroupfs`, kernel `6.6.87.2-microsoft-standard-WSL2`, host Python `3.11.2`),
+using offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9
+(`c7307cfbcff9`, Python `3.9.25`) as UID `1000:1000` on private `0700` tmpfs storage
+(`/work`, `/sandbox-test-tmp`). No real credentials or model requests were used.
+
+| Check | Result |
+| --- | --- |
+| `bash -n` on tracked shell scripts, `py_compile`, `git diff --check`, `openspec validate fix-go-mirror-and-toolchain-catalog --strict` | Passed (0 errors, 0 warnings) |
+| Host Python `3.11.2`: `tests.test_agent_profile`, `tests.test_alignment`, `tests.test_image_pins`, `tests.test_dependency_mirror` (with real `npm`), `tests.test_propagate`, `tests.test_adoption_run` | 116 ran: 113 passed, 3 skipped (2 auth-method skips on shell profile, 1 native-ancestor skip), 0 failed (includes `LineEndings`, Go `sumdb` separate origin, UTF-8 `sum.golang.org` tree-head verification, strict-ancestor `404` probes, and confined `Proxy`/`relay` transport) |
+| `localhost/docgen:1.0.0` (Python `3.12.3`, private `0700` tmpfs): full unit discovery `python3 -B -m unittest discover -s tests` | 668 ran: 543 passed, 85 skipped, 0 failures; the 40 errors are solely `FileNotFoundError: 'git'` in `test_propagate` (30), `test_adoption_run` (8), and `test_alignment.LineEndings` (2), all 40 passed on host above |
+| Rocky Linux 9 `Python 3.9.25` (`c7307cfbcff9`, private `0700` tmpfs): 19 host-runnable modules (`test_mirror_profiles`, `test_dependency_mirror` non-confined classes, `test_toolchains`, `test_mirror_validate`, `test_setup`, `test_setup_wrapper`, `test_session`, `test_agent_profile`, `test_platform`, `test_qualification`, `test_windows_bootstrap`, `test_windows_enter`, `test_wrapper`, `test_engine`, `test_tls_client_hello`, `test_image_pins`) | 363 ran: 353 passed, 10 skipped, 0 failures, 0 errors (1 initial PTY timeout in `test_setup_wrapper` under parallel CPU contention; `test_setup_wrapper` passed 9/9 cleanly on rerun) |
+| Real-engine `tests/run-runtime.sh`, `tools/shellcheck.sh .`, `tools/powershell.sh .`, and live `tools/mirror-validate.{sh,ps1}` | Unavailable in the working session (runtime, guard toolchain, and lint images absent offline) |
+
+Follow-up after closure:
+- After archiving and cutting `sandbox-ref-38`, run `tools/shellcheck.sh .`, `tools/powershell.sh .`, and `tools/mirror-validate.{sh,ps1}` (including live `go get golang.org/x/text@v0.21.0` with `GOSUMDB=sum.golang.org` when `go` toolchain is installed) on native Rocky Linux 9 (Python `3.9`), WSL, and Windows Podman Machine (PowerShell 5.1 and 7): pending.
+- Propagate `sandbox-ref-37` -> `sandbox-ref-38` to the five sibling wrappers via `tools/propagate.py`: pending.
+
 ## Dependency mirror delta validation scripts (`add-mirror-delta-validation-scripts`): 2026-11-29
 
 Reference-only scripts (`tools/mirror-validate.sh`, `tools/mirror-validate.ps1`,

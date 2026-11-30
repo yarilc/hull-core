@@ -399,7 +399,7 @@ try {
     {"id": "pypi", "ecosystem": "pypi", "base_url": "https://pypi.org/", "artifact_bases": [{"base_url": "https://files.pythonhosted.org/packages/"}]},
     {"id": "npm", "ecosystem": "npm", "base_url": "https://registry.npmjs.org/", "probe_path": "ms"},
     {"id": "cargo", "ecosystem": "cargo", "base_url": "https://index.crates.io/", "artifact_bases": [{"base_url": "https://static.crates.io/crates/"}]},
-    {"id": "go", "ecosystem": "go", "base_url": "https://proxy.golang.org/", "module_prefixes": ["golang.org/x/text"]}
+    {"id": "go", "ecosystem": "go", "base_url": "https://proxy.golang.org/", "module_prefixes": ["golang.org/x/text"], "sumdb": {"base_url": "https://sum.golang.org/"}}
   ]
 }
 '@
@@ -520,6 +520,7 @@ PY
 if [[ "$NO_LIVE" == 1 ]]; then
     echo "CHECK_LIVE_REPOMD=SKIP skipped (-NoLive)"
     echo "CHECK_LIVE_NPM=SKIP skipped (-NoLive)"
+    echo "CHECK_LIVE_GO=SKIP skipped (-NoLive)"
 else
     AL2023_REPOMD="$AL2023_REPOMD" python3 - <<'PY'
 import http.client, os
@@ -561,6 +562,24 @@ PY
     else
         echo "CHECK_LIVE_NPM=SKIP npm or node unavailable in runtime image"
     fi
+
+    if command -v go >/dev/null 2>&1; then
+        go_tmp=$(mktemp -d ./go-validate-XXXXXX)
+        if (cd "$go_tmp" && mkdir -p .gotmp \
+                && GOTMPDIR="$PWD/.gotmp" GOPATH="$PWD/.gopath" GOCACHE="$PWD/.gocache" \
+                   GOSUMDB=sum.golang.org go mod init example.com/validate >/dev/null 2>&1 \
+                && GOTMPDIR="$PWD/.gotmp" GOPATH="$PWD/.gopath" GOCACHE="$PWD/.gocache" \
+                   GOSUMDB=sum.golang.org go get golang.org/x/text@v0.21.0 >/dev/null 2>&1 \
+                && grep -q 'golang.org/x/text v0.21.0 ' go.sum); then
+            echo "CHECK_LIVE_GO=PASS go get golang.org/x/text@v0.21.0 (GOSUMDB=sum.golang.org)"
+        else
+            echo "CHECK_LIVE_GO=FAIL go get golang.org/x/text@v0.21.0 failed"
+        fi
+        chmod -R u+w -- "$go_tmp" 2>/dev/null || true
+        rm -rf -- "$go_tmp"
+    else
+        echo "CHECK_LIVE_GO=SKIP go unavailable in session PATH"
+    fi
 fi
 '@
         $mirrorScript = $mirrorScript.Replace('__NO_LIVE__', $noLiveFlag).Replace('__AL2023_REPOMD__', $alRepomd)
@@ -575,6 +594,7 @@ fi
         Test-Marker $sessionOut 'CHECK_HTTP_403' 'Mirror session: negative HTTP 403 controls' $sessionRes.Code
         Test-Marker $sessionOut 'CHECK_LIVE_REPOMD' 'Mirror session: live repomd.xml (Rocky 9 + AL2023)' $sessionRes.Code
         Test-Marker $sessionOut 'CHECK_LIVE_NPM' 'Mirror session: clean-cache npm install ms' $sessionRes.Code
+        Test-Marker $sessionOut 'CHECK_LIVE_GO' 'Mirror session: live go get with sumdb' $sessionRes.Code
 
         if ($NoLive) {
             Add-Result 'SKIP' 'Nested Rocky 9: systemd + DNF + build' 'skipped (-NoLive)'

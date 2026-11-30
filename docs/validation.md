@@ -1,5 +1,51 @@
 # Validation record
 
+## Reference tag `sandbox-ref-38`: 2026-11-30
+
+Carries `fix-go-mirror-and-toolchain-catalog` (archived as
+`2026-11-30-fix-go-mirror-and-toolchain-catalog`), plus the `sandbox-ref-37`
+Codex/Pi parity-table updates (`b02edaa`, `9053f82`).
+
+Changed shared files since `sandbox-ref-37` (17 total: 4 added, 13 modified):
+- added: `setup/mirror-catalog/crates-io.json`,
+  `setup/mirror-catalog/maven-central.json`, `setup/mirror-catalog/npm.json`,
+  `setup/mirror-catalog/pypi.json`;
+- modified: `network/mirror.py`, `network/mirror_policy.py`, `setup/common.py`,
+  `setup/mirrors.py`, `setup/toolchain-catalog/go.json`,
+  `setup/toolchain-catalog/maven3.9.json`, `setup/toolchain-catalog/node24.json`,
+  `setup/toolchain-catalog/python3.13.json`, `setup/toolchain-catalog/rust.json`,
+  `setup/toolchains.py`, `tests/test_dependency_mirror.py`,
+  `tests/test_mirror_profiles.py`, `tests/test_toolchains.py`.
+
+### Working session
+
+Guarded Linux/WSL2 session (`CONTAINER_HOST=tcp://127.0.0.1:2375`, rootless `cgroupfs`,
+kernel `6.6.87.2-microsoft-standard-WSL2`, host Python `3.11.2`). Containerized unit runs
+used offline `localhost/docgen:1.0.0` (Python `3.12.3`) and Rocky Linux 9 (`c7307cfbcff9`,
+Python `3.9.25`) as UID `1000:1000` on private `0700` tmpfs storage.
+
+| Checklist entry | Working session result |
+| --- | --- |
+| Unit discovery (`python3 -B -m unittest discover -s tests`) + `test_agent_profile` + `test_alignment` + `test_dependency_mirror` + `test_mirror_profiles` + `test_toolchains` | Passed: 668 ran in `docgen:1.0.0` (543 passed, 85 skipped, 0 failures; 40 `git`-missing errors in `test_propagate`/`test_adoption_run`/`test_alignment.LineEndings` passed 40/40 on host); host unit run 116 ran (113 passed, 3 skipped, 0 failed); Rocky 9 Python `3.9.25` 19-module host sweep 363 ran (353 passed, 10 skipped, 0 failed); post-archive `test_alignment` + `test_mirror_validate` + `test_image_pins` 37 ran (37 passed, 0 failed) |
+| `bash tests/run-runtime.sh --setup` | Unavailable in the working session (`localhost/sandbox-container:latest` absent from session image store); `test_setup` passed in unit discovery and on Python `3.9.25` |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable in the working session (`localhost/sandbox-container:latest` absent from session image store) |
+| `bash tests/run-runtime.sh --qualification` | Unavailable in the working session (`localhost/sandbox-container:latest` and `localhost/sandbox-container-guard-toolchain:development` absent from session image store); contract unit tests passed in discovery and on Python `3.9.25` |
+
+### Real-host Windows Podman Machine validation
+
+Verified live on Windows 11 + Podman Machine (`mirror` mode, at `c140b41`, 2026-11-30):
+- `.\sandbox-container.ps1 --container-install` refreshed the installed release and rebuilt the proxy image with the updated `mirror.py`, `mirror_policy.py`, and mirror/toolchain catalogs.
+- `sandbox-container --container-mirror add` and `verify go-public` succeeded live for `go-public` revision `2` (`sumdb.base_url: "https://sum.golang.org/"`, narrow `module_prefixes: ["github.com/google/uuid", "golang.org/x/text"]`), probing both `proxy.golang.org` and `sum.golang.org/latest` (UTF-8).
+- In a `sandbox-container` `mirror` session (`GOSUMDB=sum.golang.org`, `GOPROXY=http://127.0.0.1:18081/mirror/go-public/goproxy/`, `GOTOOLCHAIN=local`, `GONOSUMDB=none`, `GONOPROXY=none`), `go mod init example.com/smoke && go get github.com/google/uuid` downloaded and checksum-verified `github.com/google/uuid v1.6.0` without `GOSUMDB=off` (confirming both separate `sumdb` forwarding and strict-ancestor `404` probes).
+- Negative control `go get github.com/pkg/errors` failed closed with HTTP `403 Forbidden`.
+
+### Follow-up after tag
+
+- WSL native host: full unit discovery, checklist runner modes (`--setup`, `--setup-runtime`, `--qualification`), and `bash tools/mirror-validate.sh .` (including adaptive live `go get golang.org/x/text@v0.21.0`) — pending.
+- Native Linux host (Rocky 9, Python `3.9.25`, Podman `5.8.0`): `tools/shellcheck.sh .`, `tools/powershell.sh .`, checklist runner modes (`--setup`, `--setup-runtime`, `--qualification`), and `bash tools/mirror-validate.sh .` — pending.
+- Windows host: `.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container` on PowerShell 5.1 and PowerShell 7 — pending.
+- Propagate `sandbox-ref-37` -> `sandbox-ref-38` to the five sibling wrappers via `tools/propagate.py` — pending.
+
 ## Go separate sumdb origin, parent-prefix probes, and toolchain/mirror catalog alignment (`fix-go-mirror-and-toolchain-catalog`): 2026-11-30
 
 Shared changes (`network/mirror_policy.py`, `network/mirror.py`, `setup/common.py`,

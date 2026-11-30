@@ -14,6 +14,45 @@ Antigravity wrappers adopt them from tagged releases; see
 It replaces the Claude wrapper only in that role: existing agent installations
 are unaffected.
 
+## macOS with Podman Machine
+
+The macOS entry uses an existing rootless Podman Machine on native Apple
+Silicon. The initial validation target is the **libkrun** provider. macOS
+needs the Podman CLI, OpenSSH and Python 3.9 or later. The guest needs native
+Linux aarch64, rootless Podman with a user runtime directory, a systemd user
+manager or verified guest-local service, Python 3.9 or later, Bash and GNU
+coreutils.
+
+Configure a writable machine share for your projects at the same absolute path
+on the Mac and inside Linux. For worktrees, share the parent containing the
+worktree and Git metadata. Keep the launcher checkout outside the entire
+writable project scope. Start the selected machine, then run setup from the Mac
+terminal from a shared checkout:
+
+```bash
+podman machine start
+cd "$HOME/workspace/sandbox-container"
+./sandbox-container.sh --container-setup
+```
+
+From a project directory, invoke that checkout's `sandbox-container.sh` by
+its absolute path. With worktree mode enabled, the checkout must also sit
+outside the project's writable parent. Set `SANDBOX_CONTAINER_MACOS_MACHINE`
+to select a named machine and `SANDBOX_CONTAINER_MACOS_INSTALL_DIR` to select
+an absolute native guest installation directory before setup and launches.
+The default installation is `~/.local/lib/sandbox-container` in the guest.
+Initial setup enrolls the selected local machine's SSH host key in private Mac
+state. Subsequent launches verify the key. After recreating a machine, verify
+its identity and remove its old entry from the private `known_hosts` under
+`~/.local/state/sandbox-container/macos` before rerunning setup.
+
+Verify setup, ordinary launch, a piped command, interactive resize and
+interrupt, worktree writes and cleanup. Qualify offline and mirror modes and
+verify an approved mirror read and a denied request. Local qualification
+measures the current guest. The release validation record identifies checks
+performed on real Apple Silicon. See the [setup guide](docs/setup.md) for
+ARM64 toolchains and the nested systemd check.
+
 ## Enable rootless Podman on the host
 
 Setup is the mandatory first step for new users. Run this from a reviewed

@@ -18,6 +18,11 @@ Antigravity wrappers:
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
   systemd namespaces through `launcher/windows/enter.sh`. Windows supports
   every network mode that setup prepared; see the README's Windows section.
+- The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
+  `launcher/macos/guest.py` stages setup inputs and enters the protected
+  release on the selected rootless Apple Silicon Podman Machine. The Mac
+  launcher, connection state and private guest files must stay outside
+  the effective writable project scope.
 - `Containerfile` defines the shell image on the same pinned base and package
   baseline as the agent wrappers, with the pinned OpenSpec CLI and no agent CLI,
   including `nano` with `EDITOR` and `VISUAL` set to it. The image disables
@@ -148,8 +153,9 @@ private native host-path runtime directory and immutable proxy image ID/digest;
 the shared tests exercise it with the fixture profile. Never silently broaden support or
 fall back to unrestricted networking. Exact maintenance opt-in is separate from
 runtime policy and does not constrain host image pulls or build RUN traffic.
-Native Linux and WSL2 x86_64 require usable Landlock ABI >= 3 and current protected
-local enforcement qualification; exact kernel/server pins and upper bounds are
+Native Linux and WSL2 x86_64 and Apple Silicon Podman Machine Linux aarch64
+require a matching guard, usable Landlock ABI >= 3 and current protected local
+enforcement qualification. Exact kernel/server pins and upper bounds are
 not admission rules. Preserve active SELinux/AppArmor without guaranteeing their
 compatibility. Never disable policy or accept an unavailable required control.
 Keep shared platform rules in protected code and validate qualification reports

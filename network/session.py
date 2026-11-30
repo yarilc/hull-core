@@ -28,7 +28,7 @@ import agent_profile  # noqa: E402
 import mirror_policy  # noqa: E402
 import mirror_settings  # noqa: E402
 from proxy_hardening import PIDS_LIMIT as PROXY_PIDS_LIMIT  # noqa: E402
-from revisions import MUX_PROTOCOL, TLS_ENFORCEMENT as TLS  # noqa: E402
+from revisions import GUARD_FILTERS, MUX_PROTOCOL, TLS_ENFORCEMENT as TLS, linux_architecture  # noqa: E402
 
 GUARD = 'sandbox-egress-guard'
 EGRESS = '/opt/sandbox-egress'
@@ -177,6 +177,15 @@ def start(args):
     # Own process group: the wrapper terminates this operation and every engine
     # client it started as one unit, then recovers ownership with ``stop``.
     os.setpgrp()
+    try:
+        platform = run(['podman', 'image', 'inspect', '--format', '{{.Os}} {{.Architecture}}', args.proxy_image],
+                       stdout=subprocess.PIPE, text=True, timeout=CHECK_SECONDS).stdout
+    except subprocess.TimeoutExpired:
+        die('timed out verifying the immutable proxy image architecture')
+    expected_arch = linux_architecture(os.uname().machine)
+    if not expected_arch or platform not in ({'x86_64': ('linux amd64\n', 'linux x86_64\n'),
+                                               'aarch64': ('linux arm64\n', 'linux aarch64\n')}[expected_arch]):
+        die('the immutable proxy image must match the verified native Linux architecture')
     session = Path(args.session)
     token = session.name
     if args.probe:
@@ -270,7 +279,9 @@ def start(args):
         if time.monotonic() >= deadline:
             die('egress proxy unavailable: readiness deadline expired; check immutable image and policy')
         time.sleep(0.05)
-    if read(session / 'transport/ready') != f'{policy_identity} guard={args.guard_digest} mux={MUX_PROTOCOL} tls={TLS}':
+    expected_filter = GUARD_FILTERS[expected_arch]
+    expected_ready = f'{policy_identity} guard={args.guard_digest} mux={MUX_PROTOCOL} tls={TLS} filter={expected_filter}'
+    if read(session / 'transport/ready') != expected_ready:
         die('egress proxy policy/bootstrap/protocol identity mismatch')
     # Bounded checks in the actual proxy cgroup; engine flags alone do not
     # prove that rootless controllers applied their limits.
@@ -346,7 +357,8 @@ def agent_args(args):
     else:
         command = ['--offline', '--', *application]
     options += ['--entrypoint', EGRESS + '/guard']
-    note(f'guard={args.guard_digest} abi-min=3 filter=native-x86_64-v1 mux={MUX_PROTOCOL}')
+    guard_filter = GUARD_FILTERS[linux_architecture(os.uname().machine)]
+    note(f'guard={args.guard_digest} abi-min=3 filter={guard_filter} mux={MUX_PROTOCOL}')
     records = [str(len(options)), *options, *command]
     if any('\0' in record for record in records):
         die('restricted arguments cannot contain NUL bytes')

@@ -1,7 +1,7 @@
 # Reference sandbox image: a Bash shell with the shared base of the agent
 # wrappers and no agent CLI. Image inputs are pinned; update them only through
 # the documented maintenance procedure (docs/validation.md).
-FROM docker.io/library/node:22-bookworm-slim@sha256:4b150b48b4116e2a22f2c39cc27025fbf4f153e2078fd3b14d159fdb5c7279da
+FROM docker.io/library/node:22-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d
 
 ARG OPENSPEC_VERSION=2.0.0
 

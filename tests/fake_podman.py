@@ -113,6 +113,9 @@ elif args[:2] == ['image', 'exists']:
         sys.exit(int(os.environ.get('FAKE_ENGINE_IMAGE_STATUS', '0')))
     sys.exit(int(os.environ.get('FAKE_IMAGE_STATUS', '0')))
 elif args[:2] == ['image', 'inspect']:
+    if '{{.Os}} {{.Architecture}}' in args:
+        print(os.environ.get('FAKE_IMAGE_PLATFORM', 'linux ' + {'x86_64':'amd64', 'aarch64':'arm64'}[os.uname().machine]))
+        sys.exit(0)
     if '[{{json .Config.Entrypoint}},{{json .Config.Cmd}}]' in args:
         # The proxy image's own program.
         print('[["python3","/opt/sandbox-egress/proxy.py"],null]')

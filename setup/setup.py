@@ -171,7 +171,9 @@ def questionnaire():
         print('Review choices below; setup checks use these choices. Explicit environment overrides apply on later launches.')
     source_preferences = SOURCE / 'setup.json'
     previous = load(source_preferences, migrate=True) if source_preferences.exists() else defaults()
-    root = Path(path_question('Protected native installation directory', previous['installation']))
+    macos_root = os.environ.get('WRAPPER_MACOS_INSTALLATION')
+    root = Path(absolute(macos_root) if macos_root else
+                path_question('Protected native installation directory', previous['installation']))
     old = current_release(root)
     previous = load(old / 'setup.json', migrate=True) if old else defaults(root)
     if old and saved_delegation(read_preferences(old / 'setup.json')):
@@ -476,6 +478,15 @@ def planned_paths(value):
         raise SetupError('Place the managed command outside the installation root.')
     env = runtime_environment(value, root, overrides=False)
     protect_mounts(value, env)
+    if os.environ.get('WRAPPER_MACOS_INSTALLATION'):
+        sys.path.insert(0, str(SOURCE / 'launcher/macos'))
+        from guest import native_path
+        try:
+            for path in (root, value['command'], value['runtime_dir'], value['ca_bundle'], *writable_mounts(env)[1:]):
+                if path:
+                    native_path(path)
+        except ValueError as error:
+            raise SetupError(str(error)) from None
     prepare_state(env)
     if value['network'] in ('mirror', 'provider'):
         private(value['runtime_dir'])
@@ -511,13 +522,26 @@ def image_identity(name, env):
     return identity
 
 
+def require_native_image(name, env):
+    reported = record(['podman', 'image', 'inspect', '--format', '{{.Os}} {{.Architecture}}', name], env)
+    operating_system, _, image_arch = reported.partition(' ')
+    native_arch = platform_rules.linux_architecture(os.uname().machine)
+    if not native_arch or operating_system != 'linux' or platform_rules.linux_architecture(image_arch) != native_arch:
+        raise SetupError(f'Image {name} has no verified native Linux {os.uname().machine} variant '
+                         f'(Podman reported {reported!r}).')
+
+
 def build_image(release, recipe, tag, env, ca_bundle=''):
     # Pull the recipe's exact base before --pull=never builds. No pin substitutions.
     recipe_path = release / recipe
     bases = re.findall(r'^FROM\s+(\S+)', recipe_path.read_text(), re.MULTILINE)
     for base in bases:
         if not image_identity(base, env):
-            run(['podman', 'pull', base], env, timeout=None)
+            try:
+                run(['podman', 'pull', base], env, timeout=None)
+            except SetupError as error:
+                raise SetupError(f'Cannot acquire pinned base {base} for native Linux {os.uname().machine}.') from error
+        require_native_image(base, env)
     # The opted-in host CA bundle verifies build-time package fetches as a build
     # secret; it is mounted only for the RUN step and never stored in a layer.
     secret = ['--secret', 'id=build-ca,src=' + ca_bundle] if ca_bundle else []
@@ -526,6 +550,7 @@ def build_image(release, recipe, tag, env, ca_bundle=''):
     identity = image_identity(tag, env)
     if not identity:
         raise SetupError('Built image is unavailable after preparation.')
+    require_native_image(identity, env)
     return identity
 
 
@@ -684,6 +709,7 @@ def prepare_engine(value, previous, release, env, images, refresh, changes, owne
     reuse = '' if refresh else images.get('engine', '')
     owned.append(tag)
     if reuse and previous and previous['engine_sources_sha256'] == identity:
+        require_native_image(reuse, env)
         run(['podman', 'tag', reuse, tag], maintenance)
         built = reuse
     else:
@@ -711,6 +737,7 @@ def prepare_artifacts(value, previous, release, env, images, refresh, changes, o
     runtime = '' if refresh else images['runtime']
     owned.append(candidate_tag)
     if runtime:
+        require_native_image(runtime, env)
         run(['podman', 'tag', runtime, candidate_tag], maintenance)
     else:
         changes.append('Runtime build requested; intermediate build images may remain under ' + candidate_tag)
@@ -741,6 +768,7 @@ def prepare_artifacts(value, previous, release, env, images, refresh, changes, o
                                     PROFILE.image('toolchain', 'setup-' + release.name), maintenance,
                                     value['ca_bundle'] if value['trust_ca'] else '')
         value['toolchain_image'] = toolchain
+        require_native_image(toolchain, env)
         run(['bash', release / 'network/build-guard.sh', release / 'network/bin'],
             maintenance | {'SANDBOX_GUARD_TOOLCHAIN': toolchain,
                            'SANDBOX_GUARD_SETUP_CIDFILE': str(release / 'network/bin' / ('.setup-guard.' + uuid.uuid4().hex))}, timeout=None)
@@ -753,6 +781,7 @@ def prepare_artifacts(value, previous, release, env, images, refresh, changes, o
             proxy = build_image(release, 'network/Containerfile',
                                 PROFILE.image('proxy', 'setup-' + release.name), maintenance)
         value['proxy_image'] = proxy
+        require_native_image(proxy, env)
     else:
         value['proxy_image'] = ''
 
@@ -971,7 +1000,7 @@ def windows_entry():
 
 
 def path_guidance(command):
-    if windows_entry():
+    if windows_entry() or os.environ.get('WRAPPER_MACOS_INSTALLATION'):
         return
     directory = str(Path(command).parent)
     if directory not in os.environ.get('PATH', '').split(os.pathsep):
@@ -983,6 +1012,9 @@ def path_guidance(command):
 def next_steps(command):
     if windows_entry():
         print('Start sessions with the Windows entry from a project directory on a Windows drive.')
+        return
+    if os.environ.get('WRAPPER_MACOS_INSTALLATION'):
+        print('Start sessions with the macOS entry from a shared project directory.')
         return
     print('Launch from a workspace: ' + shlex.quote(command))
     print('Review/change setup: ' + shlex.quote(command) + ' --container-setup')

@@ -32,6 +32,7 @@ import agent_profile  # noqa: E402  (on the path through common)
 import engine  # noqa: E402
 from mirror_policy import names as mirror_profile_names  # noqa: E402
 from policy import PolicyError  # noqa: E402
+from revisions import linux_architecture  # noqa: E402
 
 INSTALLATION = Path(__file__).resolve().parents[1]
 # Reviewed recipes installed with the release; `add <name>` reads them.
@@ -412,15 +413,20 @@ def load_recipe(path, translate=None):
     return validate_recipe(value)
 
 
-def catalog(directory=None):
+def catalog(directory=None, *, architecture='x86_64'):
     """The release's reviewed recipes by name: pinned images and HTTPS archives only."""
     directory = Path(directory or CATALOG)
     found = {}
     if not directory.is_dir():
         return found
+    ending = '.aarch64' if architecture == 'aarch64' else ''
     for path in sorted(directory.glob('*.json')):
+        arm_variant = path.stem.endswith('.aarch64')
+        if arm_variant != (architecture == 'aarch64') or architecture not in ('x86_64', 'aarch64'):
+            continue
+        expected = path.stem.removesuffix(ending) if ending else path.stem
         recipe = load_recipe(path)
-        if recipe['name'] != path.stem:
+        if recipe['name'] != expected:
             raise SetupError('Catalog recipe ' + path.name + ' names the toolchain ' + recipe['name'])
         if any('archive' in source for source in recipe['sources']):
             raise SetupError('Catalog recipe ' + path.name + ' names a local archive; use an HTTPS URL')
@@ -428,6 +434,19 @@ def catalog(directory=None):
             raise SetupError('Catalog recipe ' + path.name + ' names a local image; use a digest-pinned reference')
         found[recipe['name']] = recipe
     return found
+
+
+def verify_catalog_engine(env, architecture):
+    endpoint = env.get('CONTAINER_HOST', '')
+    if env.get('CONTAINER_CONNECTION') or (endpoint and not endpoint.startswith('unix:///')):
+        raise SetupError('Catalog installation requires a local rootless Linux engine.')
+    result = run(['info', '--format',
+                  '{{.Host.Security.Rootless}} {{.Host.OS}} {{.Host.Arch}} {{.Host.ServiceIsRemote}}'], timeout=10)
+    fields = result.stdout.split()
+    if (result.returncode != 0 or len(fields) != 4 or fields[:2] != ['true', 'linux'] or
+            linux_architecture(fields[2]) != architecture or fields[3] != ('true' if endpoint else 'false') or
+            result.stdout != ' '.join(fields) + '\n'):
+        raise SetupError('Cannot verify the native rootless Linux engine for catalog installation.')
 
 
 def catalog_name(argument):
@@ -519,10 +538,14 @@ def resolve_recipe(argument, env):
     if not catalog_name(argument):
         check_recipe_location(argument, env)
         return load_recipe(argument, translate)
-    recipes = catalog()
+    architecture = linux_architecture(os.uname().machine)
+    recipes = catalog(architecture=architecture)
     if argument not in recipes:
+        if argument in catalog():
+            raise SetupError(f'Catalog recipe {argument} has no reviewed native variant for Linux {os.uname().machine}.')
         raise SetupError('No catalog recipe named ' + argument + '; available: ' + (', '.join(recipes) or 'none') +
                          '. Give a path ending in .json for a recipe file.')
+    verify_catalog_engine(env, architecture)
     return recipes[argument]
 
 
@@ -1379,12 +1402,16 @@ def listing(library, env):
         lines.append(f"{name}\t{value['version']}\tdefault={'yes' if value['default'] else 'no'}\t"
                      f"{size(library / name) // (1 << 20)} MiB\trequires={','.join(value['requires']) or '-'}\t"
                      f"verified={value['verified']['base']} {value['verified']['date']}")
-    available = {name: recipe for name, recipe in catalog().items() if name not in toolchains}
+    architecture = linux_architecture(os.uname().machine)
+    compatible = catalog(architecture=architecture)
+    available = {name: recipe for name, recipe in compatible.items() if name not in toolchains}
     if available:
         lines.append('Available in the catalog (add <name>):')
     for name, recipe in available.items():
         lines.append(f"{name}\t{recipe['version']}\tdefault={'yes' if recipe['default'] else 'no'}\t"
                      f"requires={','.join(recipe['requires']) or '-'}\tavailable")
+    for name in sorted(catalog().keys() - compatible.keys() - toolchains.keys()):
+        lines.append(f'{name}\tunavailable for Linux {os.uname().machine}')
     return lines
 
 

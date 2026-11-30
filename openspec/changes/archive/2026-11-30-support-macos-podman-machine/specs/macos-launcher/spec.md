@@ -1,0 +1,87 @@
+# macOS launcher delta
+
+## Purpose
+
+Run managed sandbox setup and sessions from Apple Silicon by entering an explicitly selected rootless Podman Machine and using the qualified Linux guest launcher.
+
+## ADDED Requirements
+
+### Requirement: Local machine selection
+The macOS entry SHALL target Podman Machine's default machine or an explicitly named local machine. Setup and session entry SHALL require a running Linux aarch64 guest and verify rootless operation. Help SHALL work without a running machine.
+
+#### Scenario: Explicit machine
+- **WHEN** the default Podman connection points elsewhere and the operator selects a different running local Podman Machine
+- **THEN** setup and launch stay bound to the selected machine and its non-root user
+
+#### Scenario: Machine is unavailable or ineligible
+- **WHEN** the machine is absent, stopped, rootful or the host or guest architecture is unsupported
+- **THEN** the entry reports the failed prerequisite before changing installation state, preparing images or starting a session
+- **AND** it does not start, reconfigure or substitute a machine
+
+#### Scenario: Help on a fresh Mac
+- **WHEN** the operator invokes help without Podman, a running machine or installed release
+- **THEN** the entry describes requirements and setup without querying a machine or creating state
+
+### Requirement: Protected managed installation in the guest
+The macOS entry SHALL run guided setup and every subsequent managed launch as the guest's non-root user. The active release, managed preferences, private state, credentials and egress control assets SHALL reside on protected native guest storage. The Linux launcher SHALL operate on the guest-local verified Podman engine.
+
+#### Scenario: First setup and ordinary launch
+- **WHEN** an eligible machine has no managed release and the operator runs `--container-setup` from the reference checkout
+- **THEN** the entry reaches guided setup and the accepted release is installed in guest storage
+- **AND** ordinary invocation uses that release from other projects and reports setup guidance if the release is missing
+
+#### Scenario: Interrupted update or declined setup
+- **WHEN** a refresh fails, is cancelled or is declined before activation
+- **THEN** a previously working release stays selectable and the launcher reports the result
+
+#### Scenario: Guest service unavailable
+- **WHEN** the saved restricted mode cannot use a verified guest-local rootless Unix service
+- **THEN** ordinary launch fails with setup guidance and starts no session
+- **AND** no host Podman socket or forwarded engine endpoint reaches the session
+
+### Requirement: Workspace mapping and entry protection
+The macOS entry SHALL forward the canonical current project directory through an existing filesystem share at the same absolute path in the guest. The selected workspace scope SHALL apply in the guest, including its parent in worktree mode. Session-writable binds SHALL exclude protected guest assets and macOS launch and machine control files.
+
+#### Scenario: Shared project and Git worktree
+- **WHEN** setup or launch runs from a shared project path containing spaces or Unicode and the required worktree parent is also shared
+- **THEN** the guest receives the corresponding directory and the session retains the requested Git worktree access
+- **AND** ordinary writes in the project are visible on the Mac and keep caller ownership
+
+#### Scenario: Unsupported or ambiguous workspace
+- **WHEN** the requested workspace or its worktree parent is outside a mapped share, resolves ambiguously or is read-only
+- **THEN** launch fails with workspace guidance before session creation
+
+#### Scenario: Writable mount reaches the entry or control files
+- **WHEN** any effective writable bind would expose the host entry, an entry alias or its writable ancestor, machine connection state, or protected guest assets
+- **THEN** the entry refuses the launch, including when overlap is reached through a path alias or case-folded spelling
+
+### Requirement: Transparent terminal and argument transfer
+The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, stderr, terminal selection, signals and exit status across the guest transport.
+
+#### Scenario: Pipeline with literal arguments
+- **WHEN** the operator pipes input and supplies empty arguments, quotes, whitespace, Unicode or shell metacharacters
+- **THEN** the guest sees the exact arguments and stdin bytes, with separate stdout and stderr and no allocated pseudo-terminal
+- **AND** the wrapper returns the session exit status
+
+#### Scenario: Interactive setup or session
+- **WHEN** stdin and stdout are terminals
+- **THEN** the operator can interact with prompts and the running session and receives terminal resize and interrupt behavior
+
+#### Scenario: Interrupted or disconnected transport
+- **WHEN** the operator interrupts launch or the transport disconnects
+- **THEN** owned launch resources are cleaned up under the shared lifecycle contract
+
+### Requirement: Bounded environment forwarding
+The macOS entry SHALL forward only wrapper settings and environment names permitted by the launcher contract. Guest runtime and transport controls SHALL come from the selected machine and protected installation. Credentials SHALL travel through a private channel without appearing in remote command arguments, a workspace file or diagnostics.
+
+#### Scenario: Approved variables and reserved names
+- **WHEN** the operator configures a supported credential or explicitly lists a permitted variable alongside guest transport variables
+- **THEN** the guest wrapper receives only eligible overrides and continues to apply the selected mode's credential rules
+- **AND** the session receives no SSH agent forwarding, connection identity material or host Podman control socket
+
+### Requirement: macOS validation instructions
+Documentation SHALL describe the Apple Silicon and rootless Podman Machine prerequisites, supported workspace mapping, protected installation, network modes and validation evidence for the initial `libkrun` target.
+
+#### Scenario: Working session has no Apple Silicon machine
+- **WHEN** synthetic launcher tests and Linux or Windows regressions run without the target macOS host
+- **THEN** the validation record distinguishes that evidence from pending real terminal, shared filesystem, restricted mode, mirror and nested systemd checks

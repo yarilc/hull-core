@@ -140,10 +140,13 @@ Host GNU timeout is required. Shutdown is bounded to 20 seconds, with at most
 failures are reported without changing the session or first signal status.
 Engine verification replies must contain one record, with no terminator or a
 single final LF; extra blank or nonblank records stop startup before builds.
+The macOS entry reads @P@_MACOS_MACHINE for the local machine name and
+@P@_MACOS_INSTALL_DIR for the absolute guest installation directory.
 Network restriction requires a protected
 installation outside writable workspace/state trees and host Python 3. Eligible
-Linux/WSL2 x86_64 installations require a same-host Unix rootless Netavark
-service, Podman >= 4.9, standard OCI seccomp and usable Landlock ABI >= 3.
+Linux/WSL2 x86_64 and Apple Silicon Podman Machine Linux aarch64 installations
+require a same-host Unix rootless Netavark service, Podman >= 4.9, standard OCI
+seccomp, a matching native guard and usable Landlock ABI >= 3.
 Unsupported setups fail closed. Image pulls/build RUN steps remain outside
 runtime filtering and require separate maintenance authorization.
 Restricted startup requires a protected static guard and SHA-256 manifest in
@@ -809,6 +812,22 @@ core_build_inputs_hash() {
     build_hash=${sum%% *}
 }
 
+core_require_native_image() {
+    local platform image_platform expected
+    platform=$(uname -m) || die 'cannot determine native Linux architecture'
+    case "$platform" in
+        x86_64|amd64) expected='linux amd64' ;;
+        aarch64|arm64) expected='linux arm64' ;;
+        *) die "native Linux image architecture is unsupported: $platform" ;;
+    esac
+    capture_response image_platform engine image inspect --format '{{.Os}} {{.Architecture}}' "$1" \
+        || die "cannot inspect the native platform of image $1"
+    single_record image_platform "invalid image platform response: $1"
+    # shellcheck disable=SC2154 # set by capture_response
+    [[ "$image_platform" == "$expected" ]] \
+        || die "image $1 requires a native $expected variant; Podman reported: $image_platform"
+}
+
 core_build_image() {
     local keyword base stage stages=' ' build_args=()
     core_build_inputs_hash
@@ -824,6 +843,7 @@ core_build_image() {
             # shellcheck disable=SC2154 # set by capture_response
             [[ "$image_hash" == "$build_hash" ]] \
                 || die "image $image is stale for the current build inputs (image ${image_hash:-unlabeled}, inputs $build_hash); rebuild it with exact ${P}_MAINTENANCE=1 and --container-build"
+            core_require_native_image "$image"
             return
         else
             image_status=$?
@@ -836,8 +856,15 @@ core_build_image() {
     # Pull each exact external base once; later stages may name earlier ones.
     while read -r keyword base _ stage _; do
         [[ "${keyword^^}" == FROM && -n "$base" ]] || continue
-        if [[ "$stages" != *" $base "* ]] && ! engine image exists "$base"; then
-            podman pull "$base" </dev/null || die "cannot pull build base: $base"
+        if [[ "$stages" != *" $base "* ]]; then
+            if engine image exists "$base"; then
+                :
+            else
+                image_status=$?
+                [[ "$image_status" == 1 ]] || die "cannot inspect build base: $base"
+                podman pull "$base" </dev/null || die "cannot pull build base $base for native Linux $(uname -m)"
+            fi
+            core_require_native_image "$base"
         fi
         [[ -z "$stage" ]] || stages+="$stage "
     done <"$script_dir/Containerfile"
@@ -852,6 +879,7 @@ core_build_image() {
         printf '%s: image build failed: %s (status %s)\n' "$AGENT_NAME" "$image" "$build_status" >&2
         exit "$build_status"
     fi
+    core_require_native_image "$image"
 }
 
 # Agent mounts (agent_mounts): read-only binds of existing host paths and small
@@ -1077,6 +1105,7 @@ core_mounts_image() {
         engine_image_name=${cfg_ENGINE_IMAGE:-$AGENT_IMAGE-engine:latest}
         engine image exists "$engine_image_name" \
             || die "the container engine image $engine_image_name is missing; rerun --container-setup to prepare it, or set ${P}_TOOLCHAINS=0"
+        core_require_native_image "$engine_image_name"
         engine_mounts=(--mount "$workspace_mount")
         ((trust_host_ca == 0)) || engine_mounts+=(--ca-bundle "$ca_bundle")
     fi

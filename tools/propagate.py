@@ -77,6 +77,8 @@ ENGINE_CASES = (
 )
 WINDOWS_STEP = ('on a Windows host, from sandbox-container: .\\tools\\windows-validate.ps1 -Checkout <the Windows '
                 'checkout>, on Windows PowerShell 5.1')
+MACOS_STEP = ('copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then '
+              'verify setup and launch on Apple Silicon with rootless libkrun using the macOS README checklist')
 # Host unit tests need private, executable temporary storage: the toolchain
 # library refuses a world-writable ancestor such as /tmp.
 PRIVATE_STORAGE = 'SANDBOX_TEST_TMPDIR=<private directory> '
@@ -477,6 +479,8 @@ def checklist(target, changed, shared_code=()):
                 modes.add(mode)
     if any_changed('launcher/windows/') or any(path.endswith('.ps1') for path in changed):
         manual.append(Entry('manual', 'windows', WINDOWS_STEP))
+    if any_changed('launcher/macos/'):
+        manual.append(Entry('manual', 'macos', MACOS_STEP))
     for path in sorted(changed):
         if not (path.startswith('tests/') and path.endswith('.py') and path.count('/') == 1):
             continue

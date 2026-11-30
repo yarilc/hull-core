@@ -87,7 +87,7 @@ def synthetic_install(base, root, wrapper_name):
     (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
     (install / 'network/control.py').write_text('''import pathlib,socket,sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from revisions import MUX_PROTOCOL, TLS_ENFORCEMENT
+from revisions import GUARD_FILTERS, MUX_PROTOCOL, TLS_ENFORCEMENT
 args=sys.argv[1:]
 import json,os
 with open(os.environ['FAKE_LOG']+'.control','a') as log: log.write(json.dumps(args)+'\\n')
@@ -95,7 +95,8 @@ if args[0]=='snapshot':
  p=pathlib.Path(args[args.index('--session')+1]); (p/'transport').mkdir()
  (p/'config').mkdir(); (p/'logs').mkdir()
  s=socket.socket(socket.AF_UNIX); s.bind(str(p/'transport/proxy.sock')); s.close()
- (p/'transport/ready').write_text('fixture-policy guard='+ 'c'*64 +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT + '\\n')
+ (p/'transport/ready').write_text('fixture-policy guard='+ 'c'*64 +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
+                                  ' filter='+GUARD_FILTERS[os.uname().machine]+'\\n')
  print('fixture-policy')
 elif args[0]=='qualification-input':
  print('e'*32+' 0')
@@ -1428,6 +1429,12 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(self.run_wrapper('--container-build', FAKE_BUILD_STATUS='17').returncode, 17)
         self.assertNotEqual(self.run_wrapper(FAKE_IMAGE_STATUS='125').returncode, 0)
         self.assertFalse(any(c[0] == 'create' for c in self.calls()))
+
+    def test_build_rejects_non_native_base_before_starting(self):
+        result = self.run_wrapper('--container-build', FAKE_IMAGE_PLATFORM='linux s390x')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('requires a native linux', result.stderr)
+        self.assertFalse(any(call[0] in ('build', 'create') for call in self.calls()))
 
     def test_exit_status_and_owned_cleanup(self):
         for status in ('7', '125'):

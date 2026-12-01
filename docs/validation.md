@@ -34,6 +34,31 @@ Follow-up after closure:
   - a session after the checkout is moved;
   - a second setup from an updated checkout that moves `current`;
   - a refused setup with an unrelated file at the command path.
+
+  Result (2026-12-01): passed, in mirror mode, with SELinux `Enforcing` in
+  the guest.
+  - Setup from the checkout ended with `Start sessions with
+    /Users/yari/.local/bin/sandbox-container from a shared project
+    directory.` The entry then printed `macOS command:
+    /Users/yari/.local/bin/sandbox-container` and, as `~/.local/bin` was not
+    on `PATH`, the `export` line for `~/.zshrc`.
+  - After the line was added to `~/.zshrc`, `sandbox-container --container-shell
+    -c date` from a shared project in a new zsh ran under the enforced guard.
+    It ran again after the checkout had been moved to `sandbox-container-tmp`.
+  - With an unrelated file at `~/.local/bin/sandbox-container`, setup from the
+    moved checkout stopped with `An unrelated file occupies the macOS command
+    path /Users/yari/.local/bin/sandbox-container; move it away and rerun
+    setup.`, before any guest connection.
+  - A setup run after the original command was restored moved `current` from
+    `releases/a29466ce5e1847dbab79a66e9d3264d3` to
+    `releases/14832d5d400c4ff18dbc3850df07323f`. The command used for it was
+    not recorded.
+  - `sandbox-container --container-setup` from the installed copy then kept
+    `current` at `releases/14832d5d400c4ff18dbc3850df07323f`. Its plan listed
+    `macOS command: /Users/yari/.local/bin/sandbox-container (installed copy
+    in ~/.local/lib/sandbox-container/current, written on the Mac after
+    activation)`. After it completed, the entry printed only the command line,
+    because `~/.local/bin` was on `PATH`.
 - Run unit discovery and the `--qualification`, `--setup` and
   `--setup-runtime` modes on WSL and native Linux.
 

@@ -1,5 +1,38 @@
 # Validation record
 
+## Reference tag `sandbox-ref-40` (2026-12-01)
+
+Carries `fix-guard-build-selinux`.
+
+Before the fix, offline setup on Apple Silicon reached the compiler inside
+Podman Machine with SELinux `Enforcing`. The guest journal recorded an AVC
+denial for `cc1` in `container_t` reading `guard.c` with type `default_t`
+and `permissive=0`. Setup abandoned the candidate release before activation.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux disabled.
+
+| Check | Result |
+| --- | --- |
+| `bash -n network/build-guard.sh` and `git diff --check` | Passed. |
+| `--setup` unit suite (`test_setup`) | 96 passed on Python 3.12.3 as a non-root user in the local Docgen image with private executable scratch storage. The packaging tests check staging contents and modes, mount arguments, executable publication, digest, and owned cleanup on failure. The runner entry requires the absent reference image. |
+| `test_setup_wrapper` and `test_alignment` | 9 setup wrapper tests passed in the Docgen image. All 21 alignment tests passed from the working session with host Git and sibling checkouts available. |
+| `test_launcher` and `test_wrapper` | 121 passed and 1 skipped in the Docgen image. The skipped case requires single-letter Windows drive mounts under `/mnt`. |
+| Remaining unit discovery in Docgen | 284 passed and 83 skipped across 20 modules. Two path tests passed when rerun with the private native test root set explicitly. The skips cover opt-in runtime checks, missing prepared images and unavailable optional test prerequisites. |
+| Host unit discovery | All 72 adoption runner, dependency mirror, mirror validator and propagation tests passed in the working session with host Git and Python 3.11.2. |
+| Rootless Podman mount probe | Passed. In the local Docgen image, a process with `keep-id`, a read-only container root and networking disabled read the `ro,Z` input and wrote the `rw,Z` output. This engine has SELinux disabled. |
+| `--guard`, `--network` and `--setup-runtime` | Unavailable. The local image store lacks the prepared guard-toolchain and reference runtime images. |
+| Pinned ShellCheck | Unavailable. The pinned image is absent from the local store. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine with SELinux `Enforcing` and the
+  external workspace mapped, rerun fresh offline setup. Verify native guard
+  compilation and qualification, candidate activation, and a normal session
+  started from a shared project.
+- Run unit discovery and the `--setup`, `--setup-runtime`, `--guard` and
+  `--network` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-39` (2026-11-30)
 
 ### Apple Silicon Podman Machine

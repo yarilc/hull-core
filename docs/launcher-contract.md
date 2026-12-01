@@ -260,6 +260,7 @@ deferred exit at checkpoints).
 | Name prefix: sanitized workspace basename with a numeric suffix | fallback wrapper name | as S | as S, computed in phase 3 | as S | `sanitize_name` (also strips `_`), fallback `workspace` | as S, truncated to 64 characters with `LC_ALL=C` | same: S, fallback `AGENT_NAME`, truncated to 64 characters (P) | - |
 | Ownership label `io.<wrapper>.session=<token>` on create | yes | yes | yes | yes | yes, plus `io.opencode-container.*` labels | yes | same; O's extra labels dropped (unused by any check) | - |
 | Private session directory (provider mode: inside `NETWORK_RUNTIME_DIR`) | `mktemp -d` | as X | yes | yes | yes | yes | same | - |
+| Private release stage `.<name>-session.XXXXXXXXXXXX` beside the release, for restricted launches (`support-enforcing-selinux-sessions`) | - | - | - | - | - | - | added: `mktemp -d`, passed to `session.py agent-args --stage`, removed at shutdown | - |
 | Network mode notice on stderr | yes | yes | yes | yes | yes | yes | same | - |
 | Restricted launch requires a current qualification (`qualify.py check`) | yes | yes | yes | yes | yes | yes | same | - |
 | Provider proxy started by `session.py start` in its own process group | n/a | yes | yes | yes | yes | yes | same | - |
@@ -540,6 +541,33 @@ size.
   `CONTAINER_HOST`/`DOCKER_HOST=tcp://127.0.0.1:2375`; without an engine both
   are unset. Phase 7 removes the engine and its storage with
   `rm --force --volumes`. The engine options come from `setup/engine.py options`.
+- **SELinux engines (`support-enforcing-selinux-sessions`).** Phase 3-4 reads
+  `{{.Host.Security.SELinuxEnabled}}` from the verified engine; any answer
+  other than `true` or `false` stops the launch. When it is `true`, a directory
+  is usable by confined containers if `stat -c %C` shows type
+  `container_file_t` at level `s0`, or `findmnt -n -o OPTIONS -T` shows a
+  `context=` option; without `findmnt` only the label counts.
+  - A state directory the launch creates (the path did not exist before
+    `create_private_directory`) gets that label with
+    `chcon -t container_file_t -l s0` while it is still empty, unless it
+    already is usable. A new toolchain library gets it from
+    `toolchains.py launch-env --selinux` before its index is written.
+  - Every state directory the launch mounts, writable or read-only, and the
+    toolchain library must then be usable. Otherwise the launch stops before
+    creation. The message names the directory and gives the setup step and the
+    exact `chcon -R` command; for the library it also mentions
+    `<P>_TOOLCHAINS=0`. An isolated home is checked before its children are
+    created. The launch never relabels an existing directory and never labels
+    or checks the workspace.
+  - `--container-qualify-probe` skips both: the gate's fresh scratch state is
+    not wrapper-owned, and the offline probe gives it private labels.
+- **Release stage (`support-enforcing-selinux-sessions`).** Restricted launches
+  create a private directory `.<name>-session.XXXXXXXXXXXX` beside the release,
+  on the filesystem where the guard probe ran, because a rootless bind mount
+  keeps its source's `noexec`. The launcher passes it to `session.py agent-args`
+  with `--stage`. The helper mounts the staged copies of the guard, the resolver
+  configuration and, in mirror and provider modes, the relay modules `ro,Z`.
+  Phase 7 removes the stage after the session directory.
 - **Leftover delegation opt-in.** Host Podman delegation was removed: an exact
   `<P>_PODMAN=1` stops every launch and build-only operation in phase 1-2, and
   the former socket override is ignored.

@@ -34,6 +34,58 @@ WRAPPER = ROOT / 'fixture-shell.sh'
 OWNED_ID = 'a' * 64
 FAKE = (TESTS / 'fake_podman.py').read_text()
 
+# SELinux host tools for an engine that reports SELinux enabled. Contexts live in
+# the FAKE_CONTEXTS JSON file (realpath -> context; unlisted paths are default_t);
+# chcon updates it; findmnt reports a fixed context below FAKE_FIXED_CONTEXT.
+# Every query and label change is logged to FAKE_LOG.selinux; other stat formats
+# run the real stat.
+SELINUX_TOOL = r'''#!/usr/bin/env python3
+import json, os, sys
+args = sys.argv[1:]
+name = os.path.basename(sys.argv[0])
+store = os.environ.get('FAKE_CONTEXTS', '')
+
+def log(entry):
+    with open(os.environ['FAKE_LOG'] + '.selinux', 'a') as handle:
+        handle.write(json.dumps(entry) + '\n')
+
+def contexts():
+    return json.loads(open(store).read()) if store and os.path.exists(store) else {}
+
+if name == 'stat' and args[:2] == ['-c', '%C']:
+    path = os.path.realpath(args[-1])
+    log(['stat', path])
+    # A file created in a labeled directory inherits its label.
+    values, ancestor = contexts(), path
+    while ancestor not in values and ancestor != '/':
+        ancestor = os.path.dirname(ancestor)
+    print(values.get(ancestor, 'unconfined_u:object_r:default_t:s0'))
+elif name == 'stat':
+    own = os.path.realpath(sys.argv[0])
+    for directory in os.environ['PATH'].split(':'):
+        candidate = os.path.join(directory, 'stat')
+        if os.path.realpath(candidate) != own and os.access(candidate, os.X_OK):
+            os.execv(candidate, ['stat', *args])
+    sys.exit(127)
+elif name == 'findmnt':
+    path = os.path.realpath(args[-1])
+    log(['findmnt', path])
+    fixed = os.environ.get('FAKE_FIXED_CONTEXT', '')
+    print('rw,relatime,context="system_u:object_r:nfs_t:s0"' if fixed and (path + '/').startswith(fixed + '/')
+          else 'rw,relatime,seclabel')
+elif name == 'chcon':
+    path = os.path.realpath(args[-1])
+    log(['chcon', *args[:-1], path, not any(os.scandir(path)) if os.path.isdir(path) else None])
+    if os.environ.get('FAKE_CHCON_STATUS', '0') != '0':
+        print('chcon: failed to change context of ' + repr(args[-1]) + ': Permission denied', file=sys.stderr)
+        sys.exit(int(os.environ['FAKE_CHCON_STATUS']))
+    values = contexts()
+    values[path] = 'unconfined_u:object_r:' + args[args.index('-t') + 1] + ':' + args[args.index('-l') + 1]
+    with open(store, 'w') as handle:
+        handle.write(json.dumps(values))
+'''
+SHARED_LABEL = 'system_u:object_r:container_file_t:s0'
+
 
 # Shared accept/reject table for the Bash wrapper and network/agent_budgets.py.
 BUDGET_REJECTIONS = {
@@ -73,7 +125,9 @@ def synthetic_install(base, root, wrapper_name):
     guard = install / 'network/bin/sandbox-egress-guard'
     guard.write_text('#!/bin/sh\nexit 0\n')
     guard.chmod(0o700)
-    (guard.parent / 'sandbox-egress-guard.sha256').write_text('c' * 64 + '  sandbox-egress-guard\n')
+    # Sessions mount a staged copy only when it matches the preflight digest.
+    digest = hashlib.sha256(guard.read_bytes()).hexdigest()
+    (guard.parent / 'sandbox-egress-guard.sha256').write_text(digest + '  sandbox-egress-guard\n')
     shutil.copyfile(root / 'network/proxy_hardening.py', install / 'network/proxy_hardening.py')
     shutil.copyfile(root / 'network/platform_check.py', install / 'network/platform_check.py')
     for name in ('network/session.py', 'network/agent_profile.py', 'network/agent_budgets.py', 'network/policy.py',
@@ -81,7 +135,7 @@ def synthetic_install(base, root, wrapper_name):
                  'network/mirror_metadata.py', 'agent/profile.json', 'setup/common.py',
                  'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py',
                  'Containerfile', '.containerignore', 'network/relay.py', 'network/mux.py',
-                 'launcher/core.sh', 'agent/launcher.sh'):
+                 'network/resolv.conf', 'launcher/core.sh', 'agent/launcher.sh'):
         (install / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / name, install / name)
     (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
@@ -95,12 +149,12 @@ if args[0]=='snapshot':
  p=pathlib.Path(args[args.index('--session')+1]); (p/'transport').mkdir()
  (p/'config').mkdir(); (p/'logs').mkdir()
  s=socket.socket(socket.AF_UNIX); s.bind(str(p/'transport/proxy.sock')); s.close()
- (p/'transport/ready').write_text('fixture-policy guard='+ 'c'*64 +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
+ (p/'transport/ready').write_text('fixture-policy guard='+ '@DIGEST@' +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
                                   ' filter='+GUARD_FILTERS[os.uname().machine]+'\\n')
  print('fixture-policy')
 elif args[0]=='qualification-input':
  print('e'*32+' 0')
-''')
+'''.replace('@DIGEST@', digest))
     return wrapper
 
 
@@ -913,7 +967,10 @@ class LauncherTests(unittest.TestCase):
                     self.assertNotIn('--ulimit', create)
                     self.assertEqual(create.count('--entrypoint'), 1)
                     self.assertEqual('--init' in create, init)
-                    self.assertFalse(any(value.endswith((':ro,Z', ':rw,Z', ':rw,z')) for value in create))
+                    self.assertFalse(any(value.endswith((':rw,Z', ':rw,z')) for value in create))
+                    # Only the staged release copies carry a private label.
+                    self.assertEqual(sorted(value.rsplit(':', 2)[1] for value in create if value.endswith(':ro,Z')),
+                                     [] if mode == 'unrestricted' else ['/etc/resolv.conf', guard])
                     application = (['/bin/bash', '-c', 'true'] if mode == 'unrestricted'
                                    else ['--offline', '--', '/bin/bash', '-c', 'true'])
                     inspected = [c[-2] for c in self.calls() if c[0] == 'inspect' and c[-1] == OWNED_ID]
@@ -966,6 +1023,189 @@ class LauncherTests(unittest.TestCase):
                 read_mounts = [value for value in create if value.endswith(':ro,Z')]
                 self.assertEqual(len(read_mounts), 5)
                 self.assertTrue(all(Path(value.rsplit(':', 2)[0]).parent.parent == phase for value in read_mounts))
+
+    def test_restricted_launches_stage_release_files_beside_the_release(self):
+        # support-enforcing-selinux-sessions, design D1: restricted sessions mount
+        # copies staged beside the release, never the installed files, and the
+        # stage is removed at shutdown.
+        values = self.restricted_fixture()
+        installation = self.wrapper.parent
+        for mode, status in (('offline', 0), ('offline', 7), ('unrestricted', 0)):
+            with self.subTest(mode=mode, status=status):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', **(values | {'FIXTURE_SHELL_NETWORK': mode,
+                                                                     'FAKE_EXIT': str(status)}))
+                self.assertEqual(result.returncode, status, result.stderr)
+                create = self.create()
+                staged = {value.rsplit(':', 2)[1]: Path(value.rsplit(':', 2)[0])
+                          for value in create if value.endswith(':ro,Z')}
+                if mode == 'unrestricted':
+                    self.assertEqual(staged, {})
+                else:
+                    self.assertEqual(set(staged), {'/opt/sandbox-egress/guard', '/etc/resolv.conf'})
+                    parents = {source.parent for source in staged.values()}
+                    self.assertEqual(len(parents), 1)
+                    stage = parents.pop()
+                    self.assertEqual(stage.parent, installation.parent)
+                    self.assertRegex(stage.name, r'^\.fixture-shell-session\.[A-Za-z0-9]{12}$')
+                self.assertFalse([value for value in create if str(installation / 'network') in value])
+                self.assertEqual(sorted(installation.parent.glob('.fixture-shell-session.*')), [])
+
+    # SELinux engines (support-enforcing-selinux-sessions, design D5) ----------
+
+    def selinux_tools(self):
+        self.contexts = self.base / 'contexts.json'
+        self.contexts.write_text('{}')
+        for name in ('stat', 'findmnt', 'chcon'):
+            (self.bin / name).write_text(SELINUX_TOOL)
+            (self.bin / name).chmod(0o755)
+        return {'FAKE_CONTEXTS': str(self.contexts), 'FAKE_SELINUX': 'true'}
+
+    def selinux_calls(self, kind=None):
+        path = Path(str(self.log) + '.selinux')
+        calls = [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+        return [call for call in calls if kind in (None, call[0])]
+
+    def set_context(self, path, context=SHARED_LABEL):
+        values = json.loads(self.contexts.read_text())
+        values[os.path.realpath(path)] = context
+        self.contexts.write_text(json.dumps(values))
+
+    def test_selinux_launch_labels_only_the_directories_it_creates(self):
+        selinux = self.selinux_tools()
+        home = self.base / 'host-home'
+        shared = {'FIXTURE_SHELL_STATE_DIR': ''}
+        for layout, values, created in (
+                ('isolated', {}, [self.state, self.library]),
+                ('shared', shared, [home / '.config/fixture-shell', home / '.config/openspec'])):
+            with self.subTest(layout=layout):
+                for run in ('first', 'second'):
+                    self.log.unlink(missing_ok=True)
+                    Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+                    result = self.run_wrapper('-c', 'true', **selinux, **values)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    labeled = self.selinux_calls('chcon')
+                    if run == 'first':
+                        # Each new directory, still empty, gets the shared label and nothing else.
+                        self.assertEqual(labeled, [['chcon', '-t', 'container_file_t', '-l', 's0', '--',
+                                                    os.path.realpath(path), True] for path in created])
+                    else:
+                        self.assertEqual(labeled, [])
+                    create = self.create()
+                    self.assertFalse(any(value.endswith((':z', ':Z', ',z', ',Z')) for value in create))
+                    self.assertNotIn('label=disable', ' '.join(create))
+        # Children created in a labeled new directory inherit its label.
+        self.assertTrue((self.state / '.config/fixture-shell').is_dir())
+
+    def test_selinux_launch_accepts_labeled_and_fixed_context_directories(self):
+        selinux = self.selinux_tools()
+        self.state.mkdir(mode=0o700)
+        self.library.mkdir(mode=0o700, parents=True)
+        for case, env in (('labeled', {}), ('fixed context', {'FAKE_FIXED_CONTEXT': str(self.base)})):
+            with self.subTest(case=case):
+                if case == 'labeled':
+                    self.set_context(self.state)
+                    self.set_context(self.library)
+                else:
+                    self.contexts.write_text('{}')
+                self.log.unlink(missing_ok=True)
+                Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', **selinux, **env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.selinux_calls('chcon'), [])
+                self.assertLessEqual({os.path.realpath(self.state), os.path.realpath(self.library)},
+                                     {call[1] for call in self.selinux_calls('stat')})
+                self.create()
+
+    def test_selinux_launch_refuses_existing_unlabeled_directories(self):
+        selinux = self.selinux_tools()
+        home = self.base / 'host-home'
+        config = home / '.config/fixture-shell'
+        self.state.mkdir(mode=0o700)
+        self.library.mkdir(mode=0o700, parents=True)
+        private_label = 'system_u:object_r:container_file_t:s0:c12,c345'
+        cases = (
+            ('isolated', {}, self.state, None, 'state directory'),
+            ('private label', {}, self.state, private_label, 'state directory'),
+            ('read-only', {'FIXTURE_SHELL_STATE_DIR': '', 'FIXTURE_SHELL_READONLY_STATE': '1'}, config, None,
+             'state directory'),
+            ('library', {}, self.library, None, 'toolchain library'),
+        )
+        for case, values, refused, context, kind in cases:
+            with self.subTest(case=case):
+                self.contexts.write_text('{}')
+                if case == 'read-only':
+                    (home / '.config/openspec').mkdir(parents=True, exist_ok=True)
+                    config.mkdir(parents=True, exist_ok=True)
+                    self.set_context(home / '.config/openspec')
+                if case == 'library':
+                    self.set_context(self.state)
+                if context:
+                    self.set_context(refused, context)
+                self.log.unlink(missing_ok=True)
+                Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', **selinux, **values)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(f'{kind} has no container label on this SELinux host: {os.path.realpath(refused)}',
+                              result.stderr)
+                self.assertIn('--container-setup', result.stderr)
+                self.assertIn(f'chcon -R -t container_file_t -l s0 -- {os.path.realpath(refused)}', result.stderr)
+                if case == 'library':
+                    self.assertIn('or set FIXTURE_SHELL_TOOLCHAINS=0', result.stderr)
+                else:
+                    # Refused before anything is created in it.
+                    self.assertFalse(any(refused.iterdir()))
+                self.assertEqual(self.selinux_calls('chcon'), [])
+                self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run')])
+
+    def test_qualification_probe_mounts_its_scratch_state_without_label_checks(self):
+        # The gate's fresh scratch state is not wrapper-owned: offline, the probe
+        # gives it private labels, and it is never checked or labeled here.
+        restricted = self.restricted_fixture()
+        selinux = self.selinux_tools()
+        installation = self.wrapper.parent
+        for name in ('qualification_probe.py', 'qualification_runtime.py'):
+            shutil.copyfile(ROOT / 'network' / name, installation / 'network' / name)
+        phase = installation.parent / ('.fixture-shell-qualification-' + 'e' * 32 + '-test') / 'isolated'
+        project, home = phase / 'project', phase / 'home'
+        for path in (phase.parent, phase, project, home):
+            path.mkdir(mode=0o700)
+        input_file = phase / 'input.json'
+        input_file.write_text('{}')
+        input_file.chmod(0o600)
+        result = self.run_wrapper('--container-qualify-probe', cwd=project, **restricted, **selinux,
+                                  HOME=str(home), FIXTURE_SHELL_STATE_DIR=str(phase / 'state'),
+                                  FIXTURE_SHELL_QUALIFICATION_INPUT=str(input_file))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([value.rsplit(':', 2)[0] for value in self.create() if value.endswith(':rw,Z')],
+                         [str(phase / 'state')])
+        self.assertEqual(self.selinux_calls(), [])
+
+    def test_selinux_launch_stops_when_a_new_directory_cannot_be_labeled(self):
+        selinux = self.selinux_tools()
+        result = self.run_wrapper('-c', 'true', **selinux, FAKE_CHCON_STATUS='1')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Permission denied', result.stderr)
+        self.assertIn(f'cannot give the new directory the container label on this SELinux host: {self.state}',
+                      result.stderr)
+        self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run')])
+
+    def test_engines_without_selinux_query_and_change_no_label(self):
+        selinux = self.selinux_tools() | {'FAKE_SELINUX': 'false'}
+        for values in ({}, {'FIXTURE_SHELL_STATE_DIR': ''}, {'FIXTURE_SHELL_STATE_DIR': '', 'FIXTURE_SHELL_READONLY_STATE': '1'}):
+            with self.subTest(values=values):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', **selinux, **values)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.create()
+        self.assertEqual(self.selinux_calls(), [])
+        for value in ('', 'yes', 'true\ntrue'):
+            with self.subTest(response=value):
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', FAKE_SELINUX=value)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('invalid engine SELinux state response', result.stderr)
+                self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run')])
 
     def test_budget_overrides_and_rejections_precede_engine(self):
         result = self.run_wrapper(FIXTURE_SHELL_MEMORY_LIMIT='8G', FIXTURE_SHELL_CPU_LIMIT='1.5',

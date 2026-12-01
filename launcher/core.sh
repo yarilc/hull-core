@@ -512,6 +512,8 @@ core_engine() {
         die 'remote Podman contexts are not supported; set CONTAINER_HOST to a local Unix socket'
     fi
 
+    selinux_enabled=0
+    container_labels=0
     ((build_only)) || core_engine_session
     caller_uid=$(id -u)
     caller_gid=$(id -g)
@@ -653,6 +655,21 @@ core_engine_session() {
             printf '%s: agent process budget not enforced: %s; %s\n' "$AGENT_NAME" "$(cgroup_reason pids)" "$process_reason" >&2
             ;;
     esac
+    # On an SELinux engine, confined sessions can use only host directories with
+    # the shared container label (design D5 of support-enforcing-selinux-sessions).
+    capture_response selinux_state engine info --format '{{.Host.Security.SELinuxEnabled}}' \
+        || die 'cannot query the engine SELinux state'
+    single_record selinux_state 'invalid engine SELinux state response'
+    # shellcheck disable=SC2154 # set by capture_response
+    case "$selinux_state" in
+        true) selinux_enabled=1 ;;
+        false) selinux_enabled=0 ;;
+        *) die 'invalid engine SELinux state response' ;;
+    esac
+    # Launches label and check wrapper-owned directories; the qualification probe
+    # mounts the gate's own fresh scratch state, with private labels offline.
+    container_labels=$selinux_enabled
+    ((qualification_probe == 0)) || container_labels=0
     if [[ "$network_mode" != unrestricted ]]; then
         command -v python3 >/dev/null || die 'host Python 3 is required for restricted network policy validation'
         [[ "$remote" == true ]] || die 'restricted networking currently requires the tested same-host Unix service; local-engine enforcement is unverified'
@@ -671,6 +688,40 @@ core_engine_session() {
 }
 
 # Phase 3 (after the engine): state directories and CA bundle.
+
+# SELinux engines (design D3 and D5 of support-enforcing-selinux-sessions). A
+# host directory is usable by confined containers when it carries the shared
+# container label, type container_file_t at level s0, or lies on a filesystem
+# mounted with a fixed context= option (such as a Podman machine's host share).
+# Launches label only directories they create; setup labels the others.
+CONTAINER_FILE_TYPE=container_file_t
+container_accessible() {
+    local context options
+    context=$(stat -c '%C' -- "$1" 2>/dev/null) || context=''
+    [[ "$context" =~ ^[^:]+:[^:]+:$CONTAINER_FILE_TYPE:s0$ ]] && return 0
+    command -v findmnt >/dev/null || return 1
+    options=$(findmnt -n -o OPTIONS -T "$1" 2>/dev/null) || return 1
+    [[ "$options" != *$'\n'* && ",$options," == *,context=* ]]
+}
+
+# Give a directory this launch has just created, still empty, the shared label,
+# so the children it creates inherit it. A directory that inherited the label,
+# or lies on a fixed-context filesystem, is left as it is.
+label_new_directory() {
+    container_accessible "$1" && return 0
+    chcon -t "$CONTAINER_FILE_TYPE" -l s0 -- "$1" \
+        || die "cannot give the new directory the container label on this SELinux host: $1"
+}
+
+# Stop before container creation when a mounted wrapper-owned directory has no
+# usable label; the launch never relabels an existing directory.
+require_container_label() {
+    local path=$1 kind=$2 extra=${3:-} command
+    ((container_labels)) || return 0
+    container_accessible "$path" && return 0
+    printf -v command 'chcon -R -t %s -l s0 -- %q' "$CONTAINER_FILE_TYPE" "$path"
+    die "$kind has no container label on this SELinux host: $path; $setup_step, or label it with: $command$extra"
+}
 core_state() {
     image="${cfg_IMAGE:-$AGENT_IMAGE:latest}"
     state_dir="${cfg_STATE_DIR:-}"
@@ -687,9 +738,14 @@ core_state() {
     }
 
     # The umask stays inside the subshell; the caller reports a failure.
+    # On an SELinux engine a directory the launch creates gets the shared
+    # container label before anything is created in it.
     create_private_directory() {
+        local created=0
+        [[ -e "$1" || -L "$1" ]] || created=1
         (umask 077; mkdir -p -- "$1") 2>/dev/null \
             || die "cannot create state directory: $1 (check its parent's permissions, or choose another directory)"
+        ((created == 0 || container_labels == 0)) || label_new_directory "$1"
     }
 
     # Resolve a state directory only after checking that the caller can enter
@@ -718,6 +774,8 @@ core_state_directories() {
         create_private_directory "$state_dir"
         state_dir=$(resolve_state_directory "$state_dir")
         private_directory "$state_dir"
+        # Checked before its children are created (labeled when this launch created it).
+        require_container_label "$state_dir" 'state directory'
         # Resolve before creating children so an existing parent symlink cannot
         # redirect configuration creation outside the dedicated application home;
         # every child, and the CA mount parent, stays inside it and private (M4).
@@ -737,12 +795,14 @@ core_state_directories() {
         create_private_directory "$config_dir"
         config_dir=$(resolve_state_directory "$config_dir")
         private_directory "$config_dir"
+        require_container_label "$config_dir" 'state directory'
         state_mounts+=(--volume "$config_dir:$AGENT_HOME/$AGENT_CONFIG_HOME:rw")
         writable_state+=("$config_dir")
         for relative in "${AGENT_SHARED_DIRS[@]}"; do
             create_private_directory "$HOME/$relative"
             shared_path=$(resolve_state_directory "$HOME/$relative")
             ((AGENT_PRIVATE_SHARED_DIRS == 0)) || private_directory "$shared_path"
+            require_container_label "$shared_path" 'state directory'
             state_mounts+=(--volume "$shared_path:$AGENT_HOME/$relative:rw")
             writable_state+=("$shared_path")
         done
@@ -765,6 +825,7 @@ core_readonly_state() {
         [[ "$relative" != "$AGENT_CONFIG_HOME" ]] || source=$config
         [[ -d "$source" ]] || die "read-only state needs an existing directory: $source"
         source=$(resolve_state_directory "$source")
+        require_container_label "$source" 'state directory'
         state_mounts+=(--volume "$source:$AGENT_HOME/$relative:ro")
     done
 }
@@ -1082,6 +1143,8 @@ core_mounts_image() {
         for core_path in "${writable_state[@]}"; do
             toolchain_avoid+=(--avoid "$core_path")
         done
+        # On an SELinux engine a library created by this launch is labeled first.
+        ((container_labels == 0)) || toolchain_avoid+=(--selinux)
         toolchain_output=$(python3 -I "$script_dir/setup/toolchains.py" launch-env "${toolchain_avoid[@]}") \
             || die "toolchain library check failed; set ${P}_TOOLCHAINS=0 to start without it"
         while IFS=$'\t' read -r toolchain_kind toolchain_first toolchain_second; do
@@ -1095,6 +1158,7 @@ core_mounts_image() {
             esac
         done <<<"$toolchain_output"
         [[ "$toolchain_library" == /* ]] || die 'toolchain library check returned no library'
+        require_container_label "$toolchain_library" 'toolchain library' ", or set ${P}_TOOLCHAINS=0"
     fi
     # A library with images gives the session a private container engine
     # (session-container-engine); its image is named after the agent image.
@@ -1263,6 +1327,7 @@ diagnostics_pid=''
 diagnostics_fd=''
 create_pid=''
 session_dir=''
+release_stage=''
 session_token=''
 cid_file=''
 create_output=''
@@ -1461,6 +1526,7 @@ shutdown() {
                 --container "${container_id:-unknown}" || true
         fi
         rm -rf -- "$session_dir"
+        [[ -z "$release_stage" ]] || rm -rf -- "$release_stage"
     fi
     exit "$primary_status"
 }
@@ -1682,9 +1748,15 @@ core_create_start() {
                 application=("$AGENT_EXEC" "${args[@]}")
             fi
         fi
+        # The session mounts staged copies of the release files (design D1 of
+        # support-enforcing-selinux-sessions). They live beside the release, on
+        # the filesystem the guard probe ran from: a rootless bind mount keeps
+        # its source's noexec, and the offline session directory is in TMPDIR.
+        release_stage=$(umask 077; mktemp -d -- "${script_dir%/*}/.$AGENT_NAME-session.XXXXXXXXXXXX") \
+            || die "cannot create a private release stage beside $script_dir"
         "${session_helper[@]}" agent-args --installation "$script_dir" --mode "$network_mode" \
-            --session "$session_dir" --guard-digest "$guard_digest" "${qualification_inputs[@]}" \
-            -- "${application[@]}" >"$session_dir/agent.args"
+            --session "$session_dir" --stage "$release_stage" --guard-digest "$guard_digest" \
+            "${qualification_inputs[@]}" -- "${application[@]}" >"$session_dir/agent.args"
         mapfile -d '' -t restricted <"$session_dir/agent.args"
         [[ "${restricted[0]:-}" =~ ^[0-9]+$ ]] || die 'invalid restricted session arguments'
         container_args+=("${restricted[@]:1:${restricted[0]}}")

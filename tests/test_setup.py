@@ -111,6 +111,7 @@ if 'info' in args:
     elif 'CgroupManager' in template: print(os.environ.get('SETUP_TEST_CGROUP_MANAGER', 'systemd'))
     elif 'Host.Kernel' in template: print(os.environ.get('SETUP_TEST_KERNEL', '6.6.87.2-microsoft-standard-WSL2'))
     elif 'SECCOMPProfilePath' in template: print(os.environ.get('SETUP_TEST_SECCOMP', ''))
+    elif 'SELinuxEnabled' in template: print(os.environ.get('SETUP_TEST_SELINUX', 'false'))
     elif 'json .Host' in template:
         print(json.dumps({'kernel':'6.6.87.2-microsoft-standard-WSL2','arch':'amd64',
            'security':{'seccompEnabled':True,'selinuxEnabled':False,'apparmorEnabled':False}}))
@@ -1196,6 +1197,148 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                     # Toolchains are rechecked only with the selected new release.
                     self.assertEqual(order, ['activate', 'reverify'])
                     self.assertEqual(reverify.call_args.args[1].parent, root / 'releases')
+
+    # SELinux engines (support-enforcing-selinux-sessions, design D3 and D4) -----
+
+    def selinux_main(self, *, selinux=True, consent=True, accessible=(), label=None):
+        """Run main() with an isolated state plan; returns (printed lines, label calls, smoke calls)."""
+        root = Path(self.value['installation'])
+        root.mkdir(parents=True, exist_ok=True)
+        value = self.value | {'state_dir': str(self.base / 'state'), 'config_dir': ''}
+        events = []
+        labeled = []
+
+        def record_label(path, *, recursive=False):
+            events.append('label')
+            labeled.append((Path(path), recursive))
+            if label:
+                label(path, recursive=recursive)
+
+        patches = dict(check_prerequisites=None, questionnaire=(value, None), planned_paths=root, owned_command=None,
+                       prepare_service=self.env, image_identity='', engine_delegation=(['cpu', 'memory', 'pids'],
+                                                                                       'systemd', '6.6'),
+                       prepare_state=[], validate=None, authenticate='none', prepare_artifacts=None,
+                       activate=None, reverify_toolchains=None, release_owned_tags=None, selinux_enabled=selinux)
+        printed = []
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.dict(os.environ, self.env, clear=True))
+            stack.enter_context(patch.object(setup.sys.stdin, 'isatty', return_value=True))
+            stack.enter_context(patch.object(setup.sys.stdout, 'isatty', return_value=True))
+            for attribute, result in patches.items():
+                stack.enter_context(patch.object(setup, attribute, return_value=result))
+            stack.enter_context(patch.object(setup, 'yes', side_effect=[False, consent]))
+            stack.enter_context(patch.object(setup, 'label_for_containers', side_effect=record_label))
+            stack.enter_context(patch.object(setup, 'container_accessible',
+                                             side_effect=lambda path: Path(path) in accessible))
+            smoke = stack.enter_context(patch.object(setup, 'smoke', side_effect=lambda *args: events.append('smoke')))
+            stack.enter_context(patch('builtins.print', side_effect=lambda *args, **kwargs: printed.append(
+                ' '.join(map(str, args)))))
+            try:
+                setup.main()
+                error = None
+            except common.SetupError as raised:
+                error = raised
+        return printed, labeled, smoke, events, error
+
+    def test_selinux_setup_labels_wrapper_owned_directories_with_consent(self):
+        state = self.base / 'state'
+        library = self.home / '.local/share/sandbox-toolchains'
+        printed, labeled, smoke, events, error = self.selinux_main()
+        self.assertIsNone(error)
+        for path in (state, library):
+            self.assertIn('  label for container use (SELinux, container_file_t:s0, recursive): ' + str(path), printed)
+            self.assertIn('  Labeled for container use (SELinux): ' + str(path), printed)
+        self.assertIn('Only the listed directories get container labels; workspaces are never relabeled.', printed)
+        self.assertEqual(labeled, [(state, True), (library, True)])
+        # Setup creates the private library before labeling it, then labels before the smoke check.
+        self.assertTrue(library.is_dir())
+        self.assertEqual(library.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(events, ['label', 'label', 'smoke'])
+        self.assertTrue(smoke.call_args.args[2])
+        self.assertFalse([line for line in printed if str(self.workspace) in line or str(Path.cwd()) in line])
+
+    def test_selinux_setup_leaves_usable_directories_and_other_engines_unchanged(self):
+        state = self.base / 'state'
+        library = self.home / '.local/share/sandbox-toolchains'
+        for case, options in (('accessible', {'accessible': (state, library)}), ('no SELinux', {'selinux': False})):
+            with self.subTest(case=case):
+                printed, labeled, smoke, events, error = self.selinux_main(**options)
+                self.assertIsNone(error)
+                self.assertEqual(labeled, [])
+                self.assertFalse([line for line in printed if 'label' in line.lower()])
+                self.assertEqual(smoke.call_args.args[2], case == 'accessible')
+                self.assertFalse(library.exists())
+
+    def test_selinux_setup_cancelled_or_failed_labeling_stops_before_the_smoke_check(self):
+        printed, labeled, smoke, _, error = self.selinux_main(consent=False)
+        self.assertIn('cancelled', str(error))
+        self.assertTrue([line for line in printed if 'label for container use' in line])
+        self.assertEqual(labeled, [])
+        smoke.assert_not_called()
+        # The real helper, with a failing chcon on the engine PATH: setup stops with its error.
+        (self.bin / 'chcon').write_text('#!/bin/sh\necho "chcon: failed to change context: Operation not permitted" >&2\n'
+                                        'exit 1\n')
+        (self.bin / 'chcon').chmod(0o700)
+        real = common.label_for_containers
+        printed, labeled, smoke, _, error = self.selinux_main(label=lambda path, recursive: real(path, recursive=recursive))
+        self.assertIsInstance(error, common.SetupError)
+        self.assertIn('Operation not permitted', str(error))
+        self.assertEqual(len(labeled), 1)
+        smoke.assert_not_called()
+        self.assertFalse([line for line in printed if 'Labeled for container use' in line])
+
+    def test_selinux_smoke_labels_only_its_disposable_workspace(self):
+        enforced = patch.object(setup, 'engine_enforced', return_value=['cpu', 'memory', 'pids'])
+        enforced.start()
+        self.addCleanup(enforced.stop)
+        process = patch.object(setup, 'engine_process', return_value=('cgroup', 'systemd'))
+        process.start()
+        self.addCleanup(process.stop)
+        _, release = self.release()
+        for selinux in (True, False):
+            with self.subTest(selinux=selinux), patch.dict(os.environ, self.env, clear=True), \
+                    patch.object(setup, 'run', return_value='SANDBOX_SETUP_SMOKE_OK\n') as run, \
+                    patch.object(setup, 'label_for_containers') as label:
+                setup.smoke(self.value, release, selinux)
+                workspace = Path(run.call_args.kwargs['cwd'])
+                if selinux:
+                    label.assert_called_once_with(workspace.parent, recursive=True)
+                else:
+                    label.assert_not_called()
+                self.assertFalse(workspace.parent.exists())
+
+    def test_container_accessible_rule(self):
+        mountinfo = self.base / 'mountinfo'
+        mountinfo.write_text('1 0 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw,seclabel\n'
+                             '2 1 0:40 / /var/share\\040x rw,relatime shared:2 - virtiofs vfs rw,'
+                             'context="system_u:object_r:nfs_t:s0"\n'
+                             '3 2 0:41 / /var/share\\040x/tmp rw - tmpfs tmpfs rw,seclabel\n')
+        self.assertTrue(common.fixed_context('/var/share x/project', mountinfo))
+        self.assertTrue(common.fixed_context('/var/share x', mountinfo))
+        self.assertFalse(common.fixed_context('/var/share x/tmp/cache', mountinfo))
+        self.assertFalse(common.fixed_context('/var/sharex', mountinfo))
+        self.assertFalse(common.fixed_context('/var', self.base / 'missing'))
+        contexts = {'shared': b'system_u:object_r:container_file_t:s0\0',
+                    'private': b'system_u:object_r:container_file_t:s0:c1,c2\0',
+                    'home': b'unconfined_u:object_r:default_t:s0\0'}
+        for case, context in contexts.items():
+            with self.subTest(case=case), patch.object(common.os, 'getxattr', return_value=context), \
+                    patch.object(common, 'fixed_context', return_value=False):
+                self.assertEqual(common.container_accessible(self.base), case == 'shared')
+        with patch.object(common.os, 'getxattr', side_effect=OSError(95, 'unsupported')), \
+                patch.object(common, 'fixed_context', return_value=True) as fixed:
+            self.assertTrue(common.container_accessible(self.base / 'missing'))
+            fixed.assert_called_once_with(self.base / 'missing')
+        tools = self.base / 'tools'
+        tools.mkdir()
+        log = self.base / 'chcon.log'
+        (tools / 'chcon').write_text('#!/bin/sh\necho "$@" >> "$CHCON_LOG"\n')
+        (tools / 'chcon').chmod(0o700)
+        with patch.dict(os.environ, {'PATH': f'{tools}:{os.environ["PATH"]}', 'CHCON_LOG': str(log)}):
+            common.label_for_containers(self.base / 'a b', recursive=True)
+            common.label_for_containers(self.base / 'c')
+        self.assertEqual(log.read_text().splitlines(),
+                         [f'-R -t container_file_t -l s0 -- {self.base}/a b', f'-t container_file_t -l s0 -- {self.base}/c'])
 
     def toolchain_manifests(self, **bases):
         """Installed toolchains in the default library, each verified on the given base."""

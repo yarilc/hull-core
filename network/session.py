@@ -4,7 +4,8 @@ Wrappers call fixed operations as separate processes (see network/README.md):
 
   prepare     preflight, platform check, guard probe, fixed qualification input
   start       policy snapshot, proxy create/start, readiness, effective hardening
-  agent-args  restricted container options and the guard/relay entrypoint
+  agent-args  restricted container options, staged release files and the
+              guard/relay entrypoint
   stop        bounded, ownership-confirmed proxy removal and diagnostics
 
 Agent-specific names come from the protected agent profile. The wrapper owns
@@ -155,6 +156,24 @@ def offline_fixture_state(phase, writable):
                 die('offline qualification state must contain only fresh private directories')
 
 
+def staged_mounts(stage, sources, digest, purpose):
+    """Copy fixed inputs into a private stage and mount each copy with a private label.
+
+    The sources keep their own labels, so a release that confined containers
+    cannot map or read still runs; the guard copy must match the preflight digest.
+    """
+    options = []
+    for source, target, mode in sources:
+        data = trusted_path(source).read_bytes()
+        if source.name == GUARD and hashlib.sha256(data).hexdigest() != digest:
+            die(purpose + ' guard digest changed after preflight')
+        staged = stage / source.name
+        staged.write_bytes(data)
+        staged.chmod(mode)
+        options += ['--volume', f'{staged}:{target}:ro,Z']
+    return options
+
+
 def offline_probe_mounts(args):
     phase = offline_fixture_phase(args, args.token)
     stage = Path(tempfile.mkdtemp(prefix='probe-', dir=phase))
@@ -166,16 +185,25 @@ def offline_probe_mounts(args):
         (network / 'bin' / GUARD, EGRESS + '/guard', 0o500),
         (network / 'resolv.conf', '/etc/resolv.conf', 0o400),
     )
-    options = []
-    for source, target, mode in sources:
-        data = trusted_path(source).read_bytes()
-        if source.name == GUARD and hashlib.sha256(data).hexdigest() != args.guard_digest:
-            die('qualification guard digest changed after preflight')
-        staged = stage / source.name
-        staged.write_bytes(data)
-        staged.chmod(mode)
-        options += ['--volume', f'{staged}:{target}:ro,Z']
-    return options
+    return staged_mounts(stage, sources, args.guard_digest, 'qualification')
+
+
+def release_stage(args):
+    """The launch's fresh private stage directory beside the installation.
+
+    It shares the release's filesystem, where the host has just run the guard
+    probe: a rootless bind mount keeps its source's noexec, so a copy in the
+    session directory (in TMPDIR for offline sessions) might not execute.
+    """
+    stage = Path(args.stage)
+    if (not stage.is_absolute() or stage.parent != Path(args.installation).resolve().parent
+            or not re.fullmatch(r'\.' + re.escape(PROFILE.name) + r'-session\.[A-Za-z0-9]{12}', stage.name)):
+        die('invalid release stage directory')
+    resolved = trusted_path(stage, directory=True)
+    info = resolved.stat()
+    if resolved != stage or info.st_uid != os.getuid() or info.st_mode & 0o077 or any(resolved.iterdir()):
+        die('the release stage must be a fresh private caller-owned directory')
+    return stage
 
 
 def probe_guard(installation):
@@ -371,7 +399,13 @@ def start(args):
 
 
 def agent_args(args):
-    installation = Path(args.installation)
+    network = Path(args.installation) / 'network'
+    stage = release_stage(args)
+
+    def release(*sources):
+        # Release files are mounted from staged copies only (see release_stage).
+        return staged_mounts(stage, sources, args.guard_digest, 'session')
+
     options = []
     offline_probe = args.probe and args.mode == 'offline'
     if args.probe:
@@ -379,9 +413,10 @@ def agent_args(args):
         if offline_probe:
             options += offline_probe_mounts(args)
         else:
-            options += ['--volume', f'{args.qualification_input}:{EGRESS}/qualification.json:ro',
-                        '--volume', f'{installation / "network/qualification_probe.py"}:{EGRESS}/qualification_probe.py:ro',
-                        '--volume', f'{installation / "network/qualification_runtime.py"}:{EGRESS}/qualification_runtime.py:ro']
+            options += ['--volume', f'{args.qualification_input}:{EGRESS}/qualification.json:ro']
+            options += release(
+                (network / 'qualification_probe.py', EGRESS + '/qualification_probe.py', 0o400),
+                (network / 'qualification_runtime.py', EGRESS + '/qualification_runtime.py', 0o400))
         for target in QUALIFICATION_TARGETS:
             options += ['--volume', f'{args.workspace}:{target}:rw']
         if args.tls:
@@ -389,18 +424,17 @@ def agent_args(args):
     options += ['--network=none', '--pid=private', '--ipc=private',
                 '--cap-drop=all', '--security-opt=no-new-privileges']
     if not offline_probe:
-        options += ['--volume', f'{installation / "network/bin" / GUARD}:{EGRESS}/guard:ro',
-                    '--volume', f'{installation / "network/resolv.conf"}:/etc/resolv.conf:ro']
+        options += release((network / 'bin' / GUARD, EGRESS + '/guard', 0o500),
+                           (network / 'resolv.conf', '/etc/resolv.conf', 0o400))
     for variable in PROXY_VARIABLES:
         options += ['--unsetenv', variable]
     application = PROBE if args.probe else args.command
     if not application:
         die('restricted sessions require an application command')
     if args.mode in ('mirror', 'provider'):
-        options += ['--volume', f'{args.session}/transport:{TRANSPORT}:ro',
-                    '--volume', f'{installation / "network/relay.py"}:{EGRESS}/relay.py:ro',
-                    '--volume', f'{installation / "network/mux.py"}:{EGRESS}/mux.py:ro',
-                    '--volume', f'{installation / "network/revisions.py"}:{EGRESS}/revisions.py:ro']
+        options += ['--volume', f'{args.session}/transport:{TRANSPORT}:ro']
+        options += release(*((network / name, f'{EGRESS}/{name}', 0o400)
+                             for name in ('relay.py', 'mux.py', 'revisions.py')))
         switch = []
         if args.mode == 'mirror':
             switch = ['--mirror-only']
@@ -549,6 +583,7 @@ def parser():
     command.add_argument('--installation', required=True)
     command.add_argument('--mode', required=True, choices=('offline', 'mirror', 'provider'))
     command.add_argument('--session', required=True)
+    command.add_argument('--stage', required=True)
     command.add_argument('--guard-digest', required=True)
 
     command = operations.add_parser('stop', add_help=False)

@@ -555,7 +555,8 @@ size.
   - Every state directory the launch mounts, writable or read-only, and the
     toolchain library must then be usable. Otherwise the launch stops before
     creation. The message names the directory and gives the setup step and the
-    exact `chcon -R` command; for the library it also mentions
+    exact `chcon -R` command; from the macOS entry it says to run that command
+    inside the machine (`podman machine ssh`). For the library it also mentions
     `<P>_TOOLCHAINS=0`. An isolated home is checked before its children are
     created. The launch never relabels an existing directory and never labels
     or checks the workspace.
@@ -999,10 +1000,15 @@ rule below and the core's sensitive-workspace rules.
 The core's setup guidance follows the entry. When `WRAPPER_WINDOWS_ENTRY` is
 not empty, both "setup required" refusals (a restricted mode without a
 protected installation, and a default provider launch without its saved
-settings) name `run <AGENT_NAME>.ps1 --container-setup from Windows`;
-otherwise they name `run bash <invoked wrapper> --container-setup and use the
-managed launcher`. The variable is internal to the Windows path: a Linux
-launch that exports it gets the Windows step, and nothing else changes.
+settings) name `run <AGENT_NAME>.ps1 --container-setup from Windows`.
+Otherwise, when `WRAPPER_MACOS_INSTALLATION` is not empty (the macOS guest
+sets it for every launch from the macOS entry), they name
+`run <AGENT_WRAPPER> --container-setup from its checkout on the Mac`
+(`fix-macos-setup-guidance`). Otherwise they name `run bash <invoked wrapper>
+--container-setup and use the managed launcher`. The SELinux label refusal
+uses the same step. The variables are internal to the Windows and macOS paths:
+a Linux launch that exports one gets that entry's step, and nothing else
+changes.
 Covering tests: `test_setup_guidance_from_the_windows_entry_names_the_windows_step`
 and `test_provider_setup_guidance_from_the_windows_entry` in
 `tests/test_launcher.py`.

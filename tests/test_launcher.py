@@ -302,6 +302,39 @@ class LauncherTests(unittest.TestCase):
         self.assertIn('; run bash ', result.stderr)
         self.assertIn('--container-setup and use the managed launcher', result.stderr)
 
+    def test_setup_guidance_from_the_macos_entry_names_the_mac_step(self):
+        # fix-macos-setup-guidance: the macOS entry runs the release in the guest,
+        # but setup runs from the wrapper's checkout on the Mac.
+        mac = {'WRAPPER_MACOS_INSTALLATION': '/var/home/core/.local/lib/fixture-shell'}
+        result = self.run_wrapper(FIXTURE_SHELL_NETWORK='offline', **mac)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('setup required: offline sessions need a protected installation; '
+                      'run fixture-shell.sh --container-setup from its checkout on the Mac, '
+                      'or set FIXTURE_SHELL_NETWORK=unrestricted for a direct session', result.stderr)
+        self.assertNotIn('bash ', result.stderr)
+        self.assertNotIn(str(WRAPPER), result.stderr)
+        self.assertNotIn('managed launcher', result.stderr)
+        self.assertFalse(self.calls())
+        # The label refusal names the same step, and the machine for its chcon command.
+        selinux = self.selinux_tools()
+        self.state.mkdir(mode=0o700)
+        state = os.path.realpath(self.state)
+        result = self.run_wrapper('-c', 'true', **selinux, **mac)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn(f'state directory has no container label on this SELinux host: {state}; '
+                      'run fixture-shell.sh --container-setup from its checkout on the Mac, or label it inside the '
+                      f'machine (podman machine ssh) with: chcon -R -t container_file_t -l s0 -- {state}', result.stderr)
+        self.assertNotIn(str(WRAPPER), result.stderr)
+        self.assertNotIn('managed launcher', result.stderr)
+        self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run')])
+        # An empty variable keeps the Linux step and label hint.
+        result = self.run_wrapper(FIXTURE_SHELL_NETWORK='offline', WRAPPER_MACOS_INSTALLATION='')
+        self.assertIn('; run bash ', result.stderr)
+        self.assertIn('--container-setup and use the managed launcher', result.stderr)
+        result = self.run_wrapper('-c', 'true', **selinux, WRAPPER_MACOS_INSTALLATION='')
+        self.assertIn(f'and use the managed launcher, or label it with: chcon -R -t container_file_t -l s0 -- {state}',
+                      result.stderr)
+
     def test_missing_mode_precedes_options_prerequisites_and_other_configuration(self):
         (self.project / 'setup.json').write_text('{"network":"unrestricted"}')
         (self.project / 'qualification').mkdir()

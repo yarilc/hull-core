@@ -165,11 +165,11 @@ A new session SHALL receive, appended after the runtime image's `PATH`, the `PAT
 - **THEN** it fails and names the conflicting toolchain; the recipe can set `default: false` and the toolchain is then used through `env.sh`
 
 ### Requirement: Untested security modules are documented
-Documentation SHALL state that the toolchain library was not tested with SELinux or AppArmor enforcement, and that tools must be profiled by the operator on such hosts.
+Documentation SHALL state that on SELinux hosts setup gives the toolchain library the shared container label, that the tools in the library were not tested with SELinux or AppArmor enforcement, and that tools must be profiled by the operator on such hosts.
 
 #### Scenario: Operator reads the toolchain documentation
 - **WHEN** an operator reads the README toolchain section
-- **THEN** it states that SELinux and AppArmor enforcement are untested for the library mount
+- **THEN** it states that setup labels the library on SELinux hosts and that SELinux and AppArmor enforcement remain untested for the tools the library holds
 
 ### Requirement: Session variables are protected from toolchains
 

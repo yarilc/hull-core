@@ -69,13 +69,23 @@ operations, in this order:
 | --- | --- | --- |
 | `prepare --mode M --installation I --writable … --mount-target … [provider inputs] --server-version … --backend … --endpoint … --engine …` (platform JSON on stdin) | control preflight, platform check, guard `--probe`; with `--probe --qualification-input F --workspace W`, validates the fixed qualification input | one line: `guard_digest` or `guard_digest token tls` |
 | `start [network inputs] [probe inputs] --session S --guard-digest D` | snapshot, proxy create and start, readiness identity, bounded inspect/exec hardening checks; runs in its own process group | `policy_identity` |
-| `agent-args --installation I --mode M --session S --guard-digest D [probe inputs] -- command…` | restricted options, provider relay mounts and proxy variables, guard entrypoint | NUL-terminated records: option count, options, entrypoint arguments |
+| `agent-args --installation I --mode M --session S --stage T --guard-digest D [probe inputs] -- command…` | restricted options; staged copies of the guard, resolver configuration and relay modules, mounted `ro,Z`; provider proxy variables; guard entrypoint | NUL-terminated records: option count, options, entrypoint arguments |
 | `stop --session S --deadline SECONDS [--container ID]` | ownership-confirmed proxy recovery (`proxy.id`, or `proxy.pending` with cid, stdout or label) and removal within the remaining shutdown budget; sanitized diagnostics tail | none; warnings on stderr |
 
 The wrapper keeps everything agent-specific and adds it itself:
 - the agent command and approval-bypass arguments;
 - optional-traffic variables and credential forwarding;
 - the state layout and the agent container lifecycle.
+
+`T` is a fresh private directory `.<name>-session.XXXXXXXXXXXX` that the
+wrapper creates beside the release for each restricted launch and removes at
+shutdown. `agent-args` copies into it every release file the session binds,
+checking the guard against the preflight digest, and mounts the copies with a
+private label. The release keeps its own labels, so a release that confined
+containers cannot map or read still runs on SELinux hosts. The copies stay on
+the release's filesystem, where the guard probe has just run, because a
+rootless bind mount keeps its source's `noexec`. The offline qualification
+probe stages its own inputs inside the gate's scratch directory.
 
 On shutdown it terminates an in-flight `start` by process group, removes the agent
 container and then calls `stop` with the seconds left of its 20-second budget.

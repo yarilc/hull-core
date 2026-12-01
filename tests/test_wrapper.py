@@ -5,6 +5,7 @@ tests/test_launcher.py against fixture agent parts. These cases cover what only
 the reference's own profile shows: help, the offline default, Bash arguments,
 shell mode, the Bash history location and symlink invocation.
 """
+import hashlib
 import json
 import itertools
 import os
@@ -199,12 +200,14 @@ class WrapperTests(unittest.TestCase):
         guard = install / 'network/bin/sandbox-egress-guard'
         guard.write_text('#!/bin/sh\nexit 0\n')
         guard.chmod(0o700)
-        (guard.parent / 'sandbox-egress-guard.sha256').write_text('c' * 64 + '  sandbox-egress-guard\n')
+        # Sessions mount a staged copy only when it matches the preflight digest.
+        digest = hashlib.sha256(guard.read_bytes()).hexdigest()
+        (guard.parent / 'sandbox-egress-guard.sha256').write_text(digest + '  sandbox-egress-guard\n')
         shutil.copyfile(ROOT / 'network/proxy_hardening.py', install / 'network/proxy_hardening.py')
         shutil.copyfile(ROOT / 'network/platform_check.py', install / 'network/platform_check.py')
         for name in ('network/session.py', 'network/agent_profile.py', 'network/agent_budgets.py', 'network/policy.py',
                      'network/revisions.py', 'agent/profile.json', 'setup/common.py', 'setup/toolchains.py', 'setup/engine.py',
-                     'Containerfile', 'launcher/core.sh', 'agent/launcher.sh'):
+                     'network/resolv.conf', 'Containerfile', 'launcher/core.sh', 'agent/launcher.sh'):
             (install / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / name, install / name)
         (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
@@ -218,10 +221,10 @@ if args[0]=='snapshot':
  p=pathlib.Path(args[args.index('--session')+1]); (p/'transport').mkdir()
  (p/'config').mkdir(); (p/'logs').mkdir()
  s=socket.socket(socket.AF_UNIX); s.bind(str(p/'transport/proxy.sock')); s.close()
- (p/'transport/ready').write_text('fixture-policy guard='+ 'c'*64 +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
+ (p/'transport/ready').write_text('fixture-policy guard='+ '@DIGEST@' +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
                                   ' filter='+GUARD_FILTERS[os.uname().machine]+'\\n')
  print('fixture-policy')
-''')
+'''.replace('@DIGEST@', digest))
         return dict(FAKE_NETWORK='1', FAKE_INFO='true linux true',
                     CONTAINER_HOST='unix:///run/service.sock',
                     SANDBOX_CONTAINER_NETWORK='offline')

@@ -285,8 +285,10 @@ before any engine query.
 Restricted eligibility requires rootless Netavark/Podman server >= 4.9 through an
 explicit same-host Unix `CONTAINER_HOST`, host Python 3, standard OCI seccomp and
 actual guard enforcement. SELinux/AppArmor may remain enabled; compatibility is
-not guaranteed and any policy denial stops startup without relabeling, policy
-disablement or privileges.
+not guaranteed and any policy denial stops startup without relabeling the
+workspace, policy disablement or privileges. On SELinux hosts setup labels the
+wrapper's own directories for container use; see
+[Standard security policies](#standard-security-policies).
 
 Restricted launches require a protected matching local qualification report.
 Rerun `--container-setup`, or run `--container-qualify` alone from a protected,
@@ -1019,8 +1021,38 @@ refused directory with a warning and relaxes nothing else.
 Standard seccomp and SELinux policy remain in force. The wrapper adds no
 privileged mode, capabilities, custom security profiles, disabled labels, or
 automatic bind relabeling (the former OpenSpec `:z` option is removed). If host
-policy denies a bind, startup stops and reports the engine error; compatibility
-with that policy remains unguaranteed. An internal sandbox failure does not relax these policies or tmpfs
+policy denies a workspace bind, startup stops and reports the engine error;
+compatibility with that policy remains unguaranteed.
+
+When the engine reports SELinux enabled, a confined container can use a host
+directory only if it has the shared container label (type `container_file_t`,
+level `s0`, the label of Podman's `z` option) or lies on a filesystem mounted
+with a fixed `context=` option, such as a Podman machine's host share:
+
+- Guided setup lists in its plan the wrapper's state directories and toolchain
+  library that lack the label. With the apply consent it labels them
+  (`chcon -R -t container_file_t -l s0`) and reports each one among the
+  persistent preparation effects. It also labels its own disposable smoke
+  workspace.
+- A launch labels only the directories it creates itself, while they are still
+  empty, such as a new isolated state directory. An existing state directory or
+  library without a usable label stops the launch before the container is
+  created. The message names the directory, says to rerun `--container-setup`
+  and gives the exact `chcon` command. The launch never relabels it.
+- Restricted sessions mount staged copies of the release files they bind, such
+  as the guard, with a private label. The installed release keeps its labels.
+  The copies are staged in a private `.<name>-session.*` directory beside the
+  release and removed with the session. A session killed with `SIGKILL` leaves
+  that directory behind, and it is safe to delete.
+- Operator workspaces are never labeled or checked; the engine reports a
+  denial.
+
+The fixed qualification probe mounts its own scratch state with private labels
+and is exempt from the label check. The shared label makes these directories
+usable by every container that mounts them, such as `~/.config/openspec`, which
+host OpenSpec also uses. Only the wrapper's sessions mount them, and host
+processes are unaffected. After `restorecon` or a relabel of the operating
+system, the next launch stops with the guidance above. An internal sandbox failure does not relax these policies or tmpfs
 options. `bwrap --version`, namespace probes, or a zero CLI exit status alone do
 not prove a sandboxed tool operation succeeded. See [validation](docs/validation.md)
 for tested environments, results, and outstanding checks.
@@ -1250,8 +1282,11 @@ on `PATH`; any toolchain runs in one command with
 added after the session started. Agent wrappers point their agents at
 `toolchains.md` through the agent's own instruction file.
 
-SELinux and AppArmor enforcement were not tested with the library mount. On
-hosts that enforce them, profile the tools you add.
+On SELinux hosts setup gives the library the shared container label, and a
+launch that creates the library labels it first
+([Standard security policies](#standard-security-policies)). SELinux and
+AppArmor enforcement remain untested for the tools the library holds. On hosts
+that enforce them, profile the tools you add.
 
 ## Shared sandbox components and the reference role
 

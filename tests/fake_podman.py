@@ -94,6 +94,9 @@ if args[0] == 'info':
         else:
             print(os.environ.get('FAKE_CGROUP_MANAGER', 'systemd'))
         sys.exit(int(os.environ.get('FAKE_CGROUP_MANAGER_STATUS', '0')))
+    if args[-1] == '{{.Host.Security.SELinuxEnabled}}':
+        print(os.environ.get('FAKE_SELINUX', 'false'))
+        sys.exit(int(os.environ.get('FAKE_SELINUX_STATUS', '0')))
     if args[-1] == '{{.Host.Security.SECCOMPProfilePath}}':
         print(os.environ.get('FAKE_SECCOMP', ''))
         sys.exit(0)

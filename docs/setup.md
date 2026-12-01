@@ -116,7 +116,24 @@ Silicon Podman Machine, with a matching guard and usable Landlock ABI >= 3,
 rootless same-host Unix Netavark/Podman >= 4.9 and standard OCI seccomp, followed
 by mandatory local qualification. There are no exact kernel pins or server upper
 bounds. Enabled SELinux/AppArmor is permitted without guaranteeing compatibility;
-denials stop preparation while policies stay active. Setup diagnoses missing
+denials stop preparation while policies stay active.
+
+When the verified engine reports SELinux enabled
+(`podman info --format '{{.Host.Security.SELinuxEnabled}}'`), the plan lists each
+planned state directory, and the toolchain library, that confined containers
+cannot use yet:
+`label for container use (SELinux, container_file_t:s0, recursive): <path>`.
+A directory needs no label when it already has the shared container label or
+lies on a filesystem mounted with a fixed `context=` option, such as the Podman
+machine's host share on a Mac. The "Apply this installation" consent covers the
+listed labels. After preparing the state directories, setup creates a missing
+library, labels each listed directory with `chcon -R -t container_file_t -l s0`
+and reports `Labeled for container use (SELinux): <path>` among the persistent
+preparation effects. A failing `chcon` stops setup with its error. Setup also
+labels its disposable smoke workspace, which it removes afterwards. It never
+lists or labels an operator workspace. Rerun setup after `restorecon` or a
+relabel of the operating system has reset the labels; launches stop with that
+guidance until then. Setup diagnoses missing
 Podman, UID/GID mappings/helpers, runtime directories and unsupported engines.
 Fix those host prerequisites separately. Setup never installs host packages,
 uses sudo, edits subordinate-ID mappings, enables lingering, changes WSL init,

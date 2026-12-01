@@ -1385,6 +1385,45 @@ class ToolchainTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, '')
 
+    def test_launch_env_labels_only_a_library_it_creates_on_selinux_engines(self):
+        # support-enforcing-selinux-sessions, design D5: an SELinux launch labels a
+        # library it creates before its index exists; an existing one is checked
+        # by the launcher, never relabeled here.
+        tools = self.base / 'tools'
+        tools.mkdir()
+        log = self.base / 'chcon.log'
+        (tools / 'chcon').write_text('#!/bin/sh\n'
+                                     'for last; do :; done\n'
+                                     'if [ -e "$last/index.json" ]; then state=indexed; else state=empty; fi\n'
+                                     'echo "$* $state" >> "$CHCON_LOG"\n'
+                                     '[ -z "$CHCON_FAIL" ] || { echo "chcon: Operation not supported" >&2; exit 1; }\n')
+        (tools / 'chcon').chmod(0o755)
+        env = {'HOME': self.env['HOME'], 'PATH': f'{tools}:{os.environ["PATH"]}', 'CHCON_LOG': str(log)}
+
+        def launch(library, *options, **extra):
+            return subprocess.run([sys.executable, '-I', str(ROOT / 'setup/toolchains.py'), 'launch-env',
+                                   '--library', str(library), '--avoid', str(self.base / 'workspace'), *options],
+                                  capture_output=True, text=True, env=env | extra)
+
+        def labeled():
+            return log.read_text().splitlines() if log.exists() else []
+
+        result = launch(self.library, '--selinux')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(labeled(), [f'-t container_file_t -l s0 -- {self.library} empty'])
+        self.assertTrue((self.library / 'index.json').is_file())
+        self.assertEqual(launch(self.library, '--selinux').returncode, 0)
+        self.assertEqual(len(labeled()), 1)
+        unlabeled = self.base / 'unlabeled'
+        self.assertEqual(launch(unlabeled).returncode, 0)
+        self.assertEqual(len(labeled()), 1)
+        refused = self.base / 'refused'
+        result = launch(refused, '--selinux', CHCON_FAIL='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Operation not supported', result.stderr)
+        self.assertEqual(result.stdout, '')
+        self.assertFalse((refused / 'index.json').exists())
+
     def test_base_reference(self):
         self.assertRegex(BASE, r'^\S+@sha256:[a-f0-9]{64}$')
         fake = self.base / 'release'

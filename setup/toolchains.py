@@ -27,7 +27,8 @@ import urllib.request
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import PROFILE, WINDOWS_ENTRY, SetupError, absolute, overlap, private  # noqa: E402
+from common import (PROFILE, WINDOWS_ENTRY, SetupError, absolute, container_accessible,  # noqa: E402
+                    label_for_containers, overlap, private)
 import agent_profile  # noqa: E402  (on the path through common)
 import engine  # noqa: E402
 from mirror_policy import names as mirror_profile_names  # noqa: E402
@@ -1421,16 +1422,25 @@ def main(argv):
         raise SetupError('usage: --container-toolchain add <recipe.json|name> | list | remove <name> | verify [<name>]')
     operation, args = argv[0], argv[1:]
     if operation == 'launch-env':
-        library, avoid = None, []
+        library, avoid, selinux = None, [], False
         while args:
+            if args[0] == '--selinux':
+                selinux, args = True, args[1:]
+                continue
             if len(args) < 2 or args[0] not in ('--library', '--avoid'):
-                raise SetupError('launch-env takes --library PATH and --avoid PATH options')
+                raise SetupError('launch-env takes --library PATH, --avoid PATH and --selinux options')
             if args[0] == '--library':
                 library = Path(args[1])
             else:
                 avoid.append(Path(args[1]))
             args = args[2:]
-        library = prepare_library(library or library_path(env), avoid=(INSTALLATION, *avoid))
+        library = library or library_path(env)
+        created = not os.path.lexists(library)
+        library = prepare_library(library, avoid=(INSTALLATION, *avoid))
+        # On an SELinux engine a library this launch creates gets the shared
+        # container label while still empty; the launcher checks an existing one.
+        if selinux and created and not container_accessible(library):
+            label_for_containers(library)
         if not (library / 'index.json').exists():
             with locked(library):
                 if not (library / 'index.json').exists():

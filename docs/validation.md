@@ -1,5 +1,58 @@
 # Validation record
 
+## Reference tag `sandbox-ref-44` (2026-12-01)
+
+Carries `support-enforcing-selinux-sessions`.
+
+Before the change, on the Apple Silicon Podman Machine with SELinux
+`Enforcing`, `sandbox-ref-43` passed local qualification. The setup smoke
+session then exited with status 139, because `container_t` was denied `map` on
+the installed guard, labeled `default_t` in the guest home. A spike in the
+guest, recorded in the change's design, showed three things:
+
+- a staged copy of the guard mounted `ro,Z` runs;
+- unlabeled directories in the guest home cannot be written;
+- the Mac shared volume, mounted with a fixed context, can be written.
+
+Restricted sessions now mount staged copies of the release files. Setup labels
+the wrapper's state directories and toolchain library with consent. Launches
+label only the directories they create, and refuse existing ones that are not
+labeled.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| Qualification, setup and setup wrapper | 157 passed and 8 skipped in Docgen with private executable scratch storage. The skips require the disposable native rootless harness. New setup cases cover the plan lines, labels and preparation effects on an SELinux engine, labeling before the smoke check and the smoke workspace label. They also cover no labels for usable directories or without SELinux, cancelled consent, a failing `chcon`, and the label and fixed-context rule on a synthetic mount table. |
+| Restricted session, toolchains, macOS launcher and wrapper | 113 passed in Docgen. New session cases cover the staged copies and their modes in every mode and for the probe, and that no installation path is mounted. They also cover refusal of a guard changed after preflight, and of a stage that is not fresh, private or beside the installation. A toolchain case covers `launch-env --selinux`. |
+| `test_launcher` | 123 passed in Docgen. New cases with stub `stat`, `findmnt` and `chcon` cover: the stage beside the release and its removal, also after a failing session; labels on new state directories and a new library; acceptance of labeled and fixed-context directories; refusal of unlabeled, privately labeled and read-only directories and of an unlabeled library, before anything is created in them; a failing label; the qualification probe's exemption; no label query or change without SELinux; invalid SELinux responses. These cases found two defects, fixed in the change: an unlabeled isolated home got labeled children before its refusal, and the probe's scratch state was refused. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| ShellCheck | `bash tools/shellcheck.sh .` passed on the 17 tracked `*.sh` files, `launcher/core.sh` included. It used the pinned ShellCheck 0.11.0 image, which the operator added to the toolchain library as an image toolchain during the session. |
+| Real Podman smoke | Passed on this SELinux-disabled engine. A container ran from a guard copy and a `resolv.conf` copy, staged in a `.sandbox-container-session.*` directory beside a scratch release and mounted `ro,Z`. It ran the staged program and read the resolver configuration. Podman kept `label=level:s0` in `SecurityOpt` and applied no process or mount label. |
+| Static checks | `bash -n launcher/core.sh`, `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled `network/session.py`, `setup/common.py`, `setup/setup.py`, `setup/toolchains.py` and `tests/provider_session.py`. |
+| Enforcing SELinux | Unavailable. The session's WSL kernel has no SELinux, so labels, `chcon` and AVC denials cannot be observed. |
+| `noexec` on a rootless bind mount | Not reproduced. The reason for staging beside the release is that a rootless bind mount keeps its source's `noexec`, the documented kernel rule for locked mount flags. `unshare` cannot change mount propagation in the session. |
+| Installed production qualification, setup runtime and runner modes | Unavailable. The local image store lacks the prepared reference runtime and guard toolchain, and the session engine is reached over TCP, which the launcher refuses. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine, verify SELinux is `Enforcing` and run
+  fresh offline `--container-setup`. Record:
+  - the plan's labeling lines and preparation effects;
+  - the smoke check and release activation;
+  - an ordinary session that writes its configuration and uses an added
+    toolchain.
+
+  Then run `restorecon` on the state directory and confirm that the next
+  launch stops with guidance. Record the stage and AVC evidence for any
+  additional failure.
+- Run mirror and provider sessions, and a session with an image toolchain and
+  its container engine, on the same guest.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-43` (2026-12-01)
 
 Carries `fix-qualification-runtime-aarch64`.
@@ -29,6 +82,14 @@ Follow-up after closure:
   rerun fresh offline setup. Record the guarded evidence in both state
   layouts, report publication, the ordinary smoke and release activation.
   Record the stage and AVC evidence for any additional failure.
+  Result (2026-12-01): with SELinux `Enforcing`, fresh offline setup passed
+  local qualification (`locally-qualified`). The setup smoke session then
+  exited with status 139 and no output. The guest journal showed one AVC:
+  `container_t` was denied `map` on the installed guard
+  `/opt/sandbox-egress/guard`, which is labeled `default_t` in the guest home.
+  A label spike, recorded in the design of
+  `support-enforcing-selinux-sessions`, showed that confined containers also
+  cannot write the wrapper's state directories there. See `sandbox-ref-44`.
 - Run unit discovery and the `--qualification`, `--setup` and
   `--setup-runtime` modes on WSL and native Linux.
 

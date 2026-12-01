@@ -20,9 +20,10 @@ try:
 except ValueError as error:
     print('sandbox-egress: setup incomplete: ' + str(error), file=sys.stderr)
     sys.exit(1)
-from common import (BUDGETS, IMAGE_ID, MANIFEST, PROFILE, SetupError, absolute, defaults, endpoint_url, installation_directory,
-                    load, overlap, prepare_state, private, protect_mounts, read_preferences, runtime_environment,
-                    save, saved_delegation, source_identity, trusted, validate, writable_mounts)
+from common import (BUDGETS, IMAGE_ID, MANIFEST, PROFILE, SetupError, absolute, container_accessible, defaults,
+                    endpoint_url, installation_directory, label_for_containers, load, overlap, prepare_state, private,
+                    protect_mounts, read_preferences, runtime_environment, save, saved_delegation, source_identity,
+                    trusted, validate, writable_mounts)
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -786,6 +787,26 @@ def prepare_artifacts(value, previous, release, env, images, refresh, changes, o
         value['proxy_image'] = ''
 
 
+def selinux_enabled(env):
+    """Whether the verified engine confines containers with SELinux."""
+    output = record(['podman', 'info', '--format', '{{.Host.Security.SELinuxEnabled}}'], env)
+    if output not in ('true', 'false'):
+        raise SetupError('The Podman engine reported an unverifiable SELinux state.')
+    return output == 'true'
+
+
+def container_labels(value, root):
+    """Wrapper-owned directories sessions mount that confined containers cannot use yet.
+
+    These are the planned state directories and the toolchain library (design D4
+    of support-enforcing-selinux-sessions); operator workspaces are never listed.
+    A missing directory is listed unless its filesystem has a fixed context.
+    """
+    env = runtime_environment(value, root, overrides=False)
+    paths = [*writable_mounts(env)[1:], toolchains.library_path(env)]
+    return [path for path in dict.fromkeys(paths) if not container_accessible(path)]
+
+
 @contextmanager
 def scratch_workspace():
     # Setup containers never mount the caller's current directory, which may be
@@ -839,8 +860,12 @@ def expected_budgets(value):
     return [str(record[key]) for key in ('memory', 'nano_cpus', 'pids')]
 
 
-def smoke(value, release):
+def smoke(value, release, selinux=False):
     with scratch_workspace() as workspace:
+        # The disposable workspace (and its worktree-mode parent) must be usable by
+        # confined containers; it is removed with the label afterwards.
+        if selinux and not container_accessible(workspace.parent):
+            label_for_containers(workspace.parent, recursive=True)
         smoke_in(value, release, workspace)
 
 
@@ -1081,6 +1106,12 @@ def main():
                 print(f'  agent {label} budget not enforced: ' + agent_budgets.cgroup_reason(controller, manager))
         if process != 'cgroup':
             print('  ' + process_notice('agent', process, kernel, value['pids_limit'], manager))
+        # On SELinux engines, confined sessions need the shared container label on
+        # the wrapper's own directories; the apply consent below covers it.
+        selinux = selinux_enabled(env)
+        labels = container_labels(value, root) if selinux else []
+        for path in labels:
+            print('  label for container use (SELinux, container_file_t:s0, recursive): ' + str(path))
         if value['network'] in ('mirror', 'provider'):
             if 'memory' not in enforced:
                 print('  proxy memory budget not enforced: ' + agent_budgets.cgroup_reason('memory', manager))
@@ -1091,6 +1122,8 @@ def main():
         print('Missing/selected images will be prepared; restricted mode includes a static guard and manifest.')
         print('Host pulls, package acquisition inside build images and build RUN steps are OUTSIDE runtime network filtering, including offline mode.')
         print('No host packages, credential imports, recursive permission repairs or shell-profile edits are performed.')
+        if labels:
+            print('Only the listed directories get container labels; workspaces are never relabeled.')
         if not yes('Apply this installation and authorize the listed host image maintenance?'):
             raise SetupError('Setup cancelled before installation/image preparation.')
         with installation_lock(root):
@@ -1110,13 +1143,19 @@ def main():
             for path, is_private in prepare_state(saved_env, create=True):
                 changes.append('Prepared or reused ' + ('private' if is_private else 'shared')
                                + ' state directory: ' + str(path))
+            library = toolchains.library_path(saved_env)
+            if library in labels:
+                toolchains.prepare_library(library, avoid=(root, *writable_mounts(saved_env)[1:]))
+            for path in labels:
+                label_for_containers(path, recursive=True)
+                changes.append('Labeled for container use (SELinux): ' + str(path))
             if value['network'] in ('mirror', 'provider'):
                 private(value['runtime_dir'], create=True)
             prepare_artifacts(value, previous, candidate, env, images, refresh, changes, owned_tags)
             validate(value)
             save(candidate / 'setup.json', value)
             print('Checking the installed sandbox with no credentials or model request...')
-            smoke(value, candidate)
+            smoke(value, candidate, selinux)
             blocked = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM, signal.SIGHUP})
             try:
                 activate(root, candidate, Path(value['command']))

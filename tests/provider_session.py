@@ -13,8 +13,10 @@ Usage: provider_session.py [command...]   (stdin is forwarded; cwd is the worksp
 Environment: PROVIDER_INSTALL, PROVIDER_RUNTIME, PROVIDER_IMAGE, PROVIDER_POLICY,
 PROVIDER_PROFILE, PROVIDER_PROXY_IMAGE, optional PROVIDER_CA, CONTAINER_HOST.
 """
+import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import subprocess
@@ -59,11 +61,15 @@ def main():
     for signum in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(signum, interrupted)
     session = Path(tempfile.mkdtemp(prefix='session.', dir=runtime))
+    # The launcher's release stage: a fresh private directory beside the installation.
+    name = json.loads((install / 'agent/profile.json').read_text())['name']
+    stage = install.resolve().parent / f'.{name}-session.{secrets.token_hex(6)}'
+    stage.mkdir(mode=0o700)
     status = 1
     try:
         run([*helper, 'start', *network, '--session', session, '--guard-digest', digest], stdout=subprocess.PIPE)
         records = run([*helper, 'agent-args', '--installation', install, '--mode', 'provider',
-                       '--session', session, '--guard-digest', digest, '--', *command],
+                       '--session', session, '--stage', stage, '--guard-digest', digest, '--', *command],
                       stdout=subprocess.PIPE).stdout.split(b'\0')[:-1]
         count = int(records[0])
         options = [record.decode() for record in records[1:1 + count]]
@@ -86,6 +92,7 @@ def main():
     finally:
         subprocess.run([str(part) for part in (*helper, 'stop', '--session', session, '--deadline', '20')])
         shutil.rmtree(session, ignore_errors=True)
+        shutil.rmtree(stage, ignore_errors=True)
     sys.exit(status)
 
 

@@ -331,7 +331,11 @@ with nonempty host `SANDBOX_CONTAINER_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
 that home. Do not recursively repair permissions or import credentials. Keep
 `noexec` tmpfs and standard seccomp/SELinux policy; do not automatically relabel
-host binds or add privileges to make an internal sandbox work. Agent
+host binds or add privileges to make an internal sandbox work. On SELinux
+engines, launches label only the copies and directories they create, and setup
+labels the wrapper-owned state directories and toolchain library with consent.
+Operator workspaces are never relabeled. SELinux and AppArmor enforcement
+remain untested for the tools in the toolchain library. Agent
 containers keep automatic read-only tmpfs provisioning only so a terminal can
 attach. The engine provides `/dev` and its `devpts`; do not mount either
 explicitly, because an explicit `devpts` gets `ptmxmode=000` and no

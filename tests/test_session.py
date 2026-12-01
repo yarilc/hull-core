@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import socket
@@ -197,15 +198,31 @@ class SessionHelper(unittest.TestCase):
         return self.helper('stop', '--session', str(self.session), '--deadline', str(deadline),
                            '--container', 'a' * 64, env=env, text=True)
 
-    def agent_args(self, mode, *extra, command=('/usr/local/bin/agent',), digest=DIGEST):
+    def guard_digest(self):
+        return hashlib.sha256((self.install / 'network/bin/sandbox-egress-guard').read_bytes()).hexdigest()
+
+    def stage(self):
+        """The launcher's release stage: a fresh private directory beside the installation."""
+        stage = self.base / f'.{PROFILE.name}-session.{secrets.token_hex(6)}'
+        stage.mkdir(mode=0o700)
+        return stage
+
+    def agent_args(self, mode, *extra, command=('/usr/local/bin/agent',), digest=None, stage=None):
+        self.last_stage = stage or self.stage()
         result = self.helper('agent-args', '--installation', str(self.install), '--mode', mode,
-                             '--session', str(self.session), '--guard-digest', digest, *extra, '--', *command)
+                             '--session', str(self.session), '--stage', str(self.last_stage),
+                             '--guard-digest', digest or self.guard_digest(), *extra, '--', *command)
         self.assertEqual(result.returncode, 0, result.stderr)
         records = result.stdout.split(b'\0')
         self.assertEqual(records[-1], b'')
         records = [record.decode() for record in records[:-1]]
         count = int(records[0])
         return records[1:1 + count], records[1 + count:], result.stderr.decode()
+
+    def staged(self, options):
+        """Each privately labeled mount by target, with its source."""
+        mounts = [value.rsplit(':', 2) for value in options if value.endswith(':ro,Z')]
+        return {target: Path(source) for source, target, _ in mounts}
 
     # Interface -----------------------------------------------------------------
 
@@ -667,12 +684,11 @@ class SessionHelper(unittest.TestCase):
         command = ('/usr/local/bin/agent', '-p', 'hello world', '', 'line\nbreak', '--help', '--')
         options, args, stderr = self.agent_args('offline', command=command)
         self.assertEqual(args, ['--offline', '--', *command])
-        self.assertIn(f'guard={DIGEST} abi-min=3 filter=native-x86_64-v1 mux={MUX_PROTOCOL}', stderr)
+        self.assertIn(f'guard={self.guard_digest()} abi-min=3 filter=native-x86_64-v1 mux={MUX_PROTOCOL}', stderr)
         for option in ('--network=none', '--pid=private', '--ipc=private', '--cap-drop=all',
-                       '--security-opt=no-new-privileges',
-                       f'{self.install}/network/bin/sandbox-egress-guard:/opt/sandbox-egress/guard:ro',
-                       f'{self.install}/network/resolv.conf:/etc/resolv.conf:ro'):
+                       '--security-opt=no-new-privileges'):
             self.assertIn(option, options)
+        self.assertEqual(set(self.staged(options)), {'/opt/sandbox-egress/guard', '/etc/resolv.conf'})
         self.assertEqual(options[-2:], ['--entrypoint', '/opt/sandbox-egress/guard'])
         self.assertEqual([options[i + 1] for i, value in enumerate(options) if value == '--unsetenv'],
                          ['HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY',
@@ -718,9 +734,11 @@ class SessionHelper(unittest.TestCase):
             if target == '/opt/sandbox-egress/guard':
                 self.assertEqual(source.read_bytes(), guard.read_bytes())
                 self.assertEqual(source.stat().st_mode & 0o777, 0o500)
+        # The offline probe keeps its own staging inside the fixture.
+        self.assertFalse(any(self.last_stage.iterdir()))
         rejected = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
-                               '--session', str(self.session), '--guard-digest', DIGEST, *probe,
-                               '--token', TOKEN, '--')
+                               '--session', str(self.session), '--stage', str(self.stage()),
+                               '--guard-digest', DIGEST, *probe, '--token', TOKEN, '--')
         self.assertNotEqual(rejected.returncode, 0)
         self.assertIn(b'guard digest changed after preflight', rejected.stderr)
         self.assertEqual(rejected.stdout, b'')
@@ -741,9 +759,77 @@ class SessionHelper(unittest.TestCase):
 
     def test_restricted_sessions_require_an_application(self):
         result = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
-                             '--session', str(self.session), '--guard-digest', DIGEST, '--')
+                             '--session', str(self.session), '--stage', str(self.stage()),
+                             '--guard-digest', self.guard_digest(), '--')
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'restricted sessions require an application command', result.stderr)
         self.assertEqual(result.stdout, b'')
+
+    def test_release_files_are_staged_copies_in_every_mode(self):
+        # support-enforcing-selinux-sessions, design D1: no release file is mounted
+        # from the installation, whose labels confined containers may not map or read.
+        (self.session / 'mirror.json').write_text('{"schema": 1, "profiles": {}}')
+        common = {'/opt/sandbox-egress/guard': ('bin/sandbox-egress-guard', 0o500),
+                  '/etc/resolv.conf': ('resolv.conf', 0o400)}
+        relay = {f'/opt/sandbox-egress/{name}': (name, 0o400) for name in ('relay.py', 'mux.py', 'revisions.py')}
+        probe = {f'/opt/sandbox-egress/{name}': (name, 0o400)
+                 for name in ('qualification_probe.py', 'qualification_runtime.py')}
+        qualification = ['--probe', '--token', TOKEN, '--workspace', str(self.base / 'workspace'),
+                         '--qualification-input', str(self.base / 'input/input.json')]
+        for mode, extra, expected in (('offline', (), common), ('mirror', (), common | relay),
+                                      ('provider', (), common | relay),
+                                      ('mirror', qualification, common | relay | probe),
+                                      ('provider', qualification, common | relay | probe)):
+            with self.subTest(mode=mode, probe=bool(extra)):
+                options, _, _ = self.agent_args(mode, *extra)
+                staged = self.staged(options)
+                self.assertEqual(set(staged), set(expected))
+                for target, (name, mode_bits) in expected.items():
+                    source = staged[target]
+                    self.assertEqual(source.parent, self.last_stage)
+                    self.assertEqual(source.read_bytes(), (self.install / 'network' / name).read_bytes())
+                    self.assertEqual(source.stat().st_mode & 0o777, mode_bits)
+                self.assertEqual(sorted(path.name for path in self.last_stage.iterdir()),
+                                 sorted(source.name for source in staged.values()))
+                self.assertFalse([value for value in options if str(self.install) in value])
+                self.assertFalse(any(value.endswith((':ro,z', ':rw,z', ':rw,Z')) for value in options))
+        self.assertFalse(self.calls())
+
+    def test_sessions_refuse_a_guard_changed_after_preflight(self):
+        stage = self.stage()
+        result = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
+                             '--session', str(self.session), '--stage', str(stage), '--guard-digest', DIGEST,
+                             '--', '/bin/bash')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b'session guard digest changed after preflight', result.stderr)
+        self.assertEqual(result.stdout, b'')
+
+    def test_release_stage_must_be_fresh_private_and_beside_the_installation(self):
+        valid = self.stage()
+        outside = self.runtime / valid.name
+        outside.mkdir(mode=0o700)
+        misnamed = self.base / 'stage'
+        misnamed.mkdir(mode=0o700)
+        shared = self.stage()
+        shared.chmod(0o750)
+        used = self.stage()
+        (used / 'resolv.conf').write_text('nameserver 192.0.2.1\n')
+        alias = self.base / f'.{PROFILE.name}-session.{secrets.token_hex(6)}'
+        alias.symlink_to(valid)
+        for stage in (outside, misnamed, shared, used, alias, self.base / f'.{PROFILE.name}-session.missing00000'):
+            with self.subTest(stage=stage.name, parent=stage.parent.name):
+                before = sorted(path.name for path in stage.iterdir()) if stage.is_dir() else None
+                result = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
+                                     '--session', str(self.session), '--stage', str(stage),
+                                     '--guard-digest', self.guard_digest(), '--', '/bin/bash')
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, b'')
+                self.assertEqual(sorted(path.name for path in stage.iterdir()) if stage.is_dir() else None, before)
+        self.assertFalse(any(valid.iterdir()))
+        missing = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
+                              '--session', str(self.session), '--guard-digest', self.guard_digest(), '--', '/bin/bash')
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertEqual(missing.stdout, b'')
 
 
 class ProfileWithoutMethodsTests(unittest.TestCase):
@@ -778,7 +864,8 @@ class ProfileWithoutMethodsTests(unittest.TestCase):
         self.assert_refused(self.run_module(helper, 'start', '--installation', self.root, '--session', 'a' * 32,
                                             '--guard-digest', 'b' * 64))
         self.assert_refused(self.run_module(helper, 'agent-args', '--installation', self.root, '--mode', 'provider',
-                                            '--session', 'a' * 32, '--guard-digest', 'b' * 64, '--', 'bash'))
+                                            '--session', 'a' * 32, '--stage', 'a' * 32, '--guard-digest', 'b' * 64,
+                                            '--', 'bash'))
 
     def test_qualification_refuses_provider(self):
         result = self.run_module(self.root / 'network/qualify.py', 'qualify', env={

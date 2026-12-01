@@ -20,9 +20,13 @@ Antigravity wrappers:
   every network mode that setup prepared; see the README's Windows section.
 - The Bash entry dispatches macOS to `launcher/macos/entry.py`. The shared
   `launcher/macos/guest.py` stages setup inputs and enters the protected
-  release on the selected rootless Apple Silicon Podman Machine. The Mac
-  launcher, connection state and private guest files must stay outside
-  the effective writable project scope.
+  release on the selected rootless Apple Silicon Podman Machine. After a
+  completed setup the entry installs a private copy of the setup inputs in
+  `~/.local/lib/<name>` on the Mac and the managed command
+  `~/.local/bin/<name>`, and prints the `~/.zshrc` `PATH` line without
+  editing it. The Mac launcher and its installed copy, the command,
+  connection state and private guest files must stay outside the effective
+  writable project scope.
 - `Containerfile` defines the shell image on the same pinned base and package
   baseline as the agent wrappers, with the pinned OpenSpec CLI and no agent CLI,
   including `nano` with `EDITOR` and `VISUAL` set to it. The image disables

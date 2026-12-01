@@ -1,4 +1,5 @@
 """Synthetic macOS transport and protected guest handoff tests on Linux."""
+import contextlib
 import importlib.util
 import io
 import json
@@ -11,7 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from sandbox_profile import PROFILE, ROOT, test_setting
 
@@ -32,11 +33,180 @@ def fixture_request(directory, **changes):
                 paths=[], files={}) | changes
 
 
+class Terminal(io.StringIO):
+    def isatty(self):
+        return True
+
+
 class MacOSLauncherTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(dir=test_setting('TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name).resolve()
+
+    # Managed command on the Mac (install-macos-managed-command) -----------------
+
+    def mac_main(self, home, args=('--container-setup',), root=ROOT, status=0, cwd=None, path='/usr/bin:/bin'):
+        """Run the entry with a stubbed machine and transport; returns (status, payloads, stdout, stderr)."""
+        project = cwd or self.base / 'shared project'
+        project.mkdir(parents=True, exist_ok=True)
+        payloads = []
+
+        def invoke(transport, payload, token, bootstrap, tty):
+            payloads.append(json.loads(payload))
+            return status
+
+        out, err = Terminal(), io.StringIO()
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(patch.object(entry, 'ROOT', root))
+            stack.enter_context(patch.object(entry.Path, 'home', return_value=home))
+            stack.enter_context(patch.object(entry.Path, 'cwd', return_value=project))
+            stack.enter_context(patch.object(entry.sys, 'platform', 'darwin'))
+            stack.enter_context(patch.object(entry.os, 'uname', return_value=Mock(machine='arm64')))
+            stack.enter_context(patch.object(entry, 'read_machine',
+                                             return_value=('core', 2222, self.base / 'key', self.base / 'machine')))
+            stack.enter_context(patch.object(entry, 'establish_state', return_value=self.base / 'known_hosts'))
+            stack.enter_context(patch.object(entry, 'invoke', side_effect=invoke))
+            stack.enter_context(patch('sys.stdin', new=Terminal()))
+            stack.enter_context(patch('sys.stdout', new=out))
+            stack.enter_context(patch('sys.stderr', new=err))
+            result = entry.main(root / entry.PROFILE.wrapper, list(args), {'PATH': path})
+        return result, payloads, out.getvalue(), err.getvalue()
+
+    def mac_home(self):
+        home = self.base / 'Mac Home'
+        home.mkdir(mode=0o700)
+        installation, command = entry.mac_command_paths(home)
+        return home, installation, command
+
+    def checkout(self, name, marker):
+        # A second checkout with the same setup inputs and one changed byte.
+        root = self.base / name
+        for relative in entry.MANIFEST:
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_bytes((ROOT / relative).read_bytes())
+        (root / 'Containerfile').write_bytes((ROOT / 'Containerfile').read_bytes() + marker)
+        return root
+
+    def test_completed_setup_installs_the_copy_and_the_managed_command(self):
+        home, installation, command = self.mac_home()
+        status, payloads, out, err = self.mac_main(home)
+        self.assertEqual(status, 0, err)
+        release = (installation / 'current').resolve()
+        self.assertEqual(release.parent, installation / 'releases')
+        self.assertEqual(os.readlink(installation / 'current'), 'releases/' + release.name)
+        for relative in entry.MANIFEST:
+            target = release / relative
+            self.assertEqual(target.read_bytes(), (ROOT / relative).read_bytes(), relative)
+            mode = 0o700 if relative.endswith('.sh') else 0o600 if relative.endswith('default.json') else 0o644
+            self.assertEqual(target.stat().st_mode & 0o777, mode, relative)
+        for directory in (installation, installation / 'releases', release):
+            self.assertEqual(directory.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(command.read_text(), entry.mac_dispatcher(installation))
+        self.assertIn('# Managed by ' + entry.PROFILE.name + ' setup.', command.read_text())
+        self.assertEqual(command.stat().st_mode & 0o777, 0o700)
+        # The plan lists the command: setup receives it, and only setup does.
+        self.assertEqual(payloads[0]['env']['WRAPPER_MACOS_COMMAND'], str(command))
+        self.assertIn(str(installation), payloads[0]['paths'])
+        self.assertIn(str(command), payloads[0]['paths'])
+        self.assertIn('macOS command: ' + str(command), out)
+        self.assertIn('export PATH="$HOME/.local/bin:$PATH"', out)
+        self.assertIn('add that export line to ~/.zshrc', out)
+        # With the directory on PATH, no guidance; an ordinary launch sends no command.
+        status, payloads, out, _ = self.mac_main(home, path=f'/usr/bin:{command.parent}')
+        self.assertEqual(status, 0)
+        self.assertIn('macOS command: ', out)
+        self.assertNotIn('export PATH', out)
+        status, payloads, out, _ = self.mac_main(home, args=('-c', 'true'))
+        self.assertEqual(status, 0)
+        self.assertNotIn('WRAPPER_MACOS_COMMAND', payloads[0]['env'])
+        self.assertEqual(payloads[0]['files'], {})
+        self.assertNotIn('macOS command', out)
+        # The dispatcher runs the current installed entry with the exact arguments.
+        ((installation / 'current').resolve() / entry.PROFILE.wrapper).write_text('printf "<%s>\\n" "$0" "$@"\n')
+        result = subprocess.run(['/bin/sh', str(command), 'a b', '', '$(x)'], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(),
+                         [f'<{installation}/current/{entry.PROFILE.wrapper}>', '<a b>', '<>', '<$(x)>'])
+
+    def test_failed_declined_or_interrupted_setup_changes_nothing_on_the_mac(self):
+        home, installation, command = self.mac_home()
+        for status in (1, 130):
+            with self.subTest(status=status):
+                result, _, out, _ = self.mac_main(home, status=status)
+                self.assertEqual(result, status)
+                self.assertFalse(os.path.lexists(installation))
+                self.assertFalse(os.path.lexists(command))
+                self.assertNotIn('macOS command', out)
+
+    def test_unrelated_command_stops_setup_before_the_guest(self):
+        home, installation, command = self.mac_home()
+        command.parent.mkdir(parents=True)
+        cases = (('file', lambda: command.write_text('#!/bin/sh\necho mine\n')),
+                 ('symlink', lambda: command.symlink_to(self.base / 'elsewhere')),
+                 ('directory', lambda: command.mkdir()))
+        for case, make in cases:
+            with self.subTest(case=case):
+                make()
+                with self.assertRaisesRegex(entry.SetupError, 'unrelated file occupies the macOS command path'):
+                    self.mac_main(home)
+                self.assertFalse(os.path.lexists(installation))
+                if command.is_dir() and not command.is_symlink():
+                    command.rmdir()
+                else:
+                    command.unlink()
+        # An existing private installation that is group-writable is refused too.
+        installation.mkdir(parents=True, mode=0o700)
+        installation.chmod(0o770)
+        with self.assertRaisesRegex(entry.SetupError, 'must be a private directory'):
+            self.mac_main(home)
+
+    def test_update_moves_current_and_installed_copy_reruns_in_place(self):
+        home, installation, command = self.mac_home()
+        self.assertEqual(self.mac_main(home)[0], 0)
+        first = (installation / 'current').resolve()
+        dispatcher = command.read_bytes()
+        newer = self.checkout('newer checkout', b'# newer\n')
+        self.assertEqual(self.mac_main(home, root=newer)[0], 0)
+        second = (installation / 'current').resolve()
+        self.assertNotEqual(first, second)
+        self.assertTrue(first.is_dir())
+        self.assertEqual((second / 'Containerfile').read_bytes(), (newer / 'Containerfile').read_bytes())
+        self.assertEqual(command.read_bytes(), dispatcher)
+        # Setup from the installed copy keeps it, and rewrites a missing command.
+        command.unlink()
+        status, payloads, _, err = self.mac_main(home, root=second)
+        self.assertEqual(status, 0, err)
+        self.assertEqual((installation / 'current').resolve(), second)
+        self.assertEqual(sorted(path.name for path in (installation / 'releases').iterdir()),
+                         sorted((first.name, second.name)))
+        self.assertEqual(command.read_bytes(), dispatcher)
+        self.assertEqual(payloads[0]['files'][entry.PROFILE.wrapper],
+                         entry.base64.b64encode((second / entry.PROFILE.wrapper).read_bytes()).decode())
+
+    def test_mac_write_failure_after_guest_setup_keeps_the_previous_command(self):
+        home, installation, command = self.mac_home()
+        self.assertEqual(self.mac_main(home)[0], 0)
+        current = (installation / 'current').resolve()
+        dispatcher = command.read_bytes()
+        (installation / 'releases').chmod(0o500)
+        self.addCleanup((installation / 'releases').chmod, 0o700)
+        status, _, out, err = self.mac_main(home, root=self.checkout('newer checkout', b'# newer\n'))
+        self.assertEqual(status, 1)
+        self.assertIn('the guest release is active, but the macOS command was not updated', err)
+        self.assertIn('rerun --container-setup', err)
+        self.assertNotIn('macOS command: ', out)
+        self.assertEqual((installation / 'current').resolve(), current)
+        self.assertEqual(command.read_bytes(), dispatcher)
+        self.assertEqual(sorted(path.name for path in installation.iterdir()), ['current', 'releases'])
+
+    def test_workspace_overlapping_the_mac_copy_or_command_is_refused(self):
+        home, installation, command = self.mac_home()
+        self.assertEqual(self.mac_main(home)[0], 0)
+        for workspace in (home / '.local', installation / 'current', command.parent):
+            with self.subTest(workspace=workspace):
+                with self.assertRaisesRegex(entry.SetupError, 'outside the macOS entry'):
+                    self.mac_main(home, args=('-c', 'true'), cwd=workspace)
 
     def test_help_requires_no_podman_or_machine(self):
         with patch.object(entry, 'read_machine', side_effect=AssertionError), patch('sys.stdout', new=io.StringIO()) as out:

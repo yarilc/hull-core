@@ -914,6 +914,34 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
             self.assertEqual(command in text, not windows)
             self.assertEqual('Start sessions with the Windows entry' in text, windows)
 
+    def test_macos_setup_lists_and_names_the_managed_mac_command(self):
+        # install-macos-managed-command, design D3: the macOS entry passes the Mac
+        # command for setup only; the plan lists it and the last step names it.
+        mac = '/Users/operator name/.local/bin/' + PROFILE.name
+        macos = {'WRAPPER_MACOS_INSTALLATION': str(self.base / 'installed'), 'WRAPPER_MACOS_COMMAND': mac}
+        printed, _, _, _, error = self.selinux_main(selinux=False, extra_env=macos)
+        self.assertIsNone(error)
+        self.assertIn('  macOS command: ' + mac + ' (installed copy in ~/.local/lib/' + PROFILE.name
+                      + '/current, written on the Mac after activation)', printed)
+        self.assertLess(printed.index('  macOS command: ' + mac + ' (installed copy in ~/.local/lib/' + PROFILE.name
+                                      + '/current, written on the Mac after activation)'),
+                        # Listed before the consent, which follows the image maintenance notice.
+                        next(index for index, line in enumerate(printed) if line.startswith('Missing/selected images')))
+        self.assertIn('Start sessions with ' + shlex.quote(mac) + ' from a shared project directory.', printed)
+        self.assertFalse([line for line in printed if 'macOS entry' in line or 'export PATH' in line])
+        command = str(self.base / 'bin' / COMMAND)
+        for env, expected in (({'WRAPPER_MACOS_INSTALLATION': '/guest/installation'},
+                               'Start sessions with the macOS entry from a shared project directory.'),
+                              ({'WRAPPER_MACOS_COMMAND': mac}, 'Launch from a workspace: ' + shlex.quote(command))):
+            with self.subTest(env=env), patch.dict(os.environ, self.env | env, clear=True), \
+                    patch('builtins.print') as output:
+                setup.next_steps(command)
+            text = [str(call.args[0]) for call in output.call_args_list]
+            self.assertIn(expected, text)
+            self.assertFalse([line for line in text if mac in line])
+        printed, _, _, _, _ = self.selinux_main(selinux=False)
+        self.assertFalse([line for line in printed if 'macOS command' in line])
+
     def test_activation_preserves_flat_install_and_supports_atomic_rerun(self):
         root, first = self.release()
         manual = root / WRAPPER
@@ -1200,7 +1228,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
 
     # SELinux engines (support-enforcing-selinux-sessions, design D3 and D4) -----
 
-    def selinux_main(self, *, selinux=True, consent=True, accessible=(), label=None):
+    def selinux_main(self, *, selinux=True, consent=True, accessible=(), label=None, extra_env=None):
         """Run main() with an isolated state plan; returns (printed lines, label calls, smoke calls)."""
         root = Path(self.value['installation'])
         root.mkdir(parents=True, exist_ok=True)
@@ -1221,7 +1249,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                        activate=None, reverify_toolchains=None, release_owned_tags=None, selinux_enabled=selinux)
         printed = []
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch.dict(os.environ, self.env, clear=True))
+            stack.enter_context(patch.dict(os.environ, self.env | (extra_env or {}), clear=True))
             stack.enter_context(patch.object(setup.sys.stdin, 'isatty', return_value=True))
             stack.enter_context(patch.object(setup.sys.stdout, 'isatty', return_value=True))
             for attribute, result in patches.items():

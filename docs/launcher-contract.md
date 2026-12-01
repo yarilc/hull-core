@@ -565,9 +565,16 @@ size.
   - Every launch, probes included, gives the session directory it creates the
     same label right after `mktemp -d`, while it is still empty
     (`support-selinux-egress-sessions`). The proxy's configuration, transport
-    and logs, the agent's transport and client settings, and the session
-    engine's `hosts` file inherit it. A failing label stops the launch before
-    any container exists.
+    and logs, the agent's transport, mirror client settings and staged `0400`
+    host CA copy (`ca-bundle.pem`), and the session engine's `hosts` file and
+    staged CA copy inherit it (`support-selinux-toolchains-and-ca`). A failing
+    label stops the launch before any container exists.
+  - When host CA trust is enabled for `--container-build` or an on-demand
+    runtime build, the wrapper stages a private `0400` copy (`build-ca.pem`)
+    in a temporary directory labeled `container_file_t:s0` on SELinux engines,
+    passes that copy as `--secret id=build-ca,src=...`, and removes the
+    temporary directory after the build ends or fails. The operator's host CA
+    file is never relabeled.
 - **Release stage (`support-enforcing-selinux-sessions`).** Restricted launches
   create a private directory `.<name>-session.XXXXXXXXXXXX` beside the release,
   on the filesystem where the guard probe ran, because a rootless bind mount

@@ -593,6 +593,20 @@ core_process_step() {
     [[ "$network_mode" != unrestricted ]] || process_command=("$init_program" -- "${process_command[@]}")
 }
 
+core_selinux_state() {
+    # On an SELinux engine, confined sessions and builds can use only host paths
+    # with the shared container label (design D5 of support-enforcing-selinux-sessions).
+    capture_response selinux_state engine info --format '{{.Host.Security.SELinuxEnabled}}' \
+        || die 'cannot query the engine SELinux state'
+    single_record selinux_state 'invalid engine SELinux state response'
+    # shellcheck disable=SC2154 # set by capture_response
+    case "$selinux_state" in
+        true) selinux_enabled=1 ;;
+        false) selinux_enabled=0 ;;
+        *) die 'invalid engine SELinux state response' ;;
+    esac
+}
+
 core_engine_session() {
     # A budget is enforced only when the verified engine reports its cgroup v2
     # controller as delegated. Unenforced budgets are not requested, are announced,
@@ -662,17 +676,7 @@ core_engine_session() {
             printf '%s: agent process budget not enforced: %s; %s\n' "$AGENT_NAME" "$(cgroup_reason pids)" "$process_reason" >&2
             ;;
     esac
-    # On an SELinux engine, confined sessions can use only host directories with
-    # the shared container label (design D5 of support-enforcing-selinux-sessions).
-    capture_response selinux_state engine info --format '{{.Host.Security.SELinuxEnabled}}' \
-        || die 'cannot query the engine SELinux state'
-    single_record selinux_state 'invalid engine SELinux state response'
-    # shellcheck disable=SC2154 # set by capture_response
-    case "$selinux_state" in
-        true) selinux_enabled=1 ;;
-        false) selinux_enabled=0 ;;
-        *) die 'invalid engine SELinux state response' ;;
-    esac
+    core_selinux_state
     # Launches label and check wrapper-owned directories; the qualification probe
     # mounts the gate's own fresh scratch state, with private labels offline.
     container_labels=$selinux_enabled
@@ -896,13 +900,16 @@ core_require_native_image() {
         || die "image $1 requires a native $expected variant; Podman reported: $image_platform"
 }
 
+build_ca_stage=''
+cleanup_build_ca() {
+    [[ -z "$build_ca_stage" ]] || rm -rf -- "$build_ca_stage"
+    build_ca_stage=''
+}
+
 core_build_image() {
     local keyword base stage stages=' ' build_args=()
     core_build_inputs_hash
     build_secret=()
-    if [[ -n "$ca_bundle" ]]; then
-        build_secret=(--secret "id=build-ca,src=$ca_bundle")
-    fi
     if ((build_image == 0)); then
         if engine image exists "$image"; then
             capture_response image_hash engine image inspect --format '{{index .Labels "build-inputs-hash"}}' "$image" \
@@ -939,10 +946,28 @@ core_build_image() {
     for keyword in "${agent_build_args[@]}"; do
         build_args+=(--build-arg "$keyword")
     done
+    if [[ -n "$ca_bundle" ]]; then
+        ((build_only == 0)) || core_selinux_state
+        build_ca_stage=$(umask 077; mktemp -d) \
+            || die 'cannot create a private build CA stage directory'
+        trap 'cleanup_build_ca' EXIT
+        trap 'cleanup_build_ca; exit 130' INT
+        trap 'cleanup_build_ca; exit 143' TERM
+        trap 'cleanup_build_ca; exit 129' HUP
+        ((selinux_enabled == 0)) || label_new_directory "$build_ca_stage"
+        (umask 077; cat -- "$ca_bundle" >"$build_ca_stage/build-ca.pem" \
+            && chmod 0400 -- "$build_ca_stage/build-ca.pem") \
+            || die "cannot stage the host CA bundle: $ca_bundle"
+        build_secret=(--secret "id=build-ca,src=$build_ca_stage/build-ca.pem")
+    fi
     build_status=0
     podman build --pull=never --format docker "${build_secret[@]}" "${build_args[@]}" \
         --label "build-inputs-hash=$build_hash" --tag "$image" --file "$script_dir/Containerfile" "$script_dir" \
         </dev/null || build_status=$?
+    cleanup_build_ca
+    if [[ -n "$ca_bundle" ]]; then
+        trap - EXIT INT TERM HUP
+    fi
     if ((build_status)); then
         printf '%s: image build failed: %s (status %s)\n' "$AGENT_NAME" "$image" "$build_status" >&2
         exit "$build_status"
@@ -1178,7 +1203,6 @@ core_mounts_image() {
             || die "the container engine image $engine_image_name is missing; rerun --container-setup to prepare it, or set ${P}_TOOLCHAINS=0"
         core_require_native_image "$engine_image_name"
         engine_mounts=(--mount "$workspace_mount")
-        ((trust_host_ca == 0)) || engine_mounts+=(--ca-bundle "$ca_bundle")
     fi
 
     # Restricted sessions use the shared helper; this wrapper keeps only the
@@ -1302,7 +1326,6 @@ core_mounts_image() {
     fi
     ((run_timeout == 0)) || container_args+=(--timeout "$run_timeout")
     [[ ! -t 0 || ! -t 1 ]] || container_args+=(--tty)
-    ((trust_host_ca == 0)) || container_args+=(--volume "$ca_bundle:$AGENT_HOME/ca/bundle.pem:ro")
     # Unrestricted sessions run the image entrypoint, so --init reaps orphans;
     # the guard rejects its mount below /run, so restricted sessions cannot (U12).
     ((restricted)) || container_args+=(--init)
@@ -1719,6 +1742,14 @@ core_create_start() {
     # support-selinux-egress-sessions). The directory belongs to this launch,
     # qualification probes included, and is still empty here.
     ((selinux_enabled == 0)) || label_new_directory "$session_dir"
+    staged_ca_bundle=''
+    if ((trust_host_ca)); then
+        staged_ca_bundle=$session_dir/ca-bundle.pem
+        (umask 077; cat -- "$ca_bundle" >"$staged_ca_bundle" && chmod 0400 -- "$staged_ca_bundle") \
+            || die "cannot stage the host CA bundle: $ca_bundle"
+        container_args+=(--volume "$staged_ca_bundle:$AGENT_HOME/ca/bundle.pem:ro")
+        [[ -z "$engine_store" ]] || engine_mounts+=(--ca-bundle "$staged_ca_bundle")
+    fi
     session_token=${session_dir##*/}
     printf '%s: network mode=%s\n' "$AGENT_NAME" "$network_mode" >&2
     if [[ "$network_mode" != unrestricted ]] && ((qualification_probe == 0)); then

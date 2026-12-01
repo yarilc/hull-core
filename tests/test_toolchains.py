@@ -83,6 +83,8 @@ class Engine:
         # The check engine: readiness answer, and the default seccomp profile path.
         self.engine_ready = 'true'
         self.seccomp = ''
+        self.selinux = 'false'
+        self.selinux_status = 0
 
     def helper(self, inner):
         """podman inside a store helper container."""
@@ -116,7 +118,10 @@ class Engine:
             else:
                 status, error = 125, 'Error: template: ps:1:24: cannot index slice/array with type string'
         elif args[:1] == ['info']:
-            if '.Host.Arch' in args[-1]:
+            if '.Host.Security.SELinuxEnabled' in args[-1]:
+                status = self.selinux_status
+                output = self.selinux + ('\n' if self.selinux and not self.selinux.endswith('\n') else '')
+            elif '.Host.Arch' in args[-1]:
                 output = f'true linux {os.uname().machine} false\n'
             else:
                 output = self.seccomp + '\n'
@@ -1423,6 +1428,116 @@ class ToolchainTests(unittest.TestCase):
         self.assertIn('Operation not supported', result.stderr)
         self.assertEqual(result.stdout, '')
         self.assertFalse((refused / 'index.json').exists())
+
+    def test_add_and_verify_respect_selinux_labels(self):
+        # support-selinux-toolchains-and-ca, design D1: add labels only a new
+        # library while empty; add and verify refuse existing unlabeled libraries
+        # before any fetch or container operation and never relabel them.
+        self.engine.selinux = 'true'
+        recipe = self.recipe()
+        labeled = []
+        accessible = set()
+
+        def fake_accessible(path):
+            return Path(path).resolve() in accessible
+
+        def fake_label(path, *, recursive=False):
+            path = Path(path).resolve()
+            self.assertFalse(recursive)
+            self.assertEqual(list(path.iterdir()), [])
+            labeled.append(path)
+            accessible.add(path)
+
+        with patch.object(toolchains, 'container_accessible', side_effect=fake_accessible), \
+                patch.object(toolchains, 'label_for_containers', side_effect=fake_label):
+            # New library created by add gets the shared label while empty.
+            toolchains.add(self.library, str(recipe), self.env)
+            self.assertEqual(labeled, [self.library.resolve()])
+            # Re-adding and verifying a labeled library calls no chcon.
+            toolchains.add(self.library, str(recipe), self.env)
+            toolchains.verify(self.library, 'tool', self.env)
+            self.assertEqual(labeled, [self.library.resolve()])
+
+            # Existing unlabeled library is refused before any fetch or check,
+            # with platform-aware setup and chcon guidance.
+            unlabeled = self.base / 'unlabeled lib'
+            unlabeled.mkdir(mode=0o700)
+            for label_case, extra_env, expected_hint in (
+                ('linux', {}, 'run --container-setup, or label it with: '),
+                ('macos', {'WRAPPER_MACOS_INSTALLATION': '/guest/install'},
+                 f'run {PROFILE.wrapper} --container-setup from its checkout on the Mac, or label it inside the machine (podman machine ssh) with: '),
+                ('windows', {common.WINDOWS_ENTRY: '/mnt/c/win'},
+                 f'run {PROFILE.name}.ps1 --container-setup from Windows, or label it with: '),
+            ):
+                with self.subTest(case=label_case):
+                    self.engine.calls.clear()
+                    with self.assertRaises(common.SetupError) as raised:
+                        toolchains.add(unlabeled, str(recipe), self.env | extra_env)
+                    message = str(raised.exception)
+                    self.assertIn(f'toolchain library has no container label on this SELinux host: {unlabeled.resolve()}',
+                                  message)
+                    self.assertIn(expected_hint, message)
+                    self.assertIn(f"chcon -R -t container_file_t -l s0 -- '{unlabeled.resolve()}'", message)
+                    self.assertEqual(self.engine.calls, [['info', '--format', '{{.Host.Security.SELinuxEnabled}}']])
+                    self.assertEqual(list(unlabeled.iterdir()), [])
+            self.engine.calls.clear()
+            with self.assertRaises(common.SetupError) as raised:
+                toolchains.verify(unlabeled, None, self.env)
+            self.assertIn('has no container label on this SELinux host', str(raised.exception))
+            self.assertEqual(self.engine.calls, [['info', '--format', '{{.Host.Security.SELinuxEnabled}}']])
+            self.assertEqual(labeled, [self.library.resolve()])
+
+            # Existing fixed-context / accessible library is accepted with no chcon.
+            accessible.add(unlabeled.resolve())
+            toolchains.add(unlabeled, str(recipe), self.env)
+            self.assertEqual(labeled, [self.library.resolve()])
+
+        # A failing chcon on a newly created library removes the empty directory
+        # before any fetch or container operation.
+        failing = self.base / 'failing-library'
+        self.engine.calls.clear()
+        with patch.object(toolchains, 'container_accessible', return_value=False), \
+                patch.object(toolchains, 'label_for_containers', side_effect=common.SetupError('chcon: denied')):
+            with self.assertRaisesRegex(common.SetupError, 'chcon: denied'):
+                toolchains.add(failing, str(recipe), self.env)
+        self.assertFalse(failing.exists())
+        self.assertEqual(self.engine.calls, [['info', '--format', '{{.Host.Security.SELinuxEnabled}}']])
+
+        # Unverifiable SELinux state fails before creating the library.
+        invalid = self.base / 'invalid-selinux-library'
+        for bad_value, bad_status in (('', 0), ('yes', 0), ('true\ntrue', 0), ('true', 1)):
+            with self.subTest(value=bad_value, status=bad_status):
+                self.engine.selinux = bad_value
+                self.engine.selinux_status = bad_status
+                with self.assertRaisesRegex(common.SetupError, 'unverifiable SELinux state'):
+                    toolchains.add(invalid, str(recipe), self.env)
+                self.assertFalse(invalid.exists())
+
+        # With SELinux disabled, neither container_accessible nor chcon is called.
+        self.engine.selinux = 'false'
+        self.engine.selinux_status = 0
+        disabled = self.base / 'disabled-selinux-library'
+        with patch.object(toolchains, 'container_accessible', side_effect=AssertionError('unexpected check')), \
+                patch.object(toolchains, 'label_for_containers', side_effect=AssertionError('unexpected chcon')):
+            toolchains.add(disabled, str(recipe), self.env)
+            toolchains.verify(disabled, 'tool', self.env)
+
+    def test_list_remove_and_verify_do_not_create_a_missing_library(self):
+        missing = self.base / 'missing-library'
+        self.engine.calls.clear()
+        lines = toolchains.listing(missing, self.env)
+        self.assertFalse(missing.exists())
+        self.assertEqual(self.engine.calls, [])
+        self.assertIn('No toolchains are installed.', lines)
+        with self.assertRaisesRegex(common.SetupError, 'toolchain is not installed: tool'):
+            toolchains.remove(missing, 'tool', self.env)
+        self.assertFalse(missing.exists())
+        with self.assertRaisesRegex(common.SetupError, 'toolchain is not installed: tool'):
+            toolchains.verify(missing, 'tool', self.env)
+        self.assertFalse(missing.exists())
+        toolchains.verify(missing, None, self.env)
+        self.assertFalse(missing.exists())
+        self.assertEqual(self.engine.calls, [])
 
     def test_base_reference(self):
         self.assertRegex(BASE, r'^\S+@sha256:[a-f0-9]{64}$')

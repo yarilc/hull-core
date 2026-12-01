@@ -1276,6 +1276,90 @@ class LauncherTests(unittest.TestCase):
         self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run', 'start')])
         self.assertEqual(list(self.session_tmp.iterdir()), [])
 
+    def test_selinux_host_ca_is_staged_for_sessions_engines_and_builds(self):
+        # support-selinux-toolchains-and-ca, design D2 and D3: sessions stage a
+        # 0400 CA copy inside the labeled session directory for the agent and
+        # engine, and image builds stage a 0400 copy in a labeled temporary
+        # directory; the operator's host CA file is never relabeled.
+        selinux = self.selinux_tools()
+        self.state.mkdir(mode=0o700)
+        self.library.mkdir(mode=0o700, parents=True)
+        self.set_context(self.state)
+        self.set_context(self.library)
+        ca = self.base / 'custom-ca.pem'
+        ca.write_text('-----BEGIN CERTIFICATE-----\ncustom-ca\n-----END CERTIFICATE-----\n')
+        ca_log = Path(str(self.log) + '.ca')
+        # Session with an image engine: both agent and engine mount the same
+        # 0400 staged copy from the labeled session directory.
+        store = self.library / '.images'
+        (store / 'storage').mkdir(parents=True, mode=0o700)
+        (self.library / 'index.json').write_text(json.dumps({
+            'schema': 1,
+            'toolchains': [{'name': 'img', 'version': '1', 'default': False, 'commands': [], 'path': [], 'env': {},
+                            'requires': [], 'notes': [], 'check': ['true'], 'source': [],
+                            'verified': {'base': 'x@sha256:' + 'a' * 64, 'date': '2026-12-01'},
+                            'images': [{'reference': 'localhost/img:1', 'image_id': 'a' * 64}]}]}))
+        seccomp = self.base / 'default-seccomp.json'
+        seccomp.write_text(json.dumps({'syscalls': [{'names': ['read'], 'action': 'SCMP_ACT_ALLOW'}]}))
+        ca_env = selinux | {'FIXTURE_SHELL_TRUST_HOST_CA': '1', 'FIXTURE_SHELL_CA_BUNDLE': str(ca),
+                            'FAKE_SECCOMP': str(seccomp)}
+        result = self.run_wrapper('-c', 'true', **ca_env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        records = [json.loads(line) for line in ca_log.read_text().splitlines()]
+        by_kind = {kind: (Path(src), mode, text) for kind, src, mode, text in records}
+        self.assertEqual(set(by_kind), {'agent', 'engine'})
+        agent_src, agent_mode, agent_text = by_kind['agent']
+        engine_src, engine_mode, engine_text = by_kind['engine']
+        self.assertEqual(agent_src, engine_src)
+        self.assertEqual(agent_src.name, 'ca-bundle.pem')
+        self.assertEqual(agent_src.parent.parent, self.session_tmp)
+        self.assertNotEqual(agent_src, ca.resolve())
+        self.assertEqual((agent_mode, engine_mode), ('0o400', '0o400'))
+        self.assertEqual(agent_text, ca.read_text())
+        self.assertEqual(engine_text, ca.read_text())
+        # Session directory was labeled while empty; the host CA was never labeled.
+        self.assertEqual(self.session_label(self.selinux_calls('chcon'), self.session_tmp), [])
+        self.assertFalse(any(str(ca) in ' '.join(map(str, call)) for call in self.selinux_calls('chcon')))
+        self.assertEqual(list(self.session_tmp.iterdir()), [])
+
+        # Build-only and on-demand builds stage a 0400 copy in a labeled temp dir
+        # and remove it afterwards (including when the build fails).
+        for flags, extra, expected_status in (
+            (('--container-build',), {}, 0),
+            (('--container-build',), {'FAKE_BUILD_STATUS': '17'}, 17),
+            ((), {'FAKE_IMAGE_STATUS': '1'}, 0),
+        ):
+            with self.subTest(flags=flags, expected_status=expected_status):
+                self.log.unlink(missing_ok=True)
+                ca_log.unlink(missing_ok=True)
+                Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+                result = self.run_wrapper(*flags, **(ca_env | extra))
+                self.assertEqual(result.returncode, expected_status, result.stderr)
+                records = [json.loads(line) for line in ca_log.read_text().splitlines()]
+                build_records = [r for r in records if r[0] == 'build']
+                self.assertEqual(len(build_records), 1)
+                _, src, mode, text = build_records[0]
+                staged = Path(src)
+                self.assertEqual(staged.name, 'build-ca.pem')
+                self.assertEqual(staged.parent.parent, self.session_tmp)
+                self.assertEqual(mode, '0o400')
+                self.assertEqual(text, ca.read_text())
+                chcon_calls = self.selinux_calls('chcon')
+                self.assertIn(['chcon', '-t', 'container_file_t', '-l', 's0', '--', str(staged.parent), True],
+                              chcon_calls)
+                self.assertFalse(any(str(ca) in ' '.join(map(str, call)) for call in chcon_calls))
+                self.assertEqual(list(self.session_tmp.iterdir()), [])
+
+        # Failing chcon on the build CA stage stops before podman build and cleans up.
+        self.log.unlink(missing_ok=True)
+        ca_log.unlink(missing_ok=True)
+        result = self.run_wrapper('--container-build', **(ca_env | {'FAKE_CHCON_STATUS': '1'}))
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('cannot give the new directory the container label on this SELinux host: '
+                      + str(self.session_tmp), result.stderr)
+        self.assertFalse([call for call in self.calls() if call[0] == 'build'])
+        self.assertEqual(list(self.session_tmp.iterdir()), [])
+
     def test_engines_without_selinux_query_and_change_no_label(self):
         selinux = self.selinux_tools() | {'FAKE_SELINUX': 'false'}
         for values in ({}, {'FIXTURE_SHELL_STATE_DIR': ''}, {'FIXTURE_SHELL_STATE_DIR': '', 'FIXTURE_SHELL_READONLY_STATE': '1'}):
@@ -1766,18 +1850,30 @@ class LauncherTests(unittest.TestCase):
     def test_runtime_build_receives_host_ca_only_when_trusted(self):
         ca = self.base / 'bundle.pem'
         ca.write_text('synthetic certificate bundle')
+        ca_log = Path(str(self.log) + '.ca')
         for trust in ('0', '1'):
             for build in (('--container-build',), ()):
                 with self.subTest(trust=trust, build=build):
                     self.log.unlink(missing_ok=True)
+                    ca_log.unlink(missing_ok=True)
                     result = self.run_wrapper(*build, FIXTURE_SHELL_TRUST_HOST_CA=trust,
                                               FIXTURE_SHELL_CA_BUNDLE=str(ca),
                                               **({} if build else {'FAKE_IMAGE_STATUS': '1'}))
                     self.assertEqual(result.returncode, 0, result.stderr)
                     args = next(c for c in self.calls() if c[0] == 'build')
                     secrets = [args[i + 1] for i, arg in enumerate(args) if arg == '--secret']
-                    # The wrapper passes the resolved bundle path (readlink -f).
-                    self.assertEqual(secrets, [f'id=build-ca,src={ca.resolve()}'] if trust == '1' else [])
+                    if trust == '1':
+                        self.assertEqual(len(secrets), 1)
+                        self.assertTrue(secrets[0].startswith('id=build-ca,src='))
+                        staged = Path(secrets[0].split('src=', 1)[1])
+                        self.assertEqual(staged.name, 'build-ca.pem')
+                        self.assertNotEqual(staged, ca.resolve())
+                        self.assertFalse(staged.parent.exists())
+                        records = [json.loads(line) for line in ca_log.read_text().splitlines()]
+                        build_rec = next(r for r in records if r[0] == 'build')
+                        self.assertEqual(build_rec, ['build', str(staged), '0o400', 'synthetic certificate bundle'])
+                    else:
+                        self.assertEqual(secrets, [])
                     self.assertEqual(args[-3:], ['--file', str(ROOT / 'Containerfile'), str(ROOT)])
 
     def test_build_and_image_inspection_errors(self):
@@ -2401,9 +2497,11 @@ class LauncherTests(unittest.TestCase):
     def test_ca_mount_and_security_policy(self):
         ca = self.base / 'bundle.pem'
         ca.write_text('synthetic certificate bundle')
+        ca_log = Path(str(self.log) + '.ca')
         for isolated in ('', str(self.state)):
             for trust in ('0', '1', 'TrUe'):
                 self.log.unlink(missing_ok=True)
+                ca_log.unlink(missing_ok=True)
                 result = self.run_wrapper(FIXTURE_SHELL_STATE_DIR=isolated,
                                           FIXTURE_SHELL_TRUST_HOST_CA=trust,
                                           FIXTURE_SHELL_CA_BUNDLE=str(ca))
@@ -2411,7 +2509,17 @@ class LauncherTests(unittest.TestCase):
                 create = self.create()
                 for variable in ('SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE', 'NODE_EXTRA_CA_CERTS'):
                     self.assertEqual(f'{variable}=/fixture-shell-home/ca/bundle.pem' in create, trust != '0')
-                self.assertEqual(f'{ca}:/fixture-shell-home/ca/bundle.pem:ro' in create, trust != '0')
+                ca_mounts = [arg for arg in create if arg.endswith(':/fixture-shell-home/ca/bundle.pem:ro')]
+                if trust != '0':
+                    self.assertEqual(len(ca_mounts), 1)
+                    staged = Path(ca_mounts[0].rsplit(':', 2)[0])
+                    self.assertEqual(staged.name, 'ca-bundle.pem')
+                    self.assertNotEqual(staged, ca.resolve())
+                    self.assertFalse(staged.exists())
+                    records = [json.loads(line) for line in ca_log.read_text().splitlines()]
+                    self.assertEqual(records, [['agent', str(staged), '0o400', 'synthetic certificate bundle']])
+                else:
+                    self.assertEqual(ca_mounts, [])
                 self.assertIn('/tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777', create)
                 self.assertIn('/run:rw,nosuid,nodev,noexec,size=32m', create)
                 self.assertFalse(any(x.startswith(('--privileged', '--cap-add')) for x in create))

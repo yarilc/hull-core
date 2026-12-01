@@ -440,7 +440,8 @@ with its storage when the session ends. Without images in the library, or with
   operations need: the `SETUID` and `SETGID` capabilities for the
   user-namespace helpers and `SYS_CHROOT` for layer extraction and builds
   (with no-new-privileges kept on), the FUSE and TUN devices, an unmasked procfs,
-  SELinux labelling disabled, a seccomp profile derived from the host's
+  SELinux labelling disabled (both on the engine container and via `label = false`
+  in the engine's `containers.conf`), a seccomp profile derived from the host's
   default that also allows `sethostname` and `setdomainname`, and a startup
   step that delegates the engine's own cgroup subtree. That step is the
   engine's first process: it starts as the root of the engine's user namespace
@@ -540,11 +541,13 @@ SANDBOX_CONTAINER_TRUST_HOST_CA=1 ./sandbox-container.sh
 `no` (or an empty value) disable it, and any other value stops the wrapper with
 an error.
 
-When enabled, the bundle is mounted read-only at `/sandbox-home/ca/bundle.pem`,
-and `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE`, and
-`NODE_EXTRA_CA_CERTS` point at it. `NODE_EXTRA_CA_CERTS` is what makes Node.js
-tools such as OpenSpec trust the bundle, because Node.js ignores `SSL_CERT_FILE`. The image's own
-certificates are not replaced.
+When enabled, a private read-only copy of the bundle (`0400`, staged inside the
+session directory and removed at shutdown) is mounted at
+`/sandbox-home/ca/bundle.pem`, and `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`,
+`CURL_CA_BUNDLE`, and `NODE_EXTRA_CA_CERTS` point at it. `NODE_EXTRA_CA_CERTS`
+is what makes Node.js tools such as OpenSpec trust the bundle, because Node.js
+ignores `SSL_CERT_FILE`. The image's own certificates are not replaced, and the
+host bundle file is never modified or relabeled.
 
 The bundle is chosen with `SANDBOX_CONTAINER_CA_BUNDLE`. When it is unset, the
 wrapper uses the first existing file among `/etc/ssl/certs/ca-certificates.crt`
@@ -1082,8 +1085,13 @@ example in a home labeled `default_t`:
   is still empty, and the qualification gate labels its own scratch directory.
   Their files inherit the label. The mirror and provider proxy reads its
   configuration and writes its transport and logs there. The agent reads the
-  transport and mirror client settings, and the session container engine its
-  `hosts` file. Provider mode uses the same paths as mirror mode.
+  transport, mirror client settings and staged `0400` host CA bundle copy
+  there, and the session container engine reads its `hosts` file and staged CA
+  copy. Image builds with host CA trust enabled (`--container-build`,
+  on-demand builds and setup's guard-toolchain build) similarly stage a `0400`
+  copy of the bundle in a labeled temporary directory for the `build-ca`
+  secret, removing it afterwards without relabeling the host file. Provider
+  mode uses the same paths as mirror mode.
 - Restricted sessions mount staged copies of the release files they bind, such
   as the guard, with a private label. The installed release keeps its labels.
   The copies are staged in a private `.<name>-session.*` directory beside the
@@ -1326,11 +1334,14 @@ on `PATH`; any toolchain runs in one command with
 added after the session started. Agent wrappers point their agents at
 `toolchains.md` through the agent's own instruction file.
 
-On SELinux hosts setup gives the library the shared container label, and a
-launch that creates the library labels it first
-([Standard security policies](#standard-security-policies)). SELinux and
-AppArmor enforcement remain untested for the tools the library holds. On hosts
-that enforce them, profile the tools you add.
+On SELinux hosts setup gives the library the shared container label; a launch or
+`--container-toolchain add` that creates a new library labels it while empty,
+and `add`, `verify` and launches refuse an existing unlabeled library with setup
+and `chcon` guidance rather than relabeling it
+([Standard security policies](#standard-security-policies)). `list`, `remove`
+and `verify` never create a missing library. SELinux and AppArmor enforcement
+remain untested for the tools the library holds. On hosts that enforce them,
+profile the tools you add.
 
 ## Shared sandbox components and the reference role
 

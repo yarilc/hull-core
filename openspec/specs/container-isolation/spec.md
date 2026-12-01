@@ -269,7 +269,7 @@ Every shell container SHALL drop all Linux capabilities and enable container-lev
 - **AND** the limitation is recorded in the validation record
 
 ### Requirement: Launch inputs on SELinux hosts
-Every restricted launch SHALL mount staged, verified copies of the release files it binds, with a private container label. On SELinux engines, a launch SHALL label only copies and directories it creates, including its new session directory before anything is created in it, and SHALL stop before container creation when an existing wrapper-owned directory it mounts has no container-accessible label.
+Every restricted launch SHALL mount staged, verified copies of the release files it binds, with a private container label. Every launch or image build with host CA trust enabled SHALL mount or pass a private `0400` staged copy of the selected host CA bundle from the labeled session directory or a labeled temporary build stage. On SELinux engines, a launch SHALL label only copies and directories it creates, including its new session directory before anything is created in it, and SHALL stop before container creation when an existing wrapper-owned directory it mounts has no container-accessible label.
 
 #### Scenario: Guard from a release that containers cannot map
 - **WHEN** SELinux is enforcing and the release lives where confined containers cannot map or read its files
@@ -291,9 +291,19 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 - **AND** the egress proxy can read its configuration and write its transport and logs, and the agent and the session container engine can read the session files mounted into them
 - **AND** a failure to label it stops the launch before any container is created
 
+#### Scenario: Host CA bundle on an SELinux engine
+- **WHEN** SELinux is enforcing and a launch runs with host CA trust enabled for a custom bundle file in the operator's home directory
+- **THEN** the launch writes a private `0400` copy of the bundle into the labeled session directory and mounts that copy read-only into the agent container (and into the session container engine when active)
+- **AND** confined containers read the staged bundle without relabeling the operator's original file, and the staged copy is removed at shutdown
+
+#### Scenario: Image build with host CA bundle on an SELinux engine
+- **WHEN** SELinux is enforcing and `--container-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
+- **THEN** the build creates a private temporary stage directory, gives the empty directory the shared container label before writing the `0400` bundle copy, passes the staged copy as `id=build-ca`, and removes the stage directory afterwards
+- **AND** a failure to label the stage directory stops the build before invoking `podman build` and removes the stage directory
+
 #### Scenario: Engine without SELinux
 - **WHEN** the verified engine reports SELinux disabled
-- **THEN** no label check or labeling takes place, and restricted sessions mount the same staged release copies
+- **THEN** no label check or labeling takes place, and launches still mount staged release copies and staged host CA copies
 
 #### Scenario: Operator workspace
 - **WHEN** the operator's workspace has a label that confined containers cannot use

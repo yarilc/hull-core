@@ -1188,7 +1188,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         root = Path(self.value['installation'])
         value = self.value.copy()
 
-        def artifacts(value, previous, release, env, images, refresh, changes, owned_tags):
+        def artifacts(value, previous, release, env, images, refresh, changes, owned_tags, *, selinux=False):
             owned_tags.append(PROFILE.image('agent', 'setup-' + release.name))
             value['image'], value['image_id'] = owned_tags[-1], 'a' * 64
 
@@ -1334,6 +1334,68 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                 else:
                     label.assert_not_called()
                 self.assertFalse(workspace.parent.exists())
+
+    def test_selinux_build_image_stages_host_ca_secret_and_cleans_up(self):
+        # support-selinux-toolchains-and-ca, design D3: build_image stages a 0400
+        # copy of ca_bundle in a temporary directory, labels the empty directory
+        # on SELinux engines, and removes it on success or failure.
+        _, release = self.release()
+        bundle = self.base / 'custom-ca.pem'
+        bundle.write_text('-----BEGIN CERTIFICATE-----\nsetup-ca\n-----END CERTIFICATE-----\n')
+        for selinux, build_fails in ((True, False), (False, False), (True, True)):
+            with self.subTest(selinux=selinux, build_fails=build_fails):
+                seen = []
+                labeled = []
+
+                def fake_run(command, env, timeout=None):
+                    if command[:2] == ['podman', 'build']:
+                        secret = command[command.index('--secret') + 1]
+                        self.assertTrue(secret.startswith('id=build-ca,src='))
+                        staged = Path(secret.split('src=', 1)[1])
+                        self.assertEqual(staged.name, 'build-ca.pem')
+                        self.assertNotEqual(staged, bundle.resolve())
+                        self.assertEqual(staged.stat().st_mode & 0o777, 0o400)
+                        self.assertEqual(staged.read_text(), bundle.read_text())
+                        seen.append(staged)
+                        if build_fails:
+                            raise common.SetupError('build failed')
+                    return ''
+
+                def fake_label(path, *, recursive=False):
+                    path = Path(path)
+                    self.assertFalse(recursive)
+                    self.assertEqual(list(path.iterdir()), [])
+                    labeled.append(path)
+
+                with patch.object(setup, 'image_identity', return_value='sha256:' + 'b' * 64), \
+                        patch.object(setup, 'require_native_image', new=lambda *_: None), \
+                        patch.object(setup, 'run', side_effect=fake_run), \
+                        patch.object(setup, 'container_accessible', return_value=False), \
+                        patch.object(setup, 'label_for_containers', side_effect=fake_label):
+                    if build_fails:
+                        with self.assertRaisesRegex(common.SetupError, 'build failed'):
+                            setup.build_image(release, 'network/guard-build.Containerfile', 'localhost/test:ca',
+                                              self.env, str(bundle), selinux=selinux)
+                    else:
+                        setup.build_image(release, 'network/guard-build.Containerfile', 'localhost/test:ca',
+                                          self.env, str(bundle), selinux=selinux)
+                self.assertEqual(len(seen), 1)
+                self.assertFalse(seen[0].parent.exists())
+                if selinux:
+                    self.assertEqual(labeled, [seen[0].parent])
+                else:
+                    self.assertEqual(labeled, [])
+
+        # prepare_artifacts forwards selinux=True into build_image for the guard toolchain.
+        value = self.value | {'network': 'mirror', 'endpoint': 'default', 'trust_ca': True,
+                              'ca_bundle': str(bundle), 'runtime_dir': str(self.base / 'egress')}
+        with patch.object(setup, 'run'), patch.object(setup, 'image_identity', return_value='sha256:' + 'b' * 64), \
+                patch.object(setup, 'require_native_image', new=lambda *_: None), \
+                patch.object(setup, 'build_image', return_value='b' * 64) as build:
+            setup.prepare_artifacts(value, None, release, self.env, {'runtime': ''}, True, [], selinux=True)
+        toolchain_call = next(c for c in build.call_args_list if c.args[1] == 'network/guard-build.Containerfile')
+        self.assertEqual(toolchain_call.args[4], str(bundle))
+        self.assertTrue(toolchain_call.kwargs.get('selinux'))
 
     def test_container_accessible_rule(self):
         mountinfo = self.base / 'mountinfo'

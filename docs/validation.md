@@ -1,5 +1,78 @@
 # Validation record
 
+## Reference tag `sandbox-ref-48` (2026-12-01)
+
+Carries `support-selinux-toolchains-and-ca`.
+
+Three remaining host-to-container paths still broke or relied on implicit
+behavior on enforcing SELinux engines (such as the Apple Silicon Podman
+Machine running Fedora CoreOS):
+- `setup/toolchains.py` (`add`, `verify`, `list`, `remove`) did not query
+  `SELinuxEnabled`, label newly created custom toolchain libraries, or
+  refuse existing unlabeled libraries before running confined `container_t`
+  verification containers; `list`, `remove` and `verify` also created an
+  empty missing library directory as a side effect.
+- `launcher/core.sh` and `setup/setup.py` mounted or passed custom host CA
+  bundle paths directly for confined sessions, the session container engine
+  and `build-ca` image build secrets, which fails on `$HOME` files carrying
+  `default_t` or `user_home_t`.
+- `launcher/engine/containers.conf` replaced the base configuration without
+  explicitly declaring `label = false` under `[containers]`.
+
+The changes:
+- `setup/toolchains.py` adds `create=False` for `list`, `remove` and
+  `verify`, labels a newly created empty library with `container_file_t:s0`
+  on SELinux engines (removing it if `chcon` fails), and refuses existing
+  unlabeled libraries in `add` and `verify` before any fetch or container
+  call with Linux/macOS/Windows setup and `chcon` guidance.
+- `launcher/core.sh` stages a private `0400` copy of the selected host CA
+  bundle in the labeled `$session_dir/ca-bundle.pem` for the agent
+  container and session engine, and stages `0400` `build-ca.pem` in a
+  private labeled temporary directory for `--container-build` and on-demand
+  builds, cleaning it up on completion, error or signal without relabeling
+  the operator's host file.
+- `setup/setup.py` stages a private `0400` `build-ca.pem` in a labeled
+  temporary directory for setup's guard-toolchain build when `ca_bundle` is
+  non-empty and cleans it up automatically.
+- `launcher/engine/containers.conf` explicitly declares `label = false`
+  under `[containers]`.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_toolchains` | 73 passed in Docgen (Python 3.12) and 73 passed in Rocky 9 (Python 3.9.25). New cases cover newly created library labeling, failed `chcon` cleanup, existing unlabeled library refusal in `add` and `verify` with Linux/macOS/Windows guidance, existing labeled and fixed-context library acceptance, SELinux disabled no-op, unverifiable `SELinuxEnabled` responses, and non-creating `list`, `remove` and `verify` (zero engine calls in `list`). |
+| `test_launcher` and `test_wrapper` | 131 passed and 1 skipped in Docgen (`test_wsl_drive_roots_refused_but_subdirectories_accepted` skips inside the container where `/mnt` has no single-letter drive root). Updated CA cases and a new SELinux CA case check staged `0400` session and engine copies, staged labeled `build-ca` copies on `--container-build` and on-demand builds, cleanup on exit and failure, failing `chcon` stopping a build before `podman build`, and that the operator's host CA file is never relabeled. |
+| `test_setup` and `test_setup_wrapper` | 112 passed in Docgen (Python 3.12); `test_setup` 103 passed in Rocky 9 (Python 3.9.25). New cases check `build_image` staged `0400` `build-ca.pem`, SELinux labeling when `selinux=True`, no labeling when `selinux=False`, automatic cleanup on success and failure, and `prepare_artifacts` forwarding `selinux`. |
+| `test_engine` | 20 passed in Docgen (Python 3.12) and 20 passed in Rocky 9 (Python 3.9.25), including verification that `launcher/engine/containers.conf` sets `label = false` under `[containers]` and rejects its omission or `label = true`. |
+| `test_session`, `test_qualification` and `test_macos_launcher` | 83 passed and 8 skipped in Docgen. The skips require the disposable native rootless harness. |
+| `test_mirror_profiles` and `test_dependency_mirror` | 41 passed and 1 skipped in Docgen (the `npm`-dependent case is absent in Docgen and passed on host Python 3.11.2). |
+| `test_alignment`, `test_image_pins`, `test_propagate` and `test_adoption_run` | 68 passed (21 alignment, 9 image pins, 38 propagation and adoption) using host Python 3.11.2 and Git with sibling checkouts available. |
+| Static checks | `bash tools/shellcheck.sh .` passed with the pinned ShellCheck 0.11.0. `bash -n launcher/core.sh`, `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled all 7 changed Python files (`setup/toolchains.py`, `setup/setup.py`, `tests/fake_podman.py`, `tests/test_toolchains.py`, `tests/test_launcher.py`, `tests/test_setup.py`, `tests/test_engine.py`). |
+| Enforcing SELinux, Apple Silicon and native runner modes | Unavailable in the session, whose kernel has no SELinux, which has no Mac, and whose remote TCP engine the launcher refuses for restricted modes. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine with SELinux `Enforcing`:
+  - rerun `--container-setup` (confirming engine image rebuild with
+    `label = false`) and test with a custom host CA bundle stored under
+    `$HOME` (`default_t`) across setup build, smoke and an interactive
+    session;
+  - run `--container-toolchain add` targeting a new custom
+    `SANDBOX_CONTAINER_TOOLCHAINS_DIR` (confirming automatic labeling of
+    the empty directory) and verify refusal with `chcon` guidance on an
+    existing unlabeled directory;
+  - run the ARM64 nested `systemd` check from `docs/setup.md` (Rocky Linux
+    9 ARM64 init image `sha256:6e04b867...`) to validate `--systemd=always`,
+    `systemctl is-system-running`, `systemd-run` and `journalctl` under
+    SELinux `Enforcing`;
+  - verify ELF binary execution (`execute` + `map`) inside a shared Mac
+    `virtiofs` (`context=nfs_t`) workspace during a confined session.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-47` (2026-12-01)
 
 Carries `install-macos-managed-command`.

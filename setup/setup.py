@@ -1,5 +1,5 @@
 """Interactive operator setup. Never invoked by an ordinary sandbox launch."""
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import json
 import os
 from pathlib import Path
@@ -532,7 +532,7 @@ def require_native_image(name, env):
                          f'(Podman reported {reported!r}).')
 
 
-def build_image(release, recipe, tag, env, ca_bundle=''):
+def build_image(release, recipe, tag, env, ca_bundle='', *, selinux=False):
     # Pull the recipe's exact base before --pull=never builds. No pin substitutions.
     recipe_path = release / recipe
     bases = re.findall(r'^FROM\s+(\S+)', recipe_path.read_text(), re.MULTILINE)
@@ -545,9 +545,24 @@ def build_image(release, recipe, tag, env, ca_bundle=''):
         require_native_image(base, env)
     # The opted-in host CA bundle verifies build-time package fetches as a build
     # secret; it is mounted only for the RUN step and never stored in a layer.
-    secret = ['--secret', 'id=build-ca,src=' + ca_bundle] if ca_bundle else []
-    run(['podman', 'build', '--pull=never', *secret, '--tag', tag, '--file', recipe_path,
-         recipe_path.parent], env, timeout=None)
+    # Stage a private 0400 copy in a fresh directory (labeled on SELinux hosts)
+    # so custom host CA files work without relabeling the operator's file.
+    with ExitStack() as stack:
+        secret = []
+        if ca_bundle:
+            stage = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='.' + PROFILE.name + '-ca-')))
+            if selinux and not container_accessible(stage):
+                label_for_containers(stage)
+            staged = stage / 'build-ca.pem'
+            try:
+                data = Path(ca_bundle).read_bytes()
+            except OSError as error:
+                raise SetupError(f'Cannot read the host CA bundle {ca_bundle}: {error}') from None
+            staged.write_bytes(data)
+            staged.chmod(0o400)
+            secret = ['--secret', 'id=build-ca,src=' + str(staged)]
+        run(['podman', 'build', '--pull=never', *secret, '--tag', tag, '--file', recipe_path,
+             recipe_path.parent], env, timeout=None)
     identity = image_identity(tag, env)
     if not identity:
         raise SetupError('Built image is unavailable after preparation.')
@@ -729,7 +744,7 @@ def prepare_engine(value, previous, release, env, images, refresh, changes, owne
     value['engine_image'], value['engine_sources_sha256'] = built, identity
 
 
-def prepare_artifacts(value, previous, release, env, images, refresh, changes, owned_tags=None):
+def prepare_artifacts(value, previous, release, env, images, refresh, changes, owned_tags=None, *, selinux=False):
     # owned_tags collects the tags named after this candidate release, which only
     # this run creates; setup removes them when the candidate is not activated.
     owned = owned_tags if owned_tags is not None else []
@@ -767,7 +782,7 @@ def prepare_artifacts(value, previous, release, env, images, refresh, changes, o
             owned.append(PROFILE.image('toolchain', 'setup-' + release.name))
             toolchain = build_image(release, 'network/guard-build.Containerfile',
                                     PROFILE.image('toolchain', 'setup-' + release.name), maintenance,
-                                    value['ca_bundle'] if value['trust_ca'] else '')
+                                    value['ca_bundle'] if value['trust_ca'] else '', selinux=selinux)
         value['toolchain_image'] = toolchain
         require_native_image(toolchain, env)
         run(['bash', release / 'network/build-guard.sh', release / 'network/bin'],
@@ -1162,7 +1177,7 @@ def main():
                 changes.append('Labeled for container use (SELinux): ' + str(path))
             if value['network'] in ('mirror', 'provider'):
                 private(value['runtime_dir'], create=True)
-            prepare_artifacts(value, previous, candidate, env, images, refresh, changes, owned_tags)
+            prepare_artifacts(value, previous, candidate, env, images, refresh, changes, owned_tags, selinux=selinux)
             validate(value)
             save(candidate / 'setup.json', value)
             print('Checking the installed sandbox with no credentials or model request...')

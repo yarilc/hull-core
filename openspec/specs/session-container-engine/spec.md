@@ -152,7 +152,7 @@ The engine container SHALL run as an unprivileged user after its startup step. O
 - the chroot capability, for layer extraction and builds;
 - the FUSE and TUN devices;
 - an unmasked procfs;
-- disabled SELinux labelling;
+- disabled SELinux labelling, including explicit `label = false` in the engine image's `containers.conf`;
 - `sethostname` and `setdomainname` over the host's default seccomp profile;
 - the startup step that delegates its cgroup subtree.
 
@@ -161,6 +161,10 @@ The wrapper SHALL NOT widen these for a nested tool.
 #### Scenario: Engine container inspected
 - **WHEN** an engine container is inspected
 - **THEN** its configured user, capabilities, devices, masks, labels and seccomp profile match exactly the documented exceptions, and its running processes run as the engine user with the ownership-change capability only in their bounding set
+
+#### Scenario: Engine container configuration disables nested SELinux labeling
+- **WHEN** the session engine image's `containers.conf` is inspected
+- **THEN** it sets `label = false` under `[containers]` alongside `log_driver = "k8s-file"`, while keeping rootless private namespace defaults
 
 #### Scenario: Image operations in a session
 - **WHEN** a session builds an image with a `RUN` step, or loads an image whose layers its engine does not have

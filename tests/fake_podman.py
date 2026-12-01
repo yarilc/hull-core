@@ -133,6 +133,11 @@ elif args[:2] == ['image', 'inspect']:
 elif args[0] == 'pull':
     sys.exit(int(os.environ.get('FAKE_PULL_STATUS', '0')))
 elif args[0] == 'build':
+    for i, a in enumerate(args[:-1]):
+        if a == '--secret' and args[i + 1].startswith('id=build-ca,src='):
+            src = pathlib.Path(args[i + 1].split('src=', 1)[1])
+            with pathlib.Path(str(log) + '.ca').open('a') as f:
+                f.write(json.dumps(['build', str(src), oct(src.stat().st_mode & 0o777), src.read_text()]) + '\n')
     time.sleep(float(os.environ.get('FAKE_BUILD_DELAY', '0')))
     sys.exit(int(os.environ.get('FAKE_BUILD_STATUS', '0')))
 elif args[0] == 'ps':
@@ -179,6 +184,11 @@ elif args[0] == 'create':
     # The private hosts file a session joined to its engine binds, for start to report.
     hosts = [a.rsplit(':', 2)[0] for a in args if a.endswith(':/etc/hosts:ro')]
     pathlib.Path(str(log) + '.hosts-source').write_text(hosts[0] if hosts else '')
+    for a in args:
+        if a.endswith('/ca/bundle.pem:ro'):
+            src = pathlib.Path(a.rsplit(':', 2)[0])
+            with pathlib.Path(str(log) + '.ca').open('a') as f:
+                f.write(json.dumps(['agent', str(src), oct(src.stat().st_mode & 0o777), src.read_text()]) + '\n')
     pause = os.environ.get('FAKE_CREATE_PAUSE')
     if pause != 'before':
         # FAKE_CID_CONTENT replaces the private creation record (escapes allowed).
@@ -193,6 +203,11 @@ elif args[0] == 'create':
     sys.exit(int(os.environ.get('FAKE_CREATED_STATUS', '0')))
 elif args[:2] == ['run', '--detach']:
     # The session container engine.
+    for a in args:
+        if a.endswith(':/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem:ro'):
+            src = pathlib.Path(a.rsplit(':', 2)[0])
+            with pathlib.Path(str(log) + '.ca').open('a') as f:
+                f.write(json.dumps(['engine', str(src), oct(src.stat().st_mode & 0o777), src.read_text()]) + '\n')
     engine_budgets.write_text(requested_budgets(args))
     image = next(i for i, a in enumerate(args)
                  if a.endswith('-engine:latest') or a == os.environ.get('FAKE_ENGINE_IMAGE', '-'))

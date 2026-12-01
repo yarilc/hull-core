@@ -130,8 +130,10 @@ listed labels. After preparing the state directories, setup creates a missing
 library, labels each listed directory with `chcon -R -t container_file_t -l s0`
 and reports `Labeled for container use (SELinux): <path>` among the persistent
 preparation effects. A failing `chcon` stops setup with its error. Setup also
-labels its disposable smoke workspace, which it removes afterwards. It never
-lists or labels an operator workspace. `container_file_t` is a customizable
+labels its disposable smoke workspace, which it removes afterwards, and stages
+any opted-in host CA bundle as a private `0400` copy in a labeled temporary
+directory for `build-ca` image build secrets without relabeling the operator's
+CA file. It never lists or labels an operator workspace. `container_file_t` is a customizable
 type in the targeted policy, so a plain `restorecon` keeps the labels. Rerun
 setup after `restorecon -F` or a forced relabel of the operating system has
 reset them; launches stop with that guidance until then. Setup diagnoses missing

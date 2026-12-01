@@ -1092,7 +1092,18 @@ class LauncherTests(unittest.TestCase):
         for name in ('stat', 'findmnt', 'chcon'):
             (self.bin / name).write_text(SELINUX_TOOL)
             (self.bin / name).chmod(0o755)
-        return {'FAKE_CONTEXTS': str(self.contexts), 'FAKE_SELINUX': 'true'}
+        # Offline session directories are created here, so tests can tell them apart.
+        self.session_tmp = self.base / 'session-tmp'
+        self.session_tmp.mkdir(exist_ok=True)
+        return {'FAKE_CONTEXTS': str(self.contexts), 'FAKE_SELINUX': 'true', 'TMPDIR': str(self.session_tmp)}
+
+    def session_label(self, labeled, parent=None):
+        """Split the session directory's label (support-selinux-egress-sessions, D1) from the others."""
+        parent = os.path.realpath(parent or self.session_tmp)
+        session = [call for call in labeled if os.path.dirname(call[-2]) == parent]
+        self.assertEqual(len(session), 1, labeled)
+        self.assertEqual(session[0], ['chcon', '-t', 'container_file_t', '-l', 's0', '--', session[0][-2], True])
+        return [call for call in labeled if call not in session]
 
     def selinux_calls(self, kind=None):
         path = Path(str(self.log) + '.selinux')
@@ -1117,7 +1128,7 @@ class LauncherTests(unittest.TestCase):
                     Path(str(self.log) + '.selinux').unlink(missing_ok=True)
                     result = self.run_wrapper('-c', 'true', **selinux, **values)
                     self.assertEqual(result.returncode, 0, result.stderr)
-                    labeled = self.selinux_calls('chcon')
+                    labeled = self.session_label(self.selinux_calls('chcon'))
                     if run == 'first':
                         # Each new directory, still empty, gets the shared label and nothing else.
                         self.assertEqual(labeled, [['chcon', '-t', 'container_file_t', '-l', 's0', '--',
@@ -1145,7 +1156,11 @@ class LauncherTests(unittest.TestCase):
                 Path(str(self.log) + '.selinux').unlink(missing_ok=True)
                 result = self.run_wrapper('-c', 'true', **selinux, **env)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.selinux_calls('chcon'), [])
+                if case == 'labeled':
+                    self.assertEqual(self.session_label(self.selinux_calls('chcon')), [])
+                else:
+                    # The fixed-context filesystem holds the session directory too.
+                    self.assertEqual(self.selinux_calls('chcon'), [])
                 self.assertLessEqual({os.path.realpath(self.state), os.path.realpath(self.library)},
                                      {call[1] for call in self.selinux_calls('stat')})
                 self.create()
@@ -1193,7 +1208,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_qualification_probe_mounts_its_scratch_state_without_label_checks(self):
         # The gate's fresh scratch state is not wrapper-owned: offline, the probe
-        # gives it private labels, and it is never checked or labeled here.
+        # gives it private labels, and it is never checked or labeled here. Its
+        # session directory belongs to the launch and is labeled.
         restricted = self.restricted_fixture()
         selinux = self.selinux_tools()
         installation = self.wrapper.parent
@@ -1212,7 +1228,10 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([value.rsplit(':', 2)[0] for value in self.create() if value.endswith(':rw,Z')],
                          [str(phase / 'state')])
-        self.assertEqual(self.selinux_calls(), [])
+        self.assertEqual(self.session_label(self.selinux_calls('chcon')), [])
+        # Every label query and change concerns the session directory alone.
+        session = self.selinux_calls('chcon')[0][-2]
+        self.assertEqual({call[-2] if call[0] == 'chcon' else call[1] for call in self.selinux_calls()}, {session})
 
     def test_selinux_launch_stops_when_a_new_directory_cannot_be_labeled(self):
         selinux = self.selinux_tools()
@@ -1222,6 +1241,40 @@ class LauncherTests(unittest.TestCase):
         self.assertIn(f'cannot give the new directory the container label on this SELinux host: {self.state}',
                       result.stderr)
         self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run')])
+
+    def test_selinux_launch_labels_its_session_directory_before_any_session_file(self):
+        # support-selinux-egress-sessions, design D1: the proxy, the agent and the
+        # session engine mount files from the session directory.
+        restricted = self.restricted_fixture()
+        selinux = self.selinux_tools()
+        self.state.mkdir(mode=0o700)
+        self.library.mkdir(mode=0o700, parents=True)
+        self.set_context(self.state)
+        self.set_context(self.library)
+        runtime = self.base / 'egress'
+        runtime.mkdir(mode=0o700)
+        mirror = {'FIXTURE_SHELL_NETWORK': 'mirror', 'FIXTURE_SHELL_NETWORK_RUNTIME_DIR': str(runtime),
+                  'FIXTURE_SHELL_EGRESS_IMAGE': 'sha256:' + 'e' * 64}
+        for mode, values, parent in (('unrestricted', {'FIXTURE_SHELL_NETWORK': 'unrestricted'}, self.session_tmp),
+                                     ('offline', {}, self.session_tmp), ('mirror', mirror, runtime)):
+            with self.subTest(mode=mode):
+                self.log.unlink(missing_ok=True)
+                Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+                result = self.run_wrapper('-c', 'true', **(restricted | selinux | values))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                # Labeled once, while empty, and nothing else needed a label.
+                self.assertEqual(self.session_label(self.selinux_calls('chcon'), parent), [])
+                self.create()
+                self.assertEqual(list(parent.iterdir()), [])
+        # A failing label stops the launch before any container call, and the
+        # session directory is removed.
+        self.log.unlink(missing_ok=True)
+        result = self.run_wrapper('-c', 'true', **(restricted | selinux), FAKE_CHCON_STATUS='1')
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('cannot give the new directory the container label on this SELinux host: '
+                      + str(self.session_tmp), result.stderr)
+        self.assertFalse([call for call in self.calls() if call[0] in ('create', 'run', 'start')])
+        self.assertEqual(list(self.session_tmp.iterdir()), [])
 
     def test_engines_without_selinux_query_and_change_no_label(self):
         selinux = self.selinux_tools() | {'FAKE_SELINUX': 'false'}

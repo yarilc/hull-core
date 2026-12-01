@@ -269,7 +269,7 @@ Every shell container SHALL drop all Linux capabilities and enable container-lev
 - **AND** the limitation is recorded in the validation record
 
 ### Requirement: Launch inputs on SELinux hosts
-Every restricted launch SHALL mount staged, verified copies of the release files it binds into the session, with a private container label. On engines with SELinux enabled, a launch SHALL give the container label only to copies and directories it creates, and SHALL stop before container creation when an existing wrapper-owned directory it mounts has no container-accessible label.
+Every restricted launch SHALL mount staged, verified copies of the release files it binds, with a private container label. On SELinux engines, a launch SHALL label only copies and directories it creates, including its new session directory before anything is created in it, and SHALL stop before container creation when an existing wrapper-owned directory it mounts has no container-accessible label.
 
 #### Scenario: Guard from a release that containers cannot map
 - **WHEN** SELinux is enforcing and the release lives where confined containers cannot map or read its files
@@ -284,6 +284,12 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 #### Scenario: Directory created by the launch
 - **WHEN** SELinux is enabled and the launch creates a new state directory or toolchain library
 - **THEN** it gives that new empty directory the shared container label before mounting it
+
+#### Scenario: Session directory on an SELinux engine
+- **WHEN** SELinux is enforcing and a launch creates its private session directory, in the egress runtime directory or the temporary directory
+- **THEN** the new empty directory gets the shared container label before any session file is created in it
+- **AND** the egress proxy can read its configuration and write its transport and logs, and the agent and the session container engine can read the session files mounted into them
+- **AND** a failure to label it stops the launch before any container is created
 
 #### Scenario: Engine without SELinux
 - **WHEN** the verified engine reports SELinux disabled

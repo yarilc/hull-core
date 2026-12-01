@@ -457,6 +457,12 @@ class Gate:
         prefix = f'.{PROFILE.name}-qualification-{self.token}-'
         with tempfile.TemporaryDirectory(prefix=prefix, dir=ROOT.parent) as temporary:
             work = Path(temporary)
+            # Every fixture, input, probe state and probe session below is mounted
+            # into confined containers. On an SELinux engine the gate's own scratch
+            # gets the shared label while still empty, and everything inherits it
+            # (design D2 of support-selinux-egress-sessions).
+            if identity['platform']['selinux']:
+                self.run(['chcon', '-t', 'container_file_t', '-l', 's0', '--', work], timeout=10)
             peer_script = work / 'peer.py'
             peer_script.write_bytes((ROOT / 'network/qualification_peer.py').read_bytes())
             peer_script.chmod(0o600)

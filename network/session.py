@@ -45,6 +45,12 @@ PROXY_VARIABLES = ('HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'ALL_PROXY',
                    'http_proxy', 'https_proxy', 'no_proxy', 'all_proxy')
 READY_SECONDS = 10
 CHECK_SECONDS = 5
+# Proxy startup diagnostics (design D4 of support-selinux-egress-sessions).
+STATE_INTERVAL = 0.5
+EXITED = ('exited', 'stopped', 'dead')
+OUTPUT_LINES = 20
+OUTPUT_LINE = 300
+OUTPUT_LIMIT = 2048
 QUALIFICATION_TARGETS = ('/workspace', '/shared-state', '/isolated-home', '/worktree-parent')
 IDENTITY = re.compile(r'[a-f0-9]{64}')
 PYTHON = sys.executable or 'python3'
@@ -264,6 +270,38 @@ def image_program(image):
     return program
 
 
+def bounded_query(command):
+    """A read-only engine query bounded like the others; None when it fails."""
+    try:
+        result = subprocess.run([str(part) for part in command], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT if command[1] == 'logs' else subprocess.DEVNULL,
+                                timeout=CHECK_SECONDS)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return result.stdout.decode(errors='replace') if result.returncode == 0 else None
+
+
+def proxy_state(proxy_id):
+    """The proxy container's (status, exit code), or None when it cannot be read."""
+    output = bounded_query(['podman', 'inspect', '--type', 'container', '--format',
+                            '{{.State.Status}} {{.State.ExitCode}}', proxy_id])
+    fields = (output or '').split()
+    return tuple(fields) if len(fields) == 2 and re.fullmatch(r'-?[0-9]+', fields[1]) else None
+
+
+def proxy_output(proxy_id):
+    """The last lines of the proxy's output, on one record without control characters."""
+    output = bounded_query(['podman', 'logs', '--tail', str(OUTPUT_LINES), proxy_id])
+    if output is None:
+        return 'unavailable'
+    lines = []
+    for line in output.splitlines()[-OUTPUT_LINES:]:
+        line = ''.join(char for char in line if char.isprintable()).strip()
+        if line:
+            lines.append(line[:OUTPUT_LINE])
+    return (' | '.join(lines) or 'none')[:OUTPUT_LIMIT]
+
+
 def start(args):
     # Own process group: the wrapper terminates this operation and every engine
     # client it started as one unit, then recovers ownership with ``stop``.
@@ -305,8 +343,11 @@ def start(args):
     if args.probe:
         fixture += ['--label', PROFILE.label('qualification') + '=' + args.token]
         if args.tls:
-            fixture += ['--volume', f'{Path(args.installation) / "network/qualification_proxy.py"}:/qualification-proxy.py:ro',
-                        '--volume', f'{Path(args.qualification_input).parent}:/qualification:ro']
+            # A staged copy, as for every release file a container runs (design D3
+            # of support-selinux-egress-sessions); the session directory is private.
+            fixture += staged_mounts(session, ((Path(args.installation) / 'network/qualification_proxy.py',
+                                                '/qualification-proxy.py', 0o400),), args.guard_digest, 'qualification')
+            fixture += ['--volume', f'{Path(args.qualification_input).parent}:/qualification:ro']
             entry, command = ['--entrypoint', 'python3'], ['-I', '/qualification-proxy.py']
             program = ['python3', *command]
     # Proxy budgets are enforced only when the engine delegates their controller;
@@ -366,9 +407,18 @@ def start(args):
     with open(session / 'proxy.start', 'w') as output:
         run(['podman', 'start', proxy_id], stdout=output)
     deadline = time.monotonic() + READY_SECONDS
+    next_check = time.monotonic() + STATE_INTERVAL
     while not (session / 'transport/ready').is_file() or not (session / 'transport/proxy.sock').is_socket():
-        if time.monotonic() >= deadline:
+        now = time.monotonic()
+        if now >= deadline:
             die('egress proxy unavailable: readiness deadline expired; check immutable image and policy')
+        if now >= next_check:
+            # A proxy that dies during startup is reported at once, with its own error.
+            next_check = now + STATE_INTERVAL
+            state = proxy_state(proxy_id)
+            if state and state[0] in EXITED:
+                die(f'egress proxy exited before readiness (status {state[1]}); last output: '
+                    + proxy_output(proxy_id))
         time.sleep(0.05)
     expected_filter = GUARD_FILTERS[expected_arch]
     expected_ready = f'{policy_identity} guard={args.guard_digest} mux={MUX_PROTOCOL} tls={TLS} filter={expected_filter}'

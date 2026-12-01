@@ -142,7 +142,7 @@ class QualificationContracts(unittest.TestCase):
 
     def identity(self):
         return dict(mode='provider', revision=records.REVISION, runtime='a'*64, proxy='b'*64, engine='',
-                    policy='c'*64, platform=dict(abi=3), code={'guard':'d'*64},
+                    policy='c'*64, platform=dict(abi=3, selinux=False), code={'guard':'d'*64},
                     hardening=dict(capabilities=[], no_new_privs=True, pids=128, memory=268435456,
                                    enforced=['memory', 'pids'], process='cgroup',
                                    agent=dict(capabilities=[], no_new_privs=True, enforced=['cpu', 'memory', 'pids'],
@@ -621,6 +621,43 @@ class QualificationContracts(unittest.TestCase):
         with patch.object(gate, 'engine', side_effect=subprocess.TimeoutExpired('podman logs', 10)):
             with self.assertRaisesRegex(qualify.GateError, 'readiness timed out'):
                 gate.wait_for_peer('fixture-peer')
+
+    def test_gate_labels_its_scratch_only_on_selinux_engines(self):
+        # support-selinux-egress-sessions, design D2: the gate's scratch is labeled
+        # once, while empty, and a failing label stops the gate before any engine call.
+        base = tempfile.TemporaryDirectory(dir=test_setting('TEST_TMPDIR')); self.addCleanup(base.cleanup)
+        temporary = tempfile.TemporaryDirectory
+        for selinux, failure in ((True, None), (False, None), (True, 'chcon: Operation not supported')):
+            with self.subTest(selinux=selinux, failure=failure):
+                gate = qualify.Gate({})
+                labels = []
+
+                def run(command, **_):
+                    command = [str(part) for part in command]
+                    labels.append((command, sorted(path.name for path in Path(command[-1]).iterdir())))
+                    if failure:
+                        raise qualify.GateError('required operation failed: ' + failure)
+                    return ''
+
+                identity = dict(self.identity(), mode='offline', security={'ipv6': 'absent'})
+                identity['platform'] = dict(identity['platform'], selinux=selinux)
+                with patch.object(qualify, 'trusted_path'), \
+                        patch.object(qualify.tempfile, 'TemporaryDirectory',
+                                     lambda **kwargs: temporary(dir=base.name, prefix=kwargs['prefix'])), \
+                        patch.object(gate, 'run', side_effect=run), \
+                        patch.object(gate, 'engine', side_effect=qualify.GateError('first engine call')) as engine:
+                    with self.assertRaisesRegex(qualify.GateError, failure or 'first engine call'):
+                        gate.qualify(identity)
+                if selinux:
+                    self.assertEqual(len(labels), 1)
+                    command, contents = labels[0]
+                    self.assertEqual(command[:-1], ['chcon', '-t', 'container_file_t', '-l', 's0', '--'])
+                    self.assertTrue(Path(command[-1]).name.startswith(f'.{PROFILE.name}-qualification-{gate.token}-'))
+                    self.assertEqual(contents, [])
+                else:
+                    self.assertEqual(labels, [])
+                self.assertEqual(engine.called, failure is None)
+                self.assertEqual(list(Path(base.name).iterdir()), [])
 
     def test_gate_fixtures_follow_the_host_ipv6_state(self):
         base = tempfile.TemporaryDirectory(); self.addCleanup(base.cleanup)

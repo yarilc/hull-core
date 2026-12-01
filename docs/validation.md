@@ -1,5 +1,52 @@
 # Validation record
 
+## Reference tag `sandbox-ref-46` (2026-12-01)
+
+Carries `support-selinux-egress-sessions`.
+
+Before the change, on the Apple Silicon Podman Machine with SELinux
+`Enforcing`, mirror setup with `sandbox-ref-45` failed in the gate's shared
+phase. The proxy was denied `read` on its configuration in the unlabeled
+session directory, exited with status 1, and the session helper reported only
+the expired readiness deadline. This also showed that confined containers
+cannot read unlabeled home files either, which `sandbox-ref-44` had assumed
+they could. The changes:
+- On SELinux engines, every launch labels the session directory it creates,
+  and the gate labels its own scratch directory.
+- The TLS fixture proxy runs a staged copy of its program.
+- A proxy that exits before readiness is reported at once with its status and
+  output.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_launcher`, `test_wrapper` and `test_macos_launcher` | 142 passed in Docgen. A new case, with the stub SELinux tools, covers the session directory label in unrestricted, offline and mirror launches. The label comes once, while the directory is empty. A failing label stops the launch before any container call and removes the directory. The existing SELinux cases now also expect the session directory label, including the qualification probe's, which still checks no state directory. |
+| Qualification, setup and setup wrapper | 158 passed and 8 skipped in Docgen. The skips require the disposable native rootless harness. A new gate case covers one label on the empty scratch directory with SELinux enabled, none without it, and a failing label that stops the gate before any engine call and leaves no scratch behind. |
+| Restricted session and toolchains | 97 passed in Docgen. The TLS case checks the staged fixture copy (`0400`, `ro,Z`) and that no installation path is mounted. A new case reports a proxy that exited with status 1 within 3 seconds, with the last 20 lines of its output: control characters removed, lines cut to 300 characters and the record to 2,048. A running proxy, and a failing state query, keep the deadline report, with at most one state query every half second. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Static checks | `bash tools/shellcheck.sh .` passed with the pinned ShellCheck 0.11.0. `bash -n launcher/core.sh`, `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled `network/session.py` and `network/qualify.py`. |
+| Enforcing SELinux, mirror and provider sessions | Unavailable in the session, whose kernel has no SELinux, and whose engine the launcher refuses for restricted modes because it is reached over TCP. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine with SELinux `Enforcing`, run fresh
+  `--container-setup` in mirror mode. Record:
+  - the shared, isolated and TLS qualification phases;
+  - a mirror session with an approved read and a denied request;
+  - an exiting proxy report, if any.
+
+  Record the stage and AVC evidence for any additional failure.
+- On the same guest, run a session with an image toolchain and its container
+  engine.
+- Provider mode: run `tests/run-runtime.sh --network` in the guest, which has
+  never run there. Alternatively, run a provider setup and session through a
+  sibling wrapper after it adopts `sandbox-ref-46`.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-45` (2026-12-01)
 
 Carries `fix-macos-setup-guidance`.
@@ -33,9 +80,39 @@ Follow-up after closure:
   label with `restorecon -F -R`. Confirm that a launch from the Mac stops with
   the Mac setup step and the machine hint for `chcon`, then restore the label
   with the suggested command and confirm that the next launch starts.
+  Result (2026-12-01): passed with SELinux `Enforcing`.
+  - Setup from the checkout at `sandbox-ref-45` ended with `Sandbox: ready`.
+    It labeled only `~/.config/sandbox-container`, which an earlier
+    `restorecon -F` had reset. `~/.config/openspec` and the toolchain library
+    kept their labels and were not listed.
+  - A launch from the checkout itself was refused with `Choose a project share
+    outside the macOS entry and Podman Machine control paths.` From a shared
+    project, a session ran `date` under the enforced guard.
+  - After `restorecon -F -R ~/.config/sandbox-container`, the next launch
+    stopped before container creation with `state directory has no container
+    label on this SELinux host: /var/home/core/.config/sandbox-container; run
+    sandbox-container.sh --container-setup from its checkout on the Mac, or
+    label it inside the machine (podman machine ssh) with: chcon -R -t
+    container_file_t -l s0 -- /var/home/core/.config/sandbox-container`.
+  - Setup rerun from the Mac labeled the directory again and passed
+    qualification (`locally-qualified`). The next session ran `date` under the
+    enforced guard.
 - Carried from `sandbox-ref-44`: on the same guest, a mirror session and a
   session with an image toolchain and its container engine; provider sessions
   through an agent wrapper after its adoption.
+  Result (2026-12-01): fresh setup in mirror mode failed in the gate's shared
+  phase with `egress proxy unavailable: readiness deadline expired; check
+  immutable image and policy`. The guest showed the cause:
+  - One container AVC: `container_t:s0:c914,c978` was denied `read` on
+    `manifest.json`, labeled `default_t`, at 18:18:23 guest time. The proxy
+    reads that file first from the session configuration, inside the gate's
+    scratch tree beside the release.
+  - The `died` event of `sandbox-container-egress-session.6NzSgabOXf98` with
+    `exit=1` followed at 17:18:24 UTC, one second later.
+  - The `releases` directory and `~/.local/state` were `default_t`.
+
+  Setup removed the candidate's tags. The session with an image toolchain was
+  not reached. See `sandbox-ref-46`.
 - Run unit discovery and the `--qualification`, `--setup` and
   `--setup-runtime` modes on WSL and native Linux.
 

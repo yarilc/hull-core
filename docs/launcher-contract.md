@@ -259,7 +259,7 @@ deferred exit at checkpoints).
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Name prefix: sanitized workspace basename with a numeric suffix | fallback wrapper name | as S | as S, computed in phase 3 | as S | `sanitize_name` (also strips `_`), fallback `workspace` | as S, truncated to 64 characters with `LC_ALL=C` | same: S, fallback `AGENT_NAME`, truncated to 64 characters (P) | - |
 | Ownership label `io.<wrapper>.session=<token>` on create | yes | yes | yes | yes | yes, plus `io.opencode-container.*` labels | yes | same; O's extra labels dropped (unused by any check) | - |
-| Private session directory (provider mode: inside `NETWORK_RUNTIME_DIR`) | `mktemp -d` | as X | yes | yes | yes | yes | same | - |
+| Private session directory (provider mode: inside `NETWORK_RUNTIME_DIR`) | `mktemp -d` | as X | yes | yes | yes | yes | same; on SELinux engines labeled `container_file_t:s0` while empty (`support-selinux-egress-sessions`) | - |
 | Private release stage `.<name>-session.XXXXXXXXXXXX` beside the release, for restricted launches (`support-enforcing-selinux-sessions`) | - | - | - | - | - | - | added: `mktemp -d`, passed to `session.py agent-args --stage`, removed at shutdown | - |
 | Network mode notice on stderr | yes | yes | yes | yes | yes | yes | same | - |
 | Restricted launch requires a current qualification (`qualify.py check`) | yes | yes | yes | yes | yes | yes | same | - |
@@ -562,6 +562,12 @@ size.
     or checks the workspace.
   - `--container-qualify-probe` skips both: the gate's fresh scratch state is
     not wrapper-owned, and the offline probe gives it private labels.
+  - Every launch, probes included, gives the session directory it creates the
+    same label right after `mktemp -d`, while it is still empty
+    (`support-selinux-egress-sessions`). The proxy's configuration, transport
+    and logs, the agent's transport and client settings, and the session
+    engine's `hosts` file inherit it. A failing label stops the launch before
+    any container exists.
 - **Release stage (`support-enforcing-selinux-sessions`).** Restricted launches
   create a private directory `.<name>-session.XXXXXXXXXXXX` beside the release,
   on the filesystem where the guard probe ran, because a rootless bind mount

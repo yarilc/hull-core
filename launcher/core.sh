@@ -1714,6 +1714,11 @@ core_create_start() {
     else
         session_dir=$(umask 077; mktemp -d)
     fi
+    # On an SELinux engine the session files mounted into the proxy, the agent
+    # and the session engine need the shared label (design D1 of
+    # support-selinux-egress-sessions). The directory belongs to this launch,
+    # qualification probes included, and is still empty here.
+    ((selinux_enabled == 0)) || label_new_directory "$session_dir"
     session_token=${session_dir##*/}
     printf '%s: network mode=%s\n' "$AGENT_NAME" "$network_mode" >&2
     if [[ "$network_mode" != unrestricted ]] && ((qualification_probe == 0)); then

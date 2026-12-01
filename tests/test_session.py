@@ -65,12 +65,17 @@ elif args[:2] == ['image', 'inspect']:
     else:
         print(os.environ.get('FAKE_IMAGE_PROGRAM', '[["python3","/opt/sandbox-egress/proxy.py"],null]'))
 elif command == 'inspect':
+    if args[-2] == '{{.State.Status}} {{.State.ExitCode}}':
+        print(os.environ.get('FAKE_STATE', 'running 0'))
+        sys.exit(int(os.environ.get('FAKE_STATE_STATUS', '0')))
     if args[-2] == '{{json .HostConfig}}':
         print(os.environ.get('FAKE_CONFIG', '{"PidsLimit":128,"Memory":268435456}'))
     elif args[-2] == '[{{json .Path}},{{json .Args}}]':
         print(os.environ.get('FAKE_COMMAND', pathlib.Path(os.environ['FAKE_LOG'] + '.command').read_text()))
     else:
         print(os.environ.get('FAKE_OWNER', ''))
+elif command == 'logs':
+    sys.stdout.write(os.environ.get('FAKE_LOGS', ''))
 elif command == 'exec':
     print(os.environ.get('FAKE_EFFECTIVE',
           '{"pids":128,"memory":268435456,"capabilities":[0,0,0,0,0],"no_new_privs":1,"seccomp":2,'
@@ -424,6 +429,14 @@ class SessionHelper(unittest.TestCase):
         create = next(call for call in self.engine_calls() if call[0] == 'create')
         self.assertEqual(create.count('--entrypoint'), 1)
         self.assertEqual(create[create.index('d' * 64) + 1:], [*step[:3], '-I', '/qualification-proxy.py'])
+        # support-selinux-egress-sessions, design D3: the fixture program is a staged
+        # copy in the private session directory, never the installed file.
+        staged = [value.rsplit(':', 2)[0] for value in create if value.endswith(':/qualification-proxy.py:ro,Z')]
+        self.assertEqual(len(staged), 1)
+        self.assertEqual(Path(staged[0]).parent, self.session)
+        self.assertEqual(Path(staged[0]).read_bytes(), (self.install / 'network/qualification_proxy.py').read_bytes())
+        self.assertEqual(Path(staged[0]).stat().st_mode & 0o777, 0o400)
+        self.assertFalse([value for value in create if str(self.install) in value])
         self.assertFalse(any('[{{json .Config.Entrypoint}},{{json .Config.Cmd}}]' in call for call in self.engine_calls()))
         # The step executes what the proxy image runs by itself: its entrypoint and default command.
         for program, expected in (('[["python3","/test/upstream.py"],null]', ['python3', '/test/upstream.py']),
@@ -587,11 +600,54 @@ class SessionHelper(unittest.TestCase):
         self.assertEqual(result.stdout, '')
 
     def test_start_readiness_deadline_is_bounded(self):
+        # A running proxy, or one whose state cannot be read, keeps the deadline report.
+        for env in ({}, {'FAKE_STATE_STATUS': '125'}):
+            with self.subTest(env=env):
+                Path(str(self.log)).unlink(missing_ok=True)
+                shutil.rmtree(self.session); self.session.mkdir(mode=0o700)
+                started = time.monotonic()
+                result = self.start(env=env, text=True)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn('readiness deadline expired', result.stderr)
+                self.assertNotIn('exited before readiness', result.stderr)
+                self.assertLess(time.monotonic() - started, 15)
+                states = [call for call in self.engine_calls()
+                          if call[0] == 'inspect' and '{{.State.Status}} {{.State.ExitCode}}' in call]
+                # At most one bounded state query every half second.
+                self.assertTrue(10 <= len(states) <= 21, len(states))
+
+    def test_start_reports_a_proxy_that_exits_before_readiness(self):
+        # support-selinux-egress-sessions, design D4.
+        output = ('\n'.join(f'line {n}' for n in range(30)) + '\n\x1b[31mPermissionError: [Errno 13] '
+                  "Permission denied: '/config/manifest.json'\x1b[0m\r\n" + 'x' * 1000 + '\n\x07')
         started = time.monotonic()
-        result = self.start(text=True)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn('readiness deadline expired', result.stderr)
-        self.assertLess(time.monotonic() - started, 15)
+        result = self.start(env={'FAKE_STATE': 'exited 1', 'FAKE_LOGS': output}, text=True)
+        elapsed = time.monotonic() - started
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertLess(elapsed, 3)
+        lines = [line for line in result.stderr.splitlines() if 'exited before readiness' in line]
+        self.assertEqual(len(lines), 1, result.stderr)
+        report = lines[0]
+        self.assertIn('egress proxy exited before readiness (status 1); last output: ', report)
+        self.assertIn("[31mPermissionError: [Errno 13] Permission denied: '/config/manifest.json'[0m", report)
+        self.assertNotIn('\x1b', report)
+        self.assertNotIn('\x07', report)
+        # The last 20 lines: line 13 to 29, the error, the long line and the bell line.
+        self.assertNotIn('line 12 |', report)
+        self.assertIn('last output: line 13 |', report)
+        self.assertIn(' | ' + 'x' * 300, report)
+        self.assertNotIn('x' * 301, report)
+        self.assertNotIn('readiness deadline expired', result.stderr)
+        self.assertEqual((self.session / 'proxy.id').read_text(), PROXY + '\n')
+        logs = [call for call in self.engine_calls() if call[0] == 'logs']
+        self.assertEqual(logs, [['logs', '--tail', '20', PROXY]])
+        # The record stays bounded however long the output is.
+        Path(str(self.log)).unlink(missing_ok=True)
+        shutil.rmtree(self.session); self.session.mkdir(mode=0o700)
+        result = self.start(env={'FAKE_STATE': 'dead 137', 'FAKE_LOGS': ('y' * 299 + '\n') * 40}, text=True)
+        report = next(line for line in result.stderr.splitlines() if 'exited before readiness' in line)
+        self.assertIn('(status 137)', report)
+        self.assertLessEqual(len(report.split('last output: ', 1)[1]), 2048)
 
     def test_interrupted_start_group_is_terminated_and_stop_recovers_ownership(self):
         process = subprocess.Popen([sys.executable, '-I', str(self.install / 'network/session.py'), 'start',

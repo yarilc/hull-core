@@ -68,7 +68,7 @@ operations, in this order:
 | Operation | Does | Output |
 | --- | --- | --- |
 | `prepare --mode M --installation I --writable … --mount-target … [provider inputs] --server-version … --backend … --endpoint … --engine …` (platform JSON on stdin) | control preflight, platform check, guard `--probe`; with `--probe --qualification-input F --workspace W`, validates the fixed qualification input | one line: `guard_digest` or `guard_digest token tls` |
-| `start [network inputs] [probe inputs] --session S --guard-digest D` | snapshot, proxy create and start, readiness identity, bounded inspect/exec hardening checks; runs in its own process group | `policy_identity` |
+| `start [network inputs] [probe inputs] --session S --guard-digest D` | snapshot, proxy create and start, readiness identity, bounded inspect/exec hardening checks; runs in its own process group. A proxy that exits before readiness stops it at once with the proxy's exit status and the last 20 lines of its output, without control characters | `policy_identity` |
 | `agent-args --installation I --mode M --session S --stage T --guard-digest D [probe inputs] -- command…` | restricted options; staged copies of the guard, resolver configuration and relay modules, mounted `ro,Z`; provider proxy variables; guard entrypoint | NUL-terminated records: option count, options, entrypoint arguments |
 | `stop --session S --deadline SECONDS [--container ID]` | ownership-confirmed proxy recovery (`proxy.id`, or `proxy.pending` with cid, stdout or label) and removal within the remaining shutdown budget; sanitized diagnostics tail | none; warnings on stderr |
 
@@ -85,7 +85,11 @@ private label. The release keeps its own labels, so a release that confined
 containers cannot map or read still runs on SELinux hosts. The copies stay on
 the release's filesystem, where the guard probe has just run, because a
 rootless bind mount keeps its source's `noexec`. The offline qualification
-probe stages its own inputs inside the gate's scratch directory.
+probe stages its own inputs inside the gate's scratch directory, and the TLS
+fixture proxy runs a staged copy of `qualification_proxy.py` from the session
+directory. On SELinux engines the wrapper labels each new session directory, and
+the gate its scratch directory, with the shared container label, so the proxy
+can read its configuration and write its transport and logs.
 
 On shutdown it terminates an in-flight `start` by process group, removes the agent
 container and then calls `stop` with the seconds left of its 20-second budget.

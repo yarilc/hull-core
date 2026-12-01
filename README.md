@@ -1030,7 +1030,9 @@ for tested environments, results, and outstanding checks.
 When the engine reports SELinux enabled, a confined container can use a host
 directory only if it has the shared container label (type `container_file_t`,
 level `s0`, the label of Podman's `z` option) or lies on a filesystem mounted
-with a fixed `context=` option, such as a Podman machine's host share:
+with a fixed `context=` option, such as a Podman machine's host share. Without
+it, a confined container can neither read nor write the files there, for
+example in a home labeled `default_t`:
 
 - Guided setup lists in its plan the wrapper's state directories and toolchain
   library that lack the label. With the apply consent it labels them
@@ -1044,6 +1046,12 @@ with a fixed `context=` option, such as a Podman machine's host share:
   and gives the exact `chcon` command. From the macOS entry it names the
   checkout's `--container-setup` and says to run `chcon` inside the machine
   (`podman machine ssh`). The launch never relabels it.
+- Every launch also labels the private session directory it creates, while it
+  is still empty, and the qualification gate labels its own scratch directory.
+  Their files inherit the label. The mirror and provider proxy reads its
+  configuration and writes its transport and logs there. The agent reads the
+  transport and mirror client settings, and the session container engine its
+  `hosts` file. Provider mode uses the same paths as mirror mode.
 - Restricted sessions mount staged copies of the release files they bind, such
   as the guard, with a private label. The installed release keeps its labels.
   The copies are staged in a private `.<name>-session.*` directory beside the

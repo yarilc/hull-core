@@ -114,7 +114,7 @@ for typ in (socket.SOCK_STREAM, socket.SOCK_SEQPACKET):
 denied(lambda: os.link('/workspace/external.sock', '/workspace/linked-host.sock'), errno.EACCES)
 denied(lambda: os.rename('/workspace/external.sock', '/workspace/renamed-host.sock'), errno.EACCES)
 # Kernel int truncation must not authorize AF_UNIX through high argument bits.
-fd = libc.syscall(41, ctypes.c_ulonglong((1 << 32) | socket.AF_INET), socket.SOCK_STREAM, 0)
+fd = libc.syscall(socket_syscall, ctypes.c_ulonglong((1 << 32) | socket.AF_INET), socket.SOCK_STREAM, 0)
 assert fd >= 0, ctypes.get_errno()
 os.close(fd)
 # Descendants and threads retain the filter and no_new_privs cannot be unset.

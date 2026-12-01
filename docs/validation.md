@@ -1,5 +1,37 @@
 # Validation record
 
+## Reference tag `sandbox-ref-43` (2026-12-01)
+
+Carries `fix-qualification-runtime-aarch64`.
+
+Before the fix, on the Apple Silicon Podman Machine, `sandbox-ref-42` passed
+the Unix positive controls. The guarded probe then failed with errno 14
+(`EFAULT`) in the check for kernel argument truncation. That check called raw
+syscall 41, which is `socket` on x86_64 and `pivot_root` on aarch64. It now
+uses the native `socket` mapping, which is still 41 on x86_64.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| Qualification, setup and setup wrapper | 144 passed and 8 skipped in Docgen with private executable scratch storage. The skips require the disposable native rootless harness. The new static test inspects every raw syscall in the guarded runtime program and accepts only the numbers x86_64 and aarch64 share or the native `socket` mapping. It failed at line 117 with the old literal 41 restored. |
+| Restricted session, TLS proxy, mirror profiles and macOS launcher | 60 passed in Docgen. |
+| `test_launcher` and `test_wrapper` | 122 passed in Docgen, including the Windows drive case with the checkout mounted at its `/mnt` path. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Static checks | `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled `network/qualification_runtime.py`. |
+| Guarded runtime checks on aarch64 and the installed production gate | Unavailable. The session has no aarch64 engine, and the local image store lacks the prepared reference runtime and guard toolchain. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine, verify SELinux is `Enforcing` and
+  rerun fresh offline setup. Record the guarded evidence in both state
+  layouts, report publication, the ordinary smoke and release activation.
+  Record the stage and AVC evidence for any additional failure.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-42` (2026-12-01)
 
 Carries `fix-qualification-unix-controls-selinux`.
@@ -33,6 +65,12 @@ Follow-up after closure:
   evidence in both state layouts, report publication, the ordinary smoke and
   release activation. Record the stage and AVC evidence for any additional
   failure.
+  Result (2026-12-01): with SELinux `Enforcing` and Landlock ABI 10, fresh
+  offline setup passed the Unix positive controls and started the guarded
+  probe, which reported `sandbox-egress-guard: enforced revision=abi3-seccomp-mux-v2 abi=10`.
+  The probe then failed in `qualification_runtime.py` with errno 14
+  (`EFAULT`), because its truncation check called the x86_64 `socket` number
+  41, which is `pivot_root` on aarch64. See `sandbox-ref-43`.
 - Run unit discovery and the `--qualification`, `--setup` and
   `--setup-runtime` modes on WSL and native Linux.
 

@@ -782,6 +782,41 @@ class QualificationContracts(unittest.TestCase):
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), namespace)
         return namespace[name]
 
+    def test_runtime_raw_syscalls_use_native_numbers(self):
+        # The runtime checks run behind the native guard on x86_64 and aarch64. A raw
+        # syscall number is shared by both tables or comes from the native mapping.
+        import ast
+        shared = {425, 426, 427, 438}  # io_uring_setup, io_uring_enter, io_uring_register, pidfd_getfd
+        tree = ast.parse((ROOT / 'network/qualification_runtime.py').read_text())
+        mapping = next(node.value for node in tree.body if isinstance(node, ast.Assign)
+                       and [getattr(target, 'id', None) for target in node.targets] == ['socket_syscall'])
+        self.assertEqual(ast.literal_eval(mapping.value), {'x86_64': 41, 'aarch64': 198})
+        # Calls inside the syscall_denied helper only pass its argument through.
+        body = [node for node in tree.body if not (isinstance(node, ast.FunctionDef) and node.name == 'syscall_denied')]
+        loops = {}
+        for node in (child for statement in body for child in ast.walk(statement)):
+            if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+                try:
+                    loops[node.target.id] = set(ast.literal_eval(node.iter))
+                except (ValueError, TypeError):
+                    pass  # Not a literal collection of numbers.
+        calls = [node for statement in body for node in ast.walk(statement) if isinstance(node, ast.Call) and (
+                 isinstance(node.func, ast.Attribute) and node.func.attr == 'syscall'
+                 and getattr(node.func.value, 'id', None) == 'libc'
+                 or isinstance(node.func, ast.Name) and node.func.id == 'syscall_denied')]
+        self.assertGreaterEqual(len(calls), 5)
+        for call in calls:
+            number = call.args[0]
+            with self.subTest(line=call.lineno):
+                if isinstance(number, ast.Constant):
+                    self.assertIn(number.value, shared)
+                elif isinstance(number, ast.Name) and number.id in loops:
+                    self.assertLessEqual(loops[number.id], shared)
+                else:
+                    # The native number, possibly with the x32 bit that only the x86_64 branch sets.
+                    self.assertEqual({node.id for node in ast.walk(number) if isinstance(node, ast.Name)},
+                                     {'socket_syscall'})
+
     def test_probe_ipv6_absence_evidence_is_kernel_rejection_only(self):
         import errno
         rejects = self.protected_function('network/qualification_probe.py', 'kernel_rejects_ipv6')

@@ -1022,7 +1022,10 @@ Standard seccomp and SELinux policy remain in force. The wrapper adds no
 privileged mode, capabilities, custom security profiles, disabled labels, or
 automatic bind relabeling (the former OpenSpec `:z` option is removed). If host
 policy denies a workspace bind, startup stops and reports the engine error;
-compatibility with that policy remains unguaranteed.
+compatibility with that policy remains unguaranteed. An internal sandbox failure does not relax these policies or tmpfs
+options. `bwrap --version`, namespace probes, or a zero CLI exit status alone do
+not prove a sandboxed tool operation succeeded. See [validation](docs/validation.md)
+for tested environments, results, and outstanding checks.
 
 When the engine reports SELinux enabled, a confined container can use a host
 directory only if it has the shared container label (type `container_file_t`,
@@ -1038,7 +1041,9 @@ with a fixed `context=` option, such as a Podman machine's host share:
   empty, such as a new isolated state directory. An existing state directory or
   library without a usable label stops the launch before the container is
   created. The message names the directory, says to rerun `--container-setup`
-  and gives the exact `chcon` command. The launch never relabels it.
+  and gives the exact `chcon` command. From the macOS entry it names the
+  checkout's `--container-setup` and says to run `chcon` inside the machine
+  (`podman machine ssh`). The launch never relabels it.
 - Restricted sessions mount staged copies of the release files they bind, such
   as the guard, with a private label. The installed release keeps its labels.
   The copies are staged in a private `.<name>-session.*` directory beside the
@@ -1051,11 +1056,10 @@ The fixed qualification probe mounts its own scratch state with private labels
 and is exempt from the label check. The shared label makes these directories
 usable by every container that mounts them, such as `~/.config/openspec`, which
 host OpenSpec also uses. Only the wrapper's sessions mount them, and host
-processes are unaffected. After `restorecon` or a relabel of the operating
-system, the next launch stops with the guidance above. An internal sandbox failure does not relax these policies or tmpfs
-options. `bwrap --version`, namespace probes, or a zero CLI exit status alone do
-not prove a sandboxed tool operation succeeded. See [validation](docs/validation.md)
-for tested environments, results, and outstanding checks.
+processes are unaffected. In the targeted policy `container_file_t` is a
+customizable type, so a plain `restorecon` keeps the label. `restorecon -F` or a
+forced relabel of the operating system resets it, and the next launch then stops
+with the guidance above.
 
 ## Included tools
 

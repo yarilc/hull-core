@@ -131,9 +131,10 @@ library, labels each listed directory with `chcon -R -t container_file_t -l s0`
 and reports `Labeled for container use (SELinux): <path>` among the persistent
 preparation effects. A failing `chcon` stops setup with its error. Setup also
 labels its disposable smoke workspace, which it removes afterwards. It never
-lists or labels an operator workspace. Rerun setup after `restorecon` or a
-relabel of the operating system has reset the labels; launches stop with that
-guidance until then. Setup diagnoses missing
+lists or labels an operator workspace. `container_file_t` is a customizable
+type in the targeted policy, so a plain `restorecon` keeps the labels. Rerun
+setup after `restorecon -F` or a forced relabel of the operating system has
+reset them; launches stop with that guidance until then. Setup diagnoses missing
 Podman, UID/GID mappings/helpers, runtime directories and unsupported engines.
 Fix those host prerequisites separately. Setup never installs host packages,
 uses sudo, edits subordinate-ID mappings, enables lingering, changes WSL init,

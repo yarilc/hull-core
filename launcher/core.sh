@@ -320,9 +320,16 @@ core_settings() {
     script_path=$WRAPPER_PATH
     script_dir=${script_path%/*}
     # A launch from the Windows entry (WRAPPER_WINDOWS_ENTRY, set by the
-    # bootstrap) prepares the machine with setup from Windows.
+    # bootstrap) prepares the machine with setup from Windows; one from the
+    # macOS entry (WRAPPER_MACOS_INSTALLATION, set by launcher/macos/guest.py)
+    # with setup from the checkout on the Mac, whose host commands run in the
+    # machine.
+    label_step='label it with'
     if [[ -n "${WRAPPER_WINDOWS_ENTRY:-}" ]]; then
         setup_step="run $AGENT_NAME.ps1 --container-setup from Windows"
+    elif [[ -n "${WRAPPER_MACOS_INSTALLATION:-}" ]]; then
+        setup_step="run $AGENT_WRAPPER --container-setup from its checkout on the Mac"
+        label_step='label it inside the machine (podman machine ssh) with'
     else
         setup_wrapper=$WRAPPER_INVOKED
         [[ "$setup_wrapper" == /* ]] || setup_wrapper="$PWD/$setup_wrapper"
@@ -720,7 +727,7 @@ require_container_label() {
     ((container_labels)) || return 0
     container_accessible "$path" && return 0
     printf -v command 'chcon -R -t %s -l s0 -- %q' "$CONTAINER_FILE_TYPE" "$path"
-    die "$kind has no container label on this SELinux host: $path; $setup_step, or label it with: $command$extra"
+    die "$kind has no container label on this SELinux host: $path; $setup_step, or $label_step: $command$extra"
 }
 core_state() {
     image="${cfg_IMAGE:-$AGENT_IMAGE:latest}"

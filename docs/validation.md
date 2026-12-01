@@ -1,5 +1,44 @@
 # Validation record
 
+## Reference tag `sandbox-ref-45` (2026-12-01)
+
+Carries `fix-macos-setup-guidance`.
+
+Before the fix, on the Apple Silicon Podman Machine with SELinux `Enforcing`,
+the `sandbox-ref-44` follow-up passed setup, sessions and an added toolchain.
+After `restorecon -F`, a launch from the macOS entry stopped as intended, but
+its setup step named the release path inside the guest. The launcher built
+that step from the wrapper path it was invoked with, and had a special case
+only for the Windows entry. Launches from the macOS entry now name
+`<wrapper>.sh --container-setup` from the checkout on the Mac. The label
+refusal also says to run its `chcon` command inside the machine. The
+documentation now states that a plain `restorecon` keeps the customizable
+`container_file_t` label.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_launcher`, `test_wrapper` and `test_macos_launcher` | 141 passed in Docgen. A new case covers the macOS step in the "setup required" refusal and in the label refusal, with the stub SELinux tools, and the Linux step with an empty variable. The Windows case is unchanged. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Static checks | `bash tools/shellcheck.sh .` passed with the pinned ShellCheck 0.11.0 on the 17 tracked `*.sh` files. `bash -n launcher/core.sh`, `git diff --check` and strict OpenSpec validation of the change passed. |
+| Launch from the macOS entry | Unavailable in the session, which has no Mac or Podman Machine. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine, update the installation with
+  `--container-setup` from the checkout. Reset the configuration directory's
+  label with `restorecon -F -R`. Confirm that a launch from the Mac stops with
+  the Mac setup step and the machine hint for `chcon`, then restore the label
+  with the suggested command and confirm that the next launch starts.
+- Carried from `sandbox-ref-44`: on the same guest, a mirror session and a
+  session with an image toolchain and its container engine; provider sessions
+  through an agent wrapper after its adoption.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-44` (2026-12-01)
 
 Carries `support-enforcing-selinux-sessions`.
@@ -48,6 +87,26 @@ Follow-up after closure:
   Then run `restorecon` on the state directory and confirm that the next
   launch stops with guidance. Record the stage and AVC evidence for any
   additional failure.
+  Result (2026-12-01): fresh offline setup ended with `Sandbox: ready`. Its
+  preparation effects listed `Labeled for container use (SELinux)` for
+  `~/.config/sandbox-container`, `~/.config/openspec` and
+  `~/.local/share/sandbox-toolchains`. The smoke check and release activation
+  passed. From a shared project on the Mac:
+  - A session reported `status=locally-qualified` and
+    `sandbox-egress-guard: enforced revision=abi3-seccomp-mux-v2 abi=10`. It
+    created a file in its configuration directory and listed `/toolchains`.
+    The file got `system_u:object_r:container_file_t:s0` from its directory.
+  - `--container-toolchain add go` was refused: the catalog has no reviewed
+    Linux aarch64 variant of `go`. `add node24` downloaded and verified the
+    toolchain, and a session ran `node --version` (`v24.22.3`) through its
+    `env.sh`.
+  - A plain `restorecon -R -v` kept the labels and reported
+    `not reset as customized by admin`, because `container_file_t` is a
+    customizable type.
+  - After `restorecon -F -R -v`, the next launch stopped before container
+    creation. It named the state directory and the exact `chcon` command, but
+    its setup step named the release path inside the guest. See
+    `sandbox-ref-45`.
 - Run mirror and provider sessions, and a session with an image toolchain and
   its container engine, on the same guest.
 - Run unit discovery and the `--qualification`, `--setup` and

@@ -96,7 +96,8 @@ def pty_run(command, env, cwd, answers, timeout=30):
 
 
 FAKE_PODMAN_TEMPLATE = r'''#!/usr/bin/env python3
-import json, os, sys
+import hashlib, json, os, sys
+from pathlib import Path
 args=sys.argv[1:]
 with open(os.environ['SETUP_TEST_LOG'], 'a') as output:
     output.write(json.dumps({'args':args, 'maintenance':os.environ.get('@MAINTENANCE@'),
@@ -124,6 +125,15 @@ elif args[:2]==['image','inspect']:
         print(os.environ.get('SETUP_TEST_TAG_COUNT','1') if 'RepoTags' in args[-2] else 'sha256:'+'a'*64)
 elif args[0] in ('build','pull','tag','untag'):
     if os.environ.get('SETUP_TEST_FAIL')==args[0]: sys.exit(125)
+elif args[0]=='run' and os.environ.get('SETUP_TEST_GUARD_OUTPUT'):
+    mounts = [args[i+1].rsplit(':', 2) for i, part in enumerate(args) if part == '--volume']
+    (source, _, _), (output_dir, _, _) = mounts
+    source, output_dir = Path(source), Path(output_dir)
+    with open(os.environ['SETUP_TEST_GUARD_OUTPUT'], 'w') as snapshot:
+        json.dump({'inputs': {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                              for path in source.iterdir()},
+                   'modes': [path.stat().st_mode & 0o777 for path in (source, output_dir)]}, snapshot)
+    (output_dir / 'sandbox-egress-guard').write_bytes(b'#!/bin/sh\n[ "$1" = --version ]\n')
 elif args[0]=='run' and '--cidfile' in args:
     with open(args[args.index('--cidfile')+1], 'w') as output: output.write('d'*64+'\n')
     sys.exit(17)
@@ -2017,6 +2027,40 @@ exec python3 -c 'import os,signal; print(os.getpid(),flush=True); signal.pause()
             if proc.poll() is None:
                 proc.kill()
             proc.communicate()
+
+    def test_guard_packaging_mounts_only_private_staging_and_publishes_digest(self):
+        output = self.base / 'guard output'
+        output.mkdir(mode=0o700)
+        snapshot = self.base / 'compiler-inputs.json'
+        env = self.env | {MAINTENANCE: '1', 'SETUP_TEST_GUARD_OUTPUT': str(snapshot)}
+        result = subprocess.run(['bash', str(ROOT / 'network/build-guard.sh'), str(output)],
+                                env=env, capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        compile_args = next(call['args'] for call in self.calls() if call['args'][0] == 'run')
+        for arg in ('--network=none', '--read-only', '--userns=keep-id', 'sha256:' + 'a' * 64):
+            self.assertIn(arg, compile_args)
+        self.assertEqual(compile_args[compile_args.index('--user') + 1], f'{os.getuid()}:{os.getgid()}')
+        mounts = [compile_args[i + 1].rsplit(':', 2)
+                  for i, arg in enumerate(compile_args) if arg == '--volume']
+        (source, source_target, source_mode), (result_dir, result_target, result_mode) = mounts
+        self.assertEqual((source_target, source_mode), ('/guard-input', 'ro,Z'))
+        self.assertEqual((result_target, result_mode), ('/guard-output', 'rw,Z'))
+        staging = Path(source).parent
+        self.assertEqual(staging.parent, output.resolve())
+        self.assertEqual(Path(result_dir).parent, staging)
+        self.assertNotEqual(source, result_dir)
+        self.assertEqual(json.loads(snapshot.read_text()), {
+            'inputs': {name: hashlib.sha256((ROOT / 'network' / name).read_bytes()).hexdigest()
+                       for name in ('guard.c', 'guard_landlock.h', 'guard_seccomp.h')},
+            'modes': [0o700, 0o700],
+        })
+
+        guard = output / GUARD
+        digest = output / (GUARD + '.sha256')
+        self.assertEqual(set(output.iterdir()), {guard, digest})
+        self.assertEqual(guard.stat().st_mode & 0o777, 0o555)
+        self.assertEqual(digest.read_text(), f'{hashlib.sha256(guard.read_bytes()).hexdigest()}  {GUARD}\n')
 
     def test_compiler_failure_removes_only_setup_owned_container_and_artifacts(self):
         output = self.base / 'guard-output'

@@ -137,6 +137,19 @@ Setup SHALL inspect or prepare the runtime image and the additional components r
 - **THEN** setup prepares the guard and trusted mirror service and qualifies them through the selected runtime path
 - **AND** setup prepares the private profile library and reports authentication as not applicable
 
+### Requirement: Confined guard compilation with enforcing SELinux
+When restricted setup needs a new guard, the rootless compiler SHALL be able to build under enforcing SELinux. It SHALL receive only temporary copies of the guard source and required headers and a dedicated temporary writable output. Setup SHALL preserve the permissions and SELinux labels of the managed release, workspace and persistent state.
+
+#### Scenario: Fresh restricted setup with enforcing SELinux
+- **WHEN** restricted setup needs to build the guard on a rootless engine with enforcing SELinux and a prepared immutable toolchain
+- **THEN** the compiler can read the staged inputs and write its result with SELinux confinement active, networking disabled and a read-only container root filesystem
+- **AND** setup validates the static guard and its digest through the existing release checks before activation
+
+#### Scenario: Compiler failure or interruption
+- **WHEN** compilation fails or is interrupted before preparing a valid guard
+- **THEN** setup reports failure, removes the scratch files and cleans up only its own compiler container
+- **AND** the previously active release stays selected
+
 ### Requirement: Persistent non-secret managed launch preferences
 Setup SHALL save versioned non-secret preferences and provide a managed launcher usable from another workspace without repeated exports. Preferences and launcher code SHALL remain outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and current-directory semantics. Direct wrapper invocation SHALL support explicit environment-based runtime modes; an unset or empty effective network mode SHALL follow the wrapper's admission rule, which in the reference is the offline default. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
 

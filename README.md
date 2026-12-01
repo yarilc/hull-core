@@ -23,15 +23,27 @@ Linux aarch64, rootless Podman with a user runtime directory, a systemd user
 manager or verified guest-local service, Python 3.9 or later, Bash and GNU
 coreutils.
 
-Configure a writable machine share for your projects at the same absolute path
-on the Mac and inside Linux. For worktrees, share the parent containing the
-worktree and Git metadata. Keep the launcher checkout outside the entire
-writable project scope. Start the selected machine, then run setup from the Mac
-terminal from a shared checkout:
+Initialize Podman Machine with the volumes you intend to use as workspaces,
+including the volume containing the checkout used for setup. Use one
+`--volume` per directory you need to share explicitly, with the same absolute
+path on the Mac and inside Linux. For a checkout on an external SSD, for example:
+
+```bash
+podman machine init --volume /Volumes/SSD1:/Volumes/SSD1
+```
+
+The operator needs read/write access through each workspace share. On the Mac,
+the directories used as the roots of these mounts must have group write
+disabled. The launcher also rejects group or other write access on the machine
+SSH identity, machine configuration, local trust state and their parent paths.
+For worktrees, share the parent containing the worktree and Git metadata. Keep
+the launcher checkout outside the entire writable project scope.
+
+Start the selected machine and run setup from a shared checkout on the Mac.
 
 ```bash
 podman machine start
-cd "$HOME/workspace/sandbox-container"
+cd /Volumes/SSD1/Workspace/sandboxes/sandbox-container
 ./sandbox-container.sh --container-setup
 ```
 

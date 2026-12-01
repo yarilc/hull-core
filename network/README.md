@@ -181,6 +181,12 @@ alternate families, compat/x32 and asynchronous syscalls are checked alongside
 working loopback, connected pairs and ordinary persistence in both state modes.
 No missing peer, skipped check or unrelated connection error counts as denial.
 
+Offline qualification uses private native scratch storage for its fixed
+container inputs. The control client and guarded probe share only the synthetic
+workspace for their socket checks. On SELinux hosts Podman labels these
+disposable inputs for the fixture containers. A peer startup failure includes
+bounded diagnostics from the peer when available.
+
 The engine host's IPv6 state is part of the qualification identity. On a kernel
 booted without IPv6 (`ipv6.disable=1`: no `/proc/sys/net/ipv6`, and `AF_INET6`
 socket creation fails with `EAFNOSUPPORT`), the bridge and peers are IPv4-only.

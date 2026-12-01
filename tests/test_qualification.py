@@ -1,4 +1,5 @@
 """Qualification contracts and credential-free installed-path acceptance."""
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import importlib.util
 import json
@@ -6,9 +7,11 @@ import os
 from pathlib import Path
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import uuid
@@ -285,6 +288,122 @@ class QualificationContracts(unittest.TestCase):
         self.assertEqual(args[args.index('--workdir') + 1], '/')
         self.assertEqual(args.count('--workdir'), 1)
 
+    def test_control_uses_separate_read_only_copies_of_script_and_input(self):
+        gate = qualify.Gate({})
+        identity = dict(self.identity(), mode='offline', security={'ipv6': 'absent'})
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary)
+            with patch.object(gate, 'endpoints'), patch.object(gate, 'run',
+                    side_effect=qualify.GateError('test stopped after the control')) as run:
+                with self.assertRaisesRegex(qualify.GateError, 'after the control'):
+                    gate.case(work, identity, 'fixture-network', ['10.89.0.2'], isolated=False)
+            phase = work / 'shared'
+            command = run.call_args.args[0]
+            self.assertIn(f'{phase}/control.py:/probe.py:ro,Z', command)
+            self.assertIn(f'{phase}/control-input.json:/opt/sandbox-egress/qualification.json:ro,Z', command)
+            self.assertEqual((phase / 'control.py').read_bytes(), (ROOT / 'network/qualification_probe.py').read_bytes())
+            self.assertEqual((phase / 'control-input.json').read_bytes(), (phase / 'input.json').read_bytes())
+
+    def test_concurrent_offline_cases_keep_the_shared_socket_mount_inside_each_fixture(self):
+        identity = dict(self.identity(), mode='offline', security={'ipv6': 'absent'})
+        controls_ready = threading.Barrier(2, timeout=5)
+        with tempfile.TemporaryDirectory() as temporary, ThreadPoolExecutor(max_workers=2) as pool:
+            def exercise(isolated):
+                gate = qualify.Gate({})
+                work = Path(temporary) / gate.token
+                work.mkdir(mode=0o700)
+                phase = work / ('isolated' if isolated else 'shared')
+                project = phase / 'project'
+
+                def run(command, **kwargs):
+                    if command[0] == 'podman':
+                        self.assertEqual([arg for arg in command if arg.endswith(':rw,z')],
+                                         [f'{project}:/workspace:rw,z'])
+                        controls_ready.wait()
+                        descriptor = os.open(project, os.O_RDONLY | os.O_DIRECTORY)
+                        try:
+                            for path, kind in (('alias.sock', socket.SOCK_STREAM),
+                                               ('hardlink.sock', socket.SOCK_STREAM),
+                                               ('seq.sock', socket.SOCK_SEQPACKET), ('dgram.sock', socket.SOCK_DGRAM)):
+                                with socket.socket(socket.AF_UNIX, kind) as client:
+                                    client.connect(f'/proc/self/fd/{descriptor}/{path}')
+                                    client.sendall(b'qualification-positive')
+                        finally:
+                            os.close(descriptor)
+                        return ''
+                    self.assertEqual(kwargs['cwd'], project)
+                    self.assertEqual(kwargs['env']['HOME'], str(phase / 'home'))
+                    self.assertEqual(kwargs['env'].get(name('STATE_DIR')), str(phase / 'state') if isolated else None)
+                    (project / 'guard-ready').touch()
+                    deadline = time.monotonic() + 2
+                    while not (project / 'late.sock').is_socket() and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    return 'qualification-probe-ok'
+
+                with patch.object(gate, 'run', side_effect=run):
+                    gate.case(work, identity, 'fixture-network', ['10.89.0.2'], isolated=isolated)
+                return work
+
+            shared, isolated = pool.map(exercise, (False, True))
+            self.assertNotEqual(shared, isolated)
+
+    def test_failed_or_cancelled_peer_startup_cleans_only_owned_resources(self):
+        identity = dict(self.identity(), mode='offline', security={'ipv6': 'absent'})
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / 'release'
+            (root / 'network').mkdir(parents=True)
+            shutil.copyfile(ROOT / 'network/qualification_peer.py', root / 'network/qualification_peer.py')
+            for cancelled in (False, True):
+                gate = qualify.Gate({})
+                label = f'{PROFILE.label("qualification")}={gate.token}'
+                startup = [] if cancelled else ['permission denied', 'false']
+                replies = iter(['', 'owned-peer', '', *startup,
+                                'owned-peer', gate.token, '', 'owned-network', ''])
+
+                def reply(*args, **_):
+                    if cancelled and args[0] == 'logs':
+                        gate.cancelled = True
+                        raise qualify.GateError('qualification interrupted')
+                    return next(replies)
+
+                with self.subTest(cancelled=cancelled), patch.object(qualify, 'ROOT', root), \
+                        patch.object(qualify, 'trusted_path'), patch.object(gate, 'engine') as engine:
+                    engine.side_effect = reply
+                    reason = 'qualification interrupted' if cancelled else 'peer is not running'
+                    with self.assertRaisesRegex(qualify.GateError, reason):
+                        try:
+                            gate.qualify(identity)
+                        finally:
+                            gate.cleanup()
+                    self.assertEqual(list(Path(directory).iterdir()), [root])
+                    calls = [call.args for call in engine.call_args_list]
+                    self.assertIn(('rm', '--force', '--time', '0', '--ignore', 'owned-peer'), calls)
+                    self.assertIn(('network', 'rm', 'owned-network'), calls)
+                    self.assertTrue(all('label=' + label in call for call in calls
+                                        if call[0] == 'ps' or call[:2] == ('network', 'ls')))
+
+    def test_peer_readiness_reports_exit_or_timeout_with_bounded_logs(self):
+        for running, reason in (('false', 'peer is not running'), ('true', 'readiness timed out')):
+            with self.subTest(running=running):
+                gate = qualify.Gate({})
+                logs = 'discarded' + 'x' * 1700 + '\n\x1b[31mPermission denied: /peer.py'
+                with patch.object(gate, 'engine', side_effect=[logs, running]) as engine, \
+                        patch.object(qualify.time, 'monotonic', side_effect=[0, 1, 2, 10]), \
+                        patch.object(qualify.time, 'sleep'):
+                    with self.assertRaisesRegex(qualify.GateError, reason) as failure:
+                        gate.wait_for_peer('fixture-peer')
+                detail = str(failure.exception)
+                self.assertIn('Permission denied: /peer.py', detail)
+                self.assertNotIn('\x1b', detail)
+                self.assertNotIn('discarded', detail)
+                self.assertLess(len(detail), 1700)
+                self.assertEqual(engine.call_args_list[0].kwargs, {'timeout': 9, 'merge_stderr': True})
+                self.assertEqual(engine.call_args_list[1].args[-2:], ('{{.State.Running}}', 'fixture-peer'))
+        gate = qualify.Gate({})
+        with patch.object(gate, 'engine', side_effect=subprocess.TimeoutExpired('podman logs', 10)):
+            with self.assertRaisesRegex(qualify.GateError, 'readiness timed out'):
+                gate.wait_for_peer('fixture-peer')
+
     def test_gate_fixtures_follow_the_host_ipv6_state(self):
         base = tempfile.TemporaryDirectory(); self.addCleanup(base.cleanup)
         temporary = tempfile.TemporaryDirectory
@@ -292,6 +411,14 @@ class QualificationContracts(unittest.TestCase):
             gate = qualify.Gate({}); calls = []
             def engine(*args, **_):
                 calls.append(args)
+                if args[0] == 'create':
+                    mount = args[args.index('--volume') + 1]
+                    source, target, flags = mount.rsplit(':', 2)
+                    staged = Path(source)
+                    self.assertTrue(staged.is_relative_to(base.name))
+                    self.assertEqual(staged.read_bytes(), (ROOT / 'network/qualification_peer.py').read_bytes())
+                    self.assertEqual(staged.stat().st_mode & 0o777, 0o600)
+                    self.assertEqual((target, flags), ('/peer.py', 'ro,Z'))
                 if args[0] == 'logs':
                     return 'qualification-peer-ready'
                 if args[0] == 'inspect':

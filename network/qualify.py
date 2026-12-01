@@ -103,20 +103,22 @@ class Gate:
         # The engine's cgroup delegation state, recorded with its checks.
         self.engine_cgroup = None
 
-    def run(self, command, *, env=None, timeout=30, input=None, cwd=None):
+    def run(self, command, *, env=None, timeout=30, input=None, cwd=None, merge_stderr=False):
         remaining = min(timeout, self.deadline - time.monotonic())
         if remaining <= 0:
             raise GateError('qualification deadline expired')
         process = subprocess.Popen([str(value) for value in command], env=env or self.env, cwd=cwd,
             stdin=subprocess.PIPE if input is not None else subprocess.DEVNULL,
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT if merge_stderr else subprocess.PIPE,
+            text=True, start_new_session=True)
         self.process = process
         try:
             output, error = process.communicate(input=input, timeout=remaining)
             if process.returncode:
                 # These are fixed credential-free probes, never ordinary app
                 # commands. Retain bounded diagnostics without terminal escapes.
-                detail = ''.join(char for char in error[-1600:] if char.isprintable() or char in '\n\t')
+                detail = ''.join(char for char in (output if merge_stderr else error)[-1600:]
+                                 if char.isprintable() or char in '\n\t')
                 raise GateError('required operation failed: ' + Path(str(command[0])).name + ': ' + detail.replace('\n', ' | '))
             if len(output) > 1024 * 1024:
                 raise GateError('oversized qualification output')
@@ -128,6 +130,27 @@ class Gate:
 
     def engine(self, *args, **kwargs):
         return self.run(['podman', *args], **kwargs)
+
+    def wait_for_peer(self, peer):
+        deadline = min(time.monotonic() + 10, self.deadline)
+        logs = ''
+        reason = 'readiness timed out'
+        while (remaining := deadline - time.monotonic()) > 0:
+            try:
+                logs = self.engine('logs', '--tail', '10', peer, timeout=remaining, merge_stderr=True)
+                if 'qualification-peer-ready' in logs.splitlines():
+                    return
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
+                if self.engine('inspect', '--format', '{{.State.Running}}', peer, timeout=remaining) != 'true':
+                    reason = 'peer is not running'
+                    break
+            except subprocess.TimeoutExpired:
+                break
+            time.sleep(.05)
+        detail = ''.join(char if char.isprintable() else ' ' for char in logs[-1600:]).strip()
+        raise GateError(f'positive-control fixture unavailable ({reason})' + (': ' + detail if detail else ''))
 
     def cleanup(self):
         # All resources carry the unique gate identity, including wrapper roles.
@@ -236,6 +259,11 @@ class Gate:
             config['mirror'] = True
         input_path = phase / 'input.json'
         input_path.write_bytes(canonical(config)); input_path.chmod(0o600)
+        control_input = phase / 'control-input.json'
+        control_input.write_bytes(canonical(config)); control_input.chmod(0o600)
+        control_script = phase / 'control.py'
+        control_script.write_bytes((ROOT / 'network/qualification_probe.py').read_bytes())
+        control_script.chmod(0o600)
         name = PROFILE.env
         # The probe container must receive exactly the budgets being qualified.
         kept = ('PATH', 'CONTAINER_HOST', *(name(suffix) for suffix in agent_budgets.SUFFIXES))
@@ -264,10 +292,12 @@ class Gate:
                 policy_path = phase / 'policy.json'; policy_path.write_bytes(canonical(policy)); policy_path.chmod(0o600)
                 env.update({name('NETWORK_PROFILE'): 'qualification-fixture',
                             name('NETWORK_POLICY'): str(policy_path)})
+        # The offline control and guarded probe share this gate-created tree and its sockets.
+        project_mode = 'rw,z' if identity['mode'] == 'offline' else 'rw'
         control = ['podman', 'run', '--rm', *self.common(identity['runtime'], network),
-            '--volume', f'{project}:/workspace:rw',
-            '--volume', f'{input_path}:/opt/sandbox-egress/qualification.json:ro',
-            '--volume', f'{ROOT / "network/qualification_probe.py"}:/probe.py:ro',
+            '--volume', f'{project}:/workspace:{project_mode}',
+            '--volume', f'{control_input}:/opt/sandbox-egress/qualification.json:ro,Z',
+            '--volume', f'{control_script}:/probe.py:ro,Z',
             '--entrypoint', 'python3', identity['runtime'], '-I', '/probe.py', 'control']
         with self.endpoints(project) as seen:
             self.run(control)
@@ -415,8 +445,12 @@ class Gate:
 
     def qualify(self, identity):
         trusted_path(ROOT.parent, [], directory=True)
-        with tempfile.TemporaryDirectory(prefix='.' + PROFILE.name + '-qualification-', dir=ROOT.parent) as temporary:
+        prefix = f'.{PROFILE.name}-qualification-{self.token}-'
+        with tempfile.TemporaryDirectory(prefix=prefix, dir=ROOT.parent) as temporary:
             work = Path(temporary)
+            peer_script = work / 'peer.py'
+            peer_script.write_bytes((ROOT / 'network/qualification_peer.py').read_bytes())
+            peer_script.chmod(0o600)
             network = PROFILE.name + '-qualification-' + self.token
             # Without a kernel IPv6 stack the fixtures are IPv4-only; IPv6 denial is
             # then evidenced by kernel rejection in the control and guarded probe.
@@ -424,14 +458,10 @@ class Gate:
             self.engine('network', 'create', '--internal', *(['--ipv6'] if ipv6 else []), '--label',
                         PROFILE.label('qualification') + '=' + self.token, network)
             peer = self.engine('create', *self.common(identity['runtime'], network),
-                '--volume', f'{ROOT / "network/qualification_peer.py"}:/peer.py:ro',
+                '--volume', f'{peer_script}:/peer.py:ro,Z',
                 '--entrypoint', 'python3', identity['runtime'], '-I', '/peer.py', 'dual' if ipv6 else 'ipv4')
             self.engine('start', peer)
-            deadline = time.monotonic() + 10
-            while 'qualification-peer-ready' not in self.engine('logs', peer):
-                if time.monotonic() >= deadline:
-                    raise GateError('positive-control fixture unavailable')
-                time.sleep(.05)
+            self.wait_for_peer(peer)
             networks = json.loads(self.engine('inspect', '--format', '{{json .NetworkSettings.Networks}}', peer))
             value = networks[network]
             addresses = [value.get('IPAddress'), value.get('GlobalIPv6Address')]

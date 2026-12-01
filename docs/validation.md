@@ -1,5 +1,36 @@
 # Validation record
 
+## Reference tag `sandbox-ref-41` (2026-12-01)
+
+Carries `fix-qualification-selinux`.
+
+Before the fix, on Apple Silicon, `sandbox-ref-40` compiled the native aarch64
+guard with SELinux `Enforcing`. Offline qualification then stopped before peer
+readiness. The guest journal recorded `python3` in `container_t` denied `read`
+on `qualification_peer.py` with type `default_t` and `permissive=0`.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux disabled.
+
+| Check | Result |
+| --- | --- |
+| Qualification, setup and setup wrapper | 137 passed, 8 skipped in the local Docgen image with private executable scratch storage. The new cases exercise peer readiness diagnostics, timeout, cancellation, concurrent fixture scopes and Unix positive controls, including path aliases and the late socket. The outer guarded session blocks some required Unix socket types, so the socket case ran inside Docgen. |
+| Restricted session, TLS proxy, mirror profiles and macOS launcher | 60 passed in Docgen: 49 in the session, TLS proxy and mirror profile suites, covering the shared mirror and provider paths and the fixed offline probe mounts, and 11 in `test_macos_launcher`. |
+| `test_launcher` and `test_wrapper` | 122 passed in Docgen, including the Windows drive case with the checkout mounted at its `/mnt` path. The new cases check the five staged `ro,Z` probe inputs and the private `rw,Z` state for both state layouts, and that ordinary offline and unrestricted launches carry no relabel options. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Rootless mount smoke and static checks | Passed. Two Docgen containers shared a disposable bind using `rw,z` and then `rw`, with separate `ro,Z` and `rw,Z` mounts for single-consumer inputs. Bash syntax, whitespace and strict OpenSpec validation passed. |
+| Installed production qualification and setup runtime | Unavailable. The local image store lacks the prepared reference runtime and guard toolchain. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine, verify SELinux is `Enforcing` and
+  rerun fresh offline setup. Record peer readiness, positive and guarded
+  evidence for both state layouts, session-engine qualification where
+  applicable, report publication, the ordinary smoke and release activation.
+  Record the stage and AVC evidence for any additional failure.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-40` (2026-12-01)
 
 Carries `fix-guard-build-selinux`.

@@ -7,6 +7,7 @@ paths use the fixture agent profile. The engine is the shared fake
 (tests/fake_podman.py).
 """
 import atexit
+import hashlib
 import json
 import itertools
 import os
@@ -51,7 +52,6 @@ BUDGET_ACCEPTED = {
 
 def build_inputs_hash(root, extra=()):
     """The launcher's build-inputs-hash rule (docs/launcher-contract.md, Build hash)."""
-    import hashlib
     lines, seen = '', set()
     for relative in ('Containerfile', '.containerignore', 'network/relay.py', 'network/mux.py', *extra):
         if relative in seen:
@@ -913,6 +913,7 @@ class LauncherTests(unittest.TestCase):
                     self.assertNotIn('--ulimit', create)
                     self.assertEqual(create.count('--entrypoint'), 1)
                     self.assertEqual('--init' in create, init)
+                    self.assertFalse(any(value.endswith((':ro,Z', ':rw,Z', ':rw,z')) for value in create))
                     application = (['/bin/bash', '-c', 'true'] if mode == 'unrestricted'
                                    else ['--offline', '--', '/bin/bash', '-c', 'true'])
                     inspected = [c[-2] for c in self.calls() if c[0] == 'inspect' and c[-1] == OWNED_ID]
@@ -927,16 +928,44 @@ class LauncherTests(unittest.TestCase):
                         self.assertEqual(self.created_command(create), application[mode == 'unrestricted':])
                         self.assertEqual(len(inspected), 1)
         # The qualification probe goes through the same launch and gets the same step.
-        input_file = self.base / 'qualification/input.json'
-        input_file.parent.mkdir()
-        input_file.write_text('{}')
-        self.log.unlink(missing_ok=True)
-        result = self.run_wrapper('--container-qualify-probe', **restricted, **rlimit,
-                                  FIXTURE_SHELL_QUALIFICATION_INPUT=str(input_file))
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.created_command(self.create()),
-                         [*self.step(), guard, '--offline', '--', '/usr/bin/python3', '-I',
-                          '/opt/sandbox-egress/qualification_probe.py', 'probe'])
+        installation = self.wrapper.parent
+        guard_file = installation / 'network/bin/sandbox-egress-guard'
+        manifest = guard_file.with_name(guard_file.name + '.sha256')
+        manifest.write_text(hashlib.sha256(guard_file.read_bytes()).hexdigest() + '  ' + guard_file.name + '\n')
+        for name in ('qualification_probe.py', 'qualification_runtime.py', 'resolv.conf'):
+            shutil.copyfile(ROOT / 'network' / name, installation / 'network' / name)
+        gate = installation.parent / ('.fixture-shell-qualification-' + 'e' * 32 + '-test')
+        gate.mkdir(mode=0o700)
+        for layout in ('isolated', 'shared'):
+            with self.subTest(layout=layout):
+                phase = gate / layout
+                phase.mkdir(mode=0o700)
+                project, home = phase / 'project', phase / 'home'
+                project.mkdir(mode=0o700)
+                home.mkdir(mode=0o700)
+                state = str(phase / 'state') if layout == 'isolated' else ''
+                input_file = phase / 'input.json'
+                input_file.write_text('{}')
+                input_file.chmod(0o600)
+                self.log.unlink(missing_ok=True)
+                result = self.run_wrapper('--container-qualify-probe', cwd=project, **restricted, **rlimit,
+                                          HOME=str(home), FIXTURE_SHELL_STATE_DIR=state,
+                                          FIXTURE_SHELL_QUALIFICATION_INPUT=str(input_file))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                create = self.create()
+                self.assertEqual(self.created_command(create),
+                                 [*self.step(), guard, '--offline', '--', '/usr/bin/python3', '-I',
+                                  '/opt/sandbox-egress/qualification_probe.py', 'probe'])
+                self.assertIn(f'{project}:{project}:rw', create)
+                private_writes = [value.rsplit(':', 2)[0] for value in create if value.endswith(':rw,Z')]
+                self.assertTrue(private_writes)
+                if state:
+                    self.assertEqual(private_writes, [state])
+                else:
+                    self.assertTrue(all(Path(source).is_relative_to(home) for source in private_writes))
+                read_mounts = [value for value in create if value.endswith(':ro,Z')]
+                self.assertEqual(len(read_mounts), 5)
+                self.assertTrue(all(Path(value.rsplit(':', 2)[0]).parent.parent == phase for value in read_mounts))
 
     def test_budget_overrides_and_rejections_precede_engine(self):
         result = self.run_wrapper(FIXTURE_SHELL_MEMORY_LIMIT='8G', FIXTURE_SHELL_CPU_LIMIT='1.5',

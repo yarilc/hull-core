@@ -4,6 +4,7 @@ The helper runs as a separate process, exactly as wrappers call it. Engine,
 control and guard are synthetic fixtures; real enforcement acceptance lives in
 the runtime suites. Needs executable temporary storage (SANDBOX_TEST_TMPDIR).
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -162,8 +163,28 @@ class SessionHelper(unittest.TestCase):
         return ['--installation', str(self.install), '--writable', str(self.base / 'workspace'),
                 '--mount-target', str(self.base / 'workspace')]
 
-    def prepare(self, mode='offline', *extra, env=None):
-        return self.helper('prepare', *self.network(), *(self.provider if mode == 'provider' else []),
+    def offline_fixture(self, layout):
+        phase = self.base / f'.{PROFILE.name}-qualification-{TOKEN}-test' / layout
+        project = phase / 'project'
+        project.mkdir(mode=0o700, parents=True)
+        phase.chmod(0o700)
+        phase.parent.chmod(0o700)
+        input_path = phase / 'input.json'
+        input_path.write_text('{}')
+        input_path.chmod(0o600)
+        state = [phase / 'state'] if layout == 'isolated' else [
+            phase / 'home' / name for name in (PROFILE.config_home, *PROFILE.shared_dirs)]
+        for directory in state:
+            directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return ['--probe', '--qualification-input', str(input_path), '--workspace', str(project)], [project, *state]
+
+    def prepare(self, mode='offline', *extra, env=None, writable=None):
+        network = self.network()
+        if writable is not None:
+            network = ['--installation', str(self.install)]
+            for path in writable:
+                network += ['--writable', str(path)]
+        return self.helper('prepare', *network, *(self.provider if mode == 'provider' else []),
                            '--mode', mode, '--server-version', '4.9.3', '--backend', 'netavark',
                            '--endpoint', 'unix:///run/service.sock', '--engine', 'true linux true', *extra,
                            env=env, input=PLATFORM.encode())
@@ -176,9 +197,9 @@ class SessionHelper(unittest.TestCase):
         return self.helper('stop', '--session', str(self.session), '--deadline', str(deadline),
                            '--container', 'a' * 64, env=env, text=True)
 
-    def agent_args(self, mode, *extra, command=('/usr/local/bin/agent',)):
+    def agent_args(self, mode, *extra, command=('/usr/local/bin/agent',), digest=DIGEST):
         result = self.helper('agent-args', '--installation', str(self.install), '--mode', mode,
-                             '--session', str(self.session), '--guard-digest', DIGEST, *extra, '--', *command)
+                             '--session', str(self.session), '--guard-digest', digest, *extra, '--', *command)
         self.assertEqual(result.returncode, 0, result.stderr)
         records = result.stdout.split(b'\0')
         self.assertEqual(records[-1], b'')
@@ -219,8 +240,8 @@ class SessionHelper(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('--proxy-image', self.calls()[0])
         self.log.unlink()
-        result = self.prepare('offline', '--probe', '--qualification-input', str(self.base / 'input.json'),
-                              '--workspace', str(self.base / 'workspace'))
+        probe, writable = self.offline_fixture('isolated')
+        result = self.prepare('offline', *probe, writable=writable)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.decode(), f'{DIGEST} {TOKEN} 1\n')
         self.assertEqual([call[:2] for call in self.calls()],
@@ -678,10 +699,45 @@ class SessionHelper(unittest.TestCase):
         self.assertIn(f'{self.base}/input/cert.pem:/opt/sandbox-egress/qualification-cert.pem:ro', options)
         for target in ('/workspace', '/shared-state', '/isolated-home', '/worktree-parent'):
             self.assertIn(f'{self.base}/workspace:{target}:rw', options)
-        options, args, _ = self.agent_args('offline', *probe[:-1], command=())
+        probe, _ = self.offline_fixture('shared')
+        guard = self.install / 'network/bin/sandbox-egress-guard'
+        digest = hashlib.sha256(guard.read_bytes()).hexdigest()
+        options, args, _ = self.agent_args('offline', *probe, '--token', TOKEN, command=(), digest=digest)
         self.assertEqual(args, ['--offline', '--', '/usr/bin/python3', '-I',
                                 '/opt/sandbox-egress/qualification_probe.py', 'probe'])
         self.assertNotIn('--tls', options)
+        private_mounts = [value.rsplit(':', 2) for value in options if value.endswith(':ro,Z')]
+        phase = Path(probe[2]).parent
+        self.assertEqual({target for _, target, _ in private_mounts}, {
+            '/opt/sandbox-egress/qualification.json', '/opt/sandbox-egress/qualification_probe.py',
+            '/opt/sandbox-egress/qualification_runtime.py', '/opt/sandbox-egress/guard', '/etc/resolv.conf',
+        })
+        for source, target, _ in private_mounts:
+            source = Path(source)
+            self.assertEqual(source.parent.parent, phase)
+            if target == '/opt/sandbox-egress/guard':
+                self.assertEqual(source.read_bytes(), guard.read_bytes())
+                self.assertEqual(source.stat().st_mode & 0o777, 0o500)
+        rejected = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',
+                               '--session', str(self.session), '--guard-digest', DIGEST, *probe,
+                               '--token', TOKEN, '--')
+        self.assertNotEqual(rejected.returncode, 0)
+        self.assertIn(b'guard digest changed after preflight', rejected.stderr)
+        self.assertEqual(rejected.stdout, b'')
+
+    def test_offline_probe_accepts_only_fresh_state_inside_current_fixture(self):
+        for layout in ('shared', 'isolated'):
+            with self.subTest(layout=layout):
+                probe, writable = self.offline_fixture(layout)
+                prepared = self.prepare('offline', *probe, writable=writable)
+                self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                unrelated = self.base / 'persistent-state'
+                unrelated.mkdir(mode=0o700, exist_ok=True)
+                rejected = self.prepare('offline', *probe, writable=[*writable[:-1], unrelated])
+                self.assertIn(b'state must belong to the current fixture', rejected.stderr)
+                (writable[-1] / 'alias').symlink_to(unrelated, target_is_directory=True)
+                rejected = self.prepare('offline', *probe, writable=writable)
+                self.assertIn(b'fresh private directories', rejected.stderr)
 
     def test_restricted_sessions_require_an_application(self):
         result = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',

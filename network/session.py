@@ -11,13 +11,16 @@ Agent-specific names come from the protected agent profile. The wrapper owns
 the session directory, its shutdown budget and the agent container.
 """
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import signal
+import stat
 import subprocess
 import sys
+import tempfile
 import time
 
 NETWORK = Path(__file__).resolve().parent
@@ -118,6 +121,63 @@ def guard_digest(installation):
     return read(Path(installation) / 'network/bin' / (GUARD + '.sha256')).split(' ', 1)[0]
 
 
+def offline_fixture_phase(args, token):
+    input_path = Path(args.qualification_input)
+    phase = input_path.parent
+    gate = phase.parent
+    project = phase / 'project'
+    if (gate.parent != Path(args.installation).resolve().parent
+            or not gate.name.startswith(f'.{PROFILE.name}-qualification-{token}-')
+            or phase.name not in ('shared', 'isolated') or input_path.name != 'input.json'
+            or Path(args.workspace) != project):
+        die('invalid offline qualification scratch paths')
+    for path in (gate, phase, project, input_path):
+        resolved = trusted_path(path, directory=path != input_path)
+        info = resolved.stat()
+        if (resolved != path or info.st_uid != os.getuid() or info.st_mode & 0o077
+                or (path == input_path and info.st_nlink != 1)):
+            die('offline qualification scratch paths must be private caller-owned files and directories')
+    return phase
+
+
+def offline_fixture_state(phase, writable):
+    home = phase / 'home'
+    state = [phase / 'state'] if phase.name == 'isolated' else [
+        home / name for name in (PROFILE.config_home, *PROFILE.shared_dirs)]
+    if writable != [str(path) for path in (phase / 'project', *state)]:
+        die('offline qualification state must belong to the current fixture')
+    for directory in state:
+        if trusted_path(directory, directory=True) != directory:
+            die('offline qualification state must use canonical scratch paths')
+        for path in (directory, *directory.rglob('*')):
+            info = path.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                die('offline qualification state must contain only fresh private directories')
+
+
+def offline_probe_mounts(args):
+    phase = offline_fixture_phase(args, args.token)
+    stage = Path(tempfile.mkdtemp(prefix='probe-', dir=phase))
+    network = Path(args.installation) / 'network'
+    sources = (
+        (Path(args.qualification_input), EGRESS + '/qualification.json', 0o400),
+        (network / 'qualification_probe.py', EGRESS + '/qualification_probe.py', 0o400),
+        (network / 'qualification_runtime.py', EGRESS + '/qualification_runtime.py', 0o400),
+        (network / 'bin' / GUARD, EGRESS + '/guard', 0o500),
+        (network / 'resolv.conf', '/etc/resolv.conf', 0o400),
+    )
+    options = []
+    for source, target, mode in sources:
+        data = trusted_path(source).read_bytes()
+        if source.name == GUARD and hashlib.sha256(data).hexdigest() != args.guard_digest:
+            die('qualification guard digest changed after preflight')
+        staged = stage / source.name
+        staged.write_bytes(data)
+        staged.chmod(mode)
+        options += ['--volume', f'{staged}:{target}:ro,Z']
+    return options
+
+
 def probe_guard(installation):
     """Query the guard ABI through pipes and relay the output to stderr.
 
@@ -154,6 +214,9 @@ def prepare(args):
         if (len(fields) != 2 or not re.fullmatch(r'[a-f0-9]{32}', fields[0])
                 or fields[1] not in ('0', '1')):
             die('invalid fixed qualification input')
+        if args.mode == 'offline':
+            phase = offline_fixture_phase(args, fields[0])
+            offline_fixture_state(phase, args.writable)
         record += fields
     print(' '.join(record))
 
@@ -310,19 +373,24 @@ def start(args):
 def agent_args(args):
     installation = Path(args.installation)
     options = []
+    offline_probe = args.probe and args.mode == 'offline'
     if args.probe:
-        options += ['--label', PROFILE.label('qualification') + '=' + args.token,
-                    '--volume', f'{args.qualification_input}:{EGRESS}/qualification.json:ro',
-                    '--volume', f'{installation / "network/qualification_probe.py"}:{EGRESS}/qualification_probe.py:ro',
-                    '--volume', f'{installation / "network/qualification_runtime.py"}:{EGRESS}/qualification_runtime.py:ro']
+        options += ['--label', PROFILE.label('qualification') + '=' + args.token]
+        if offline_probe:
+            options += offline_probe_mounts(args)
+        else:
+            options += ['--volume', f'{args.qualification_input}:{EGRESS}/qualification.json:ro',
+                        '--volume', f'{installation / "network/qualification_probe.py"}:{EGRESS}/qualification_probe.py:ro',
+                        '--volume', f'{installation / "network/qualification_runtime.py"}:{EGRESS}/qualification_runtime.py:ro']
         for target in QUALIFICATION_TARGETS:
             options += ['--volume', f'{args.workspace}:{target}:rw']
         if args.tls:
             options += ['--volume', f'{Path(args.qualification_input).parent / "cert.pem"}:{EGRESS}/qualification-cert.pem:ro']
     options += ['--network=none', '--pid=private', '--ipc=private',
-                '--cap-drop=all', '--security-opt=no-new-privileges',
-                '--volume', f'{installation / "network/bin" / GUARD}:{EGRESS}/guard:ro',
-                '--volume', f'{installation / "network/resolv.conf"}:/etc/resolv.conf:ro']
+                '--cap-drop=all', '--security-opt=no-new-privileges']
+    if not offline_probe:
+        options += ['--volume', f'{installation / "network/bin" / GUARD}:{EGRESS}/guard:ro',
+                    '--volume', f'{installation / "network/resolv.conf"}:/etc/resolv.conf:ro']
     for variable in PROXY_VARIABLES:
         options += ['--unsetenv', variable]
     application = PROBE if args.probe else args.command

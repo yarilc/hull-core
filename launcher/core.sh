@@ -1147,6 +1147,13 @@ core_mounts_image() {
             qualification_inputs=(--probe --token "$qualification_token" --workspace "$workspace"
                 --qualification-input "${cfg_QUALIFICATION_INPUT:-}")
             [[ "$qualification_tls" != 1 ]] || qualification_inputs+=(--tls)
+            if [[ "$network_mode" == offline ]]; then
+                # prepare has verified these sources are the empty, gate-owned state directories.
+                local state_mount_index
+                for ((state_mount_index=1; state_mount_index<${#state_mounts[@]}; state_mount_index+=2)); do
+                    state_mounts[state_mount_index]+=,Z
+                done
+            fi
         fi
     fi
 

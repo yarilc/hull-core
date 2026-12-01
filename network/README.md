@@ -182,10 +182,16 @@ working loopback, connected pairs and ordinary persistence in both state modes.
 No missing peer, skipped check or unrelated connection error counts as denial.
 
 Offline qualification uses private native scratch storage for its fixed
-container inputs. The control client and guarded probe share only the synthetic
-workspace for their socket checks. On SELinux hosts Podman labels these
-disposable inputs for the fixture containers. A peer startup failure includes
-bounded diagnostics from the peer when available.
+container inputs. In every mode, a disposable Unix fixture container running the
+fixed peer program serves the connected stream, seqpacket and datagram
+endpoints in the synthetic workspace. SELinux denies confined containers the
+gate's own host sockets. The fixture therefore runs confined at the shared
+level `s0`, which every container's level dominates. It is the only container
+that relabels the workspace (`rw,z`); the control client and guarded probe
+mount it as relabeled. The gate adds the aliases and the late socket from the
+host. On SELinux hosts Podman labels each fixture container's other disposable
+inputs privately. A peer or Unix fixture startup failure includes bounded
+diagnostics from that fixture when available.
 
 The engine host's IPv6 state is part of the qualification identity. On a kernel
 booted without IPv6 (`ipv6.disable=1`: no `/proc/sys/net/ipv6`, and `AF_INET6`

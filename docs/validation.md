@@ -1,5 +1,41 @@
 # Validation record
 
+## Reference tag `sandbox-ref-42` (2026-12-01)
+
+Carries `fix-qualification-unix-controls-selinux`.
+
+Before the fix, on the Apple Silicon Podman Machine with SELinux `Enforcing`,
+`sandbox-ref-41` passed peer readiness and the TCP and UDP positive controls.
+It then failed the first Unix positive control with `EACCES`. A spike in the
+guest, recorded in the change's design, showed `container_t` denied
+`connectto` (stream and seqpacket) and `sendto` (datagram) on sockets owned by
+the gate's `unconfined_t` process. Container listeners exchanged bytes with
+default labels, at level `s0` and with a shared label.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| Qualification, setup and setup wrapper | 143 passed and 8 skipped in Docgen with private executable scratch storage. The skips require the disposable native rootless harness. The new cases cover the fixture's exact evidence, the listener arguments in offline, mirror and provider, separate copies for each phase, readiness, early-exit and timeout diagnostics, and refusal of a non-socket or symlinked endpoint. They also cover missing, partial and foreign evidence, a late datagram, removal after success, failure and cancellation, and concurrent gates. Removing the `s0` level or the ownership check made the corresponding tests fail. |
+| Restricted session, TLS proxy, mirror profiles and macOS launcher | 60 passed in Docgen, including the shared mirror and provider paths. |
+| `test_launcher` and `test_wrapper` | 122 passed in Docgen, including the Windows drive case with the checkout mounted at its `/mnt` path. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Unix fixture smoke | Passed with real Podman. The shipped `unix` operation ran in Docgen with `label=level:s0`, a disposable named volume mounted `rw,z` and the program mounted `ro,Z`. A second container mounted the volume `rw` and exchanged stream, seqpacket and datagram payloads; the fixture reported readiness and all three positive lines. Podman kept `label=level:s0` in `SecurityOpt` and applied no process label. |
+| Static checks | `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled `network/qualify.py` and `network/qualification_peer.py`. |
+| Installed production qualification and setup runtime | Unavailable. The local image store lacks the prepared reference runtime and guard toolchain. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Podman Machine, verify SELinux is `Enforcing` and
+  rerun fresh offline setup. Record the Unix positive controls, the guarded
+  evidence in both state layouts, report publication, the ordinary smoke and
+  release activation. Record the stage and AVC evidence for any additional
+  failure.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-41` (2026-12-01)
 
 Carries `fix-qualification-selinux`.
@@ -28,6 +64,11 @@ Follow-up after closure:
   evidence for both state layouts, session-engine qualification where
   applicable, report publication, the ordinary smoke and release activation.
   Record the stage and AVC evidence for any additional failure.
+  Result (2026-12-01): with SELinux `Enforcing`, fresh offline setup reached
+  peer readiness and passed the TCP and UDP positive controls. It then failed
+  the first Unix positive control with `PermissionError: [Errno 13]` on
+  `connect('/workspace/external.sock')` and abandoned the candidate. See
+  `sandbox-ref-42`.
 - Run unit discovery and the `--qualification`, `--setup` and
   `--setup-runtime` modes on WSL and native Linux.
 

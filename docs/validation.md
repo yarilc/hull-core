@@ -1,5 +1,42 @@
 # Validation record
 
+## Reference tag `sandbox-ref-47` (2026-12-01)
+
+Carries `install-macos-managed-command`.
+
+On macOS, sessions started only from a checkout's `sandbox-container.sh`,
+invoked by its absolute path. The `~/.local/bin` command that setup wrote
+lived inside the Podman Machine. Now, after a completed setup, the macOS entry
+installs a private copy of the setup inputs in `~/.local/lib/<name>` on the
+Mac, with `releases/<id>` and `current`, and the managed command
+`~/.local/bin/<name>`. When that directory is not on `PATH`, it prints the
+`~/.zshrc` line. The setup plan lists the command, and a failed or declined
+setup changes nothing on the Mac.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_macos_launcher`, `test_setup` and `test_setup_wrapper` | 128 passed in Docgen. New macOS cases use a synthetic home containing a space and a stubbed machine and transport. They check the copy's bytes and modes, `current` and the exact dispatcher after a completed setup, and the `PATH` guidance only when `~/.local/bin` is missing from `PATH`. `WRAPPER_MACOS_COMMAND` appears only in setup requests, and guest exit statuses 1 and 130 write nothing. An unrelated file, a symlink or a directory at the command path, and a group-writable installation, are refused before the transport. A newer checkout moves `current` while the command stays; setup from the installed copy keeps it and rewrites a missing command. A write failure after the guest setup returns 1 and keeps the previous copy and command. Workspaces overlapping the copy or the command are refused, and the dispatcher passes exact arguments to the installed entry. These cases found a defect, fixed in the change: the first setup created `~/.local/lib/<name>` with the default `0755` mode, so the next setup refused it. A setup case covers the plan line, the last step and the unchanged output without the variable. |
+| `test_launcher` and `test_wrapper` | 131 passed in Docgen. |
+| Repository alignment | 21 passed using host Python and Git with sibling checkouts available. |
+| Static checks | `bash tools/shellcheck.sh .` passed with the pinned ShellCheck 0.11.0. A generated dispatcher for a home with a space passed it at style level. `git diff --check` and strict OpenSpec validation of the change passed. Python 3.9.25 in the Rocky 9 image compiled `launcher/macos/entry.py` and `setup/setup.py`. |
+| macOS install and command on an Apple Silicon Mac | Unavailable in the session, which has no Mac. |
+
+Follow-up after closure:
+
+- On the Apple Silicon Mac, run `--container-setup` from the checkout. Record:
+  - the plan line and the command and `PATH` messages;
+  - a session started by name from a shared project, with `~/.local/bin` on
+    `PATH` in a new zsh;
+  - a session after the checkout is moved;
+  - a second setup from an updated checkout that moves `current`;
+  - a refused setup with an unrelated file at the command path.
+- Run unit discovery and the `--qualification`, `--setup` and
+  `--setup-runtime` modes on WSL and native Linux.
+
 ## Reference tag `sandbox-ref-46` (2026-12-01)
 
 Carries `support-selinux-egress-sessions`.
@@ -39,8 +76,37 @@ Follow-up after closure:
   - an exiting proxy report, if any.
 
   Record the stage and AVC evidence for any additional failure.
+  Result (2026-12-01): passed with SELinux `Enforcing`.
+  - Fresh setup in mirror mode passed qualification, including the TLS phase,
+    and activated the release.
+  - A mirror session without active profiles ran `date` under the enforced
+    guard. Its proxy session directory was in
+    `~/.local/state/sandbox-container-egress`. The only diagnostic was the
+    closing `transport-closed` record, which shows that the agent's relay had
+    connected to the proxy's socket.
+  - `--container-mirror add npm` and `--container-mirror verify npm` passed.
+  - With `.sandbox-mirrors.json` selecting `npm`, a session reported
+    `mirror profile=npm revision=1` and ran `npm view ms version` (`2.1.3`).
+  - Mirror requests: `GET /mirror/npm/registry/ms` returned `200`; `PUT` on
+    the same path and `GET /mirror/unknown/registry/ms` returned `403`.
+  - A direct `https://registry.npmjs.org/ms` request was blocked
+    (`URLError`).
+  - The exit diagnostics listed `invalid-request-line`,
+    `mirror-profile-unavailable` and `transport-closed`, with no host or
+    request data.
 - On the same guest, run a session with an image toolchain and its container
   engine.
+  Result (2026-12-01): passed with SELinux `Enforcing`.
+  - `--container-toolchain add` with an operator recipe for
+    `docker.io/library/alpine@sha256:45e09956dc667c5eff3583c9d94830261fb1ca0be10a0a7db36266edf5de9e1d`
+    pulled the image into the library store and verified it.
+  - A mirror session with the `npm` profile then passed qualification and
+    reported `container engine test-prj-engine-session.7z1JTy8DVfjP: the
+    session budgets apply to it as well`.
+  - Under the enforced guard, it ran
+    `podman run --rm --network=none <alpine> cat /etc/alpine-release`
+    (`3.20.10`).
+  - The only diagnostic was the closing `transport-closed` record.
 - Provider mode: run `tests/run-runtime.sh --network` in the guest, which has
   never run there. Alternatively, run a provider setup and session through a
   sibling wrapper after it adopts `sandbox-ref-46`.

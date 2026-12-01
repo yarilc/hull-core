@@ -47,9 +47,41 @@ cd /Volumes/SSD1/Workspace/sandboxes/sandbox-container
 ./sandbox-container.sh --container-setup
 ```
 
-From a project directory, invoke that checkout's `sandbox-container.sh` by
-its absolute path. With worktree mode enabled, the checkout must also sit
-outside the project's writable parent. Set `SANDBOX_CONTAINER_MACOS_MACHINE`
+When setup completes, the entry installs a private copy of the setup inputs
+on the Mac in `~/.local/lib/sandbox-container/releases/<id>`, selected by
+`~/.local/lib/sandbox-container/current`. It also writes the managed command
+`~/.local/bin/sandbox-container`, which runs that copy. The setup plan lists
+the command, and a declined or failed setup changes nothing on the Mac. Setup
+does not edit shell startup files. When `~/.local/bin` is not on your `PATH`,
+add this line to `~/.zshrc`, the default macOS shell's file, and open a new
+terminal:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+Then start sessions by name from a shared project directory:
+
+```bash
+cd /Volumes/SSD1/Workspace/my-project
+sandbox-container
+sandbox-container -c 'git status'
+```
+
+The command keeps working when the checkout moves or is removed. To update,
+run `--container-setup` again from a newer checkout: it updates the guest
+release and installs a new Mac copy. `sandbox-container --container-setup`
+reruns setup from the installed copy. An unrelated file at
+`~/.local/bin/sandbox-container` stops setup until you move it. To remove the
+command, delete `~/.local/bin/sandbox-container` and
+`~/.local/lib/sandbox-container`. The installation in the guest stays until
+the machine is reset. Setup inside the guest still writes the guest's own
+managed command, which the macOS entry uses internally.
+
+You can also invoke a checkout's `sandbox-container.sh` by its absolute path
+from a project directory. With worktree mode enabled, the checkout must also sit
+outside the project's writable parent. The installed copy and the command are
+protected like the checkout entry: no session can mount them writable. Set `SANDBOX_CONTAINER_MACOS_MACHINE`
 to select a named machine and `SANDBOX_CONTAINER_MACOS_INSTALL_DIR` to select
 an absolute native guest installation directory before setup and launches.
 The default installation is `~/.local/lib/sandbox-container` in the guest.

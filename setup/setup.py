@@ -1034,12 +1034,20 @@ def path_guidance(command):
         print('For future terminals, add that export line to your shell startup file (for example ~/.bashrc for Bash). Setup does not edit it.')
 
 
+def macos_command():
+    """The managed command the macOS entry installs on the Mac after a completed setup, if any."""
+    return os.environ.get('WRAPPER_MACOS_COMMAND', '') if os.environ.get('WRAPPER_MACOS_INSTALLATION') else ''
+
+
 def next_steps(command):
     if windows_entry():
         print('Start sessions with the Windows entry from a project directory on a Windows drive.')
         return
     if os.environ.get('WRAPPER_MACOS_INSTALLATION'):
-        print('Start sessions with the macOS entry from a shared project directory.')
+        if macos_command():
+            print('Start sessions with ' + shlex.quote(macos_command()) + ' from a shared project directory.')
+        else:
+            print('Start sessions with the macOS entry from a shared project directory.')
         return
     print('Launch from a workspace: ' + shlex.quote(command))
     print('Review/change setup: ' + shlex.quote(command) + ' --container-setup')
@@ -1089,6 +1097,9 @@ def main():
             print(f'  {key}: {value[key]}')
         if previous and Path(previous['command']).resolve() != Path(value['command']).resolve():
             print('  retire previous managed command after successful activation: ' + previous['command'])
+        if macos_command():
+            print('  macOS command: ' + macos_command() + ' (installed copy in ~/.local/lib/' + PROFILE.name
+                  + '/current, written on the Mac after activation)')
         if value['network'] == 'provider':
             print('  protected profile: ' + PROFILE.policy_profile(value['auth']))
         if value['network'] in ('mirror', 'provider'):

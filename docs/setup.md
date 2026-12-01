@@ -630,6 +630,29 @@ and expose the same absolute writable project path in its Linux guest. Verify
 the parent share as well when worktree mode is enabled. Keep the Mac launcher
 checkout and machine control files outside the effective workspace.
 
+Setup from the macOS entry also installs the managed command on the Mac
+(`install-macos-managed-command`):
+- Before contacting the guest, the entry refuses an unrelated file at
+  `~/.local/bin/<name>`, or a `~/.local/lib/<name>` that is not a private
+  directory of the operator.
+- The plan lists `macOS command: <path>`, under the same "Apply this
+  installation" consent. The guest setup still asks for, and writes, its own
+  managed command path, which the macOS entry uses inside the guest.
+- Only when the guest setup completes does the entry write the Mac copy:
+  - every setup input, with the bytes sent to the guest, into a new private
+    `~/.local/lib/<name>/releases/<id>`;
+  - an atomic replacement of `~/.local/lib/<name>/current`;
+  - the managed command, a `/bin/sh` script that runs the copy's entry.
+
+  Setup run from the installed copy keeps that copy. A declined, failed or
+  interrupted setup changes nothing on the Mac.
+- If the Mac step fails after the guest activated its release, the entry says
+  so, exits non-zero and keeps the previous command and copy.
+- The last step names the command. When `~/.local/bin` is not on the Mac
+  `PATH`, the entry prints the `export` line to add to `~/.zshrc`. Setup never
+  edits shell startup files. Older copies stay, as on Linux; remove them by
+  hand together with the command when uninstalling.
+
 The host entry sends setup inputs to private staging in the guest. The guided
 workflow prepares and activates the release on Linux storage, with the usual
 review and rollback. Use native guest paths for settings, credentials, the

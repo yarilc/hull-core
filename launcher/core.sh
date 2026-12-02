@@ -375,7 +375,7 @@ core_settings() {
     # Host Podman delegation was removed (session-container-engine): a leftover
     # exact opt-in stops every launch instead of silently starting without it.
     [[ "${cfg_PODMAN:-}" != 1 ]] \
-        || die "${P}_PODMAN=1: host Podman delegation was removed; add the images your tests need with --container-toolchain add, so that sessions get their own container engine (README: Container tests), then unset ${P}_PODMAN"
+        || die "${P}_PODMAN=1: host Podman delegation was removed; add the images your tests need with --container-toolchain add, so that sessions get their own container engine (see docs/toolchains.md), then unset ${P}_PODMAN"
     trust_host_ca=$(boolean "${P}_TRUST_HOST_CA" "${cfg_TRUST_HOST_CA:-}")
     [[ -z "${cfg_STATE_DIR:-}" || -z "${cfg_CONFIG_DIR:-}" ]] \
         || die "${P}_STATE_DIR conflicts with $AGENT_CONFIG_DIR_ENV; unset $AGENT_CONFIG_DIR_ENV to isolate state"

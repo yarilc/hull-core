@@ -96,7 +96,12 @@ The dry run prints:
   adopted with the tag and listed under the added files;
 - the documents and the number of references to update. For the network
   contract it also counts the old-tag mentions it keeps, for example
-  `docs/network-contract.md (3, 8 kept)`;
+  `docs/network-contract.md (3, 8 kept)`. When the new tag ships
+  `docs/templates/*.md.tmpl`, the plan also prints `rendered docs:` listing
+  `README.md` and the six user guides rendered from the target's
+  `agent/profile.json` and optional `agent/readme-notes.md` (templates stay
+  only in `sandbox-container`, and rendered docs stay outside
+  `tests/test_reference_copy.py`);
 - `review: <path>:<line>` for each line of the wrapper's own files that names
   a shared file of a directory where the tag adds or removes files;
 - the reference's OpenSpec changes touched between the tags, under
@@ -158,8 +163,8 @@ so the sibling check compares against `sandbox-container`; the dry run reports
 it as `manifest: names ...`. A manifest without a `SIBLING` line is refused. It updates the tag and the full commit
 only in current-state documents:
 
-- every mention in `README.md`, `AGENTS.md`, `CONTRIBUTING.md` and
-  `docs/setup.md`;
+- every mention in `AGENTS.md`, `CONTRIBUTING.md`, `docs/setup.md`, and
+  (when the tag has no `docs/templates/README.md.tmpl`) `README.md`;
 - in `docs/network-contract.md`:
   - the old tag where the reference line names it with its commit,
     `` `sandbox-ref-M` (commit `<full commit>`) ``;
@@ -170,6 +175,13 @@ only in current-state documents:
   The rest of the contract keeps the old tag: the "Real enforcement" cells,
   the other wrappers' rows (which may hold the same tag), and prose that names
   it without its commit.
+
+When the new tag carries `docs/templates/*.md.tmpl`, `--apply` also renders
+`README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`
+via `tools/render_docs.py` using the target's `agent/profile.json` and
+optional `agent/readme-notes.md`. Put wrapper-specific README notes in
+`agent/readme-notes.md` rather than hand-editing rendered files, because the
+next propagation re-renders them from the templates.
 
 History stays as written: `docs/validation.md`, `CHANGELOG.md`, `todo.md` and
 archived OpenSpec changes are never rewritten. The tool does not commit, merge,

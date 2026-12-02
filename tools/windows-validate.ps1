@@ -34,7 +34,7 @@
 # Bitdefender's Advanced Threat Control (Atc4.Detection) has blocked this
 # script, which other antivirus products did not: run it with the checkout
 # folder excluded, or with the protection paused for the run, as the
-# administrator allows (README, Limits on Windows).
+# administrator allows (docs/windows.md, Limits on Windows).
 param(
     [string]$Checkout = (Split-Path -Parent $PSScriptRoot),
     [switch]$StopMachine,

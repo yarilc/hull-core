@@ -90,8 +90,8 @@ Documentation SHALL distinguish internal sandboxing, filesystem isolation, netwo
 - **THEN** the validation record reports unavailable or failed rather than passed, even if `bwrap` probes succeed or the command exits zero
 
 #### Scenario: User reviews access boundaries
-- **WHEN** the user reads the README
-- **THEN** it explains shared-state write access, parent/worktree expansion, and socket-enabled host mounts beyond the workspace and identifies offline enforcement, explicit unrestricted networking, and why the reference offers no provider mode
+- **WHEN** the user reads `README.md` and the linked `docs/security.md` guide
+- **THEN** they explain shared-state write access, parent/worktree expansion, and absence of host Podman socket access, and identify offline enforcement, explicit unrestricted networking, and why the reference offers no provider mode
 
 ### Requirement: Restricted containers have no capabilities or privilege gains
 Offline/provider session containers and session egress proxy containers SHALL drop all Linux capabilities and enable container-level no-new-privileges. Required hardening SHALL preserve caller identity, standard OCI seccomp, active host security policy and existing mount restrictions. Failure to apply it SHALL stop startup without a weaker retry.
@@ -150,7 +150,7 @@ Before starting the application, each launch SHALL inspect the created agent con
 - **AND** for every budget whose controller is not delegated it requires the controller interface to be absent or unlimited
 
 #### Scenario: Budgets do not bound persistent storage
-- **WHEN** the operator reads the README or wrapper help
+- **WHEN** the operator reads `docs/security.md` (linked from `README.md`) or wrapper help
 - **THEN** it states that the budgets and tmpfs sizes do not limit workspace or state storage growth
 
 ### Requirement: Engine default secrets mount is masked

@@ -1,5 +1,54 @@
 # Validation record
 
+## Reference tag `sandbox-ref-50` (2026-12-02)
+
+Carries `simplify-user-docs-with-templates`.
+
+Replaced the ~1,400-line `README.md` with a concise Quick Start landing page
+(~109 lines in `sandbox-container`, ~117 lines in agent wrappers) backed by six
+focused user guides (`docs/{linux,macos,windows,toolchains,mirrors,security}.md`)
+generated from one agent-neutral template set in `docs/templates/`.
+
+The changes:
+- Added `docs/templates/{README,linux,macos,windows,toolchains,mirrors,security}.md.tmpl`,
+  `agent/readme-notes.md` (reference role note), and stdlib Python 3.9+ renderer
+  `tools/render_docs.py` (driven by `<target>/agent/profile.json`, fail-closed on
+  unknown or unresolved `{{...}}` placeholders, `--check` drift check).
+- Updated the macOS Quick Start and `docs/macos.md` from real Apple Silicon
+  testing: recommend Homebrew Podman (`brew update && brew install podman`) over
+  the desktop/app installer, configure `~/.config/containers/containers.conf`
+  (`[machine]` `volumes = ["/Users:/Users", "/Volumes:/Volumes"]`) before
+  `podman machine init`, and include adding `~/.local/bin` to `PATH` (`~/.zshrc`
+  on macOS, shell profile on Linux/WSL) as a preliminary step.
+- Extended `tools/propagate.py` (`plan()`, `report()`, `apply()`) to render
+  `docs/templates/*.md.tmpl` into sibling wrappers using each target's
+  `agent/profile.json` and optional `agent/readme-notes.md` without copying raw
+  templates or adding rendered docs to `MANIFEST`, and updated `docs/propagation.md`.
+- Updated stale README pointers in `launcher/core.sh`, `launcher/windows/core.ps1`,
+  `tools/propagate.py` (`MACOS_STEP`), `tools/windows-validate.ps1`, and
+  `docs/setup.md`.
+- Added `tests/test_render_docs.py` and templated-propagation tests in
+  `tests/test_propagate.py`.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_render_docs` | 7 passed on host Python 3.11.2, Docgen Python 3.12 and Rocky 9 Python 3.9.25: template neutrality across all 6 repo identifiers + fixture, `--check` drift detection, concise `README.md` (`<= 160` lines), fixture-agent rendering (with/without `agent/readme-notes.md`), read-only preview rendering against all 5 sibling wrappers, unknown/unclosed placeholder refusal, and relative link + `#anchor` verification across all 7 rendered docs. |
+| `test_propagate` and `test_adoption_run` | 40 passed on host Python 3.11.2 with Git (32 `test_propagate` including templated doc dry-run/`--apply`, notes present/absent, legacy tag preservation and unknown-placeholder fail-closed refusal; 8 `test_adoption_run`). |
+| `test_alignment`, `test_image_pins`, `test_agent_profile` | 58 ran (55 passed, 3 skipped, 0 failures) together with `test_render_docs` on host Python 3.11.2 (21/21 `test_alignment`). |
+| Docgen Python 3.12 unit suite (`test_launcher`, `test_wrapper`, `test_setup`, `test_toolchains`, `test_mirror_profiles`, `test_macos_launcher`, `test_windows_bootstrap`, `test_windows_enter`, `test_render_docs`) | 360 ran (359 passed, 1 container skip in `test_launcher`, 0 failures). |
+| Rocky 9 Python 3.9.25 compile and unit suite (`test_render_docs`, `test_setup`, `test_toolchains`, `test_mirror_profiles`, `test_macos_launcher`, `test_windows_bootstrap`, `test_windows_enter`) | `py_compile` passed on all modified/added Python files; 228 ran, 228 passed, 0 failures. |
+| Static checks | `bash -n` on tracked `*.sh`, `bash tools/shellcheck.sh .` (ShellCheck 0.11.0), Python 3.11 `py_compile`, `python3 -I tools/render_docs.py --check`, ASCII/LF check on `launcher/windows/core.ps1` and `tools/windows-validate.ps1`, `git diff --check`, and `openspec validate simplify-user-docs-with-templates --strict` all passed. |
+| `tools/powershell.sh` and container runtime modes (`--wrapper`, default runtime) | Unavailable in the working session: `localhost/sandbox-container:latest` and the pinned PowerShell image are not prepared in the session engine. |
+
+Follow-up after closure:
+
+- Run `bash tools/powershell.sh .` (covering `launcher/windows/core.ps1`), `--wrapper`, and default runtime mode on WSL/native Linux where runtime images are prepared.
+- Propagate `sandbox-ref-38 -> sandbox-ref-50` to `claude-container`, `codex-container`, `opencode-container`, `pi-container`, and `antigravity-container` via `tools/propagate.py` (optionally adding brief `agent/readme-notes.md` files for wrapper-specific notes).
+
 ## Reference tag `sandbox-ref-49` (2026-12-02)
 
 Carries `remove-bundled-catalogs`.

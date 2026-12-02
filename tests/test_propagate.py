@@ -643,5 +643,70 @@ class Propagation(unittest.TestCase):
                       '  gamma: active; specs: none\n', result.stdout)
 
 
+    def test_templated_docs_render_on_dry_run_and_apply(self):
+        # Full valid profile matching network/agent_profile.py so tools/render_docs.py renders all fields.
+        full_profile = (ROOT / 'tests/fixtures/agent/profile.json').read_text()
+        contract = CONTRACT.replace('| Pi |', '| Fixture |').format(tag='sandbox-ref-1', commit=self.old_commit)
+        write(self.target, {
+            'agent/profile.json': full_profile,
+            'agent/readme-notes.md': '## Fixture Notes\n\nKeep me intact.\n',
+            'docs/network-contract.md': contract,
+        })
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'full fixture profile and notes')
+        templated = dict(self.old_files, **{
+            'network/a.py': 'a = 4\n',
+            'docs/templates/README.md.tmpl': '{{GENERATED_NOTICE}}\n# {{DISPLAY_NAME}}\n\n{{NETWORK_AND_AUTH_SECTION}}\n\n{{AGENT_NOTES}}\n\n{{CONTRACTS_FOOTER}}\n',
+            'docs/templates/macos.md.tmpl': '{{GENERATED_NOTICE}}\n# macOS for {{NAME}} ({{ENV_PREFIX}})\n',
+        })
+        self.commit_tag(templated, 'sandbox-ref-3')
+        before = self.snapshot()
+        dry = self.run_tool(new='sandbox-ref-3')
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('rendered docs: README.md, docs/macos.md\n', dry.stdout)
+        # README.md is rendered from template, so it is excluded from legacy regex DOCUMENTS rewriting.
+        self.assertNotIn('documents: README.md', dry.stdout)
+        self.assertEqual(self.snapshot(), before)
+
+        applied = self.run_tool('--apply', new='sandbox-ref-3')
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertIn('rendered docs: README.md, docs/macos.md\n', applied.stdout)
+        self.assertFalse((self.target / 'docs/templates').exists())
+        readme = (self.target / 'README.md').read_text()
+        self.assertIn('# Fixture\n', readme)
+        self.assertIn('Keep me intact.', readme)
+        self.assertIn('sandbox-ref-3', readme)
+        self.assertIn('api.provider.test', readme)
+        self.assertIn('# macOS for fixture-agent (FIXTURE_AGENT)', (self.target / 'docs/macos.md').read_text())
+        # Rendered docs must not appear in MANIFEST.
+        self.assertNotIn('docs/macos.md', (self.target / 'tests/test_reference_copy.py').read_text())
+        self.assertNotIn('docs/templates/', (self.target / 'tests/test_reference_copy.py').read_text())
+
+        # Also works without agent/readme-notes.md, and fails closed on unknown placeholder.
+        git(self.target, 'reset', '-q', '--hard')
+        git(self.target, 'clean', '-fdq')
+        git(self.target, 'switch', '-q', 'main')
+        git(self.target, 'branch', '-qD', 'adopt-sandbox-ref-3')
+        (self.target / 'agent/readme-notes.md').unlink()
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'drop notes')
+        applied_no_notes = self.run_tool('--apply', new='sandbox-ref-3')
+        self.assertEqual(applied_no_notes.returncode, 0, applied_no_notes.stderr)
+        self.assertNotIn('Keep me intact.', (self.target / 'README.md').read_text())
+
+        git(self.target, 'reset', '-q', '--hard')
+        git(self.target, 'clean', '-fdq')
+        git(self.target, 'switch', '-q', 'main')
+        git(self.target, 'branch', '-qD', 'adopt-sandbox-ref-3')
+        broken = dict(self.old_files, **{'docs/templates/README.md.tmpl': 'Bad {{NO_SUCH_TOKEN}}\n'})
+        self.commit_tag(broken, 'sandbox-ref-4')
+        before_broken = self.snapshot()
+        failed = self.run_tool('--apply', new='sandbox-ref-4')
+        self.assertEqual(failed.returncode, 1)
+        self.assertIn('unknown placeholder {{NO_SUCH_TOKEN}}', failed.stderr)
+        self.assertEqual(self.snapshot(), before_broken)
+        self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
+
+
 if __name__ == '__main__':
     unittest.main()

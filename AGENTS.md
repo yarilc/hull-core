@@ -211,9 +211,14 @@ only `AGENTS.md`.
 
 ## Testing Guidelines
 
-Run `python3 -m unittest discover -s tests -p 'test_launcher.py' -v` and
-`-p test_wrapper.py -v`, `bash -n`
-on changed shell scripts, and `git diff --check`. Run `test_image_pins.py`
+Run the unit tests with `python3 -B tools/parallel_tests.py`: every module, in
+up to four worker processes, with the slowest tests listed. Name modules, for
+example `python3 -B tools/parallel_tests.py test_launcher test_wrapper`, or
+select tests with `-k`. The shared launcher cases are grouped by contract phase,
+so `python3 -B tools/parallel_tests.py -k LauncherShutdown test_launcher` runs
+phase 7 only. The serial form, `python3 -m unittest discover -s tests -p
+'test_launcher.py' -v`, stays valid. Also run `bash -n` on changed shell
+scripts, and `git diff --check`. Run `test_image_pins.py`
 after any `Containerfile` change; image inputs stay pinned, the image installs
 no agent CLI, and inputs change only through the maintenance procedure in
 `docs/validation.md`. Every

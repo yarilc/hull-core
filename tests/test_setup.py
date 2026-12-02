@@ -46,13 +46,18 @@ spec.loader.exec_module(setup)
 
 
 def pty_run(command, env, cwd, answers, timeout=30):
-    """Wait for prompts before sending answers; never leave an interactive child."""
+    """Wait for prompts before sending answers; never leave an interactive child.
+
+    A None answer sends SIGTERM. Python's input() loses a signal that arrives
+    between its prompt and its read, which a loaded host makes likely, so the
+    signal is repeated while the child neither exits nor writes."""
     master, slave = pty.openpty()
     proc = subprocess.Popen(command, env=env, cwd=cwd, stdin=slave, stdout=slave, stderr=slave,
                             start_new_session=True)
     os.close(slave)
     output = b''
     offset = 0
+    signalled_at, signalled_size = None, 0
     deadline = time.monotonic() + timeout
     try:
         for prompt, answer in answers:
@@ -71,6 +76,7 @@ def pty_run(command, env, cwd, answers, timeout=30):
             offset = len(output)
             if answer is None:
                 proc.send_signal(signal.SIGTERM)
+                signalled_at, signalled_size = time.monotonic(), len(output)
             else:
                 os.write(master, answer.encode() + b'\n')
         while True:
@@ -87,6 +93,10 @@ def pty_run(command, env, cwd, answers, timeout=30):
                 output += chunk
             elif proc.poll() is not None:
                 break
+            elif (signalled_at is not None and len(output) == signalled_size
+                  and time.monotonic() - signalled_at >= 0.5):
+                proc.send_signal(signal.SIGTERM)
+                signalled_at = time.monotonic()
         return proc.wait(timeout=2), output.decode(errors='replace')
     finally:
         if proc.poll() is None:

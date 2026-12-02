@@ -18,7 +18,11 @@ same behavior and are merged when the change that implements the core moves them
 The shared case `test_agent_profile_defaults_to_provider_and_needs_setup` covers U1.
 
 The "Shared case" column names the shared case in `tests/test_launcher.py` that covers each
-"shared" and "shared (rewrite)" case. Cases from the agent wrappers marked "to verify at
+"shared" and "shared (rewrite)" case. The shared cases are grouped in one class per phase of
+`docs/launcher-contract.md`, named after it, so `-k` selects a phase: `LauncherArgument` (1-2),
+`LauncherHostState` (3-4, SELinux labels included), `LauncherMountImage` (5), `LauncherEngine`
+(the session container engine), `LauncherCreation` (6, with the lifetime class that runs alone)
+and `LauncherShutdown` (7). A case that spans phases is in the phase of its first assertion. Cases from the agent wrappers marked "to verify at
 adoption" are matched by name only: each adoption runs its old `tests/test_wrapper.py`
 against the new core, and every lost behavior becomes a shared case through the reference.
 
@@ -56,7 +60,7 @@ against the new core, and every lost behavior becomes a shared case through the 
 | S | `test_wsl_drive_roots_refused_but_subdirectories_accepted` | 3-4 | shared |  | `test_wsl_drive_roots_refused_but_subdirectories_accepted` |
 | S | `test_insecure_existing_state_rejected` | 3-4 | shared |  | `test_insecure_existing_state_rejected` |
 | S | `test_tty_allocated_for_terminal` | 6 | shared |  | `test_tty_allocated_for_terminal` |
-| S | `test_socket_only_required_when_enabled` | 3-4 | shared |  | `test_former_socket_override_is_ignored` |
+| S | `test_socket_only_required_when_enabled` | 3-4 | shared |  | removed: the variable is read nowhere since host Podman delegation was removed |
 | S | `test_socket_engine_must_be_rootless` | 3-4 | shared |  | removed with host Podman delegation |
 | S | `test_rootful_and_remote_rejected_local_unix_accepted` | 3-4 | shared |  | `test_rootful_and_remote_rejected_local_unix_accepted` |
 | S | `test_build_location_refresh_and_missing_image` | 5 | shared (rewrite) | decision U3, U8 | `test_build_location_refresh_and_missing_image` |
@@ -290,7 +294,7 @@ against the new core, and every lost behavior becomes a shared case through the 
 | A | `test_socket_engine_must_be_rootless` | 3-4 | shared (duplicate) | duplicate of S | as the duplicated case |
 | A | `test_rootful_and_remote_rejected_local_unix_accepted` | 3-4 | shared (duplicate) | duplicate of S | as the duplicated case |
 | A | `test_exact_delegation_cli_and_shell` | 3-4 | shared |  | `test_leftover_delegation_opt_in_is_refused` (to verify at adoption) |
-| A | `test_complete_socket_response_required` | 3-4 | shared | slash-only host path: lost behavior, fixed in `verify-delegated-socket-path` | `test_former_socket_override_is_ignored`, removed with host Podman delegation |
+| A | `test_complete_socket_response_required` | 3-4 | shared | slash-only host path: lost behavior, fixed in `verify-delegated-socket-path` | removed with host Podman delegation; the variable is read nowhere |
 | A | `test_inaccessible_socket_rejected` | 3-4 | shared |  | removed with host Podman delegation |
 | A | `test_podman5_socket_url_is_reduced_to_its_path` | 3-4 | shared (duplicate) | duplicate of X | as the duplicated case |
 | A | `test_socket_selection_canonicalization_and_host_remapping` | 3-4 | shared |  | removed with host Podman delegation |
@@ -567,7 +571,7 @@ the leftover delegation refusal (change `replace-podman-delegation-with-session-
 | `tests/test_launcher.py` | `test_no_engine_without_images_or_without_the_library` | Engine for sessions with library images (no images, mount disabled) |
 | `tests/test_launcher.py` | `test_engine_failures_stop_the_launch_before_the_session`, `test_signal_removes_the_engine_with_the_session`, `test_engines_of_launchers_that_no_longer_run_are_removed` | Engine lifecycle follows the session; Session-owned engine storage |
 | `tests/test_launcher.py` | `test_engine_budgets_follow_the_agent_rules` | Engine budgets |
-| `tests/test_launcher.py` | `test_leftover_delegation_opt_in_is_refused`, `test_former_socket_override_is_ignored` | Leftover delegation opt-in is refused |
+| `tests/test_launcher.py` | `test_leftover_delegation_opt_in_is_refused` | Leftover delegation opt-in is refused |
 | `tests/test_engine.py` | `test_recipe_is_pinned_offline_and_replaces_base_defaults`, `test_configuration_keeps_private_namespaces`, `test_options_hold_exactly_the_documented_exceptions`, `test_mounts_are_storage_store_workspace_and_ca_only` | Fixed engine hardening exceptions; Engine carries no secrets; Engine mounts only the workspace and the image store |
 | `tests/test_toolchains.py` | `test_image_recipe_validation`, `test_image_recipe_pulls_into_the_store_through_an_engine_helper`, `test_local_image_is_copied_by_id_and_checked`, `test_shared_image_stays_until_its_last_toolchain_is_removed`, `test_image_removal_waits_for_idle_engines`, `test_image_check_runs_against_a_temporary_engine_without_network`, `test_images_are_listed_for_the_agent_and_reported_to_the_launcher` | toolchain-library image requirements |
 | `tests/test_runtime.py` (`run-runtime.sh`) | `SessionEngineTests` | Library images run offline from a read-only store; Nested containers have private process and host-name views; Two sessions; Image added during a session |

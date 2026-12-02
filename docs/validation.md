@@ -1,5 +1,48 @@
 # Validation record
 
+## Reference tag `sandbox-ref-52` (2026-12-02)
+
+Carries `speed-up-launcher-tests`. It changes only test code: no production file changes.
+
+**Changes:**
+- a lighter shared fake engine;
+- a test `timeout(1)` that shortens only stalled calls and logs the nominal bounds;
+- budget rules compared as tables;
+- each-choice matrices and an early-exit probe;
+- the removed socket test and inert inputs;
+- launcher cases grouped by contract phase;
+- a SIGTERM repeat in the setup PTY helper;
+- the reference-only parallel runner `tools/parallel_tests.py`.
+
+Working session: Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, rootless Podman 6.2.0 server with a 4.3.1 client, `cgroupfs`, SELinux disabled, 4 CPUs. Tests ran in `localhost/docgen:1.0.0` (Python 3.12.3) and in Rocky 9 (`c7307cfbcff9`, Python 3.9.25), each with a private executable tmpfs as `SANDBOX_TEST_TMPDIR`. The 42 errors of every Docgen discovery are `git` missing from the image, in `test_propagate`, `test_adoption_run` and `test_alignment.LineEndings`. Those modules passed on the host with Git.
+
+| Measure (Docgen, 4 CPUs) | Before (`9268e08`) | After |
+| --- | --- | --- |
+| One fixture launch | 1.35-1.38 s, 13 fake engine calls of about 71 ms | 0.95 s, the same 13 calls |
+| Serial `test_launcher` | 763 s (126 tests) | 374 s (129 tests) |
+| Serial unit discovery | 974 s (733 tests) | 585 s (745 tests) |
+| Unit discovery through the runner, 4 workers | 311 s (742 tests, before the test changes) | 192-198 s in 6 passes (745 tests) |
+| Unit discovery through the runner, 8 workers | - | 153-166 s |
+
+| Check | Result |
+| --- | --- |
+| `tests/test_parallel_tests.py` | 9 passed under Python 3.12 and 3.9 |
+| Runner against serial discovery | The same counts: 745 run, 85 skipped, the same 42 `git` errors |
+| `test_launcher` and `test_wrapper`, serially and through the runner | Passed. Each `-k` phase pattern (`LauncherArgument`, `LauncherHostState`, `LauncherMountImage`, `LauncherEngine`, `LauncherCreation`, `LauncherShutdown`) selects only its own cases: 129 in all |
+| Rocky 9, Python 3.9.25 | `test_launcher`, `test_wrapper` and `test_parallel_tests` through the runner: 144 passed. `test_setup` and `test_setup_wrapper`: passed. The changed files compile |
+| Host, Python 3.11.2 with Git | `test_alignment` and `test_propagate`: 53 passed |
+| Mutation checks on a tmpfs copy | Each mutation makes the named test fail: the old fake engine (import check); `engine()` bound to 30 s (nominal bound); `start` under `timeout(1)` (healthy session); kernel threshold `>= 15` (table fails naming `5.14`); a renamed `process_budget_rule` (layout message). An indented closing brace still passes, because the extracted text then holds the whole function |
+| `AF_UNIX` refused (seccomp profile in Docgen) | `test_launcher` at `HEAD`: 108 errors in `setUp` and 2 failures. Now: no error. 4 failures remain, from the synthetic control helper's proxy socket, which `network/session.py` waits for. The working session also refuses `AF_UNIX`, but its drvfs workspace has no POSIX permissions, so the module cannot pass there |
+| Stability | 3 passes with 4 workers and 1 with 8 workers on the final code: no failure. Before the PTY helper fix, one 8-worker pass and one 4-worker setup-suite run timed out in `test_setup_wrapper` |
+| Setup PTY race | A probe with a child calling `input()` on a PTY, sent SIGTERM as soon as its prompt appeared: 0 of 60 hangs on an idle host, 24 of 60 with 8 busy CPUs. Repeated `test_managed_rerun_reviews_saved_defaults_without_inheriting_launch_values` with 8 busy CPUs: the old helper failed 8 of 12 runs, the new one passed 12 of 12 |
+| Static checks | `git diff --check` and `openspec validate speed-up-launcher-tests --strict` passed. `tools/shellcheck.sh` was not required, because no `*.sh` file changed |
+
+For the changed shared files, `docs/propagation.md` asks for the unit discovery, `--wrapper` and `--setup`. They are synthetic, and ran above in the session.
+
+Follow-up after closure:
+- On WSL and on the native Linux host (Rocky 9), run the unit discovery serially and through `tools/parallel_tests.py`, and `bash tests/run-runtime.sh --wrapper` and `--setup`. Pending.
+- Setup itself can lose a SIGTERM that arrives right after a prompt, the race the PTY helper now works around. A later change decides whether setup should handle it.
+
 ## Reference tag `sandbox-ref-51` (2026-12-02)
 
 Carries `link-toolchain-repos-in-docs`.

@@ -268,8 +268,14 @@ wrapper acceptance. Use disposable native storage with protected ancestors for
 policy path tests; do not weaken path checks for `/tmp`, `/sandbox-home`, or `/mnt/d`
 permissions. Existing runtime regressions explicitly select unrestricted mode
 and maintenance authorization. The reference has no provider mode, so
-`--network` drives `network/session.py` directly from a protected fixture
-installation; authenticated checks belong to the agent wrappers.
+`--network` runs provider sessions through the fixture agent's own launcher
+(`fixture-agent.sh`) from a protected fixture installation, after a real provider
+gate of that installation, with a test image that adds a synthetic `fixture`
+program to the runtime image. These cases cover the provider lifecycle every
+wrapper shares; `docs/launcher-test-map.md` maps the wrappers' network runtime
+cases to them. Authenticated checks belong to the agent wrappers. Installations
+the runtime tests build copy every path of the qualified shared code
+(`SHARED_CODE`), never a hand-written list.
 
 `bash tests/run-runtime.sh --guard` builds/tests the static native bootstrap using
 a prepared immutable toolchain image; see `network/README.md`. Link-time syscall

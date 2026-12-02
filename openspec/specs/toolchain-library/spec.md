@@ -59,7 +59,7 @@ A toolchain SHALL be described by a recipe with a name, a version, file sources,
 - **THEN** `add` installs it as a toolchain without a toolchain root, `PATH` entries or environment
 
 ### Requirement: Toolchain command on the host
-`--container-toolchain` SHALL be used alone with `add <recipe-or-name>`, `list`, `remove <name>` or `verify [<name>]`. It SHALL run on the host without starting a session. `add` SHALL pull a missing digest-pinned image and download archive URLs without any maintenance setting, SHALL copy a recipe's local images from the host engine, SHALL print each image and URL it fetches or copies, and SHALL never build an image. Changes SHALL be serialized by a library lock and applied atomically, so that a reader sees either the previous or the new toolchain and index, never a partial one.
+`--container-toolchain` SHALL be used alone with `add <recipe.json>`, `list`, `remove <name>` or `verify [<name>]` on the host without starting a session. `add` SHALL treat its argument as a recipe file path, pull missing digest-pinned images, download archive URLs without maintenance consent, copy local images from the host engine, print each fetched or copied source, and never build an image. Changes SHALL be locked and atomic.
 
 #### Scenario: Pull without maintenance
 - **WHEN** `add` needs to pull a digest-pinned image and `SANDBOX_CONTAINER_MAINTENANCE` is unset
@@ -84,6 +84,10 @@ A toolchain SHALL be described by a recipe with a name, a version, file sources,
 #### Scenario: Recipe image pulled into the store
 - **WHEN** `add` installs a recipe that lists a digest-pinned image
 - **THEN** the command pulls it into the library's image store without any maintenance setting, and names it in its output
+
+#### Scenario: List shows installed toolchains only
+- **WHEN** the operator runs `--container-toolchain list`
+- **THEN** the output shows the library path and only installed toolchains (or states that no toolchains are installed), without querying the engine or listing bundled catalog entries
 
 ### Requirement: Verified against the runtime image
 Before accepting a toolchain, `add` SHALL run the recipe's check command with the toolchain's `env.sh` in the wrapper's runtime image, without network, with the session's identity and hardening, and with the working directory set to `/`, and SHALL fail if it fails. The manifest SHALL record the digest-pinned base image named by the installed `Containerfile`. For a recipe with images, the check SHALL run the same way with `CONTAINER_HOST` naming a temporary engine configured like a session's, without network, whose image store includes the new images. `verify` SHALL rerun the check and update that record.
@@ -228,7 +232,7 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 `add` SHALL download an archive source named by URL itself, only over HTTPS with certificate verification, following redirects only to HTTPS URLs. It SHALL trust the host CA bundle saved by setup when host CA trust is enabled, and the system trust otherwise. It SHALL verify the SHA-256 before extracting anything and SHALL keep no downloaded file after the command ends.
 
 #### Scenario: Catalog recipe with archive URLs
-- **WHEN** the operator adds a recipe whose sources are HTTPS archive URLs, without any local file or environment variable
+- **WHEN** the operator adds a standalone recipe file whose sources are HTTPS archive URLs, without any local archive file or maintenance environment variable
 - **THEN** `add` downloads and verifies the archives, installs the toolchain, and leaves no downloaded file behind
 
 #### Scenario: Plain HTTP URL
@@ -243,41 +247,8 @@ The agent profile SHALL be able to declare the variables and variable prefixes t
 - **WHEN** setup saved a host CA bundle and the network re-signs TLS with that CA
 - **THEN** the download verifies the server certificate against that bundle and succeeds
 
-### Requirement: Release catalog of reviewed recipes
-The protected release SHALL contain a shared catalog of reviewed recipes. `add <name>` (without `/` and not ending in `.json`) SHALL install the compatible catalog recipe for the verified Linux launch engine architecture; other arguments SHALL be read as recipe files. Catalog recipes SHALL use only digest-pinned images and HTTPS archive URLs with SHA-256, and language recipes (`go`, `maven3.9`, `python3.13`, `node24`, `rust`) SHALL declare optional mirror profile names and mirror guidance notes. `list` SHALL show uninstalled catalog recipes and distinguish those without a compatible variant.
-
-#### Scenario: Toolchain by name
-- **WHEN** the operator runs `--container-toolchain add java21` on an engine with a compatible recipe
-- **THEN** the release's `java21` recipe is installed, with no recipe file and no environment variable
-
-#### Scenario: Language catalog recipes document mirror profiles
-- **WHEN** the operator inspects or installs `go`, `maven3.9`, `python3.13`, `node24`, or `rust` from the release catalog
-- **THEN** each recipe declares its matching optional mirror profile name in `registries` (`go`, `maven-central`, `pypi`, `npm`, `crates-io`) and carries up-to-date dependency mirror notes instead of claiming downloads require unrestricted networking
-
-#### Scenario: Unknown name
-- **WHEN** the operator runs `--container-toolchain add jav21`
-- **THEN** the command fails naming the available catalog recipes, without fetching anything
-
-#### Scenario: Installed copy without the checkout
-- **WHEN** the Windows checkout was deleted after `--container-install` and the operator runs `sandbox-container --container-toolchain add go` on an engine with a compatible recipe
-- **THEN** the catalog recipe from the installation in the machine is installed
-
-#### Scenario: Available recipes listed
-- **WHEN** the operator runs `--container-toolchain list` on an engine compatible with the listed recipes and only `java21` installed
-- **THEN** the output lists `java21` as installed and the other catalog recipes as available
-
-#### Scenario: Native ARM64 toolchain
-- **WHEN** a Linux aarch64 guest adds a catalog recipe with a native variant
-- **THEN** the catalog selects that variant's pinned image or archives for the guest
-- **AND** the recipe retains its documented mirror profile and guidance where applicable
-
-#### Scenario: Catalog recipe has no compatible variant
-- **WHEN** the operator asks to add a catalog recipe with no reviewed inputs for the verified engine architecture
-- **THEN** the command identifies the recipe and architecture before fetching or modifying the library
-- **AND** the catalog lists the recipe as unavailable for that architecture
-
 ### Requirement: Operator recipes outside writable mounts
-`add` SHALL refuse a recipe file inside a writable mount that a session started from the current directory would have: the workspace, widened to its parent by the saved worktree scope, and the state directories. The refusal SHALL name the recipe and happen before any fetch. Catalog recipes and local archive files SHALL NOT be subject to this check, because the release protects the former and the recipe pins the latter.
+`add` SHALL refuse a recipe file inside a writable mount that a session started from the current directory would have: the workspace, widened to its parent by the saved worktree scope, and the state directories. The refusal SHALL name the recipe and happen before any fetch. Local archive files pinned by SHA-256 in the recipe SHALL NOT be subject to this check.
 
 #### Scenario: Recipe written in the workspace
 - **WHEN** the operator runs `--container-toolchain add tools/java.json` from a project directory that contains that file

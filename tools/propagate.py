@@ -543,7 +543,15 @@ def apply(result):
             write_atomic(target / path, git(REFERENCE, 'show', f'{new}:{path}', data=True), mode)
             written.append(path)
         for path in result['removed']:
-            (target / path).unlink()
+            removed_path = target / path
+            removed_path.unlink()
+            parent = removed_path.parent
+            while parent != target:
+                try:
+                    parent.rmdir()
+                except OSError:
+                    break
+                parent = parent.parent
             written.append(path)
         text, lines, (start, end), _, _, entries, sibling = read_manifest(target)
         for path in result['removed']:

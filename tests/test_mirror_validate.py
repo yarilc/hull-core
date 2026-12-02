@@ -53,10 +53,10 @@ if [[ "${1:-}" == --container-mirror ]]; then
             ;;
         verify)
             if [[ -z "$arg" ]]; then
-                echo "al2023 core verified"
-                echo "rocky9 baseos verified"
-                echo "rocky9 appstream verified"
-                echo "rocky9 extras verified"
+                echo "validate-mirror-al2023 core verified"
+                echo "validate-mirror-rocky9 baseos verified"
+                echo "validate-mirror-rocky9 appstream verified"
+                echo "validate-mirror-rocky9 extras verified"
             else
                 for u in maven pypi npm cargo go; do
                     echo "${arg} ${u} verified"
@@ -139,7 +139,6 @@ class MirrorValidateShellTests(unittest.TestCase):
         checkout = self.base / name
         (checkout / 'agent').mkdir(parents=True)
         (checkout / 'network').mkdir()
-        (checkout / 'setup/mirror-catalog').mkdir(parents=True)
         profile = {
             'name': name,
             'display_name': 'Fixture',
@@ -157,12 +156,6 @@ class MirrorValidateShellTests(unittest.TestCase):
             'FROM scratch\nCOPY mirror.py mirror_policy.py /opt/\n', encoding='utf-8')
         (checkout / 'network/.containerignore').write_text(
             '**\n!mirror.py\n!mirror_policy.py\n', encoding='utf-8')
-        (checkout / 'setup/mirror-catalog/rocky9.json').write_text(
-            json.dumps({'upstreams': [{'id': 'baseos', 'base_url': 'https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/'}]}),
-            encoding='utf-8')
-        (checkout / 'setup/mirror-catalog/al2023.json').write_text(
-            json.dumps({'upstreams': [{'id': 'core', 'base_url': 'https://cdn.amazonlinux.com/al2023/core/guids/0123/x86_64/'}]}),
-            encoding='utf-8')
         return checkout
 
     def make_stub(self, name='shell-container'):
@@ -205,7 +198,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertFalse(real_library.exists(), 'real operator mirror library must stay untouched')
         self.assertIn('RESULT PASS Build context preflight:', result.stdout)
-        self.assertIn('RESULT PASS Mirror CLI: verify catalog profiles:', result.stdout)
+        self.assertIn('RESULT PASS Mirror CLI: verify RPM profiles:', result.stdout)
         self.assertIn('RESULT PASS Mirror session: clean-cache npm install ms:', result.stdout)
         self.assertIn('RESULT SKIP Mirror session: live go get with sumdb: go unavailable in session PATH', result.stdout)
         self.assertIn('RESULT SKIP Nested Rocky 9: systemd + DNF + build:', result.stdout)
@@ -251,7 +244,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertIn('RESULT FAIL Nested Rocky 9: systemd + DNF + build:', result.stdout)
         self.assertIn('RESULT FAIL Nested AL2023: split CDN + DNF:', result.stdout)
         # Remaining checks still executed despite earlier failures.
-        self.assertIn('RESULT PASS Mirror CLI: add rocky9:', result.stdout)
+        self.assertIn('RESULT PASS Mirror CLI: add Rocky 9 RPM profile:', result.stdout)
         self.assertIn('RESULT PASS Offline session: no mirror listener:', result.stdout)
 
     def test_no_live_skips_network_fetches_and_runs_local_checks(self):
@@ -260,7 +253,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         setup_json = self.make_setup_json('mirror')
         result = self.run_tool(checkout, stub, setup_json, 'SHELL_CONTAINER', extra_args=('--no-live',))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('RESULT SKIP Mirror CLI: verify catalog profiles: skipped (--no-live)', result.stdout)
+        self.assertIn('RESULT SKIP Mirror CLI: verify RPM profiles: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Mirror CLI: verify custom 5-ecosystem profile: skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Mirror session: live repomd.xml (Rocky 9 + AL2023): skipped (--no-live)', result.stdout)
         self.assertIn('RESULT SKIP Mirror session: live go get with sumdb: skipped (--no-live)', result.stdout)
@@ -275,7 +268,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         result = self.run_tool(checkout, stub, setup_json, 'SHELL_CONTAINER')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('RESULT SKIP Mirror session and nested checks: saved mode is offline', result.stdout)
-        self.assertIn('RESULT PASS Mirror CLI: add rocky9:', result.stdout)
+        self.assertIn('RESULT PASS Mirror CLI: add Rocky 9 RPM profile:', result.stdout)
         self.assertIn('RESULT PASS Offline qualification:', result.stdout)
 
     def test_real_sandbox_container_checkout_passes_build_context_preflight(self):
@@ -294,14 +287,19 @@ class MirrorValidatePowerShellStaticTests(unittest.TestCase):
         self.assertIn('Set-StrictMode -Version 3', text)
         for token in ('[switch]$RequireNested', '[switch]$NoLive', 'agent', 'profile.json',
                       "Properties['auth']", '--container-shell', 'network/revisions.py',
+                      'validate-mirror-rocky9', 'validate-mirror-al2023',
                       'validate-mirror-langs', '"https://pypi.org/"', '"probe_path": "ms"',
                       '"sumdb": {"base_url": "https://sum.golang.org/"}', 'CHECK_LIVE_GO',
                       'UTF8Encoding($false)', 'RESULT '):
             self.assertIn(token, text)
+        self.assertNotIn('mirror-catalog', text)
         self.assertNotIn('.authentication', text)
         self.assertNotIn('https://pypi.org/simple/', text)
         self.assertNotIn('Write-Host', text)
         sh_text = SH_TOOL.read_text(encoding='utf-8')
+        self.assertIn('validate-mirror-rocky9', sh_text)
+        self.assertIn('validate-mirror-al2023', sh_text)
+        self.assertNotIn('mirror-catalog', sh_text)
         self.assertIn('"https://pypi.org/"', sh_text)
         self.assertIn('"probe_path": "ms"', sh_text)
         self.assertIn('"sumdb": {"base_url": "https://sum.golang.org/"}', sh_text)

@@ -278,11 +278,19 @@ The refusal SHALL name the problem.
 - **THEN** the tool exits nonzero naming the line, and writes nothing
 
 ### Requirement: Checklist commands by changed component
-The checklist SHALL always name the reference-copy and alignment tests. For the files changed between the tags, it SHALL add the commands that exercise them: the setup, qualification, guard, network and wrapper modes as before, plus the mappings of this requirement's scenarios. It SHALL name each command once, and drop a `-k` selection of a mode it already names in full.
+The checklist SHALL always name the reference-copy and alignment tests. For the changed files it SHALL add what `tools/test-areas.json` selects, limited to the modes the target's runner offers, and the modes of each changed shared test module and of the target's test modules that import it; such a module without an offered mode SHALL join the host unit tests. It SHALL name each command once, and drop a `-k` selection of a mode it already names in full.
 
 #### Scenario: Launcher core changed
 - **WHEN** the range changes `launcher/core.sh`
-- **THEN** the checklist names `--wrapper` and the default runtime mode
+- **THEN** the checklist names `--wrapper`, the default runtime mode, `--network` and `--qualification`
+
+#### Scenario: Setup module run by the launcher changed
+- **WHEN** the range changes `setup/toolchains.py`
+- **THEN** the checklist names `--setup`, `--setup-runtime` and `--wrapper`
+
+#### Scenario: Session code changed
+- **WHEN** the range changes `network/session.py`
+- **THEN** the checklist names `--network` and `--qualification`, and not `--guard`
 
 #### Scenario: Engine inputs changed in a target with the engine cases
 - **WHEN** the range changes `setup/engine.py` or a file under `launcher/engine/`, and the target's `tests/test_runtime.py` defines `SessionEngineTests` and its `tests/test_network_runtime.py` defines `test_offline_session_engine_has_no_external_path`
@@ -308,9 +316,13 @@ The checklist SHALL always name the reference-copy and alignment tests. For the 
 - **WHEN** the range changes a file under `launcher/windows/`
 - **THEN** the checklist names a manual step: `tools/windows-validate.ps1` on a Windows host
 
+#### Scenario: File the map does not cover
+- **WHEN** the range changes a shared file that no area of the map covers
+- **THEN** the checklist names every mode the target's runner offers, and the report names the file
+
 #### Scenario: Claude's adoption of sandbox-ref-36
 - **WHEN** the checklist is computed for `claude-container` from `sandbox-ref-35` to `sandbox-ref-36`
-- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_engine` and `tests.test_toolchains`, then `--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network -k test_offline_session_engine_has_no_external_path`
+- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_engine` and `tests.test_toolchains`, then `--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full, because the range changes `launcher/core.sh`
 
 ### Requirement: Checklist of an adopted target
 With `--checklist`, the tool SHALL print the checklist for a target whose manifest names the new tag and its commit. It SHALL print one line for each entry, with:

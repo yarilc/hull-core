@@ -1,5 +1,6 @@
 """Credential-free checks for tools/propagate.py on disposable git repositories."""
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +19,7 @@ MANIFEST_HEAD = '''"""Per-agent check that the shared components equal the Claud
 The shared files must stay byte-identical to ``claude-container`` at the tag.
 """
 import hashlib
+import json
 REFERENCE_TAG = '{tag}'
 REFERENCE_COMMIT = '{commit}'
 SIBLING = ROOT.parent / 'claude-container'
@@ -81,12 +83,20 @@ esac
 """
 
 
-def load_tool():
+def load_tool(areas_map=None):
     import importlib.util
     spec = importlib.util.spec_from_file_location('propagate_tool', TOOL)
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)
+    tool.AREAS_MAP = areas_map
     return tool
+
+
+REAL_MAP = json.loads((ROOT / 'tools/test-areas.json').read_text())
+WINDOWS_STEP = REAL_MAP['manual']['windows']
+# The fixture's invented network files: mapped, with no mode, so a case shows
+# only what its own change selects. Real paths keep their real areas.
+FIXTURE_AREA = {'name': 'fixture-network', 'paths': ['network/a.py', 'network/b.py', 'network/c.py', 'network/gone.py']}
 
 
 def git(repo, *args):
@@ -117,6 +127,10 @@ class Propagation(unittest.TestCase):
                'tests/test_alignment.py': ALIGNMENT.format(extra=''), 'tests/test_shared.py': 'shared = 1\n',
                'tests/test_reference_only.py': 'not shared\n'}
         self.old_files = old
+        self.areas_map = base / 'test-areas.json'
+        fixture_map = json.loads(json.dumps(REAL_MAP))
+        fixture_map['areas'].append(FIXTURE_AREA)
+        self.areas_map.write_text(json.dumps(fixture_map))
         self.commit_tag(old, 'sandbox-ref-1')
         new = dict(old, **{'network/a.py': 'a = 2\n', 'network/c.py': 'c = 1\n', 'setup/common.py': 'common = 2\n',
                            'tests/test_alignment.py': ALIGNMENT.format(extra=", 'tests/test_new.py'"),
@@ -158,7 +172,8 @@ class Propagation(unittest.TestCase):
 
     def run_tool(self, *args, old='sandbox-ref-1', new='sandbox-ref-2'):
         return subprocess.run([sys.executable, '-I', str(TOOL), str(self.target), old, new,
-                               '--reference', str(self.reference), *args], capture_output=True, text=True)
+                               '--reference', str(self.reference), '--areas', str(self.areas_map), *args],
+                              capture_output=True, text=True)
 
     def snapshot(self):
         return {p.relative_to(self.target): p.read_bytes() for p in self.target.rglob('*')
@@ -349,7 +364,8 @@ class Propagation(unittest.TestCase):
         self.assertEqual(line, 'Run in the session: bash tests/run-runtime.sh --shared')
         self.assertIn('## Adoption of `sandbox-ref-2`:', result.stdout)
         self.assertIn('Adopt sandbox-ref-2', result.stdout)
-        # A setup change selects the setup modes the runner offers; guard sources the guard/network modes.
+        # The map selects the modes the runner offers: a setup module the launcher runs selects the
+        # setup modes and --wrapper; proxy code selects --network, and no longer --guard.
         new = {'network/a.py': 'a = 2\n', 'network/b.py': 'b = 1\n', 'network/c.py': 'c = 1\n',
                'network/proxy.py': 'proxy\n', 'setup/diagnostics.py': 'diagnostics = 2\n',
                'setup/common.py': 'common = 2\n',
@@ -361,11 +377,11 @@ class Propagation(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         line = next(l for l in result.stdout.splitlines() if l.startswith('Run in the session: '))
         self.assertEqual(line, 'Run in the session: bash tests/run-runtime.sh --shared; bash tests/run-runtime.sh --setup; '
-                               'bash tests/run-runtime.sh --guard; bash tests/run-runtime.sh --network')
+                               'bash tests/run-runtime.sh --wrapper; bash tests/run-runtime.sh --network')
 
     def test_runner_modes_in_if_conditions(self):
         # Claude's runner tests modes in [[ ... ]] conditions, two of them joined by ||.
-        tool = load_tool()
+        tool = load_tool(self.areas_map)
         runner = self.target / 'tests/run-runtime.sh'
         runner.write_text('if [[ "${1:-}" == --wrapper ]]; then\n    pattern=w\n'
                           'elif [[ "${1:-}" == --setup ]]; then\n    pattern=s\n'
@@ -379,17 +395,51 @@ class Propagation(unittest.TestCase):
         """The fixture target with Claude's runner shape, a profile naming images, and extra test files."""
         write(self.target, dict({'tests/run-runtime.sh': CLAUDE_RUNNER, 'agent/profile.json': PROFILE_WITH_IMAGES},
                                 **(files or {})))
-        return load_tool()
+        return load_tool(self.areas_map)
 
     def names(self, entries):
         return [entry.name for entry in entries if entry.kind in ('unit', 'mode')]
 
-    def test_launcher_core_selects_wrapper_and_default_runtime(self):
+    def test_launcher_core_selects_the_modes_that_run_the_installed_wrapper(self):
         tool = self.claude_like()
         entries = tool.checklist(self.target, ['launcher/core.sh'])
-        self.assertEqual(self.names(entries), ['unit', 'wrapper', 'runtime'])
+        self.assertEqual(self.names(entries), ['unit', 'setup-runtime', 'qualification', 'wrapper', 'runtime', 'network'])
         self.assertIn(tool.Entry('mode', 'runtime', 'bash tests/run-runtime.sh'), entries)
         self.assertNotIn('prepare', [entry.kind for entry in entries])
+
+    def test_setup_module_run_by_the_launcher(self):
+        tool = self.claude_like()
+        self.assertEqual(self.names(tool.checklist(self.target, ['setup/toolchains.py'])),
+                         ['unit', 'setup', 'setup-runtime', 'wrapper'])
+
+    def test_session_code_selects_network_and_qualification_not_the_guard(self):
+        tool = self.claude_like()
+        names = self.names(tool.checklist(self.target, ['network/session.py'], ('network/session.py',)))
+        self.assertEqual(names, ['unit', 'qualification', 'wrapper', 'network'])
+
+    def test_uncovered_file_selects_every_offered_mode(self):
+        tool = self.claude_like()
+        names = self.names(tool.checklist(self.target, ['network/new_helper.py']))
+        self.assertEqual(names, ['unit', 'setup', 'setup-runtime', 'qualification', 'wrapper', 'runtime', 'guard',
+                                 'network'])
+        self.assertEqual(tool.uncovered(['network/new_helper.py', 'network/a.py', 'network/agent_profile.py']),
+                         ['network/new_helper.py', 'network/agent_profile.py'])
+
+    def test_claude_adoption_of_sandbox_ref_36(self):
+        # The shared files that sandbox-ref-35..sandbox-ref-36 changed in Claude's adopted scope.
+        changed = ['launcher/core.sh', 'launcher/engine/.containerignore', 'launcher/engine/Containerfile',
+                   'launcher/engine/cgroup.sh', 'launcher/engine/entrypoint.sh', 'launcher/engine/start.sh',
+                   'network/qualification_records.py', 'network/qualify.py', 'setup/common.py', 'setup/engine.py',
+                   'setup/toolchains.py', 'tests/fake_podman.py', 'tests/test_engine.py', 'tests/test_launcher.py',
+                   'tests/test_qualification.py', 'tests/test_toolchains.py']
+        tool = self.claude_like(ENGINE_TESTS)
+        entries = tool.checklist(self.target, changed, ('network/qualify.py', 'setup/engine.py'))
+        runs = [entry for entry in entries if entry.kind in ('unit', 'mode')]
+        self.assertEqual([entry.command for entry in runs], [
+            'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_engine tests.test_toolchains',
+            'bash tests/run-runtime.sh --setup', 'bash tests/run-runtime.sh --setup-runtime',
+            'bash tests/run-runtime.sh --qualification', 'bash tests/run-runtime.sh --wrapper',
+            'bash tests/run-runtime.sh', 'bash tests/run-runtime.sh --network'])
 
     def test_engine_inputs_select_the_engine_cases(self):
         tool = self.claude_like(ENGINE_TESTS)
@@ -415,7 +465,8 @@ class Propagation(unittest.TestCase):
     def test_full_mode_drops_its_selection(self):
         tool = self.claude_like(ENGINE_TESTS)
         entries = tool.checklist(self.target, ['launcher/core.sh', 'launcher/engine/start.sh'])
-        self.assertEqual(self.names(entries), ['unit', 'wrapper', 'runtime', 'network-engine'])
+        # The launcher core names the default runtime mode and --network in full: both engine selections go.
+        self.assertEqual(self.names(entries), ['unit', 'setup-runtime', 'qualification', 'wrapper', 'runtime', 'network'])
         self.assertEqual(len(entries), len(set(entries)))
 
     def test_qualified_file_selects_qualification(self):
@@ -433,7 +484,8 @@ class Propagation(unittest.TestCase):
         self.assertEqual(tool.qualified_code('sandbox-ref-1'), ())
 
     def test_shared_test_modules_join_their_mode_or_the_unit_tests(self):
-        tool = self.claude_like()
+        # The target's setup runtime tests import test_setup's helpers, so they run too.
+        tool = self.claude_like({'tests/test_setup_runtime.py': 'from test_setup import pty_run\n'})
         entries = tool.checklist(self.target, ['tests/test_engine.py', 'tests/test_toolchains.py', 'tests/test_setup.py'])
         self.assertEqual(entries[-3:], [
             tool.Entry('unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment '
@@ -490,7 +542,7 @@ class Propagation(unittest.TestCase):
         newer = dict(current, **{'launcher/windows/core.ps1': 'shim\n', 'tests/test_alignment.py': ALIGNMENT.format(
             extra=", 'tests/test_new.py'").replace("('network', 'setup')", "('network', 'setup', 'launcher')")})
         self.commit_tag(newer, 'sandbox-ref-3')
-        return load_tool()
+        return load_tool(self.areas_map)
 
     def test_report_lists_the_follow_up_after_closure(self):
         tool = self.windows_tag()
@@ -500,13 +552,13 @@ class Propagation(unittest.TestCase):
         runner = ('on WSL or the native Linux host, from sandbox-container: bash tools/adoption-run.sh '
                   f'{self.target.resolve()} sandbox-ref-1 sandbox-ref-3')
         start = lines.index('Follow-up after closure:')
-        self.assertEqual(lines[start + 1:start + 3], ['- ' + runner, '- ' + tool.WINDOWS_STEP])
+        self.assertEqual(lines[start + 1:start + 3], ['- ' + runner, '- ' + WINDOWS_STEP])
         template = lines[lines.index('Validation record template (docs/validation.md):'):]
         rows = [line for line in template if line.startswith('| `')]
         self.assertTrue(rows)
         self.assertFalse([row for row in rows if 'windows-validate' in row or 'adoption-run' in row])
         self.assertIn('- ' + runner + ': pending', template)
-        self.assertIn('- ' + tool.WINDOWS_STEP + ': pending', template)
+        self.assertIn('- ' + WINDOWS_STEP + ': pending', template)
         self.assertFalse([line for line in lines if line.startswith(('Manual:', 'On one host'))])
 
     def test_follow_up_block_is_plain_bullets(self):
@@ -524,7 +576,7 @@ class Propagation(unittest.TestCase):
         self.assertEqual(self.run_tool('--apply', new='sandbox-ref-3').returncode, 0)
         result = self.run_tool('--checklist', new='sandbox-ref-3')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(['manual', 'windows', tool.WINDOWS_STEP],
+        self.assertIn(['manual', 'windows', WINDOWS_STEP],
                       [line.split('\t') for line in result.stdout.splitlines()])
 
     def test_checklist_of_an_adopted_target(self):

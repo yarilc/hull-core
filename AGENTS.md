@@ -211,6 +211,14 @@ only `AGENTS.md`.
 
 ## Testing Guidelines
 
+A change runs what `python3 -I tools/select-tests.py` prints for its files:
+the unit modules, lint, checks, runner modes and manual steps that the map of
+source areas (`tools/test-areas.json`) assigns to them, resolved through
+Python imports. A file the map does not cover selects everything, and
+`tests/test_areas.py` fails until the map covers it. Before a tag,
+`python3 -I tools/select-tests.py --tag <previous tag>` prints the modes in
+full; `--full` prints everything, for a release.
+
 Run the unit tests with `python3 -B tools/parallel_tests.py`: every module, in
 up to four worker processes, with the slowest tests listed. Name modules, for
 example `python3 -B tools/parallel_tests.py test_launcher test_wrapper`, or

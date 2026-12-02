@@ -1,5 +1,61 @@
 # Validation record
 
+## Reference tag `sandbox-ref-49` (2026-12-02)
+
+Carries `remove-bundled-catalogs`.
+
+The bundled `setup/toolchain-catalog/` (7 recipes) and `setup/mirror-catalog/`
+(6 profiles) directories were superseded by the 9 standalone, versioned,
+dual-architecture (`x86_64` and `aarch64`) toolchain kit repositories
+(`go-toolchain`, `jvm-toolchain`, `python-toolchain`, `rust-toolchain`,
+`node-toolchain`, `rocky9-systemd-toolchain`, `al2023-systemd-toolchain`,
+`ubuntu-24.04-systemd-toolchain`, `docgen-toolchain`).
+
+The changes:
+- Removed `setup/toolchain-catalog/*.json` and `setup/mirror-catalog/*.json`,
+  plus `TOOLCHAIN_CATALOG` and `MIRROR_CATALOG` from `setup/common.py`'s
+  `MANIFEST` (shrinking `MANIFEST` cleanly to 59 files across Linux setup,
+  Windows install and macOS staging).
+- Removed catalog lookup, validation and listing from `setup/toolchains.py`
+  and `setup/mirrors.py`, and removed the unused `catalog` parameter from
+  `network/mirror_policy.py`. `--container-toolchain add <recipe.json>` and
+  `--container-mirror add <profile.json>` treat every argument strictly as a
+  file path; `list` shows only installed entries.
+- Updated `launcher/core.sh` help and usage strings, `README.md` (with an
+  index of the 9 standalone toolchain repositories) and `docs/setup.md`.
+- Updated `tools/propagate.py` (`apply()`) so deleting removed shared files
+  also prunes empty parent directories strictly inside the target checkout
+  (clearing `setup/toolchain-catalog/` and `setup/mirror-catalog/` when
+  sibling wrappers adopt `sandbox-ref-49`).
+- Updated `tools/mirror-validate.sh`, `tools/mirror-validate.ps1` and
+  `tools/windows-validate.ps1` to generate self-contained temporary RPM and
+  toolchain validation fixtures (`validate-mirror-rocky9`,
+  `validate-mirror-al2023`, `validate-mirror-langs`, `validate-node24`)
+  without touching operator-installed profiles or requiring bundled catalogs,
+  and removed the catalog-only `SANDBOX_TOOLCHAIN_EXAMPLES` runtime test.
+
+Working session — Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64,
+rootless Podman 6.2.0 server, 4.3.1 client, `cgroupfs`, SELinux and AppArmor
+disabled.
+
+| Check | Result |
+| --- | --- |
+| `test_toolchains` | 68 passed in Docgen (Python 3.12) and 68 passed in Rocky 9 (Python 3.9.25). Covers file-only `add` refusal for bare/missing names, installed-only `list`, absence of `setup/toolchain-catalog/` in `ROOT` and `MANIFEST`, plus existing schema, extraction, SELinux and image-store checks. |
+| `test_mirror_profiles` and `test_dependency_mirror` | 41 passed and 1 skipped (`npm` absent) in Docgen (Python 3.12); `test_dependency_mirror` 27 passed on host Python 3.11.2 with real `npm 10.9.9`; 39 passed in Rocky 9 (Python 3.9.25: 15 `test_mirror_profiles` + 24 host-runnable `test_dependency_mirror` cases). |
+| `test_launcher` and `test_wrapper` | 131 passed and 1 skipped in Docgen (`test_wsl_drive_roots_refused_but_subdirectories_accepted` skips inside the container). Verifies `<recipe.json>` / `<profile.json>` usage/help output and empty mirror `list` dispatch without catalog files. |
+| `test_setup` and `test_setup_wrapper` | 111 passed in Docgen (Python 3.12: 102 `test_setup`, 9 `test_setup_wrapper`); `test_setup` 102 passed in Rocky 9 (Python 3.9.25). |
+| `test_mirror_validate` | 7 passed in Docgen (Python 3.12) and 7 passed in Rocky 9 (Python 3.9.25), covering catalog-free build-context preflight, generated `validate-mirror-rocky9`/`validate-mirror-al2023`/`validate-mirror-langs` profiles, and ASCII/LF checks on `tools/mirror-validate.ps1`. |
+| `test_propagate` and `test_adoption_run` | 39 passed on host Python 3.11.2 with Git (31 `test_propagate`, including empty-subdirectory pruning on removed shared files while keeping non-empty directories intact, and 8 `test_adoption_run`). |
+| `test_alignment`, `test_image_pins`, `test_agent_profile`, `test_engine`, `test_macos_launcher`, `test_windows_bootstrap`, `test_windows_enter`, `test_session`, `test_qualification`, `test_mux`, `test_network_feasibility`, `test_network_policy`, `test_tls_client_hello`, `test_tls_proxy`, `test_platform`, `test_guard` | Passed across Docgen (Python 3.12: 513 total tests across 22 modules, 0 failures, 36 runtime/npm skips and 2 expected git-absent `LineEndings` errors), host Python 3.11.2 with Git and sibling checkouts (161 tests, 157 passed, 4 skipped, 0 failures, including 21/21 `test_alignment`), and Rocky 9 Python 3.9.25 host-runnable sweep (310 tests, 308 passed, 2 skipped, 0 failures). |
+| Static checks | `bash tools/shellcheck.sh .` passed with pinned ShellCheck 0.11.0 across all tracked `*.sh` files; `bash -n` passed on all tracked `*.sh` files; `py_compile` passed under Python 3.11.2 and Python 3.9.25 on all 11 modified Python files; ASCII/LF verified on `tools/windows-validate.ps1` and `tools/mirror-validate.ps1`; all inline JSON fixtures in `tools/windows-validate.ps1`, `tools/mirror-validate.ps1` and `tools/mirror-validate.sh` (`x86_64` and `aarch64`) passed real `toolchains.validate_recipe` / `mirror_policy.profile` validation; `git diff --check` and `openspec validate remove-bundled-catalogs --strict` passed. |
+| Container runtime modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default runtime, `--network`) and `tools/powershell.sh` | Unavailable in the working session: `localhost/sandbox-container:latest`, `localhost/sandbox-container-guard-toolchain:development` and the pinned PowerShell image are not prepared in the session engine, and restricted modes refuse the session's remote TCP `CONTAINER_HOST`. |
+
+Follow-up after closure:
+
+- Run full checklist container runtime modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default runtime, `--network`) and `bash tools/mirror-validate.sh .` on WSL and native Linux.
+- Run `.\tools\windows-validate.ps1` and `.\tools\mirror-validate.ps1` on Windows PowerShell 5.1 and PowerShell 7, plus `bash tools/powershell.sh .` where the PowerShell image is available.
+- Propagate `sandbox-ref-38 -> sandbox-ref-49` to `claude-container`, `codex-container`, `opencode-container`, `pi-container` and `antigravity-container` using `tools/propagate.py` in a dedicated follow-up pass.
+
 ## Reference tag `sandbox-ref-48` (2026-12-01)
 
 Carries `support-selinux-toolchains-and-ca`.

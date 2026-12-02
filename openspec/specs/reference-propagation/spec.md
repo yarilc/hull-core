@@ -39,7 +39,7 @@ Each refusal SHALL name the failed condition and change nothing.
 - **THEN** the tool exits nonzero naming the file and writes nothing
 
 ### Requirement: Exact propagation within the adopted scope
-The tool SHALL compute the shared files (as listed by the new tag's `tests/test_alignment.py`) modified, added or removed between the tags, limited to the target's adopted scope: its manifest files, additions under a directory it already adopts, and every file of a shared directory that the new tag introduces. A dry run SHALL only print the plan. An applied run SHALL write each file from the new tag byte for byte, delete removed files, and rewrite `REFERENCE_TAG`, `REFERENCE_COMMIT` and the manifest hashes.
+The tool SHALL compute shared files (from the new tag's `tests/test_alignment.py`) modified, added, or removed within the target's adopted scope: its manifest files, additions under adopted directories, and newly introduced shared directories. A dry run SHALL only print the plan. An applied run SHALL write files byte for byte, delete removed files, prune empty parent directories inside the target, and rewrite `REFERENCE_TAG`, `REFERENCE_COMMIT`, and manifest hashes.
 
 #### Scenario: Dry run
 - **WHEN** the tool runs without `--apply`
@@ -56,6 +56,11 @@ The tool SHALL compute the shared files (as listed by the new tag's `tests/test_
 #### Scenario: New shared directory
 - **WHEN** the new tag adds the shared directory `launcher/` and the shared tests `tests/test_launcher.py` and `tests/fake_podman.py`
 - **THEN** a target that adopts the old tag's shared tests receives all of them as additions
+
+#### Scenario: Empty subdirectory pruned after file removals
+- **WHEN** the new tag removes every shared file inside an adopted subdirectory (such as `setup/toolchain-catalog/` or `setup/mirror-catalog/`) and the tool runs with `--apply`
+- **THEN** the tool deletes the removed files and removes any resulting empty parent directories strictly inside the target checkout
+- **AND** directories that still contain other tracked or untracked files are left untouched
 
 ### Requirement: Current-state references only
 An applied run SHALL replace the old tag and commit with the new ones only in current-state documents:

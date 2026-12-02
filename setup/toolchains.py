@@ -33,11 +33,8 @@ import agent_profile  # noqa: E402  (on the path through common)
 import engine  # noqa: E402
 from mirror_policy import names as mirror_profile_names  # noqa: E402
 from policy import PolicyError  # noqa: E402
-from revisions import linux_architecture  # noqa: E402
 
 INSTALLATION = Path(__file__).resolve().parents[1]
-# Reviewed recipes installed with the release; `add <name>` reads them.
-CATALOG = INSTALLATION / 'setup/toolchain-catalog'
 LIBRARY_NAME = 'sandbox-toolchains'
 MOUNT = '/toolchains'
 # The index schema stays 1: wrappers on older reference tags read the shared
@@ -464,47 +461,6 @@ def load_recipe(path, translate=None):
     return validate_recipe(value)
 
 
-def catalog(directory=None, *, architecture='x86_64'):
-    """The release's reviewed recipes by name: pinned images and HTTPS archives only."""
-    directory = Path(directory or CATALOG)
-    found = {}
-    if not directory.is_dir():
-        return found
-    ending = '.aarch64' if architecture == 'aarch64' else ''
-    for path in sorted(directory.glob('*.json')):
-        arm_variant = path.stem.endswith('.aarch64')
-        if arm_variant != (architecture == 'aarch64') or architecture not in ('x86_64', 'aarch64'):
-            continue
-        expected = path.stem.removesuffix(ending) if ending else path.stem
-        recipe = load_recipe(path)
-        if recipe['name'] != expected:
-            raise SetupError('Catalog recipe ' + path.name + ' names the toolchain ' + recipe['name'])
-        if any('archive' in source for source in recipe['sources']):
-            raise SetupError('Catalog recipe ' + path.name + ' names a local archive; use an HTTPS URL')
-        if any('local' in image for image in recipe.get('images', ())):
-            raise SetupError('Catalog recipe ' + path.name + ' names a local image; use a digest-pinned reference')
-        found[recipe['name']] = recipe
-    return found
-
-
-def verify_catalog_engine(env, architecture):
-    endpoint = env.get('CONTAINER_HOST', '')
-    if env.get('CONTAINER_CONNECTION') or (endpoint and not endpoint.startswith('unix:///')):
-        raise SetupError('Catalog installation requires a local rootless Linux engine.')
-    result = run(['info', '--format',
-                  '{{.Host.Security.Rootless}} {{.Host.OS}} {{.Host.Arch}} {{.Host.ServiceIsRemote}}'], timeout=10)
-    fields = result.stdout.split()
-    if (result.returncode != 0 or len(fields) != 4 or fields[:2] != ['true', 'linux'] or
-            linux_architecture(fields[2]) != architecture or fields[3] != ('true' if endpoint else 'false') or
-            result.stdout != ' '.join(fields) + '\n'):
-        raise SetupError('Cannot verify the native rootless Linux engine for catalog installation.')
-
-
-def catalog_name(argument):
-    """A catalog name has no slash and no .json suffix; anything else is a recipe file."""
-    return '/' not in argument and not argument.endswith('.json')
-
-
 def saved_worktree_scope():
     """Whether setup saved the parent-directory scope for this release; a checkout saves nothing."""
     try:
@@ -526,7 +482,7 @@ def check_recipe_location(path, env):
         if recipe == mount or mount in recipe.parents:
             raise SetupError('Toolchain recipe ' + str(recipe) + ' is inside ' + str(mount) + ', which a session '
                              'started from here can write; keep operator recipes outside project and state '
-                             'directories, or add a catalog recipe by name.')
+                             'directories.')
 
 
 # Windows paths that reach the toolchain command unchanged through the Windows
@@ -586,18 +542,8 @@ def resolve_recipe(argument, env):
     translate = windows_path if env.get(WINDOWS_ENTRY) else None
     if translate and (WINDOWS_DRIVE.match(argument) or argument.startswith(('\\\\', '//'))):
         argument = translate(argument)
-    if not catalog_name(argument):
-        check_recipe_location(argument, env)
-        return load_recipe(argument, translate)
-    architecture = linux_architecture(os.uname().machine)
-    recipes = catalog(architecture=architecture)
-    if argument not in recipes:
-        if argument in catalog():
-            raise SetupError(f'Catalog recipe {argument} has no reviewed native variant for Linux {os.uname().machine}.')
-        raise SetupError('No catalog recipe named ' + argument + '; available: ' + (', '.join(recipes) or 'none') +
-                         '. Give a path ending in .json for a recipe file.')
-    verify_catalog_engine(env, architecture)
-    return recipes[argument]
+    check_recipe_location(argument, env)
+    return load_recipe(argument, translate)
 
 
 # Installed toolchains
@@ -1224,7 +1170,7 @@ def publish(library, name, staging):
 
 
 def add(library, argument, env):
-    """Install a catalog recipe by name, or an operator recipe file."""
+    """Install or replace an operator toolchain recipe file."""
     recipe = resolve_recipe(argument, env)
     name = recipe['name']
     library = ensure_selinux_library(library, avoid=(INSTALLATION, *state_directories(env)), env=env, create=True)
@@ -1449,7 +1395,7 @@ def size(path):
 
 
 def listing(library, env):
-    """Installed toolchains, then the catalog recipes that are not installed."""
+    """Installed toolchains."""
     library = prepare_library(library, avoid=(INSTALLATION, *state_directories(env)), create=False)
     toolchains = installed(library) if library.is_dir() else {}
     lines = ['Toolchain library: ' + str(library)]
@@ -1459,23 +1405,13 @@ def listing(library, env):
         lines.append(f"{name}\t{value['version']}\tdefault={'yes' if value['default'] else 'no'}\t"
                      f"{size(library / name) // (1 << 20)} MiB\trequires={','.join(value['requires']) or '-'}\t"
                      f"verified={value['verified']['base']} {value['verified']['date']}")
-    architecture = linux_architecture(os.uname().machine)
-    compatible = catalog(architecture=architecture)
-    available = {name: recipe for name, recipe in compatible.items() if name not in toolchains}
-    if available:
-        lines.append('Available in the catalog (add <name>):')
-    for name, recipe in available.items():
-        lines.append(f"{name}\t{recipe['version']}\tdefault={'yes' if recipe['default'] else 'no'}\t"
-                     f"requires={','.join(recipe['requires']) or '-'}\tavailable")
-    for name in sorted(catalog().keys() - compatible.keys() - toolchains.keys()):
-        lines.append(f'{name}\tunavailable for Linux {os.uname().machine}')
     return lines
 
 
 def main(argv):
     env = os.environ
     if not argv:
-        raise SetupError('usage: --container-toolchain add <recipe.json|name> | list | remove <name> | verify [<name>]')
+        raise SetupError('usage: --container-toolchain add <recipe.json> | list | remove <name> | verify [<name>]')
     operation, args = argv[0], argv[1:]
     if operation == 'launch-env':
         library, avoid, selinux = None, [], False
@@ -1526,7 +1462,7 @@ def main(argv):
     elif operation == 'list' and not args:
         print('\n'.join(listing(library, env)))
     else:
-        raise SetupError('usage: --container-toolchain add <recipe.json|name> | list | remove <name> | verify [<name>]')
+        raise SetupError('usage: --container-toolchain add <recipe.json> | list | remove <name> | verify [<name>]')
     return 0
 
 

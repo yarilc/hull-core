@@ -98,7 +98,6 @@ class NetworkRuntime(unittest.TestCase):
                      'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py', 'Containerfile', '.containerignore', 'launcher/core.sh',
                      *engine.INPUTS):
             shutil.copyfile(ROOT / name, self.install / name)
-        shutil.copytree(ROOT / 'setup/toolchain-catalog', self.install / 'setup/toolchain-catalog', dirs_exist_ok=True)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
         for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
@@ -525,46 +524,6 @@ exit 0"""
         self.assertEqual(proc.returncode, 0, output + errors)
         self.assertIn('live-tool', output)
         self.assertNotIn('direct-network', output)
-
-    @unittest.skipUnless(os.environ.get('SANDBOX_TOOLCHAIN_EXAMPLES') == '1',
-                         'set SANDBOX_TOOLCHAIN_EXAMPLES=1 to pull, download and verify the catalog toolchains')
-    def test_documented_toolchain_examples_in_an_offline_session(self):
-        # Every catalog recipe is added by name: no maintenance consent, manual download or image build.
-        environment = {key: value for key, value in self.env.items() if key != real_env('MAINTENANCE')}
-        results = {}
-        for name in ('java21', 'maven3.9', 'go', 'node24', 'python3.13', 'rust'):
-            added = subprocess.run([str(self.wrapper), '--container-toolchain', 'add', name], cwd=self.project,
-                                   env=environment, capture_output=True, text=True, timeout=900)
-            results[name] = added.stdout + added.stderr
-            self.assert_success(added)
-        script = r"""set -Eeuo pipefail
-echo "== java"; (. /toolchains/java21/env.sh && java -version) 2>&1
-echo "== maven"; (. /toolchains/maven3.9/env.sh && mvn -v)
-echo "== go"; mkdir -p gomod .gotmp; printf 'module example.com/m\n\ngo 1.27\n' > gomod/go.mod
-printf 'package m\n\nimport "testing"\n\nfunc TestOK(t *testing.T) {}\n' > gomod/m_test.go
-(cd gomod && . /toolchains/go/env.sh && GOTMPDIR=$PWD/../.gotmp go test ./...)
-echo "== node"; test "$(. /toolchains/node24/env.sh && node --version)" = v24.22.3
-echo "== python"; (. /toolchains/python3.13/env.sh && python3.13 -c 'import ssl, sqlite3, venv; print("python-ok")')
-echo "== rust"; (. /toolchains/rust/env.sh && cargo new --vcs none --quiet hello && cd hello && cargo build --offline --quiet \
-  && ./target/x86_64-unknown-linux-musl/debug/hello)
-echo "== defaults"; java -version 2>&1 | head -1; mvn -v | head -1; go version; cargo --version
-test "$(node --version | cut -d. -f1)" = v22
-test "$(command -v python3)" = /usr/bin/python3
-echo examples-ok
-"""
-        self.ensure_qualification({})
-        session = subprocess.run([str(self.wrapper), '--container-shell'], cwd=self.project, env=self.env,
-                                 input=script, text=True, capture_output=True, timeout=900)
-        print('\n'.join(f'add {name}:\n{text}' for name, text in results.items()))
-        print(session.stdout + session.stderr)
-        self.assert_success(session)
-        self.assertIn('examples-ok', session.stdout)
-        self.assertIn('Hello, world!', session.stdout)
-        self.assertIn('python-ok', session.stdout)
-        for name in ('rust', 'python3.13', 'node24', 'go', 'maven3.9', 'java21'):
-            removed = subprocess.run([str(self.wrapper), '--container-toolchain', 'remove', name], cwd=self.project,
-                                     env=self.env, capture_output=True, text=True, timeout=120)
-            self.assert_success(removed)
 
     def engine_budgets(self):
         """Delegated controllers and process mechanism of the engine, by the launcher's rule."""

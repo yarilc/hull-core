@@ -27,8 +27,8 @@
 # script prints how. The mode cases follow the network mode that setup saved:
 # run the script after an offline setup for the restricted cases, and after an
 # unrestricted one for the refusal of an unprepared restricted mode. The
-# toolchain cases use a validation library of their own and need a release with
-# the toolchain catalog: rerun setup after updating the checkout. The image
+# toolchain cases use a validation library of their own and write pinned
+# temporary recipes beside the checkout. The image
 # toolchain case pulls a small pinned image into that library on the machine,
 # and runs it from an offline session after an offline or provider setup.
 # Bitdefender's Advanced Threat Control (Atc4.Detection) has blocked this
@@ -461,9 +461,9 @@ try {
     Test-Outcome 'Help without a machine' (Invoke-Case ('$env:' + $P + '_WSL_DISTRO = ''validate-missing''; & $E --container-help')) 0 'Podman Desktop'
     Test-Outcome 'Setup with other arguments' (Invoke-Case '& $E --container-setup --container-shell') 1 'must be used alone'
 
-    # Toolchain library, in a validation library of its own: a catalog name, a
-    # Windows recipe path, a network path and, when setup saved it, the worktree
-    # scope. The recipe folder is outside $work, which that scope mounts.
+    # Toolchain library, in a validation library of its own: a Windows recipe
+    # path, a network path and, when setup saved it, the worktree scope. The
+    # recipe folder is outside $work, which that scope mounts.
     $homeProbe = Invoke-Probe @('-d', $distro, '-u', $user, '--exec', '/bin/sh', '-c', 'printf %s $HOME')
     $machineHome = (@($homeProbe.Output) -join '').Trim()
     $recipeFolder = Join-Path (Split-Path -Parent $Checkout) ($name + '-validate-recipes')
@@ -475,19 +475,23 @@ try {
         $library = $machineHome + '/' + $name + '-validate-toolchains'
         $useLibrary = '$env:' + $P + '_TOOLCHAINS_DIR = ' + (ConvertTo-Literal $library) + '; '
         try {
-            Test-Outcome 'Toolchain by name' (Invoke-Case ($useLibrary + '& $E --container-toolchain add node24')) 0 'Added toolchain node24'
             [void](New-Item -ItemType Directory -Path $recipeFolder)
-            $recipeFile = Join-Path $recipeFolder 'node24.json'
-            Copy-Item -LiteralPath ([IO.Path]::Combine($Checkout, 'setup', 'toolchain-catalog', 'node24.json')) -Destination $recipeFile
+            $recipeFile = Join-Path $recipeFolder 'validate-node24.json'
+            $nodeRecipe = '{"schema": 2, "name": "validate-node24", "version": "24.22.3", ' +
+                '"sources": [{"url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.xz", ' +
+                '"sha256": "4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb", "strip_components": 1}], ' +
+                '"path": ["bin"], "env": {"npm_config_cache": {"value": "/tmp/npm-cache"}}, ' +
+                '"check": ["node", "--version"], "default": false}'
+            [IO.File]::WriteAllText($recipeFile, $nodeRecipe)
             Test-Outcome 'Recipe path from PowerShell' (Invoke-Case ($useLibrary + '& $E --container-toolchain add ' +
-                (ConvertTo-Literal $recipeFile))) 0 'Added toolchain node24'
+                (ConvertTo-Literal $recipeFile))) 0 'Added toolchain validate-node24'
             Test-Outcome 'Toolchain recipe on a network share' (Invoke-Case ($useLibrary +
                 '& $E --container-toolchain add ''\\server\share\node24.json''')) 1 'network or device path'
             $listing = Invoke-Case ($useLibrary + '& $E --container-toolchain list')
             if ($scopeSaved) {
-                Test-Outcome 'Toolchain command with the saved worktree scope' $listing 0 'node24'
+                Test-Outcome 'Toolchain command with the saved worktree scope' $listing 0 'validate-node24'
             } else {
-                Test-Outcome 'Toolchain list' $listing 0 'node24'
+                Test-Outcome 'Toolchain list' $listing 0 'validate-node24'
                 Add-Result 'SKIP' 'Toolchain command with the saved worktree scope' ('setup saved no worktree ' +
                     'scope; run the script again after a setup that saves it')
             }

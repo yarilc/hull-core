@@ -553,7 +553,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn('Toolchain library: ' + str(self.library), result.stdout)
         self.assertIn('No toolchains are installed.', result.stdout)
         self.assertEqual(self.calls(), [])
-        usage = 'usage: --container-toolchain add <recipe.json|name> | list | remove <name> | verify [<name>]'
+        usage = 'usage: --container-toolchain add <recipe.json> | list | remove <name> | verify [<name>]'
         for args, message in ((('--version', '--container-toolchain', 'list'), 'must be the first argument'),
                               (('--container-toolchain', 'launch-env'), usage),
                               (('--container-toolchain',), usage)):
@@ -562,24 +562,20 @@ class LauncherTests(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
                 self.assertFalse(any(c[0] in ('create', 'build') for c in self.calls()))
-        # Help names catalog recipes and says that add fetches without maintenance consent.
+        # Help describes recipe file arguments and says that add fetches without maintenance consent.
         result = self.run_wrapper('--container-help')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('add <recipe.json|name> | list | remove <name> | verify [<name>]', result.stdout)
+        self.assertIn('add <recipe.json> | list | remove <name> | verify [<name>]', result.stdout)
         self.assertIn('add pulls pinned images and downloads pinned archives itself', result.stdout)
+        self.assertIn('add <profile.json> | list | remove <name> | verify [<name>]', result.stdout)
         self.assertFalse(any(c[0] in ('create', 'build', 'pull') for c in self.calls()))
 
     def test_mirror_command_dispatch(self):
         self.wrapper = synthetic_install(self.base, ROOT, 'fixture-shell.sh')
-        catalog = self.wrapper.parent / 'setup/mirror-catalog'
-        catalog.mkdir(mode=0o700)
-        for source in (ROOT / 'setup/mirror-catalog').glob('*.json'):
-            shutil.copyfile(source, catalog / source.name)
         result = self.run_wrapper('--container-mirror', 'list')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('Mirror library:', result.stdout)
-        self.assertIn('rocky9\tavailable', result.stdout)
-        self.assertIn('al2023\tavailable', result.stdout)
+        self.assertIn('No mirror profiles are installed.', result.stdout)
         result = self.run_wrapper('--container-shell', '--container-mirror', 'list')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('--container-mirror must be the first argument', result.stderr)

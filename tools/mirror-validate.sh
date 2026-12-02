@@ -79,7 +79,6 @@ command -v python3 >/dev/null || { printf 'mirror-validate: host python3 is requ
 
 profile_info=$(python3 - "$checkout" <<'PY'
 import json, pathlib, sys
-from urllib.parse import urlsplit
 
 root = pathlib.Path(sys.argv[1])
 profile = json.loads((root / 'agent/profile.json').read_text(encoding='utf-8'))
@@ -87,18 +86,16 @@ name = profile['name']
 prefix = profile['env_prefix']
 native_cmd = profile.get('native', {}).get('command', '')
 has_provider = '1' if profile.get('auth') else '0'
-al2023_path = ''
-al_file = root / 'setup/mirror-catalog/al2023.json'
-if al_file.is_file():
-    al_data = json.loads(al_file.read_text(encoding='utf-8'))
-    upstreams = al_data.get('upstreams') or []
-    if upstreams and isinstance(upstreams[0].get('base_url'), str):
-        al2023_path = urlsplit(upstreams[0]['base_url']).path.lstrip('/')
-print('\t'.join((name, prefix, native_cmd, has_provider, al2023_path)))
+print('\t'.join((name, prefix, native_cmd, has_provider)))
 PY
 ) || { printf 'mirror-validate: failed to read %s/agent/profile.json\n' "$checkout" >&2; exit 2; }
 
-IFS=$'\t' read -r wrapper_name env_prefix native_command has_provider al2023_path <<< "$profile_info"
+IFS=$'\t' read -r wrapper_name env_prefix native_command has_provider <<< "$profile_info"
+rpm_arch=x86_64
+if [[ "$(uname -m)" == aarch64 || "$(uname -m)" == arm64 ]]; then
+    rpm_arch=aarch64
+fi
+al2023_path="al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a149a7cf0d7741718062/${rpm_arch}/"
 shell_args=()
 if [[ "$native_command" != bash ]]; then
     shell_args=(--container-shell)
@@ -258,14 +255,10 @@ else:
     else:
         check_ignore(root / 'network/.containerignore', copied_mirrors)
 
-for catalog in ('setup/mirror-catalog/rocky9.json', 'setup/mirror-catalog/al2023.json'):
-    if not (root / catalog).is_file():
-        issues.append(f'missing {catalog}')
-
 if issues:
     print('; '.join(issues))
     sys.exit(1)
-print('Containerfile, .containerignore, network/.containerignore and catalog files aligned')
+print('Containerfile, .containerignore, and network/.containerignore aligned')
 PY
 ); then
     record_result PASS "Build context preflight" "$build_ctx_out"
@@ -282,38 +275,76 @@ fi
 record_result PASS "Managed command available" "$managed_cmd (saved mode: $saved_mode)"
 
 # Group 2: Host CLI --container-mirror on real host Python with isolated XDG_DATA_HOME.
-if run_wrapper "01-mirror-add-rocky9.log" "" "$workspace" --container-mirror add rocky9 \
-        && grep -q 'Added mirror profile rocky9' "$logs/01-mirror-add-rocky9.log"; then
-    record_result PASS "Mirror CLI: add rocky9" "added into isolated library"
+rocky9_profile="$profiles_dir/validate-mirror-rocky9.json"
+cat > "$rocky9_profile" <<EOF
+{
+  "schema": 1,
+  "name": "validate-mirror-rocky9",
+  "revision": "9-${rpm_arch}-1",
+  "default": false,
+  "upstreams": [
+    {"id": "baseos", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/BaseOS/${rpm_arch}/os/"},
+    {"id": "appstream", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/AppStream/${rpm_arch}/os/"},
+    {"id": "extras", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/extras/${rpm_arch}/os/"}
+  ]
+}
+EOF
+chmod 0600 "$rocky9_profile"
+
+al2023_profile="$profiles_dir/validate-mirror-al2023.json"
+cat > "$al2023_profile" <<EOF
+{
+  "schema": 1,
+  "name": "validate-mirror-al2023",
+  "revision": "2023.12.20261120-${rpm_arch}",
+  "default": false,
+  "upstreams": [
+    {
+      "id": "core",
+      "ecosystem": "rpm",
+      "base_url": "https://cdn.amazonlinux.com/${al2023_path}",
+      "layout": "al2023-cdn",
+      "artifact_bases": [
+        {"base_url": "https://cdn.amazonlinux.com/al2023/blobstore/"}
+      ]
+    }
+  ]
+}
+EOF
+chmod 0600 "$al2023_profile"
+
+if run_wrapper "01-mirror-add-rocky9.log" "" "$workspace" --container-mirror add "$rocky9_profile" \
+        && grep -q 'Added mirror profile validate-mirror-rocky9' "$logs/01-mirror-add-rocky9.log"; then
+    record_result PASS "Mirror CLI: add Rocky 9 RPM profile" "validate-mirror-rocky9 added into isolated library"
 else
-    record_result FAIL "Mirror CLI: add rocky9" "$(last_line "$logs/01-mirror-add-rocky9.log")"
+    record_result FAIL "Mirror CLI: add Rocky 9 RPM profile" "$(last_line "$logs/01-mirror-add-rocky9.log")"
 fi
 
-if run_wrapper "02-mirror-add-al2023.log" "" "$workspace" --container-mirror add al2023 \
-        && grep -q 'Added mirror profile al2023' "$logs/02-mirror-add-al2023.log"; then
-    record_result PASS "Mirror CLI: add al2023" "added into isolated library"
+if run_wrapper "02-mirror-add-al2023.log" "" "$workspace" --container-mirror add "$al2023_profile" \
+        && grep -q 'Added mirror profile validate-mirror-al2023' "$logs/02-mirror-add-al2023.log"; then
+    record_result PASS "Mirror CLI: add AL2023 RPM profile" "validate-mirror-al2023 added into isolated library"
 else
-    record_result FAIL "Mirror CLI: add al2023" "$(last_line "$logs/02-mirror-add-al2023.log")"
+    record_result FAIL "Mirror CLI: add AL2023 RPM profile" "$(last_line "$logs/02-mirror-add-al2023.log")"
 fi
 
 if run_wrapper "03-mirror-list.log" "" "$workspace" --container-mirror list \
         && grep -q "$xdg_data/sandbox-mirrors" "$logs/03-mirror-list.log" \
-        && grep -q '^rocky9[[:space:]]' "$logs/03-mirror-list.log" \
-        && grep -q '^al2023[[:space:]]' "$logs/03-mirror-list.log"; then
+        && grep -q '^validate-mirror-rocky9[[:space:]]' "$logs/03-mirror-list.log" \
+        && grep -q '^validate-mirror-al2023[[:space:]]' "$logs/03-mirror-list.log"; then
     record_result PASS "Mirror CLI: list isolated library" "$xdg_data/sandbox-mirrors"
 else
     record_result FAIL "Mirror CLI: list isolated library" "$(last_line "$logs/03-mirror-list.log")"
 fi
 
 if [[ "$no_live" == 1 ]]; then
-    record_result SKIP "Mirror CLI: verify catalog profiles" "skipped (--no-live)"
+    record_result SKIP "Mirror CLI: verify RPM profiles" "skipped (--no-live)"
 else
-    if run_wrapper "04-mirror-verify-catalog.log" "" "$workspace" --container-mirror verify \
-            && grep -q 'rocky9 baseos verified' "$logs/04-mirror-verify-catalog.log" \
-            && grep -q 'al2023 core verified' "$logs/04-mirror-verify-catalog.log"; then
-        record_result PASS "Mirror CLI: verify catalog profiles" "rocky9 and al2023 verified on host Python"
+    if run_wrapper "04-mirror-verify-rpm.log" "" "$workspace" --container-mirror verify \
+            && grep -q 'validate-mirror-rocky9 baseos verified' "$logs/04-mirror-verify-rpm.log" \
+            && grep -q 'validate-mirror-al2023 core verified' "$logs/04-mirror-verify-rpm.log"; then
+        record_result PASS "Mirror CLI: verify RPM profiles" "validate-mirror-rocky9 and validate-mirror-al2023 verified on host Python"
     else
-        record_result FAIL "Mirror CLI: verify catalog profiles" "$(last_line "$logs/04-mirror-verify-catalog.log")"
+        record_result FAIL "Mirror CLI: verify RPM profiles" "$(last_line "$logs/04-mirror-verify-rpm.log")"
     fi
 fi
 
@@ -387,7 +418,7 @@ fi
 
 if [[ "$mirror_ready" == 1 ]]; then
     cat > "$workspace/.sandbox-mirrors.json" <<'EOF'
-{"profiles": ["rocky9", "al2023", "validate-mirror-langs"]}
+{"profiles": ["validate-mirror-rocky9", "validate-mirror-al2023", "validate-mirror-langs"]}
 EOF
 
     if run_wrapper "09-mirror-qualify.log" "mirror" "$workspace" --container-qualify \
@@ -397,11 +428,12 @@ EOF
         record_result FAIL "Mirror qualification" "$(last_line "$logs/09-mirror-qualify.log")"
     fi
 
-    al2023_repomd="/mirror/al2023/core/${al2023_path}repodata/repomd.xml"
+    al2023_repomd="/mirror/validate-mirror-al2023/core/${al2023_path}repodata/repomd.xml"
     cat > "$workspace/check-mirror.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
 NO_LIVE="${no_live}"
+RPM_ARCH="${rpm_arch}"
 AL2023_REPOMD="${al2023_repomd}"
 
 if grep -q '^CapEff:[[:space:]]*0000000000000000$' /proc/self/status \
@@ -425,10 +457,11 @@ else
     echo "CHECK_CLIENT_CONFIG=FAIL missing: \${client_missing[*]}"
 fi
 
-python3 - <<'PY'
-import urllib.request
+RPM_ARCH="\$RPM_ARCH" python3 - <<'PY'
+import os, urllib.request
+arch = os.environ["RPM_ARCH"]
 try:
-    urllib.request.urlopen("https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/repodata/repomd.xml", timeout=5)
+    urllib.request.urlopen(f"https://dl.rockylinux.org/pub/rocky/9/BaseOS/{arch}/os/repodata/repomd.xml", timeout=5)
     print("CHECK_DIRECT_EGRESS=FAIL direct upstream connection succeeded")
 except Exception as exc:
     print(f"CHECK_DIRECT_EGRESS=PASS blocked ({type(exc).__name__})")
@@ -440,8 +473,8 @@ cases = [
     ("POST", "/mirror/validate-mirror-langs/npm/-/npm/v1/security/audits"),
     ("PUT", "/mirror/validate-mirror-langs/npm/ms"),
     ("DELETE", "/mirror/validate-mirror-langs/npm/ms"),
-    ("GET", "/mirror/rocky9/baseos/../repodata/repomd.xml"),
-    ("GET", "/mirror/rocky9/baseos/repodata/repomd.xml?foo=1"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/../repodata/repomd.xml"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml?foo=1"),
     ("GET", "/mirror/unknown/baseos/repodata/repomd.xml"),
 ]
 bad = []
@@ -470,7 +503,7 @@ else
     AL2023_REPOMD="\$AL2023_REPOMD" python3 - <<'PY'
 import http.client, os
 targets = [
-    ("rocky9-baseos", "/mirror/rocky9/baseos/repodata/repomd.xml"),
+    ("rocky9-baseos", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml"),
     ("al2023-core", os.environ["AL2023_REPOMD"]),
 ]
 bad = []
@@ -560,7 +593,7 @@ EOF
         record_result SKIP "Nested Rocky 9: systemd + DNF + build" "skipped (--no-live)"
         record_result SKIP "Nested AL2023: split CDN + DNF" "skipped (--no-live)"
     else
-        al2023_url="http://127.0.0.1:18081/mirror/al2023/core/${al2023_path}"
+        al2023_url="http://127.0.0.1:18081/mirror/validate-mirror-al2023/core/${al2023_path}"
         cat > "$workspace/check-nested.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
@@ -585,8 +618,8 @@ else
     if [[ "\$rocky_ok" == 1 ]]; then
         sleep 2
         if podman exec "\$cid" dnf -y --disablerepo='*' \
-                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
-                --repofrompath='m-app,http://127.0.0.1:18081/mirror/rocky9/appstream/' \
+                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \
+                --repofrompath='m-app,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/appstream/' \
                 --enablerepo=m-baseos --enablerepo=m-app \
                 --setopt=m-baseos.gpgcheck=1 --setopt=m-app.gpgcheck=1 \
                 --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
@@ -601,7 +634,7 @@ else
     fi
     if [[ "\$rocky_ok" == 1 ]]; then
         if podman run --rm --network=none --entrypoint dnf "\$rocky_img" -y --disablerepo='*' \
-                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
+                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \
                 --enablerepo=m-baseos makecache >/dev/null 2>&1; then
             rocky_ok=0
             rocky_msg="--network=none reached mirror unexpectedly"
@@ -612,7 +645,7 @@ else
         cat > "\$bdir/Containerfile" <<CF
 FROM \$rocky_img
 RUN dnf -y --disablerepo='*' \\
-    --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \\
+    --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \\
     --enablerepo=m-baseos \\
     --setopt=m-baseos.gpgcheck=1 \\
     --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \\
@@ -752,17 +785,18 @@ if [[ "$has_provider" == 1 ]]; then
         cat > "$workspace/check-provider.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail
-NO_LIVE="${no_live}" python3 - <<'PY'
+NO_LIVE="${no_live}" RPM_ARCH="${rpm_arch}" python3 - <<'PY'
 import http.client, os, urllib.request
 bad = []
+arch = os.environ["RPM_ARCH"]
 try:
-    urllib.request.urlopen("https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/repodata/repomd.xml", timeout=5)
+    urllib.request.urlopen(f"https://dl.rockylinux.org/pub/rocky/9/BaseOS/{arch}/os/repodata/repomd.xml", timeout=5)
     bad.append("direct egress succeeded")
 except Exception:
     pass
 for method, path in (
     ("POST", "/mirror/validate-mirror-langs/npm/-/npm/v1/security/audits"),
-    ("GET", "/mirror/rocky9/baseos/../repodata/repomd.xml"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/../repodata/repomd.xml"),
 ):
     conn = http.client.HTTPConnection("127.0.0.1", 18081, timeout=10)
     conn.request(method, path)
@@ -773,7 +807,7 @@ for method, path in (
         bad.append(f"{method} {path} -> {resp.status}")
 if os.environ.get("NO_LIVE") != "1":
     conn = http.client.HTTPConnection("127.0.0.1", 18081, timeout=20)
-    conn.request("GET", "/mirror/rocky9/baseos/repodata/repomd.xml")
+    conn.request("GET", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml")
     resp = conn.getresponse()
     body = resp.read()
     conn.close()

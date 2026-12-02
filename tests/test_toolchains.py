@@ -669,19 +669,6 @@ class ToolchainTests(unittest.TestCase):
         lines, _ = toolchains.launch_env(self.library, toolchains.base_reference(toolchains.INSTALLATION))
         self.assertIn(('store', str(self.library / '.images')), lines)
 
-    def test_catalog_refuses_local_images(self):
-        catalog = self.base / 'catalog'
-        catalog.mkdir()
-        (catalog / 'db.json').write_text(json.dumps({
-            'schema': 2, 'name': 'db', 'version': '1', 'check': ['true'], 'default': False,
-            'images': [{'local': 'sha256:' + 'c' * 64, 'name': 'localhost/db:1'}]}))
-        with self.assertRaises(common.SetupError) as raised:
-            toolchains.catalog(catalog)
-        self.assertIn('names a local image', str(raised.exception))
-        (catalog / 'db.json').write_text(json.dumps({
-            'schema': 2, 'name': 'db', 'version': '1', 'check': ['true'], 'default': False, 'images': [DIGEST]}))
-        self.assertEqual(toolchains.catalog(catalog)['db']['images'], [{'image': DIGEST}])
-
     def test_schema_two_recipe_with_target(self):
         source = self.archive_source(tool_archive(), strip_components=1, target='opt/tool')
         self.add(schema=2, sources=[source], path=['opt/tool/bin'])
@@ -866,65 +853,28 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(self.leftovers(), [])
         self.assertFalse((self.library / 'tool').exists())
 
-    # Release catalog
+    # File-only add and listing
 
-    def catalog_recipe(self, toolchain='tool', **values):
-        recipe = {'schema': 2, 'name': toolchain, 'version': '1.0',
-                  'sources': [{'image': DIGEST, 'path': '/opt/' + toolchain}],
-                  'path': ['bin'], 'env': {}, 'check': [toolchain], 'default': False}
-        recipe.update(values)
-        return recipe
-
-    def use_catalog(self, *recipes):
-        directory = self.base / 'catalog'
-        directory.mkdir()
-        for recipe in recipes:
-            (directory / (recipe['name'] + '.json')).write_text(json.dumps(recipe))
-        patcher = patch.object(toolchains, 'CATALOG', directory)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-
-    def test_add_by_catalog_name(self):
-        self.engine.image_tar = tool_archive(prefix='tool')
-        self.use_catalog(self.catalog_recipe(), self.catalog_recipe('other'))
-        toolchains.add(self.library, 'tool', self.env)
-        self.assertTrue((self.library / 'tool/bin/tool').is_file())
-        self.assertIn(['cp', 'c' * 64 + ':/opt/tool', '-'], self.engine.calls)
-        self.assertEqual([item['name'] for item in self.index()['toolchains']], ['tool'])
-
-    def test_unknown_catalog_name_fetches_nothing(self):
-        self.use_catalog(self.catalog_recipe(), self.catalog_recipe('other'))
+    def test_add_treats_bare_name_as_file_path_without_fetching(self):
         with self.assertRaises(common.SetupError) as raised:
-            toolchains.add(self.library, 'tol', self.env)
-        self.assertIn('No catalog recipe named tol; available: other, tool', str(raised.exception))
+            toolchains.add(self.library, 'java21', self.env)
+        self.assertIn('is inside ' + str(self.cwd), str(raised.exception))
+        with self.assertRaises(common.SetupError) as raised:
+            toolchains.add(self.library, str(self.base / 'missing.json'), self.env)
+        self.assertIn('Cannot read toolchain recipe', str(raised.exception))
         self.assertEqual(self.engine.calls, [])
         self.assertFalse(self.library.exists())
 
-    def test_list_shows_available_catalog_recipes(self):
-        self.engine.image_tar = tool_archive(prefix='tool')
-        self.use_catalog(self.catalog_recipe(), self.catalog_recipe('other', version='2.0', requires=['tool']))
-        toolchains.add(self.library, 'tool', self.env)
+    def test_list_shows_only_installed_toolchains(self):
         lines = toolchains.listing(self.library, self.env)
+        self.assertEqual(lines, ['Toolchain library: ' + str(self.library), 'No toolchains are installed.'])
+        self.assertEqual(self.engine.calls, [])
+        self.assertFalse(self.library.exists())
+        self.add(version='1.0', default=False)
+        lines = toolchains.listing(self.library, self.env)
+        self.assertEqual(len(lines), 2, lines)
         self.assertEqual(lines[0], 'Toolchain library: ' + str(self.library))
         self.assertTrue(lines[1].startswith('tool\t1.0\tdefault=no\t'), lines)
-        self.assertEqual(lines[2:], ['Available in the catalog (add <name>):',
-                                     'other\t2.0\tdefault=no\trequires=tool\tavailable'])
-
-    def test_catalog_accepts_only_pinned_remote_sources(self):
-        cases = {
-            'tag-only image': {'sources': [{'image': 'docker.io/library/example:1', 'path': '/opt/tool'}]},
-            'plain HTTP URL': {'sources': [{'url': 'http://example.org/t.tar', 'sha256': 'a' * 64}]},
-            'URL without SHA-256': {'sources': [{'url': 'https://example.org/t.tar'}]},
-            'local archive': {'sources': [{'archive': '/srv/t.tar', 'sha256': 'a' * 64}]},
-            'name differs from the file': {'name': 'renamed'},
-        }
-        for index, (label, values) in enumerate(cases.items()):
-            with self.subTest(label=label):
-                directory = self.base / ('catalog-' + str(index))
-                directory.mkdir()
-                (directory / 'tool.json').write_text(json.dumps(self.catalog_recipe(**values)))
-                with self.assertRaises(common.SetupError):
-                    toolchains.catalog(directory)
 
     # Recipe location
 
@@ -975,14 +925,6 @@ class ToolchainTests(unittest.TestCase):
     def test_local_archive_in_the_workspace_is_accepted(self):
         recipe = self.project_recipe('recipes/java.json', archive_inside=True)
         toolchains.add(self.library, str(recipe), self.env)
-        self.assertTrue((self.library / 'tool/bin/tool').is_file())
-
-    def test_catalog_recipes_are_not_location_checked(self):
-        # The release catalog may lie below the current directory, as in a checkout.
-        self.engine.image_tar = tool_archive(prefix='tool')
-        self.use_catalog(self.catalog_recipe())
-        os.chdir(self.base)
-        toolchains.add(self.library, 'tool', self.env)
         self.assertTrue((self.library / 'tool/bin/tool').is_file())
 
     def test_saved_worktree_scope_is_read_from_the_release(self):
@@ -1087,45 +1029,10 @@ class ToolchainTests(unittest.TestCase):
         self.assertIn(str(self.cwd / 'C:\\Work\\recipes\\java.json'), str(raised.exception))
         mounts.assert_not_called()
 
-    def test_release_catalog_is_pinned_and_installed(self):
-        directory = ROOT / 'setup/toolchain-catalog'
-        files = sorted('setup/toolchain-catalog/' + path.name for path in directory.glob('*.json'))
-        self.assertTrue(files)
-        # Every recipe in the directory reaches releases and the Windows installed copy.
-        self.assertEqual(sorted(common.TOOLCHAIN_CATALOG), files)
-        self.assertLessEqual(set(common.TOOLCHAIN_CATALOG), set(common.MANIFEST))
-        recipes = toolchains.catalog(directory)
-        self.assertEqual(sorted(recipes), sorted(Path(name).stem for name in files if not name.endswith('.aarch64.json')))
-        for toolchain, recipe in recipes.items():
-            for source in recipe['sources']:
-                with self.subTest(toolchain=toolchain, source=source):
-                    if 'image' in source:
-                        self.assertRegex(source['image'], r'@sha256:[a-f0-9]{64}$')
-                    else:
-                        self.assertTrue(source['url'].startswith('https://'))
-                        self.assertRegex(source['sha256'], r'^[a-f0-9]{64}$')
-        expected_registries = {'go': ['go'], 'maven3.9': ['maven-central'], 'python3.13': ['pypi'],
-                               'node24': ['npm'], 'rust': ['crates-io']}
-        for toolchain, registries in expected_registries.items():
-            with self.subTest(catalog_mirror=toolchain):
-                self.assertEqual(recipes[toolchain].get('registries'), registries)
-                self.assertTrue(any('--container-mirror' in note for note in recipes[toolchain]['notes']))
-                self.assertFalse(any('use an unrestricted session' in note for note in recipes[toolchain]['notes']))
-
-    def test_release_catalog_selects_native_archive_and_refuses_unreviewed_recipes(self):
-        x86 = toolchains.catalog(architecture='x86_64')
-        arm = toolchains.catalog(architecture='aarch64')
-        self.assertIn('linux-x64', x86['node24']['sources'][0]['url'])
-        self.assertIn('linux-arm64', arm['node24']['sources'][0]['url'])
-        self.assertNotEqual(x86['node24']['sources'][0]['sha256'], arm['node24']['sources'][0]['sha256'])
-        self.assertEqual(arm['node24']['registries'], ['npm'])
-        with patch.object(toolchains.os, 'uname') as uname:
-            uname.return_value.machine = 'aarch64'
-            with self.assertRaisesRegex(common.SetupError, 'no reviewed native variant'):
-                toolchains.add(self.library, 'rust', self.env)
-            self.assertTrue(any('rust\tunavailable for Linux aarch64' in line
-                                for line in toolchains.listing(self.library, self.env)))
-        self.assertFalse(self.engine.calls)
+    def test_release_has_no_bundled_toolchain_catalog(self):
+        self.assertFalse((ROOT / 'setup/toolchain-catalog').exists())
+        self.assertFalse(hasattr(common, 'TOOLCHAIN_CATALOG'))
+        self.assertFalse(any(path.startswith('setup/toolchain-catalog/') for path in common.MANIFEST))
 
     # Verification
 
@@ -1293,14 +1200,14 @@ class ToolchainTests(unittest.TestCase):
     def test_add_command_prints_mirror_profiles_and_notes(self):
         source = self.archive_source(tool_archive(), strip_components=1)
         recipe = self.recipe(schema=2, name='guided', sources=[source], registries=['maven-central'],
-                             notes=['Enable Maven Central with --container-mirror add maven-central.'])
+                             notes=['Enable Maven Central with --container-mirror add <profile.json>.'])
         output = io.StringIO()
         with patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stdout(output):
             toolchains.main(['add', str(recipe)])
         printed = output.getvalue()
         self.assertIn('Added toolchain guided to ', printed)
         self.assertIn('Mirror profiles: maven-central', printed)
-        self.assertIn('Note: Enable Maven Central with --container-mirror add maven-central.', printed)
+        self.assertIn('Note: Enable Maven Central with --container-mirror add <profile.json>.', printed)
 
     def test_launch_env_rejects_xdg_variables_in_the_index(self):
         # A wrapper may place its state with XDG variables; Podman keeps the last

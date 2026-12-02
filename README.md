@@ -741,7 +741,6 @@ The [toolchain](#toolchains) commands run from PowerShell like the other
 options, from any directory outside the checkout:
 
 ```powershell
-sandbox-container --container-toolchain add java21
 sandbox-container --container-toolchain add C:\Users\me\recipes\x.json
 sandbox-container --container-toolchain list
 ```
@@ -1149,18 +1148,15 @@ The operator runs these commands on the host; `--container-toolchain` must be
 the first argument:
 
 ```bash
-./sandbox-container.sh --container-toolchain add java21            # install or replace a catalog recipe
 ./sandbox-container.sh --container-toolchain add ~/recipes/x.json  # install or replace an operator recipe
-./sandbox-container.sh --container-toolchain list                  # installed toolchains, then the catalog
+./sandbox-container.sh --container-toolchain list                  # installed toolchains
 ./sandbox-container.sh --container-toolchain remove java21
 ./sandbox-container.sh --container-toolchain verify [java21]       # rerun the checks on the current runtime image
 ```
 
-An argument without `/` that does not end in `.json` names a recipe of the
-release's catalog (see [Recipes](#recipes)); any other argument is a recipe
-file. `list` shows the name, version, default flag, size, requirements and
-verified base of each installed toolchain, then the catalog recipes that are
-not installed.
+`add` takes a recipe JSON file path (`<recipe.json>`, see [Recipes](#recipes)).
+`list` shows the name, version, default flag, size, requirements and verified
+base of each installed toolchain.
 
 - **Sources:** a toolchain is a relocatable directory tree, assembled from one
   or more sources: a path inside an OCI image referenced by `@sha256:` digest,
@@ -1170,12 +1166,13 @@ not installed.
   and `remove` deletes images no other toolchain lists, once no session engine
   runs.
 - **Operator recipes:** keep them outside project directories, for example in
-  `~/recipes`. A session can write its workspace and state directories, so an
-  agent could have written a recipe found there: `add` refuses a recipe file
-  inside the directory it runs from (its parent, when setup saved the worktree
-  scope) or inside a state directory, before fetching anything. It cannot
-  recognize the directories of other projects. Catalog names are not affected,
-  and neither are the local archives that a recipe pins by SHA-256.
+  `~/recipes` or in a standalone toolchain kit directory outside workspaces. A
+  session can write its workspace and state directories, so an agent could have
+  written a recipe found there: `add` refuses a recipe file inside the directory
+  it runs from (its parent, when setup saved the worktree scope) or inside a
+  state directory, before fetching anything. It cannot recognize the directories
+  of other projects. Local archives that a recipe pins by SHA-256 are not
+  affected.
 - **Fetching:** `add` fetches what the recipe names by itself and prints each
   image and URL first. It pulls a missing image and downloads archive URLs
   without `SANDBOX_CONTAINER_MAINTENANCE`, because the content is fixed by its
@@ -1207,16 +1204,18 @@ not installed.
 
 ### Recipes
 
-The release contains a catalog of reviewed recipes in
-`setup/toolchain-catalog/`, shared by every wrapper: `add <name>` installs one
-with nothing else to prepare. An operator recipe is a JSON file that the
-operator keeps and reviews, and gives to `add` by its path:
+An operator recipe is a JSON file that the operator reviews and keeps outside
+writable workspaces, and gives to `add` by its file path. Ready-to-use,
+versioned recipes and companion mirror profiles live in standalone toolchain kit
+repositories (see [Standalone toolchain repositories](#standalone-toolchain-repositories)
+below) rather than inside `sandbox-container`.
 
 | Key | Meaning |
 | --- | --- |
 | `schema`, `name`, `version` | `2`; `[a-z0-9][a-z0-9._-]*`; free version text |
 | `sources` | 1 to 16 sources, extracted in order into one toolchain (see below); optional with `images` |
 | `images` | 1 to 16 container images for the session container engine (see [Images](#images)) |
+| `registries` | optional list of mirror profile names activated automatically for eligible default toolchains |
 | `path` | directories relative to the toolchain, added to `PATH` (default `["bin"]`) |
 | `env` | variables: `{"toolchain": "<relative path>"}` or `{"value": "<literal>"}` |
 | `requires` | other toolchains whose environment is loaded first |
@@ -1240,7 +1239,6 @@ Each source is one of:
   fetched once.
 - **Schema 1:** recipes with `"schema": 1` and one `source` object (an image or
   a local archive, with `strip_components`) stay valid.
-- **Catalog recipes** use only images and archive URLs, never local files.
 - **Protected variables:** recipes cannot set `PATH`, `HOME`, loader, proxy
   or CA variables, any `XDG_` or `SANDBOX_` variable, or
   `DBUS_SESSION_BUS_ADDRESS` (no session has a bus). These rules are the same in
@@ -1261,9 +1259,11 @@ Each source is one of:
   `/tmp` is writable but `noexec`. Point caches to `/tmp` with literal values,
   and use `notes` to say when a tool must run files from a
   workspace directory.
-- **Dependency downloads** (Maven, npm, pip, Cargo, Go modules) need network
-  access that offline mode does not grant. Provide dependencies in
-  the workspace, or use an unrestricted session.
+- **Dependency downloads** (Maven, npm, pip, Cargo, Go modules) are blocked in
+  `offline` mode. In `mirror` or `provider` mode, install an operator mirror
+  profile via `--container-mirror add <profile.json>` (see
+  [docs/setup.md](docs/setup.md#dependency-mirror-profiles)), or supply cached
+  dependencies in the workspace.
 
 #### Images
 
@@ -1298,31 +1298,29 @@ holds at least one image get a private container engine that runs them
   at once. Removing an image, or replacing a toolchain with one that drops an
   image, waits until no session engine runs: the command fails and names the
   running sessions.
-- **Catalog recipes** never list local images.
 - **Cleanup:** image layers in `.images` can belong to your subordinate IDs, as in
   any rootless Podman storage. Remove image toolchains with `remove`, which
   deletes their layers through the helper; deleting the directory directly needs
   `podman unshare rm -rf`.
 
-The catalog recipes pin the versions, digests and checksums below; the
-recipe files hold the full values. See [the validation
-record](docs/validation.md#toolchain-library-2026-11-13) for the checks.
+#### Standalone toolchain repositories
 
-| Name | Version | Source | Default | Notes |
-| --- | --- | --- | --- | --- |
-| `java21` | Temurin 21.0.13 | image `eclipse-temurin@sha256:0a3f3298…`, `/opt/java/openjdk` | yes | `JAVA_HOME` |
-| `maven3.9` | 3.9.16 | image `maven@sha256:99e61abc…`, `/usr/share/maven` | yes | requires `java21`; local repository in `/tmp/m2`; harmless jansi warning |
-| `go` | 1.27.4 | image `golang@sha256:4fa7c968…`, `/usr/local/go` | yes | `GOTOOLCHAIN=local`; caches in `/tmp`; `go test` needs `GOTMPDIR` in the workspace |
-| `node24` | 24.22.3 | archive `node-v24.22.3-linux-x64.tar.xz` from `nodejs.org` | no | the image's Node.js 22 stays first |
-| `python3.13` | 3.13.18 | python-build-standalone `20261110` `install_only` archive from GitHub | no | the image's `python3` stays first; virtual environments in the workspace |
-| `rust` | 1.100.0 | `rustc`, `cargo` and `rust-std` (host and `x86_64-unknown-linux-musl`) archives from `static.rust-lang.org` | yes | target `x86_64-unknown-linux-musl` linked by `rust-lld`; crates with build scripts or procedural macros fail |
+Reviewed, dual-architecture (`x86_64` and `aarch64`) toolchain recipes, image
+build scripts and companion dependency mirror profiles are maintained in
+dedicated repositories outside `sandbox-container`, each with its own install
+and smoke scripts:
 
-The runtime image has no C linker, so the `rust` recipe uses the musl target,
-whose startup files ship with Rust, and links with `rust-lld`.
-
-`SANDBOX_TOOLCHAIN_EXAMPLES=1 bash tests/run-runtime.sh --network -k
-documented_toolchain` adds all six by name, which pulls and downloads them,
-then checks them in an offline session.
+| Repository | Toolchains / images | Companion mirror profiles |
+| --- | --- | --- |
+| `go-toolchain` | Go toolchain (`go`) | Go proxy / `sumdb` template |
+| `jvm-toolchain` | Eclipse Temurin JDK 21 (`java21`) and Apache Maven 3.9 (`maven3.9`) | `maven-central` |
+| `python-toolchain` | Standalone Python 3.13 (`python3.13`) | `pypi` |
+| `rust-toolchain` | Rust toolchain with musl target + `rust-lld` (`rust`) | `crates-io` |
+| `node-toolchain` | Node.js 24 (`node24`) | `npm` |
+| `rocky9-systemd-toolchain` | Rocky Linux 9 systemd target image | `rocky9` (`x86_64`, `aarch64`) |
+| `al2023-systemd-toolchain` | Amazon Linux 2023 systemd target image | `al2023` (`x86_64`, `aarch64`) |
+| `ubuntu-24.04-systemd-toolchain` | Ubuntu 24.04 systemd target image | — |
+| `docgen-toolchain` | Document generation container image (`docgen`) | — |
 
 ### Using toolchains in the shell
 

@@ -46,20 +46,7 @@ if ($null -ne $authProp -and $null -ne $authProp.Value) {
     if ($authProps.Count -gt 0) { $hasProvider = $true }
 }
 
-$al2023Path = ''
-$al2023File = [IO.Path]::Combine($Checkout, 'setup', 'mirror-catalog', 'al2023.json')
-if (Test-Path -LiteralPath $al2023File) {
-    $al2023Data = [IO.File]::ReadAllText($al2023File) | ConvertFrom-Json
-    $upstreamsProp = $al2023Data.PSObject.Properties['upstreams']
-    if ($null -ne $upstreamsProp -and @($upstreamsProp.Value).Count -gt 0) {
-        $firstUpstream = @($upstreamsProp.Value)[0]
-        $urlProp = $firstUpstream.PSObject.Properties['base_url']
-        if ($null -ne $urlProp -and $null -ne $urlProp.Value) {
-            $alUri = [Uri]([string]$urlProp.Value)
-            $al2023Path = $alUri.AbsolutePath.TrimStart('/')
-        }
-    }
-}
+$al2023Path = 'al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a149a7cf0d7741718062/x86_64/'
 
 $entry = [IO.Path]::Combine($Checkout, $name + '.ps1')
 $exe = (Get-Process -Id $PID).Path
@@ -301,13 +288,8 @@ try {
             }
         }
     }
-    foreach ($catRel in @('rocky9.json', 'al2023.json')) {
-        if (-not (Test-Path -LiteralPath ([IO.Path]::Combine($Checkout, 'setup', 'mirror-catalog', $catRel)))) {
-            $issues.Add('missing setup/mirror-catalog/' + $catRel)
-        }
-    }
     if ($issues.Count -eq 0) {
-        Add-Result 'PASS' 'Build context preflight' 'Containerfile, .containerignore, network/.containerignore and catalog files aligned'
+        Add-Result 'PASS' 'Build context preflight' 'Containerfile, .containerignore, and network/.containerignore aligned'
     } else {
         Add-Result 'FAIL' 'Build context preflight' ($issues -join '; ')
     }
@@ -359,32 +341,70 @@ try {
     }
 
     # Group 2: Host CLI --container-mirror through <name>.ps1 (including Windows drive paths).
-    if (Test-Outcome 'Mirror CLI: add rocky9' (Invoke-Case '& $E --container-mirror add rocky9') 0 'Added mirror profile rocky9' '01-mirror-add-rocky9.log') {
-        if (-not $preInstalled.Contains('rocky9')) { $addedProfiles.Add('rocky9') }
+    $rocky9Json = @'
+{
+  "schema": 1,
+  "name": "validate-mirror-rocky9",
+  "revision": "9-x86_64-1",
+  "default": false,
+  "upstreams": [
+    {"id": "baseos", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os/"},
+    {"id": "appstream", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os/"},
+    {"id": "extras", "ecosystem": "rpm", "base_url": "https://dl.rockylinux.org/pub/rocky/9/extras/x86_64/os/"}
+  ]
+}
+'@
+    $rocky9File = Join-Path $profilesFolder 'validate-mirror-rocky9.json'
+    Write-Utf8NoBom $rocky9File $rocky9Json
+
+    $al2023Json = @'
+{
+  "schema": 1,
+  "name": "validate-mirror-al2023",
+  "revision": "2023.12.20261120-x86_64",
+  "default": false,
+  "upstreams": [
+    {
+      "id": "core",
+      "ecosystem": "rpm",
+      "base_url": "https://cdn.amazonlinux.com/al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a149a7cf0d7741718062/x86_64/",
+      "layout": "al2023-cdn",
+      "artifact_bases": [
+        {"base_url": "https://cdn.amazonlinux.com/al2023/blobstore/"}
+      ]
     }
-    if (Test-Outcome 'Mirror CLI: add al2023' (Invoke-Case '& $E --container-mirror add al2023') 0 'Added mirror profile al2023' '02-mirror-add-al2023.log') {
-        if (-not $preInstalled.Contains('al2023')) { $addedProfiles.Add('al2023') }
+  ]
+}
+'@
+    $al2023ProfileFile = Join-Path $profilesFolder 'validate-mirror-al2023.json'
+    Write-Utf8NoBom $al2023ProfileFile $al2023Json
+
+    if (Test-Outcome 'Mirror CLI: add Rocky 9 RPM profile' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $rocky9File))) 0 'Added mirror profile validate-mirror-rocky9' '01-mirror-add-rocky9.log') {
+        if (-not $preInstalled.Contains('validate-mirror-rocky9')) { $addedProfiles.Add('validate-mirror-rocky9') }
+    }
+    if (Test-Outcome 'Mirror CLI: add AL2023 RPM profile' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $al2023ProfileFile))) 0 'Added mirror profile validate-mirror-al2023' '02-mirror-add-al2023.log') {
+        if (-not $preInstalled.Contains('validate-mirror-al2023')) { $addedProfiles.Add('validate-mirror-al2023') }
     }
     $listAfter = Invoke-Case '& $E --container-mirror list'
     Save-Log '03-mirror-list.log' $listAfter
-    if ($listAfter.Code -eq 0 -and $listAfter.Out.Contains('rocky9') -and $listAfter.Out.Contains('al2023')) {
-        Add-Result 'PASS' 'Mirror CLI: list installed profiles' 'rocky9 and al2023 listed'
+    if ($listAfter.Code -eq 0 -and $listAfter.Out.Contains('validate-mirror-rocky9') -and $listAfter.Out.Contains('validate-mirror-al2023')) {
+        Add-Result 'PASS' 'Mirror CLI: list installed profiles' 'validate-mirror-rocky9 and validate-mirror-al2023 listed'
     } else {
         Add-Result 'FAIL' 'Mirror CLI: list installed profiles' (Get-LastLine ($listAfter.Out + "`n" + $listAfter.Err))
     }
 
     if ($NoLive) {
-        Add-Result 'SKIP' 'Mirror CLI: verify catalog profiles' 'skipped (-NoLive)'
+        Add-Result 'SKIP' 'Mirror CLI: verify RPM profiles' 'skipped (-NoLive)'
     } else {
-        $verRocky = Invoke-Case '& $E --container-mirror verify rocky9'
-        $verAl = Invoke-Case '& $E --container-mirror verify al2023'
+        $verRocky = Invoke-Case '& $E --container-mirror verify validate-mirror-rocky9'
+        $verAl = Invoke-Case '& $E --container-mirror verify validate-mirror-al2023'
         Save-Log '04a-mirror-verify-rocky9.log' $verRocky
         Save-Log '04b-mirror-verify-al2023.log' $verAl
-        if ($verRocky.Code -eq 0 -and $verRocky.Out.Contains('rocky9 baseos verified') -and
-                $verAl.Code -eq 0 -and $verAl.Out.Contains('al2023 core verified')) {
-            Add-Result 'PASS' 'Mirror CLI: verify catalog profiles' 'rocky9 and al2023 verified live'
+        if ($verRocky.Code -eq 0 -and $verRocky.Out.Contains('validate-mirror-rocky9 baseos verified') -and
+                $verAl.Code -eq 0 -and $verAl.Out.Contains('validate-mirror-al2023 core verified')) {
+            Add-Result 'PASS' 'Mirror CLI: verify RPM profiles' 'validate-mirror-rocky9 and validate-mirror-al2023 verified live'
         } else {
-            Add-Result 'FAIL' 'Mirror CLI: verify catalog profiles' ('rocky9=' + $verRocky.Code + ' al2023=' + $verAl.Code)
+            Add-Result 'FAIL' 'Mirror CLI: verify RPM profiles' ('validate-mirror-rocky9=' + $verRocky.Code + ' validate-mirror-al2023=' + $verAl.Code)
         }
     }
 
@@ -448,11 +468,11 @@ try {
     if (-not $mirrorReady) {
         Add-Result 'SKIP' 'Mirror session and nested checks' ('saved mode is ' + $savedMode + '; rerun ' + $name + '.ps1 --container-setup with mirror or provider mode')
     } else {
-        Write-Utf8NoBom (Join-Path $project '.sandbox-mirrors.json') '{"profiles": ["rocky9", "al2023", "validate-mirror-langs"]}'
+        Write-Utf8NoBom (Join-Path $project '.sandbox-mirrors.json') '{"profiles": ["validate-mirror-rocky9", "validate-mirror-al2023", "validate-mirror-langs"]}'
         [void](Test-Outcome 'Mirror qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''mirror''; & $E --container-qualify')) 0 'SANDBOX_QUALIFICATION_OK' '09-mirror-qualify.log')
 
         $noLiveFlag = $(if ($NoLive) { '1' } else { '0' })
-        $alRepomd = '/mirror/al2023/core/' + $al2023Path + 'repodata/repomd.xml'
+        $alRepomd = '/mirror/validate-mirror-al2023/core/' + $al2023Path + 'repodata/repomd.xml'
         $mirrorScript = @'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -495,8 +515,8 @@ cases = [
     ("POST", "/mirror/validate-mirror-langs/npm/-/npm/v1/security/audits"),
     ("PUT", "/mirror/validate-mirror-langs/npm/ms"),
     ("DELETE", "/mirror/validate-mirror-langs/npm/ms"),
-    ("GET", "/mirror/rocky9/baseos/../repodata/repomd.xml"),
-    ("GET", "/mirror/rocky9/baseos/repodata/repomd.xml?foo=1"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/../repodata/repomd.xml"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml?foo=1"),
     ("GET", "/mirror/unknown/baseos/repodata/repomd.xml"),
 ]
 bad = []
@@ -525,7 +545,7 @@ else
     AL2023_REPOMD="$AL2023_REPOMD" python3 - <<'PY'
 import http.client, os
 targets = [
-    ("rocky9-baseos", "/mirror/rocky9/baseos/repodata/repomd.xml"),
+    ("rocky9-baseos", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml"),
     ("al2023-core", os.environ["AL2023_REPOMD"]),
 ]
 bad = []
@@ -600,7 +620,7 @@ fi
             Add-Result 'SKIP' 'Nested Rocky 9: systemd + DNF + build' 'skipped (-NoLive)'
             Add-Result 'SKIP' 'Nested AL2023: split CDN + DNF' 'skipped (-NoLive)'
         } else {
-            $alUrl = 'http://127.0.0.1:18081/mirror/al2023/core/' + $al2023Path
+            $alUrl = 'http://127.0.0.1:18081/mirror/validate-mirror-al2023/core/' + $al2023Path
             $nestedScript = @'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -625,8 +645,8 @@ else
     if [[ "$rocky_ok" == 1 ]]; then
         sleep 2
         if podman exec "$cid" dnf -y --disablerepo='*' \
-                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
-                --repofrompath='m-app,http://127.0.0.1:18081/mirror/rocky9/appstream/' \
+                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \
+                --repofrompath='m-app,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/appstream/' \
                 --enablerepo=m-baseos --enablerepo=m-app \
                 --setopt=m-baseos.gpgcheck=1 --setopt=m-app.gpgcheck=1 \
                 --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
@@ -641,7 +661,7 @@ else
     fi
     if [[ "$rocky_ok" == 1 ]]; then
         if podman run --rm --network=none --entrypoint dnf "$rocky_img" -y --disablerepo='*' \
-                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
+                --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \
                 --enablerepo=m-baseos makecache >/dev/null 2>&1; then
             rocky_ok=0
             rocky_msg="--network=none reached mirror unexpectedly"
@@ -652,7 +672,7 @@ else
         cat > "$bdir/Containerfile" <<CF
 FROM $rocky_img
 RUN dnf -y --disablerepo='*' \
-    --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/rocky9/baseos/' \
+    --repofrompath='m-baseos,http://127.0.0.1:18081/mirror/validate-mirror-rocky9/baseos/' \
     --enablerepo=m-baseos \
     --setopt=m-baseos.gpgcheck=1 \
     --setopt=m-baseos.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
@@ -767,7 +787,7 @@ except Exception:
     pass
 for method, path in (
     ("POST", "/mirror/validate-mirror-langs/npm/-/npm/v1/security/audits"),
-    ("GET", "/mirror/rocky9/baseos/../repodata/repomd.xml"),
+    ("GET", "/mirror/validate-mirror-rocky9/baseos/../repodata/repomd.xml"),
 ):
     conn = http.client.HTTPConnection("127.0.0.1", 18081, timeout=10)
     conn.request(method, path)
@@ -778,7 +798,7 @@ for method, path in (
         bad.append(f"{method} {path} -> {resp.status}")
 if os.environ.get("NO_LIVE") != "1":
     conn = http.client.HTTPConnection("127.0.0.1", 18081, timeout=20)
-    conn.request("GET", "/mirror/rocky9/baseos/repodata/repomd.xml")
+    conn.request("GET", "/mirror/validate-mirror-rocky9/baseos/repodata/repomd.xml")
     resp = conn.getresponse()
     body = resp.read()
     conn.close()

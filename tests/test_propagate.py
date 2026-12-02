@@ -254,6 +254,36 @@ class Propagation(unittest.TestCase):
         self.assertEqual(git(self.target, 'log', '--oneline').count('\n'), 1)
         self.assertTrue(git(self.target, 'status', '--porcelain').strip())
 
+    def test_apply_prunes_empty_subdirectories_left_by_removed_files(self):
+        old_with_dirs = dict(self.old_files, **{
+            'network/catalog/a.json': '{"a": 1}\n',
+            'network/catalog/nested/b.json': '{"b": 2}\n',
+            'network/kept/only.json': '{"k": 1}\n',
+        })
+        self.commit_tag(old_with_dirs, 'sandbox-ref-10')
+        new_without_dirs = dict(self.old_files)
+        self.commit_tag(new_without_dirs, 'sandbox-ref-11')
+        ref10_commit = git(self.reference, 'rev-parse', 'sandbox-ref-10^{commit}').strip()
+        adopted = {name: old_with_dirs[name] for name in (
+            'network/a.py', 'network/b.py', 'network/gone.py',
+            'network/catalog/a.json', 'network/catalog/nested/b.json', 'network/kept/only.json',
+            'setup/diagnostics.py', 'tests/test_alignment.py', 'tests/test_shared.py')}
+        write(self.target, adopted)
+        write(self.target, {
+            'tests/test_reference_copy.py': self.manifest('sandbox-ref-10', ref10_commit, adopted),
+            'docs/network-contract.md': CONTRACT.format(tag='sandbox-ref-10', commit=ref10_commit),
+            'README.md': 'Copied from tag `sandbox-ref-10`.\n',
+            'network/kept/local-note.txt': 'keep directory\n',
+        })
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-q', '-m', 'adopt ref-10')
+        result = self.run_tool('--apply', old='sandbox-ref-10', new='sandbox-ref-11')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.target / 'network/catalog').exists())
+        self.assertFalse((self.target / 'network/kept/only.json').exists())
+        self.assertTrue((self.target / 'network/kept/local-note.txt').is_file())
+        self.assertTrue((self.target / 'network').is_dir())
+
     def adopted_contract(self):
         """The fixture contract after adopting sandbox-ref-2: only its current references moved."""
         return (CONTRACT.format(tag='sandbox-ref-1', commit=self.old_commit)

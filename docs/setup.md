@@ -246,12 +246,15 @@ therefore gives a new profile and a new qualification identity.
 ### Dependency mirror profiles
 
 Manage profiles from the host with `--container-mirror list`,
-`--container-mirror add <name|profile.json>`, `--container-mirror remove <name>`
+`--container-mirror add <profile.json>`, `--container-mirror remove <name>`
 and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
 and address checks and reports the result for each upstream. The private library is shared across
 wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors`. On Windows
-the managed launcher uses that directory inside Podman Machine. A catalog
-name refers to a profile under the protected release's `setup/mirror-catalog/`.
+the managed launcher uses that directory inside Podman Machine. Ready-to-use
+public RPM and language mirror profile files are distributed with the standalone
+toolchain kit repositories (`rocky9-systemd-toolchain`,
+`al2023-systemd-toolchain`, `jvm-toolchain`, `python-toolchain`,
+`node-toolchain`, `rust-toolchain`, `go-toolchain`).
 
 An operator file uses JSON with `schema` set to `1`, a `name`, a `revision`,
 a Boolean `default` and an `upstreams` array. Each upstream has an `id`, an
@@ -278,8 +281,8 @@ name order. The launcher keeps the first occurrence of each name, warns about
 uninstalled names requested by `.sandbox-mirrors.json`, silently omits
 uninstalled names declared only by toolchain `registries`, and reports the
 selected revisions. Edits apply to subsequent sessions. Existing installed
-catalog toolchains can be refreshed to pick up updated `registries` and
-`notes` by rerunning `--container-toolchain add <name>`.
+toolchains can be refreshed to pick up updated `registries` and `notes` by
+rerunning `--container-toolchain add <recipe.json>`.
 
 For DNF, configure a scenario repository with `baseurl` pointing to the
 active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
@@ -303,14 +306,16 @@ For a split RPM repository, append the entire upstream base path to the
 mirror URL. This keeps relative RPM paths inside the same local upstream
 route while allowing only approved upstream artifact prefixes.
 
-The catalog ships Rocky Linux 9 x86_64 BaseOS, AppStream and Extras under
-`rocky9`. The `al2023` profile covers Amazon Linux `2023.12.20261120` on
-x86_64. After installing it, use the `core` local route and append the
-`/al2023/core/guids/<guid>/x86_64/` path from its catalog `base_url`.
+`rocky9-systemd-toolchain` provides Rocky Linux 9 (`x86_64` and `aarch64`)
+BaseOS, AppStream and Extras profiles under `rocky9`. `al2023-systemd-toolchain`
+provides release-pinned Amazon Linux 2023 (`x86_64` and `aarch64`) split-CDN
+profiles under `al2023`. After installing an `al2023` profile file via
+`--container-mirror add <profile.json>`, use the `core` local route and append
+the `/al2023/core/guids/<guid>/<arch>/` path from that profile's `base_url`.
 When reviewing a new AL2023 release, retrieve its `mirror.list` for the
 specific release and architecture, review the direct HTTPS prefix and the
-linked RPM prefix, then update the catalog and test DNF and signatures with
-that release. The runtime reads the pinned prefixes in the catalog.
+linked RPM prefix, then update the profile file and test DNF and signatures with
+that release. The runtime reads the pinned prefixes from the installed profile.
 
 Run `python3 -B -I tests/mirror_rpm_runtime.py` from the working session with
 the Rocky Linux 9 init and AL2023 systemd toolchains registered. It starts a
@@ -329,11 +334,13 @@ as `MIRROR_TEST_PACKAGE` and `MIRROR_TEST_UNIT`, and the absolute public
 key path as `MIRROR_TEST_GPG_KEY`. The scenario uses the session Podman
 client, the registered images, and the fixture marker above.
 
-The catalog also ships four opt-in (`default: false`) public language profiles:
-`maven-central`, `pypi`, `npm` and `crates-io`. Add them by name with
-`--container-mirror add <name>` and verify with `--container-mirror verify`.
-Matching language toolchains in the catalog declare these profile names in
-`registries` and print mirror guidance when added.
+The standalone language toolchain repositories (`jvm-toolchain`,
+`python-toolchain`, `node-toolchain`, `rust-toolchain`) also ship opt-in
+(`default: false`) public language profile files (`maven-central`, `pypi`,
+`npm` and `crates-io`). Install them via `--container-mirror add <profile.json>`
+and verify with `--container-mirror verify`. Their companion toolchain recipes
+declare these profile names in `registries` and print mirror guidance when
+added.
 
 With an active Maven upstream (`maven-central`), the launcher sets Maven 3.9's
 `MAVEN_ARGS` to the generated settings path. To select it explicitly, pass
@@ -358,8 +365,8 @@ crates.io source. Approve the crate download prefix under `artifact_bases`.
 
 For Go, the generated environment uses one `GOPROXY` URL, with the checksum
 database enabled (`GOSUMDB=sum.golang.org`). Because `module_prefixes` are an
-explicit operator trust decision, Go is configured through an operator profile
-rather than a wildcard catalog entry. Public `https://proxy.golang.org/` does
+explicit operator trust decision, Go is configured through an explicit operator
+profile (see the template in `go-toolchain`) rather than a wildcard entry. Public `https://proxy.golang.org/` does
 not serve `/sumdb/sum.golang.org/supported`, so declare `sumdb` pointing to
 `https://sum.golang.org/`; the mirror then answers `/sumdb/sum.golang.org/supported`
 locally with `200` and forwards verified checksum lookups for approved modules
@@ -662,12 +669,11 @@ mirror and toolchain libraries, CA bundles and launch policy. The guest uses
 its own rootless Podman service. macOS engine and SSH agent environment values
 are excluded by the entry.
 
-The catalog selects the reviewed Linux ARM64 archive for `node24`. Names
-without a reviewed native recipe are listed as unavailable before any fetch.
-An operator can still add a pinned native recipe from a protected guest path.
-The Rocky Linux and Amazon Linux RPM catalog examples currently use x86_64
-routes. An ARM64 RPM fixture needs an approved profile with the appropriate
-`aarch64` upstream paths and verified repository metadata.
+Add pinned Linux `aarch64` toolchain recipes and `aarch64` RPM or language
+mirror profiles from protected guest paths (for example from the standalone
+toolchain kit repositories' `aarch64` recipes and mirror profiles) using
+`--container-toolchain add <recipe.json>` and
+`--container-mirror add <profile.json>`.
 
 ### ARM64 nested systemd check
 

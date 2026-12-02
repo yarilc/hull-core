@@ -5,42 +5,19 @@ tests/test_launcher.py against fixture agent parts. These cases cover what only
 the reference's own profile shows: help, the offline default, Bash arguments,
 shell mode, the Bash history location and symlink invocation.
 """
-import hashlib
 import json
-import itertools
 import os
 from pathlib import Path
-import socket
-import stat
 import sys
 import subprocess
 import tempfile
-import time
-import signal
-import shutil
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 WRAPPER = ROOT / 'sandbox-container.sh'
-OWNED_ID = 'a' * 64
 FAKE = (ROOT / 'tests/fake_podman.py').read_text()
 sys.path.insert(0, str(ROOT / 'tests'))
 from test_launcher import build_inputs_hash  # noqa: E402
-
-
-# Shared accept/reject table for the Bash wrapper and network/agent_budgets.py.
-BUDGET_REJECTIONS = {
-    'MEMORY_LIMIT': ('', ' ', '0', '0g', '-1', '-1g', 'max', '4', '4t', '4gb', '1.5g', '04g', 'abc', '2000000g'),
-    'CPU_LIMIT': ('', '0', '0.0', '0.0000', '-1', 'max', '1.5555', '1.', '.5', '1025', 'two', ' 2'),
-    'PIDS_LIMIT': ('', '0', '-1', 'max', '4194305', '01', '1.5', 'x'),
-    'RUN_TIMEOUT': ('-1', '1.5', 'x', '01', '2147483648', ' 5'),
-}
-BUDGET_ACCEPTED = {
-    'MEMORY_LIMIT': ('1k', '4g', '4G', '512m', '1048576k', '1048576g'),
-    'CPU_LIMIT': ('0.001', '2', '1.5', '1024', '02', '3.25'),
-    'PIDS_LIMIT': ('1', '512', '4194304'),
-    'RUN_TIMEOUT': ('0', '1', '2147483647'),
-}
 
 
 class WrapperTests(unittest.TestCase):
@@ -78,54 +55,13 @@ class WrapperTests(unittest.TestCase):
     def create(self):
         return next(c for c in self.calls() if c[0] == 'create')
 
-    def wait_marker(self, proc, suffix):
-        marker = Path(str(self.log) + suffix)
-        deadline = time.monotonic() + 5
-        while not marker.exists() and time.monotonic() < deadline:
-            if proc.poll() is not None:
-                self.fail(str(proc.communicate()))
-            time.sleep(0.02)
-        self.assertTrue(marker.exists(), suffix)
-
-    def start_waiting_wrapper(self, marker='.started', **env):
-        diagnostics = self.base / 'diagnostics'
-        diagnostics.mkdir(exist_ok=True)
-        proc = subprocess.Popen([str(WRAPPER)], cwd=self.project,
-                                env=self.env | {'TMPDIR': str(diagnostics)} | env,
-                                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True)
-        def finish():
-            if proc.poll() is None:
-                proc.kill()
-            proc.communicate(timeout=25)
-            pid_files = [Path(str(self.log) + suffix) for suffix in ('.pid', '.create-pid')]
-            pid_files.extend(self.base.glob('calls.jsonl.stalled-*'))
-            for pid in pid_files:
-                if pid.exists():
-                    try:
-                        child = int(pid.read_text())
-                        if str(self.bin / 'podman').encode() in Path(f'/proc/{child}/cmdline').read_bytes():
-                            os.kill(child, signal.SIGKILL)
-                    except (ProcessLookupError, FileNotFoundError):
-                        pass
-        self.addCleanup(finish)
-        self.wait_marker(proc, marker)
-        return proc, diagnostics
-
-    def assert_no_fake_client(self):
-        for suffix in ('.pid', '.create-pid'):
-            path = Path(str(self.log) + suffix)
-            if path.exists():
-                with self.assertRaises(ProcessLookupError):
-                    os.kill(int(path.read_text()), 0)
-
     def test_help_without_podman_or_side_effects(self):
         help_bin = self.base / 'help-bin'
         help_bin.mkdir()
         (help_bin / 'cat').symlink_to('/bin/cat')
         result = subprocess.run(
             ['/bin/bash', str(WRAPPER), '--container-help'],
-            env=self.env | {'PATH': str(help_bin), 'CLAUDE_YOLO': 'invalid'},
+            env=self.env | {'PATH': str(help_bin)},
             text=True, capture_output=True)
         self.assertEqual(result.returncode, 0)
         self.assertIn('Host Podman delegation was removed: SANDBOX_CONTAINER_PODMAN=1 stops startup.', result.stdout)
@@ -188,59 +124,6 @@ class WrapperTests(unittest.TestCase):
     def environment(self):
         create = self.create()
         return [create[i + 1] for i, a in enumerate(create) if a == '--env']
-
-    def restricted_fixture(self):
-        # Argument/lifecycle instrumentation only. Real guard and protected-path
-        # acceptance lives in test_network_runtime; no production check is changed.
-        install = self.base / 'synthetic-install'
-        (install / 'network/bin').mkdir(parents=True)
-        self.wrapper = install / 'sandbox-container.sh'
-        shutil.copyfile(WRAPPER, self.wrapper)
-        self.wrapper.chmod(0o700)
-        guard = install / 'network/bin/sandbox-egress-guard'
-        guard.write_text('#!/bin/sh\nexit 0\n')
-        guard.chmod(0o700)
-        # Sessions mount a staged copy only when it matches the preflight digest.
-        digest = hashlib.sha256(guard.read_bytes()).hexdigest()
-        (guard.parent / 'sandbox-egress-guard.sha256').write_text(digest + '  sandbox-egress-guard\n')
-        shutil.copyfile(ROOT / 'network/proxy_hardening.py', install / 'network/proxy_hardening.py')
-        shutil.copyfile(ROOT / 'network/platform_check.py', install / 'network/platform_check.py')
-        for name in ('network/session.py', 'network/agent_profile.py', 'network/agent_budgets.py', 'network/policy.py',
-                     'network/revisions.py', 'agent/profile.json', 'setup/common.py', 'setup/toolchains.py', 'setup/engine.py',
-                     'network/resolv.conf', 'Containerfile', 'launcher/core.sh', 'agent/launcher.sh'):
-            (install / name).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / name, install / name)
-        (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
-        (install / 'network/control.py').write_text('''import pathlib,socket,sys
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from revisions import GUARD_FILTERS, MUX_PROTOCOL, TLS_ENFORCEMENT
-args=sys.argv[1:]
-import json,os
-with open(os.environ['FAKE_LOG']+'.control','a') as log: log.write(json.dumps(args)+'\\n')
-if args[0]=='snapshot':
- p=pathlib.Path(args[args.index('--session')+1]); (p/'transport').mkdir()
- (p/'config').mkdir(); (p/'logs').mkdir()
- s=socket.socket(socket.AF_UNIX); s.bind(str(p/'transport/proxy.sock')); s.close()
- (p/'transport/ready').write_text('fixture-policy guard='+ '@DIGEST@' +f' mux={MUX_PROTOCOL} tls=' + TLS_ENFORCEMENT +
-                                  ' filter='+GUARD_FILTERS[os.uname().machine]+'\\n')
- print('fixture-policy')
-'''.replace('@DIGEST@', digest))
-        return dict(FAKE_NETWORK='1', FAKE_INFO='true linux true',
-                    CONTAINER_HOST='unix:///run/service.sock',
-                    SANDBOX_CONTAINER_NETWORK='offline')
-
-    def assert_agent_dev_layout(self, create):
-        self.assertIn('--read-only', create)
-        self.assertNotIn('--read-only-tmpfs=false', create)
-        # The engine provides /dev and a devpts that allows pseudo-terminals; an
-        # explicit devpts would get ptmxmode=000.
-        tmpfs = [create[i + 1] for i, arg in enumerate(create) if arg == '--tmpfs']
-        self.assertFalse(any(t == '/dev' or t.startswith('/dev:') or t.startswith('/dev/') for t in tmpfs), tmpfs)
-        mounts = [create[i + 1] for i, arg in enumerate(create) if arg == '--mount']
-        self.assertFalse(any('type=devpts' in m or m.endswith('destination=/dev') or 'destination=/dev,' in m
-                             for m in mounts), mounts)
-        self.assertIn('type=tmpfs,destination=/dev/shm,ro=true', mounts)
-        self.assertIn('type=tmpfs,destination=/run/secrets,ro=true', mounts)
 
     def test_shell_state_and_history_location(self):
         for isolated in ('', str(self.state)):

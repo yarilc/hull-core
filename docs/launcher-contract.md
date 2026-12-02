@@ -187,7 +187,7 @@ differs.
 Covering tests: `test_sensitive_workspaces_refused_before_engine`,
 `test_windows_system_and_profile_folders_refused_before_engine`, `test_state_*`,
 `test_*isolated*`, `test_timeout_prerequisite_*`, `test_response_validation*`,
-`test_leftover_delegation*`, `test_former_socket_override_is_ignored`, `test_default_state_and_help_with_invalid_state` (X),
+`test_leftover_delegation*`, `test_default_state_and_help_with_invalid_state` (X),
 `test_common_names_and_deprecated_aliases` (P).
 
 ### Decisions (user, 2026-11-16)

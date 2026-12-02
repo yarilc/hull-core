@@ -1,9 +1,12 @@
 """Opt-in network acceptance with synthetic state.
 
-Offline sessions run through this checkout's wrapper. The reference profile has
-no provider mode, so provider sessions run through tests/provider_session.py,
-which drives the shared session helper from a protected installation with the
-agent-neutral fixture profile and the production guard, relay and proxy.
+Offline and mirror sessions run through this checkout's wrapper. The reference
+profile has no provider mode, so provider sessions run through the fixture
+agent's own launcher (fixture-agent.sh) from a protected fixture installation,
+after a real provider qualification gate of that installation. Their image
+derives from this checkout's runtime image and adds a synthetic fixture agent
+program, because the gate runs the profile's agent command. These cases cover
+the provider lifecycle every wrapper shares (cover-provider-lifecycle-in-reference).
 """
 import json
 import os
@@ -27,22 +30,83 @@ from revisions import TLS_ENFORCEMENT  # noqa: E402
 from guard_terminal_probe import terminal_skip_reason  # noqa: E402
 sys.path.insert(0, str(ROOT / 'setup'))
 import engine  # noqa: E402
+import qualification_records as records  # noqa: E402
 IMAGE = os.environ.get(real_env('IMAGE'), REAL_PROFILE.image('agent', 'latest'))
-HARNESS = ROOT / 'tests/provider_session.py'
 EGRESS_LABEL = FIXTURE.label('egress')
-# Variables that select a provider session; they never reach this wrapper.
-PROVIDER = {fixture_env(suffix) for suffix in ('NETWORK', 'NETWORK_POLICY', 'NETWORK_PROFILE', 'EGRESS_IMAGE')}
+SESSION_LABEL = FIXTURE.label('session')
+# The guard pair each installation takes from the class's guard build.
+GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
+# The fixture agent program of the provider session image: its version for the
+# gate, and otherwise Bash with the fixture agent part's own options dropped.
+FIXTURE_PROGRAM = """#!/bin/sh
+case "${1:-}" in
+    --version) echo 'fixture 1.0.0 (synthetic test agent)'; exit 0 ;;
+esac
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --fixture-mode) shift; [ "$#" -gt 0 ] && shift ;;
+        --fixture-bypass) shift ;;
+        *) break ;;
+    esac
+done
+exec /bin/bash "$@"
+"""
+
+
+def installation_files():
+    """Relative path -> source of this checkout's test installation (design D6).
+
+    Every path of the qualified shared code except the guard pair, so a file that
+    joins the gate's identity is never missing; the wrapper with its recipe and
+    agent part; setup/common.py, which the toolchain and mirror modules import;
+    the engine's build inputs from their one list; the whole network/ package.
+    """
+    names = [path for path in records.SHARED_CODE if path not in GUARD_FILES]
+    names += [REAL_PROFILE.wrapper, 'agent/launcher.sh', 'setup/common.py', 'Containerfile', '.containerignore',
+              *engine.INPUTS, *REAL_PROFILE.install_files]
+    names += ['network/' + source.name for source in (ROOT / 'network').glob('*.py')]
+    return {name: ROOT / name for name in dict.fromkeys(names)}
+
+
+def install(root, files):
+    """Copy ``files`` below ``root`` with private directories."""
+    for relative, source in files.items():
+        for parent in reversed(Path(relative).parents[:-1]):
+            (root / parent).mkdir(mode=0o700, exist_ok=True)
+        shutil.copyfile(source, root / relative)
+
+
+class NetworkRuntimeInstallation(unittest.TestCase):
+    """The test installations hold every qualified file; no real engine needed."""
+
+    def missing(self, root):
+        return [path for path in records.SHARED_CODE if path not in GUARD_FILES and not (root / path).is_file()]
+
+    def test_checkout_installation_holds_every_qualified_file(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+            install(Path(directory), installation_files())
+            self.assertEqual(self.missing(Path(directory)), [])
+        self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
+
+    def test_fixture_installation_holds_every_qualified_file(self):
+        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+            root = fixture_root(AGENT_FIXTURE, parent=directory)
+            self.assertEqual(self.missing(root), [])
 
 
 @unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless engine')
 class NetworkRuntime(unittest.TestCase):
     _shared_fixtures = False
     _provider_cache = None
+    _provider_install = None
+    _fixture_image = None
 
     @classmethod
     def setUpClass(cls):
         cls._shared_fixtures = True
         cls._provider_cache = None
+        cls._provider_install = None
+        cls._fixture_image = None
         cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT'))
         cls.addClassCleanup(cls.guard_output.cleanup)
         result = subprocess.run(['bash', str(ROOT / 'network/build-guard.sh'), cls.guard_output.name],
@@ -84,20 +148,9 @@ class NetworkRuntime(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.base)
         self.install = Path(self.guard_output.name) / 'installed' if self._shared_fixtures else self.base / 'installed'
         self.install.mkdir(mode=0o700, exist_ok=True)
-        (self.install / 'network').mkdir(mode=0o700, exist_ok=True)
+        install(self.install, installation_files())
         self.wrapper = self.install / REAL_PROFILE.wrapper
-        shutil.copyfile(ROOT / REAL_PROFILE.wrapper, self.wrapper)
         self.wrapper.chmod(0o700)
-        for source in list((ROOT / 'network').glob('*.py')) + [ROOT / 'network/resolv.conf']:
-            shutil.copyfile(source, self.install / 'network' / source.name)
-        (self.install / 'agent/policies').mkdir(mode=0o700, parents=True, exist_ok=True)
-        (self.install / 'setup').mkdir(mode=0o700, exist_ok=True)
-        (self.install / 'launcher/engine').mkdir(mode=0o700, parents=True, exist_ok=True)
-        # The engine's build inputs from their one list (setup/engine.py), so a new input is never missing.
-        for name in ('agent/profile.json', 'agent/policies/default.json', 'agent/launcher.sh', 'setup/common.py',
-                     'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py', 'Containerfile', '.containerignore', 'launcher/core.sh',
-                     *engine.INPUTS):
-            shutil.copyfile(ROOT / name, self.install / name)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
         for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
@@ -120,46 +173,66 @@ class NetworkRuntime(unittest.TestCase):
                     real_env('STATE_DIR'): str(self.base / 'state'),
                     real_env('IMAGE'): IMAGE}
         self._qualified = set()
-        self.provider_install = None
+        self.provider_install = type(self)._provider_install if self._shared_fixtures else None
+
+    @staticmethod
+    def provider(environment):
+        return environment.get(fixture_env('NETWORK')) == 'provider'
+
+    def provider_values(self, environment):
+        """The fixture launcher's environment for a provider case (design D3).
+
+        A variable of this checkout's wrapper becomes the fixture's, so a case that
+        loops over modes keeps one environment; other keys pass unchanged.
+        """
+        values = {'PATH': self.env['PATH'], 'HOME': self.env['HOME'], 'CONTAINER_HOST': self.env['CONTAINER_HOST'],
+                  fixture_env('IMAGE'): self.fixture_image(), fixture_env('STATE_DIR'): str(self.base / 'fixture-state'),
+                  fixture_env('NETWORK_RUNTIME_DIR'): str(self.runtime)}
+        real = REAL_PROFILE.env_prefix + '_'
+        for key, value in environment.items():
+            values[fixture_env(key[len(real):]) if key.startswith(real) else key] = value
+        return values
 
     def ensure_qualification(self, environment):
-        values = self.env | environment
         # Prepare real reports on the same protected installation. Never copy or
         # fabricate receipts; both state modes are covered by each actual gate.
-        prefix = REAL_PROFILE.env_prefix + '_'
-        inputs = {key:value for key,value in values.items() if key.startswith(prefix)
-                  and key != real_env('STATE_DIR')}
-        for key in (real_env('CA_BUNDLE'),):
+        if self.provider(environment):
+            values, root, profile = self.provider_values(environment), self.provider_installation(), FIXTURE
+        else:
+            values, root, profile = self.env | environment, self.install, REAL_PROFILE
+        prefix = profile.env_prefix + '_'
+        local = {prefix + 'STATE_DIR', prefix + 'NETWORK_RUNTIME_DIR'}
+        inputs = {key: value for key, value in values.items() if key.startswith(prefix) and key not in local}
+        for key in (prefix + 'NETWORK_POLICY', prefix + 'CA_BUNDLE'):
             path = values.get(key)
             if path and Path(path).is_file():
                 inputs[key + '_sha256'] = hashlib.sha256(Path(path).read_bytes()).hexdigest()
-        token = json.dumps(inputs,sort_keys=True)
+        token = json.dumps([str(root), inputs], sort_keys=True)
         if token in self._qualified:
             return
-        clean = {key:value for key,value in values.items() if not key.startswith('NETWORK_')}
+        # The gate runs without the case's podman shims and their controls.
+        clean = {key: value for key, value in values.items() if not key.startswith('NETWORK_')}
         clean['PATH'] = self.env['PATH']
-        check = subprocess.run(['python3','-I',str(self.install/'network/qualify.py'),'check'],
-            cwd=self.project,env=clean,capture_output=True,text=True,timeout=360)
+        check = subprocess.run(['python3', '-I', str(root / 'network/qualify.py'), 'check'],
+            cwd=self.project, env=clean, capture_output=True, text=True, timeout=360)
         if check.returncode:
-            result = subprocess.run([str(self.wrapper),'--container-qualify'],cwd=self.project,
-                env=clean,capture_output=True,text=True,timeout=360)
+            started = time.monotonic()
+            result = subprocess.run([str(root / profile.wrapper), '--container-qualify'], cwd=self.project,
+                env=clean, capture_output=True, text=True, timeout=600)
             self.assert_success(result)
+            print(f'qualification gate: {profile.name} {time.monotonic() - started:.1f} s', flush=True)
         self._qualified.add(token)
 
     def session_command(self, environment):
-        """The wrapper for offline sessions; the provider harness for fixture provider sessions."""
-        if environment.get(fixture_env('NETWORK')) == 'provider':
-            values = {key: value for key, value in environment.items() if key not in PROVIDER}
-            values |= {'PROVIDER_INSTALL': str(self.provider_install), 'PROVIDER_RUNTIME': str(self.runtime),
-                       'PROVIDER_IMAGE': IMAGE, 'PROVIDER_POLICY': environment[fixture_env('NETWORK_POLICY')],
-                       'PROVIDER_PROFILE': environment[fixture_env('NETWORK_PROFILE')],
-                       'PROVIDER_PROXY_IMAGE': environment[fixture_env('EGRESS_IMAGE')]}
-            return [sys.executable, '-I', str(HARNESS), '/bin/bash'], self.env | values
+        """This checkout's wrapper for offline and mirror cases; the fixture launcher for provider cases."""
+        if self.provider(environment):
+            launcher = self.provider_installation() / FIXTURE.wrapper
+            return [str(launcher), '--container-shell'], self.provider_values(environment)
         return [str(self.wrapper), '--container-shell'], self.env | environment
 
     def shell(self, script, qualify=True, **environment):
         command, values = self.session_command(environment)
-        if qualify and command[0] == str(self.wrapper):
+        if qualify:
             self.ensure_qualification(environment)
         return subprocess.run(command, cwd=self.project, env=values, input='set -Eeuo pipefail\n' + script,
                               text=True, capture_output=True, timeout=45)
@@ -316,10 +389,27 @@ left.close(); right.close()
                     self.assertEqual(proc.returncode, 0, stdout + stderr)
                     self.assertFalse(list(self.runtime.iterdir()))
 
+    def fixture_image(self):
+        """The provider session image: this checkout's runtime image plus the fixture agent program (design D2)."""
+        if self._shared_fixtures and type(self)._fixture_image:
+            return type(self)._fixture_image
+        context = Path(tempfile.mkdtemp(prefix='fixture-image-', dir=self.base))
+        (context / 'fixture').write_text(FIXTURE_PROGRAM)
+        image_id = self.podman('image', 'inspect', '--format', '{{.Id}}', IMAGE)
+        (context / 'Containerfile').write_text(f'FROM {image_id}\nCOPY --chmod=0755 fixture /usr/local/bin/fixture\n')
+        tag = FIXTURE.image('agent', 'test-' + uuid.uuid4().hex)
+        cleanup = type(self).addClassCleanup if self._shared_fixtures else self.addCleanup
+        cleanup(subprocess.run, ['podman', 'rmi', '--force', tag], capture_output=True, timeout=60)
+        self.podman('build', '--pull=never', '--tag', tag, str(context))
+        if self._shared_fixtures:
+            type(self)._fixture_image = tag
+        return tag
+
     def provider_installation(self):
-        """A protected fixture-profile installation with the built guard, created once per test."""
+        """A protected fixture-profile installation with the built guard, once per class (design D4)."""
         if self.provider_install is None:
-            install = fixture_root(AGENT_FIXTURE, parent=str(self.base))
+            parent = self.guard_output.name if self._shared_fixtures else str(self.base)
+            install = fixture_root(AGENT_FIXTURE, parent=parent)
             binary_dir = install / 'network/bin'
             binary_dir.mkdir(mode=0o700, exist_ok=True)
             for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
@@ -330,6 +420,8 @@ left.close(); right.close()
                 path.chmod(path.stat().st_mode & 0o755)
             (binary_dir / 'sandbox-egress-guard').chmod(0o500)
             self.provider_install = install
+            if self._shared_fixtures:
+                type(self)._provider_install = install
         return self.provider_install
 
     def provider_fixture(self):
@@ -455,13 +547,14 @@ PY
         self.assertFalse(list(self.runtime.iterdir()), 'session transport/configuration leaked')
         self.assertIn('policy-denied', result.stderr)
         self.assertNotIn('fixture-secret-token', result.stderr)
-        ca_result = self.shell("""test "$SSL_CERT_FILE" = /sandbox-home/ca/bundle.pem
+        # The launcher's host CA trust: the bundle below the fixture agent's home.
+        ca_result = self.shell(f"""test "$SSL_CERT_FILE" = {FIXTURE.home}/ca/bundle.pem
 test "$REQUESTS_CA_BUNDLE" = "$SSL_CERT_FILE"
 test "$CURL_CA_BUNDLE" = "$SSL_CERT_FILE"
 test "$NODE_EXTRA_CA_CERTS" = "$SSL_CERT_FILE"
 test ! -w "$SSL_CERT_FILE"
 test "$(curl --fail --silent --show-error --max-time 10 https://localhost.localdomain:8443/)" = controlled-production-proxy-ok
-""", **environment, PROVIDER_CA=str(context / 'cert.pem'))
+""", **environment, **{fixture_env('TRUST_HOST_CA'): '1', fixture_env('CA_BUNDLE'): str(context / 'cert.pem')})
         self.assert_success(ca_result)
         self.assertFalse(list(self.runtime.iterdir()))
         self.assertEqual(self.owned_proxies(), [])
@@ -469,8 +562,7 @@ test "$(curl --fail --silent --show-error --max-time 10 https://localhost.locald
 
     def start_session(self, command, environment):
         arguments, values = self.session_command(environment)
-        if arguments[0] == str(self.wrapper):
-            self.ensure_qualification(environment)
+        self.ensure_qualification(environment)
         proc = subprocess.Popen(arguments, cwd=self.project,
                                 env=values, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -565,19 +657,24 @@ if mechanism == 'rlimit':
     assert line.split()[2:4] == [str(pids), str(pids)], line
 print('AGENT_BUDGETS_OK')
 """
-        cases = (({}, (4 << 30, 2 * 10**9, 512)),
-                 ({real_env('MEMORY_LIMIT'): '2g', real_env('CPU_LIMIT'): '0.5',
-                   real_env('PIDS_LIMIT'): '384'}, (2 << 30, 500000000, 384)))
-        for budgets, expected in cases:
-            with self.subTest(budgets=budgets):
+        # Each mode and each budget set once (design D5 of cover-provider-lifecycle-in-reference).
+        _, provider = self.provider_fixture()
+        cases = (('offline', {}, (4 << 30, 2 * 10**9, 512)),
+                 ('provider', provider | {fixture_env('MEMORY_LIMIT'): '2g', fixture_env('CPU_LIMIT'): '0.5',
+                                          fixture_env('PIDS_LIMIT'): '384'}, (2 << 30, 500000000, 384)))
+        for mode, environment, expected in cases:
+            with self.subTest(mode=mode):
                 script = ("python3 - " + ' '.join(map(str, [*expected, ','.join(delegated) or 'none', mechanism]))
                           + " <<'PY'\n" + check + 'PY\n')
-                result = self.shell(script, **budgets)
+                result = self.shell(script, **environment)
                 self.assert_success(result)
                 self.assertIn('AGENT_BUDGETS_OK', result.stdout)
-        result = self.shell('sleep 60\n', **{real_env('RUN_TIMEOUT'): '4'})
+        # The lifetime limit of a provider session also removes its proxy and session files.
+        result = self.shell('sleep 60\n', **(provider | {fixture_env('RUN_TIMEOUT'): '4'}))
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f'session lifetime limit reached (4 s); exit status {result.returncode}', result.stderr)
+        self.assertEqual(self.owned_proxies(), [])
+        self.assertFalse(list(self.runtime.iterdir()))
 
     def test_proxy_starts_beside_containers_holding_more_than_its_budget(self):
         # set-process-limits-inside-containers: on the rlimit fallback the proxy's process
@@ -615,6 +712,127 @@ print('AGENT_BUDGETS_OK')
         stdout, stderr = proc.communicate('proceed\n', timeout=25)
         self.assertEqual(proc.returncode, 37, stdout + stderr)
         self.assertFalse(list(self.runtime.iterdir()))
+
+    # Provider lifecycle cases every wrapper shares, run once here with the fixture
+    # profile (cover-provider-lifecycle-in-reference, design D5).
+
+    def test_concurrent_policies_and_signal_cleanup_are_owned(self):
+        _, environment = self.provider_fixture()
+        value = json.loads(self.policy_file.read_text())
+        value['profiles']['controlled-denied'] = {'authentication': 'custom', 'disable_optional_traffic': True,
+            'destinations': [{'host': 'other.test', 'port': 443}]}
+        self.policy_file.write_text(json.dumps(value))
+        first = self.start_session('printf "network-ready\\n"; trap "" TERM; read -r marker; sleep 300', environment)
+        second = self.start_session('printf "network-ready\\n"; read -r marker; if curl --fail --silent --max-time 3 https://localhost.localdomain:8443/; then exit 42; fi; exit 0',
+                                    environment | {fixture_env('NETWORK_PROFILE'): 'controlled-denied',
+                                                   fixture_env('STATE_DIR'): ''})
+        self.assertEqual(len(list(self.runtime.iterdir())), 2)
+        started = time.monotonic()
+        first.send_signal(signal.SIGTERM)
+        stdout, stderr = first.communicate(timeout=23)
+        self.assertEqual(first.returncode, 143, stdout + stderr)
+        self.assertLess(time.monotonic() - started, 22)
+        self.assertIsNone(second.poll(), 'another session was removed')
+        self.assertEqual(len(list(self.runtime.iterdir())), 1)
+        stdout, stderr = second.communicate('proceed\n', timeout=25)
+        self.assertEqual(second.returncode, 0, stdout + stderr)
+        self.assertIn('policy-denied', stderr)
+        self.assertFalse(list(self.runtime.iterdir()))
+
+    def test_interrupted_and_failed_creation_recovers_both_roles(self):
+        # Both roles interrupted after their create; a failure before the proxy's
+        # create and after the session's. The synthetic launcher and session tests
+        # cover the other combinations.
+        _, environment = self.provider_fixture()
+        self.ensure_qualification(environment)
+        shim_dir = self.base / 'bin'
+        shim_dir.mkdir()
+        shim = shim_dir / 'podman'
+        shim.write_text("""#!/usr/bin/env python3
+import os,pathlib,subprocess,sys,time
+args=sys.argv[1:]
+real=os.environ['NETWORK_REAL_PODMAN']
+selected=args and args[0]=='create' and any(a.startswith(os.environ['NETWORK_ROLE']+'=') for a in args)
+if not selected: os.execv(real,[real,*args])
+if os.environ['NETWORK_PHASE']=='before': sys.exit(17)
+result=subprocess.run([real,*args],capture_output=True,text=True)
+sys.stdout.write(result.stdout); sys.stdout.flush()
+sys.stderr.write(result.stderr); sys.stderr.flush()
+if result.returncode: sys.exit(result.returncode)
+pathlib.Path(os.environ['NETWORK_MARKER']).write_text('created')
+if os.environ['NETWORK_PHASE']=='after': sys.exit(17)
+time.sleep(300)
+""")
+        shim.chmod(0o700)
+        marker = self.base / 'creation-marker'
+        for role, phase in ((EGRESS_LABEL, 'before'), (SESSION_LABEL, 'after'),
+                            (EGRESS_LABEL, 'interrupt'), (SESSION_LABEL, 'interrupt')):
+            with self.subTest(role=role, phase=phase):
+                marker.unlink(missing_ok=True)
+                command, values = self.session_command(environment | {
+                    'PATH': str(shim_dir) + ':' + os.environ['PATH'], 'NETWORK_REAL_PODMAN': shutil.which('podman'),
+                    'NETWORK_ROLE': role, 'NETWORK_PHASE': phase, 'NETWORK_MARKER': str(marker)})
+                proc = subprocess.Popen(command, cwd=self.project, env=values, stdin=subprocess.DEVNULL,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                if phase == 'interrupt':
+                    deadline = time.monotonic() + 15
+                    while not marker.exists() and proc.poll() is None and time.monotonic() < deadline:
+                        time.sleep(0.02)
+                    self.assertTrue(marker.exists(), 'create interception not reached')
+                    proc.terminate()
+                stdout, stderr = proc.communicate(timeout=25)
+                self.assertEqual(proc.returncode, 143 if phase == 'interrupt' else 17, stdout + stderr)
+                self.assertFalse(list(self.runtime.iterdir()))
+        self.assertEqual(self.owned_proxies(), [])
+
+    def test_bootstrap_failure_after_proxy_setup_cleans_owned_resources(self):
+        _, environment = self.provider_fixture()
+        shim_dir = self.base / 'bin'
+        shim_dir.mkdir()
+        shim = shim_dir / 'podman'
+        shim.write_text("#!/usr/bin/env python3\nimport os,sys\nargs=sys.argv[1:]\n"
+                        "if args and args[0]=='create' and any(a.startswith(os.environ['NETWORK_ROLE']+'=') for a in args):\n"
+                        " args[1:1]=['--volume',os.environ['NETWORK_INJECTED_BIND']+':/tmp/untrusted-nested:rw']\n"
+                        "os.execv(os.environ['NETWORK_REAL_PODMAN'],[os.environ['NETWORK_REAL_PODMAN'],*args])\n")
+        shim.chmod(0o700)
+        result = self.shell('touch agent-started\n', **environment,
+            PATH=str(shim_dir) + ':' + os.environ['PATH'], NETWORK_REAL_PODMAN=shutil.which('podman'),
+            NETWORK_ROLE=SESSION_LABEL, NETWORK_INJECTED_BIND=str(self.project))
+        self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
+        self.assertIn('nested private IPC mount validation', result.stderr)
+        self.assertFalse((self.project / 'agent-started').exists())
+        self.assertFalse(list(self.runtime.iterdir()))
+
+    def test_stalled_proxy_cleanup_keeps_exit_status_and_deadline(self):
+        _, environment = self.provider_fixture()
+        shim_dir = self.base / 'bin'
+        shim_dir.mkdir()
+        shim = shim_dir / 'podman'
+        shim.write_text("""#!/usr/bin/env python3
+import os,signal,subprocess,sys,time
+args=sys.argv[1:]
+real=os.environ['NETWORK_REAL_PODMAN']
+if args and args[0]=='rm':
+    label=os.environ['NETWORK_ROLE']
+    owner=subprocess.run([real,'inspect','--format','{{index .Config.Labels "'+label+'"}}',args[-1]],capture_output=True,text=True)
+    if owner.returncode==0 and owner.stdout.strip():
+        signal.signal(signal.SIGTERM,signal.SIG_IGN)
+        time.sleep(300)
+os.execv(real,[real,*args])
+""")
+        shim.chmod(0o700)
+        values = environment | {'PATH': str(shim_dir) + ':' + os.environ['PATH'],
+                                'NETWORK_REAL_PODMAN': shutil.which('podman'), 'NETWORK_ROLE': EGRESS_LABEL}
+        proc = self.start_session('printf "network-ready\\n"; read -r marker; exit 37', values)
+        session = next(self.runtime.iterdir()).name
+        proxy_id = self.podman('ps', '--no-trunc', '--filter', f'label={EGRESS_LABEL}={session}', '--format', '{{.ID}}')
+        self.addCleanup(self.podman, 'rm', '--force', '--time', '0', '--ignore', proxy_id)
+        started = time.monotonic()
+        stdout, stderr = proc.communicate('proceed\n', timeout=23)
+        self.assertEqual(proc.returncode, 37, stdout + stderr)
+        self.assertLess(time.monotonic() - started, 22)
+        self.assertIn('failed or timed out', stderr)
+        self.assertIn(proxy_id, stderr)
 
     def test_proxy_budgets_at_maximum_streams_and_slow_inspection(self):
         _, environment = self.provider_fixture()
@@ -832,6 +1050,7 @@ PY
         result = self.shell('touch agent-started\n', qualify=False, **(environment | {
             fixture_env('EGRESS_IMAGE'): 'sha256:' + '0' * 64}))
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn('proxy image is absent', result.stderr)
         self.assertFalse((self.project / 'agent-started').exists())
         self.assertFalse(list(self.runtime.iterdir()))
         self.assertEqual(self.owned_proxies(), [])

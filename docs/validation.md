@@ -1,5 +1,48 @@
 # Validation record
 
+## Reference tag `sandbox-ref-53` (2026-12-02)
+
+Carries `cover-provider-lifecycle-in-reference`. The changes:
+- the reference's provider sessions run through the fixture agent's own launcher and gate, with a test image that adds a synthetic `fixture` program to the runtime image. `tests/provider_session.py` is removed;
+- the five provider lifecycle cases of the wrappers now run in the reference;
+- the runtime test installations copy the qualified shared code, which fixes the missing `launcher/macos/guest.py`;
+- `docs/launcher-test-map.md` maps the wrappers' network runtime cases.
+
+The shared `tests/test_qualification.py` changed; no production file changed.
+
+**Working session:**
+- Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64;
+- session container engine: Podman 6.2.0 server, `cgroupfs`, SELinux disabled;
+- 4 CPUs;
+- images built in the session from the pinned recipes, with network access: `localhost/sandbox-container:latest` (`964221b97b8f`, with the launcher's `build-inputs-hash` label) and `localhost/sandbox-container-guard-toolchain:development` (`41079716986b`).
+
+**Before the change** (`ecf1e08`):
+
+| Check | Result |
+| --- | --- |
+| `bash tests/run-runtime.sh --network` | 20 tests in 199 s: 13 failures, 1 error, 3 skips. 8 cases failed their gate with `status=qualification-required: [Errno 2] No such file or directory: '…/installed/launcher/macos'`. Since `sandbox-ref-39` the identity digests `launcher/macos/guest.py`, and the hand-written installation list did not copy it. `QualificationRuntime` of `tests/test_qualification.py` had the same list |
+| Spike: provider sessions through `fixture-agent.sh --container-shell` with the reference image | Every gate failed in the guarded probe: `FileNotFoundError: … 'fixture'`. The probe runs the profile's agent command (`network/qualification_runtime.py:216-220`) |
+| The same with a derived image that adds `/usr/local/bin/fixture` | 4 cases in 460 s: proxy death, TLS binding over three profiles, and the wrappers' concurrent-policies case passed, with gates of 36-46 s. The CA session failed only on the old `/sandbox-home` path |
+
+**After the change.** The two runtime modes ran in parallel on the same engine for their first 186 s:
+
+| Check | Result |
+| --- | --- |
+| `bash tests/run-runtime.sh --network` | 26 tests in 868 s (885 s elapsed). Every provider case, now through the fixture launcher, passed, and so did the five lifecycle cases. 10 gates ran: 8 for the fixture installation at 33.5-36.5 s each, one for each identity, and 2 for the reference wrapper (23.3 s, 35.2 s). Later cases reused the reports. Failed for the session's reason, as for earlier tags: the session's `cgroupfs` engine applies no cgroup limits, so `test_proxy_budgets_at_maximum_streams_and_slow_inspection` (`invalid literal for int() … 'max\n'`) and `test_proxy_resource_exhaustion_is_bounded_and_fails_closed` (`process budget not enforced`; the memory probe timed out) failed. Skipped: the two engine-image cases (`localhost/sandbox-container-engine:latest` not prepared) and the RPM mirror case |
+| `bash tests/run-runtime.sh --qualification` | 48 tests in 162 s, 1 skip (no authentication method in the checkout profile). `launcher/macos` no longer appears. One failure came from the parallel run: both suites name their workspace `project`, and `create` of `project-0` collided with a container the other run removed before the launcher's lookup. Rerun alone, the case passed (1 test in 70 s). The launcher then exits with the create status instead of trying the next name (`launcher/core.sh:1846-1863`). That race is recorded for a later change |
+| Unit discovery, `python3 -B tools/parallel_tests.py` in Docgen | 751 tests in 216 s with 4 workers, 89 skipped (the 4 new runtime cases among them). The 42 errors are `git` missing from the image |
+| Host, Python 3.11.2 with Git | `test_alignment` and `test_propagate` passed |
+| Contract tests and mutation checks | `QualificationContracts` and `NetworkRuntimeInstallation` pass. On a tmpfs copy whose installation list drops `launcher/macos/guest.py`, each fails naming that path |
+| Map check | Every case of the five wrappers' network runtime suites appears once in `docs/launcher-test-map.md` (38 rows), and every reference case it names exists |
+| Static checks | A Python 3.9.25 compile of the two test files (Rocky 9), `git diff --check` and `openspec validate cover-provider-lifecycle-in-reference --strict` passed |
+
+For the changed shared file, `docs/propagation.md` asks for the unit discovery and `--qualification`. The reference's own `--network` ran because its file changed.
+
+Follow-up after closure:
+- On WSL and on the native Linux host (Rocky 9), run `--network` and `--qualification` in full, serially, on an engine with the `systemd` cgroup manager, including the budget and resource-exhaustion cases. Pending.
+- A wrapper that adopts this tag must fix its own `tests/test_network_runtime.py` installation list, which also misses `launcher/macos/guest.py`, or drop the cases the map assigns to the reference. Pending.
+- The launcher's name race above opens a new change. Pending.
+
 ## Reference tag `sandbox-ref-52` (2026-12-02)
 
 Carries `speed-up-launcher-tests`. It changes only test code: no production file changes.

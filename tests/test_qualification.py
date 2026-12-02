@@ -31,9 +31,32 @@ WORK_GLOB = '.' + PROFILE.name + '-qualification-*'
 # The runtime gate runs through the checkout's own wrapper and profile.
 REAL_QUALIFICATION_LABEL = REAL_PROFILE.label('qualification')
 REAL_WORK_GLOB = '.' + REAL_PROFILE.name + '-qualification-*'
-# Setup modules the installed runtime fixture needs: qualification digests the
-# shared ones, and ordinary launches run the toolchain module.
-FIXTURE_SETUP_FILES = ('setup/common.py', 'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py')
+# The guard pair the runtime fixture takes from its own guard build.
+GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
+
+
+def install_qualified_files(install):
+    """Copy into ``install`` what the runtime gate digests and what the wrapper reads.
+
+    Every path of the qualified shared code (``records.SHARED_CODE``) except the
+    guard pair, so a file that joins the gate's identity is never missing; the
+    checkout's wrapper with its recipe, agent part and declared files; the
+    engine's build inputs from their one list; the whole ``network/`` package.
+    The profile and the policy come from the checkout's real profile.
+    """
+    sources = {path: REAL_ROOT/path for path in records.SHARED_CODE if path not in GUARD_FILES}
+    sources[agent_profile.POLICY] = REAL_POLICY_FILE
+    # setup/common.py is not qualified code, but the toolchain and mirror modules import it.
+    for relative in (REAL_PROFILE.wrapper, 'Containerfile', '.containerignore', 'agent/launcher.sh', 'setup/common.py',
+                     *qualify.engine_module.INPUTS, *REAL_PROFILE.install_files):
+        sources.setdefault(relative, REAL_ROOT/relative)
+    for source in (REAL_ROOT/'network').glob('*.py'):
+        sources.setdefault('network/' + source.name, source)
+    for relative, source in sources.items():
+        # Private directories, as before: an intermediate one would get the umask's mode.
+        for parent in reversed(Path(relative).parents[:-1]):
+            (install/parent).mkdir(mode=0o700, exist_ok=True)
+        shutil.copyfile(source, install/relative)
 
 
 class FakePhase:
@@ -126,10 +149,15 @@ class FakePhase:
 
 
 class QualificationContracts(unittest.TestCase):
-    def test_runtime_fixture_installs_every_shared_setup_module(self):
-        shared = {path for path in records.SHARED_CODE if path.startswith('setup/')}
-        self.assertTrue(shared)
-        self.assertLessEqual(shared, set(FIXTURE_SETUP_FILES))
+    def test_runtime_fixture_installs_every_qualified_file(self):
+        # cover-provider-lifecycle-in-reference: since launcher/macos/guest.py joined
+        # the identity, a hand-written list missed it and every gate failed.
+        with tempfile.TemporaryDirectory(dir=test_setting('TEST_TMPDIR')) as directory:
+            install_qualified_files(Path(directory))
+            missing = [path for path in records.SHARED_CODE
+                       if path not in GUARD_FILES and not (Path(directory)/path).is_file()]
+        self.assertEqual(missing, [])
+        self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
 
     def test_mirror_reports_require_installed_mirror_controls(self):
         identity = self.identity() | {'mode': 'mirror', 'policy': ''}
@@ -1212,23 +1240,7 @@ class QualificationRuntime(unittest.TestCase):
         self.addCleanup(self.directory.cleanup)
         self.base = Path(self.directory.name)
         self.install = self.base/'installed'; self.install.mkdir(mode=0o700)
-        (self.install/'network').mkdir(mode=0o700)
-        shutil.copyfile(REAL_ROOT/REAL_PROFILE.wrapper, self.install/REAL_PROFILE.wrapper)
-        # The wrapper may read its recipe and declared agent files on every launch.
-        # The engine's build inputs from their one list (setup/engine.py), so a new input is never missing.
-        for relative in ('Containerfile', '.containerignore', 'launcher/core.sh', 'agent/launcher.sh',
-                         *qualify.engine_module.INPUTS, *REAL_PROFILE.install_files):
-            (self.install/relative).parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            shutil.copyfile(REAL_ROOT/relative, self.install/relative)
-        (self.install/'agent/policies').mkdir(mode=0o700, parents=True)
-        shutil.copyfile(REAL_ROOT/agent_profile.PROFILE, self.install/agent_profile.PROFILE)
-        shutil.copyfile(REAL_POLICY_FILE, self.install/agent_profile.POLICY)
-        for source in (REAL_ROOT/'network').glob('*.py'):
-            shutil.copyfile(source, self.install/'network'/source.name)
-        shutil.copyfile(REAL_ROOT/'network/resolv.conf', self.install/'network/resolv.conf')
-        (self.install/'setup').mkdir(mode=0o700)
-        for relative in FIXTURE_SETUP_FILES:
-            shutil.copyfile(REAL_ROOT/relative, self.install/relative)
+        install_qualified_files(self.install)
         shutil.copytree(self.guard.name, self.install/'network/bin')
         # With the engine image prepared, the installation gets the engine's seccomp
         # profile as setup would write it, so qualification also runs the engine case.

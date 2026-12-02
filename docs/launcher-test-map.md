@@ -576,3 +576,54 @@ the leftover delegation refusal (change `replace-podman-delegation-with-session-
 | `tests/test_toolchains.py` | `test_image_recipe_validation`, `test_image_recipe_pulls_into_the_store_through_an_engine_helper`, `test_local_image_is_copied_by_id_and_checked`, `test_shared_image_stays_until_its_last_toolchain_is_removed`, `test_image_removal_waits_for_idle_engines`, `test_image_check_runs_against_a_temporary_engine_without_network`, `test_images_are_listed_for_the_agent_and_reported_to_the_launcher` | toolchain-library image requirements |
 | `tests/test_runtime.py` (`run-runtime.sh`) | `SessionEngineTests` | Library images run offline from a read-only store; Nested containers have private process and host-name views; Two sessions; Image added during a session |
 | `tests/test_network_runtime.py` (`--network`) | `test_offline_session_engine_has_no_external_path` | Engine shares the session network boundary |
+
+## Network runtime cases
+
+Every case of the five wrappers' `tests/test_network_runtime.py` at their adopted
+tag (`sandbox-ref-38`), and where it is covered since `cover-provider-lifecycle-in-reference`.
+"reference" names the case of the reference's `tests/test_network_runtime.py`
+that runs the same behavior with the fixture profile: provider sessions through
+the fixture agent's own launcher and gate, offline sessions through the
+reference wrapper. Wrappers use this table when their adoption perimeter changes;
+until then they keep running every case.
+
+| Case | Wrappers | Covered by |
+| --- | --- | --- |
+| `test_actual_agy_tool_with_synthetic_gemini_api` | A | agent-specific: the agent CLI against a synthetic provider API |
+| `test_actual_claude_bash_tool_with_synthetic_messages_api` | C | agent-specific: the agent CLI against a synthetic provider API |
+| `test_actual_codex_shell_tool_with_synthetic_responses_api` | X | agent-specific: the agent CLI against a synthetic provider API |
+| `test_actual_opencode_bash_tool_with_synthetic_chat_api` | O | agent-specific: the agent CLI against a synthetic provider API |
+| `test_actual_pi_bash_tool_with_synthetic_chat_api` | P | agent-specific: the agent CLI against a synthetic provider API |
+| `test_agent_budgets_are_effective_and_lifetime_cleans_owned_proxy` | CXAOP | reference: `test_agent_budgets_are_effective_and_lifetime_is_enforced` |
+| `test_agy_tui_starts_and_quits_under_the_guard` | A | agent-specific: the agent TUI under the guard |
+| `test_bootstrap_failure_after_proxy_setup_cleans_owned_resources` | CXAOP | reference: `test_bootstrap_failure_after_proxy_setup_cleans_owned_resources` |
+| `test_cli_credentials_and_optional_controls_both_state_modes` | AP | agent-specific: the agent CLI's credentials and optional controls |
+| `test_cli_credentials_permission_and_optional_controls_both_state_modes` | O | agent-specific: the agent CLI's credentials and optional controls |
+| `test_cli_permission_modes_and_optional_controls_both_state_modes` | C | agent-specific: the agent CLI's permission modes and optional controls |
+| `test_cli_permission_modes_api_key_and_optional_controls_both_state_modes` | X | agent-specific: the agent CLI's permission modes and optional controls |
+| `test_codex_native_sandbox_fails_closed_under_the_guard` | X | agent-specific: the agent's native sandbox under the guard |
+| `test_concurrent_policies_and_signal_cleanup_are_owned` | CXAOP | reference: `test_concurrent_policies_and_signal_cleanup_are_owned` |
+| `test_documentation_mcp_host_only_with_account_and_api_docs` | X | agent-specific: the agent's real policy profiles and hosts |
+| `test_documented_toolchain_examples_in_an_offline_session` | C | obsolete from `sandbox-ref-49`: the bundled toolchain catalog it adds by name was removed |
+| `test_guarded_arguments_stdin_status_and_tty_both_state_modes` | CXAOP | stays: an agent-mode launch through the agent's entry program; the reference case of the same name covers shell mode |
+| `test_image_recipe_check_runs_without_network` | CXAOP | reference: `test_image_recipe_check_runs_without_network` |
+| `test_interrupted_and_failed_creation_recovers_both_roles` | CXAOP | reference: `test_interrupted_and_failed_creation_recovers_both_roles` |
+| `test_leftover_delegation_opt_in_and_other_values` | CXAOP | partly: the reference case of the same name covers offline mode; the refusal precedes every mode check (`test_launcher`), and the approval variable is profile data |
+| `test_offline_defaults_and_leftover_delegation_refusal` | CXAOP | reference: `test_offline_defaults_and_leftover_delegation_refusal` |
+| `test_offline_session_engine_has_no_external_path` | CXAOP | reference: `test_offline_session_engine_has_no_external_path` |
+| `test_opentui_starts_and_quits_under_the_guard` | O | agent-specific: the agent TUI under the guard |
+| `test_pi_tui_starts_and_quits_under_the_guard` | P | agent-specific: the agent TUI under the guard |
+| `test_provider_uses_real_proxy_and_cleans_resources` | CXAOP | reference: `test_provider_uses_real_proxy_and_cleans_resources` |
+| `test_proxy_budgets_at_maximum_streams_and_slow_inspection` | CXAOP | reference: `test_proxy_budgets_at_maximum_streams_and_slow_inspection` |
+| `test_proxy_death_fails_closed_and_preserves_status` | CXAOP | reference: `test_proxy_death_fails_closed_and_preserves_status` |
+| `test_proxy_resource_exhaustion_is_bounded_and_fails_closed` | CXAOP | reference: `test_proxy_resource_exhaustion_is_bounded_and_fails_closed` |
+| `test_proxy_starts_beside_containers_holding_more_than_its_budget` | CXAOP | reference: `test_proxy_starts_beside_containers_holding_more_than_its_budget` |
+| `test_readiness_binds_policy_guard_and_protocol` | CXAOP | reference: `test_readiness_binds_policy_guard_and_protocol` |
+| `test_real_documentation_mcp_through_the_production_proxy` | X | agent-specific: a real external host (opt-in) |
+| `test_restricted_hardening_identity_and_proxy_readiness` | CXAOP | reference: `test_restricted_hardening_identity_and_proxy_readiness` |
+| `test_stalled_proxy_cleanup_keeps_exit_status_and_deadline` | CXAOP | reference: `test_stalled_proxy_cleanup_keeps_exit_status_and_deadline` |
+| `test_tampered_bootstrap_fails_before_application` | CXAOP | reference: `test_tampered_bootstrap_fails_before_application` |
+| `test_tls_destination_binding_controlled_profiles` | CXAOP | agent-specific: the agent's real policy profiles and hosts; the reference case of the same name binds the fixture's |
+| `test_toolchain_added_during_offline_session_without_network` | CXAOP | reference: `test_toolchain_added_during_offline_session_without_network` |
+| `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` | CXAOP | reference: `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` |
+| `test_windows_workspace_ordinary_files_and_restricted_modes` | CXAOP | reference: `test_windows_workspace_ordinary_files_and_restricted_modes` |

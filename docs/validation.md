@@ -1,5 +1,41 @@
 # Validation record
 
+## Test selection by area (`select-tests-by-area`): 2026-12-02
+
+**Changes.** The map `tools/test-areas.json`, the library `tools/areas.py`, the selector `tools/select-tests.py` and the guard `tests/test_areas.py`.
+
+`tools/propagate.py` `checklist()` now derives its modes, selections, images and manual steps from the map:
+- the launcher core also selects `--network`, `--qualification` and `--setup-runtime`;
+- setup modules the core runs select `--wrapper`;
+- session, policy and proxy code no longer select `--guard`;
+- a changed test module also selects the modes of the test modules that import it;
+- an unmapped or cross-cutting file selects every offered mode, and the report names it.
+
+The host unit entry keeps its rule. `docs/propagation.md` and `AGENTS.md` describe the map. No shared file changed, so there is no tag.
+
+Working session: Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, host Python 3.11.2 with Git, `docgen:1.0.0` (Python 3.12.3) and Rocky 9 (Python 3.9.25).
+
+| Check | Result |
+| --- | --- |
+| Selector on this change's working tree, `python3 -I tools/select-tests.py` | Unit `test_adoption_run test_areas test_propagate`; Python 3.9 compile of the five changed Python files; `git diff --check`, the render check and strict validation of the change; no runner mode. All ran, below |
+| `test_areas`, `test_propagate`, `test_adoption_run` on the host | 69 passed in 50 s with 4 workers. `test_areas` covers the library, the guard with one mutation per check, the selector scenarios and the command on temporary Git repositories. `test_propagate` covers the scenarios of the modified requirement, including Claude's `sandbox-ref-35` to `sandbox-ref-36` order |
+| `test_areas` in Docgen (no Git) and in Rocky 9 (Python 3.9.25) | 25 tests, 2 skipped (they need Git). The guard's tree walk honours `.gitignore` there |
+| Unit discovery through `tools/parallel_tests.py` in Docgen | 780 tests in 205 s, 91 skipped. The 46 errors are `git` missing from the image, in `test_propagate`, `test_adoption_run` and `test_alignment.LineEndings` |
+| Dry run `python3 -I tools/propagate.py ../claude-container sandbox-ref-38 sandbox-ref-53` | Exit 0, wrapper unchanged. Every offered mode is selected, because `network/agent_profile.py` changed in the range; the report names it |
+| Static checks | Python 3.9 compile, `python3 -I tools/render_docs.py --check`, `git diff --check` and `openspec validate select-tests-by-area --strict` passed |
+
+**History comparison (design D7).** The selector ran on the 15 tag ranges from `sandbox-ref-38`..`39` to `sandbox-ref-52`..`53`, before the importer rule was added. Its output was compared with each tag's section above.
+
+- **Ranges that select everything.**
+  - 38..39: `network/agent_profile.py` changed.
+  - 48..49: `tests/run-runtime.sh` changed.
+- **Ranges that narrow the unit selection.** 42..43, which changed only `network/qualification_runtime.py`, selects `test_qualification` and `test_platform` with `--qualification`. Its record ran the qualification, setup and setup wrapper suites plus the session and proxy suites.
+- **Runner modes.** Most records ran none in the session, so the selector's modes are additions there. 52..53 ran `--qualification` and `--network`, and the selector picks both. With the importer rule it now also picks `--guard`, because `test_guard` imports `test_network_runtime`.
+- **The one failure the selector drops** is in 42..43. The tag's follow-up on the Apple Silicon host hit a setup smoke crash on a SELinux `map` denial of the guard. That was a gap the fix exposed rather than a dependency the map misses: the range changed only the qualification runtime, the session had SELinux disabled, and `sandbox-ref-44` fixed the labels. No map change was needed.
+
+Follow-up after closure:
+- On WSL and on the native Linux host, run `tools/adoption-run.sh` for one wrapper with the derived checklist, and record that the runner consumed it unchanged. Pending.
+
 ## Reference tag `sandbox-ref-53` (2026-12-02)
 
 Carries `cover-provider-lifecycle-in-reference`. The changes:

@@ -1,0 +1,63 @@
+## Purpose
+
+Select the checks a change, a tag or a wrapper adoption needs from one map of the reference's source areas, and keep that map complete, so that a change runs the tests that exercise it and no hand-written list goes stale.
+
+## ADDED Requirements
+
+### Requirement: One map of source areas
+`tools/test-areas.json` SHALL map path patterns of the reference to the unit test modules, runner modes and their `-k` selections, images to prepare, lint, checks and manual steps that exercise them. It SHALL also list ignored paths and paths whose change selects everything. Python imports between repository files SHALL NOT need entries: the selector resolves them.
+
+#### Scenario: File executed by the launcher
+- **WHEN** a file is run by `launcher/core.sh` rather than imported, such as `setup/toolchains.py`
+- **THEN** the map names the launcher tests for it
+
+#### Scenario: Imported module
+- **WHEN** `network/mirror_policy.py` changes and `tests/test_mirror_profiles.py` imports it, directly or through another repository module
+- **THEN** the selector selects `test_mirror_profiles` without a map entry for that import
+
+### Requirement: Selector prints the checks of a change
+`tools/select-tests.py` SHALL read the files changed since a base, by default `HEAD` with the working tree and untracked files, and print each selected command once, grouped as images to prepare, unit tests, lint, checks, runner modes and manual steps. The unit tests SHALL be the changed test modules, the modules that import a changed file, and the map's modules for the changed paths. The output SHALL end with the map's digest.
+
+#### Scenario: Tools-only change
+- **WHEN** only `tools/render_docs.py` changed
+- **THEN** the selector prints the render and propagation unit tests and the render check, and no runner mode and no launcher test
+
+#### Scenario: Launcher core change
+- **WHEN** `launcher/core.sh` changed
+- **THEN** the selector prints `test_launcher` and `test_wrapper`, ShellCheck, and the `--wrapper`, default runtime, `--network` and `--qualification` modes
+
+### Requirement: Selector tiers
+By default the selector SHALL print runner modes with the map's `-k` selections. With `--tag` it SHALL print every selected mode in full and the whole unit discovery, as required before a reference tag. With `--full` it SHALL print every unit module, mode, lint and check of the map.
+
+#### Scenario: Engine change before a tag
+- **WHEN** only `launcher/engine/start.sh` changed and the selector runs with `--tag`
+- **THEN** it prints the default runtime mode and `--network` in full, with no `-k` selection
+
+### Requirement: Uncovered paths select everything
+A changed file that matches no area and is not ignored, or that matches a path listed as selecting everything, SHALL select every unit module, mode, lint and check of the map. The selector SHALL name each such file and why it selected everything.
+
+#### Scenario: New top-level file
+- **WHEN** a change adds a file that no area covers
+- **THEN** the selector prints the full selection and names the file as unmapped
+
+#### Scenario: Fixture profile changed
+- **WHEN** a file under `tests/fixtures/` changes
+- **THEN** the selector prints the full selection and names the file as selecting everything
+
+### Requirement: Guard keeps the map complete
+`tests/test_areas.py` SHALL fail, naming the item, when a tracked file matches no area and is not ignored, a runner mode of `tests/run-runtime.sh` is never selected, a `SHARED_CODE` path does not select `--qualification`, a Python entry point that `launcher/core.sh` runs does not select `test_launcher`, or an area names a missing test module or an unknown mode.
+
+#### Scenario: New file without an area
+- **WHEN** a change adds `network/new_helper.py` and no area pattern matches it
+- **THEN** the guard fails naming `network/new_helper.py`
+
+#### Scenario: Qualified file without the qualification mode
+- **WHEN** a path is added to `SHARED_CODE` and its area does not select `--qualification`
+- **THEN** the guard fails naming the path
+
+### Requirement: Map and selector run on the hosts that run tests
+The map SHALL be JSON and the selector SHALL need only Git and the Python standard library, from Python 3.9 on.
+
+#### Scenario: Rocky 9 host Python
+- **WHEN** the selector runs under Python 3.9 in a Git checkout
+- **THEN** it prints the same selection as under Python 3.12

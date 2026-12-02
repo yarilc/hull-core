@@ -23,6 +23,7 @@ import ast
 import collections
 import datetime
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -55,32 +56,10 @@ COPY_LINE = re.compile(r'the [\w-]+ reference copy')
 # The qualification gate digests the files of SHARED_CODE (docs/propagation.md).
 QUALIFICATION_FILE = 'network/qualification_records.py'
 RUNNER = 'tests/run-runtime.sh'
-# The runner mode that runs each test module ('' is the default runtime mode).
-# A changed shared module without an offered mode joins the host unit tests.
-MODE_TESTS = {
-    'tests/test_setup.py': '--setup', 'tests/test_setup_runtime.py': '--setup-runtime',
-    'tests/test_qualification.py': '--qualification', 'tests/test_launcher.py': '--wrapper',
-    'tests/test_wrapper.py': '--wrapper', 'tests/test_runtime.py': '',
-    'tests/test_network_feasibility.py': '--network-feasibility', 'tests/test_network_policy.py': '--network-policy',
-    'tests/test_mux.py': '--mux', 'tests/test_guard.py': '--guard', 'tests/test_network_runtime.py': '--network',
-}
-# The order in which the checklist names the runner modes.
-MODE_ORDER = ('--setup', '--setup-runtime', '--qualification', '--wrapper', '', '--network-feasibility',
-              '--network-policy', '--mux', '--guard', '--network')
-ENGINE_INPUTS = ('launcher/engine/', 'setup/engine.py')
-# The engine cases of the default and network runtime modes. Wrappers keep the
-# reference's test names when they port them; a target without them runs the
-# whole mode.
-ENGINE_CASES = (
-    ('', 'runtime-engine', 'tests/test_runtime.py', r'(?m)^class SessionEngineTests\b', '-k SessionEngineTests'),
-    ('--network', 'network-engine', 'tests/test_network_runtime.py',
-     r'(?m)^\s+def test_offline_session_engine_has_no_external_path\b',
-     '-k test_offline_session_engine_has_no_external_path'),
-)
-WINDOWS_STEP = ('on a Windows host, from sandbox-container: .\\tools\\windows-validate.ps1 -Checkout <the Windows '
-                'checkout>, on Windows PowerShell 5.1')
-MACOS_STEP = ('copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then '
-              'verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist')
+# The checklist's modes, selections, images and manual steps come from the map of
+# source areas (tools/test-areas.json, read through tools/areas.py).
+AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
+AREAS_MAP = None  # tests only: another map than tools/test-areas.json
 # Host unit tests need private, executable temporary storage: the toolchain
 # library refuses a world-writable ancestor such as /tmp.
 PRIVATE_STORAGE = 'SANDBOX_TEST_TMPDIR=<private directory> '
@@ -245,6 +224,7 @@ def plan(target, old, new):
                 modified=modified, added=added, removed=removed, not_adopted=sorted(not_adopted),
                 documents=documents, rendered_docs=rendered_docs,
                 entries=checklist(target, modified + added + removed, qualified_code(new)),
+                uncovered=uncovered(modified + added + removed),
                 review=review_lines(target, added + removed, set(adopted) | set(added), old_shared | new_shared),
                 changes=range_changes(target, old, new),
                 new_files=new_files, sibling=sibling, reference_name=REFERENCE.name)
@@ -470,54 +450,75 @@ def mode_entry(mode, selection=''):
     return Entry('mode', name, ' '.join(['bash', RUNNER] + [part for part in (mode, selection) if part]))
 
 
+def areas_library():
+    spec = importlib.util.spec_from_file_location('areas_library', AREAS_LIBRARY)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_map(areas):
+    return areas.load(AREAS_MAP or areas.MAP)
+
+
+def uncovered(changed):
+    """The changed paths that select every mode: unmapped by the map, or listed as cross-cutting."""
+    areas = areas_library()
+    amap = load_map(areas)
+    return [path for path in changed if areas.classify(amap, path) in ('unmapped', 'full')]
+
+
 def checklist(target, changed, shared_code=()):
-    """The entries that validate an adoption: what exercises each changed file (docs/propagation.md)."""
+    """The entries that validate an adoption: what the map selects for each changed file (docs/propagation.md)."""
+    areas = areas_library()
+    amap = load_map(areas)
     offered = runner_modes(target)
     has_runner = (target / RUNNER).is_file()
 
     def available(mode):
         return has_runner and (mode == '' or mode in offered)
-
-    def any_changed(*prefixes):
-        return any(path.startswith(prefixes) for path in changed)
     modes, selections, unit, prepare, manual = set(), {}, ['tests.test_reference_copy', 'tests.test_alignment'], [], []
-    if any_changed('setup/', 'tests/test_setup.py'):
-        modes |= {'--setup', '--setup-runtime'}
-    if any_changed('network/qualif', 'network/platform_check.py', 'network/release_acceptance.json',
-                   'tests/test_qualification.py', 'tests/test_platform.py') \
-            or any(path in shared_code for path in changed):
-        modes.add('--qualification')
-    if any_changed('network/guard', 'network/build-guard.sh', 'network/proxy', 'network/relay.py', 'network/mux.py',
-                   'network/session.py', 'network/control.py', 'network/tls_client_hello.py', 'network/policy.py',
-                   'tests/test_guard.py', 'tests/guard_', 'tests/test_session.py', 'tests/test_mux.py'):
-        modes |= {'--guard', '--network'}
-    if any_changed('network/agent_profile.py'):
-        modes.add('--wrapper')
-    # The launcher core runs in every session: its shared tests and the default runtime mode.
-    if any(path.startswith('launcher/') and not path.startswith(('launcher/engine/', 'launcher/windows/'))
-           for path in changed):
-        modes |= {'--wrapper', ''}
-    if any_changed(*ENGINE_INPUTS):
-        agent = profile_images(target).get('agent')
-        if not agent:
-            raise PropagationError(f'{PROFILE_FILE} names no images.agent, so the engine image cannot be named')
-        prepare.append(Entry('prepare', 'engine', f'podman build --pull=never --tag {agent}-engine:latest launcher/engine'))
-        for mode, name, path, pattern, selection in ENGINE_CASES:
-            source = target / path
-            if source.is_file() and re.search(pattern, source.read_text(errors='replace')):
-                selections[mode] = (name, selection)
-            else:
-                modes.add(mode)
-    if any_changed('launcher/windows/') or any(path.endswith('.ps1') for path in changed):
-        manual.append(Entry('manual', 'windows', WINDOWS_STEP))
-    if any_changed('launcher/macos/'):
-        manual.append(Entry('manual', 'macos', MACOS_STEP))
+    images = profile_images(target)
+    for path in changed:
+        kind = areas.classify(amap, path)
+        if kind in ('unmapped', 'full'):
+            modes.update(amap['mode_order'])
+        if path in shared_code:
+            modes.add('--qualification')
+        for area in areas.matched_areas(amap, path):
+            modes.update(area.get('modes', []))
+            for name in area.get('prepare', []):
+                if not images.get('agent'):
+                    raise PropagationError(f'{PROFILE_FILE} names no images.agent, so the {name} image cannot be named')
+                entry = Entry('prepare', name, amap['prepare'][name].format(**images))
+                if entry not in prepare:
+                    prepare.append(entry)
+            for item in area.get('selections', []):
+                source = target / item['file']
+                if source.is_file() and re.search(item['pattern'], source.read_text(errors='replace')):
+                    selections[item['mode']] = (item['name'], item['selection'])
+                else:
+                    modes.add(item['mode'])
+            for name in area.get('manual', []):
+                entry = Entry('manual', name, amap['manual'][name])
+                if entry not in manual:
+                    manual.append(entry)
+    # The target's test modules, and the changed ones the import resolver must know by name.
+    test_files = sorted({'tests/' + path.name for path in (target / 'tests').glob('*.py')}
+                        | {path for path in changed if path.startswith('tests/') and path.endswith('.py')})
     for path in sorted(changed):
         if not (path.startswith('tests/') and path.endswith('.py') and path.count('/') == 1):
             continue
         name = Path(path).name
-        for module in [path] if name.startswith('test_') else naming_modules(target, name):
-            mode = MODE_TESTS.get(module)
+        if name.startswith('test_'):
+            # The changed module, and the target's test modules that import it.
+            importers = [module for module, reached in areas.module_closures(target, test_files).items()
+                         if path in reached]
+            modules = [path] + sorted(importers)
+        else:
+            modules = naming_modules(target, name)
+        for module in modules:
+            mode = amap['modes'].get(Path(module).stem)
             if mode is not None and available(mode):
                 modes.add(mode)
             else:
@@ -528,7 +529,7 @@ def checklist(target, changed, shared_code=()):
         entries.append(mode_entry('--shared'))
     else:
         entries.append(Entry('unit', 'unit', 'python3 -m unittest ' + ' '.join(dict.fromkeys(unit))))
-    for mode in MODE_ORDER:
+    for mode in amap['mode_order']:
         if not available(mode):
             continue
         if mode in modes:
@@ -536,13 +537,16 @@ def checklist(target, changed, shared_code=()):
         elif mode in selections:
             name, selection = selections[mode]
             entries.append(mode_entry(mode, selection)._replace(name=name))
-    images = profile_images(target)
+    selected = {entry.name for entry in entries}
     needed = []
-    if images.get('agent'):
-        needed.append(Entry('image', 'runtime', images['agent'] + ':latest'))
-    if images.get('toolchain') and any(entry.name in ('qualification', 'guard', 'network', 'network-engine')
-                                       for entry in entries):
-        needed.append(Entry('image', 'toolchain', images['toolchain'] + ':development'))
+    roles = list(amap['images']['always'])
+    for mode in amap['mode_order']:
+        if mode_entry(mode).name in selected or (mode in selections and selections[mode][0] in selected):
+            roles += amap['images']['modes'].get(mode, [])
+    for role in dict.fromkeys(roles):
+        if images.get(role):
+            needed.append(Entry('image', 'runtime' if role == 'agent' else role,
+                                f"{images[role]}:{amap['images']['tags'][role]}"))
     return needed + prepare + entries + manual
 
 
@@ -641,6 +645,9 @@ def report(result, applied):
     if prepared:
         out.append('Prepare in the session: ' + '; '.join(prepared))
     out.append('Run in the session: ' + '; '.join(display(entry) for entry in runs))
+    if result.get('uncovered'):
+        out.append('every mode selected by: ' + ', '.join(result['uncovered'])
+                   + ' (unmapped or cross-cutting in tools/test-areas.json)')
     images = [entry.command for entry in entries if entry.kind == 'image']
     if images:
         out.append('Images needed: ' + ', '.join(images))
@@ -666,7 +673,7 @@ def report(result, applied):
 
 
 def main(argv=None):
-    global REFERENCE
+    global REFERENCE, AREAS_MAP
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('target')
     parser.add_argument('old')
@@ -676,8 +683,11 @@ def main(argv=None):
     action.add_argument('--checklist', action='store_true',
                         help='print the validation commands of a target that has adopted <new>, one per line')
     parser.add_argument('--reference', default=str(REFERENCE), help=argparse.SUPPRESS)  # tests only
+    parser.add_argument('--areas', help=argparse.SUPPRESS)  # tests only
     args = parser.parse_args(argv)
     REFERENCE = Path(args.reference).resolve()
+    if args.areas:
+        AREAS_MAP = Path(args.areas)
     try:
         if args.checklist:
             for entry in adopted_checklist(args.target, args.old, args.new):

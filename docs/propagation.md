@@ -22,23 +22,45 @@ wrapper, the agent profile, documentation, `tools/` or per-agent tests do not.
 Before tagging, run in this repository's working session at least every
 runner mode that `tools/propagate.py` will print for the wrappers
 (`checklist()`), for the shared files changed since the previous tag. Run each
-mode in full, without the `-k` selections a wrapper's checklist may use. A mode
+mode in full, without the `-k` selections a wrapper's checklist may use:
+`python3 -I tools/select-tests.py --tag <previous tag>` prints them. A mode
 the session cannot run, such as a runtime mode in a session without a container
 engine, is recorded as unavailable in the session with its reason, and does not
 block the tag. A mode that ran and fails because of the change does.
 
-| Changed shared files | Checklist entries |
-| --- | --- |
-| any | `unit`: `tests/test_reference_copy.py` and `tests/test_alignment.py` as host unit tests, with `SANDBOX_TEST_TMPDIR` on private storage. A wrapper whose runner offers `--shared` (the unit discovery) runs that instead. Here: the unit discovery, plus `tests/test_agent_profile.py` and `tests/test_alignment.py` |
-| `setup/`, `tests/test_setup.py` | `--setup`, `--setup-runtime` |
-| `network/qualif*`, `network/platform_check.py`, `network/release_acceptance.json`, `tests/test_qualification.py`, `tests/test_platform.py`, or a file listed in `SHARED_CODE` (`network/qualification_records.py`) | `--qualification` |
-| guard, proxy, relay, multiplex, session, control, TLS or policy code and their tests | `--guard`, `--network` |
-| `network/agent_profile.py` | `--wrapper` |
-| `launcher/` outside `engine/` and `windows/` | `--wrapper` and the default runtime mode: the launcher core runs in every session |
-| `launcher/engine/`, `setup/engine.py` | the engine image rebuilt from the checkout, then the engine cases: `-k SessionEngineTests` of the default runtime mode and `--network -k test_offline_session_engine_has_no_external_path`. A target without those tests runs both modes in full. A selection is dropped when its mode is already named in full |
-| `launcher/windows/`, `*.ps1` | a manual step: `tools/windows-validate.ps1` on Windows PowerShell 5.1 |
-| a shared `tests/test_*.py` | the mode that runs it (`test_setup` → `--setup`, `test_qualification` → `--qualification`, `test_launcher` → `--wrapper`, `test_guard` → `--guard`, `test_network_feasibility`, `test_network_policy` and `test_mux` → their modes) when the runner offers it; otherwise the module joins `unit` |
-| a shared test helper (`tests/*.py` that is not a test module) | each of the target's test modules that names the helper, mapped as above; the wrapper's own `test_runtime`, `test_network_runtime`, `test_setup_runtime` and `test_wrapper` map to the default runtime mode, `--network`, `--setup-runtime` and `--wrapper` |
+The checklist comes from the map of source areas, `tools/test-areas.json`,
+read through `tools/areas.py` (the `test-selection` capability). For each
+changed shared file it names the runner modes, `-k` selections, images to
+prepare and manual steps of the areas that cover the file, limited to the modes
+the target's runner offers:
+
+- **Always:** `unit`, which is `tests/test_reference_copy.py` and
+  `tests/test_alignment.py` as host unit tests, with `SANDBOX_TEST_TMPDIR` on
+  private storage. A wrapper whose runner offers `--shared` (the unit
+  discovery) runs that instead.
+- **A changed shared test module:** the mode that runs it, and the modes of
+  the target's test modules that import it. A module without an offered mode
+  joins `unit`.
+- **A changed test helper:** the modes of the target's test modules that name
+  it.
+- **A file in the new tag's `SHARED_CODE`:** `--qualification`.
+- **The engine inputs:** the `-k` selections of the engine cases where the
+  target defines them, and the full modes otherwise. A selection is dropped
+  when its mode is already named in full.
+- **A file the map does not cover, or one of its cross-cutting files** (the
+  fixture profiles, `tests/sandbox_profile.py`, the runner,
+  `network/agent_profile.py`): every mode the target's runner offers. The
+  report names the file.
+
+The reference uses the same map for its own changes:
+
+```bash
+python3 -I tools/select-tests.py                         # the working tree's changes
+python3 -I tools/select-tests.py --tag sandbox-ref-N     # since the previous tag, modes in full
+```
+
+`tests/test_areas.py` fails when a tracked file, a runner mode, a
+qualified file or a launcher entry point is outside the map.
 
 The checklist also names the images the entries need: the runtime image
 always, and the guard toolchain for `--qualification`, `--guard` and

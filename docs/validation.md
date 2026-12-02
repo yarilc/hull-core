@@ -1,5 +1,16 @@
 # Validation record
 
+## Reference tag `sandbox-ref-51` (2026-12-02)
+
+Carries `link-toolchain-repos-in-docs`.
+
+Docs-only template update turning all nine standalone toolchain repository
+entries in `docs/templates/toolchains.md.tmpl` (and rendered
+`docs/toolchains.md`) into direct GitHub links (`https://github.com/yarilc/<repo>`).
+No code or test changes; verified with `python3 -I tools/render_docs.py --check`,
+`git diff --check`, and `openspec validate link-toolchain-repos-in-docs --strict`
+(unit/runtime suites intentionally skipped per operator direction).
+
 ## Reference tag `sandbox-ref-50` (2026-12-02)
 
 Carries `simplify-user-docs-with-templates`.

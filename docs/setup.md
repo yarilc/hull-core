@@ -93,7 +93,7 @@ The toolchain library (`add-toolchain-library`) changes the wrapper and adds
 `setup/toolchains.py` to the installed and qualified code, so rerun
 `--container-setup` after upgrading. Setup does not manage toolchains: the
 operator adds them with `--container-toolchain`, and every session mounts the
-library read-only at `/toolchains` (see the README "Toolchains" section).
+library read-only at `/toolchains` (see [docs/toolchains.md](toolchains.md)).
 `--container-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
@@ -616,8 +616,8 @@ Setup then works as on Linux:
   while the machine runs: stop it first. Podman then imports the CAs that Windows trusts at every
   machine start and runs `update-ca-trust`. Run it before setup, then answer
   yes to host CA trust and keep the proposed bundle; otherwise pulls, builds
-  and sessions fail certificate verification. The README section
-  [Trusting a host CA on Windows](../README.md#trusting-a-host-ca-on-windows)
+  and sessions fail certificate verification. The Windows guide section
+  [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
   gives the commands;
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
   enforced, and the process budget uses the process rlimit, as the launch
@@ -633,7 +633,7 @@ launch asks to rerun setup.
 
 ## Apple Silicon Podman Machine
 
-Follow the [macOS entry instructions](../README.md#macos-with-podman-machine)
+Follow the [macOS guide](macos.md)
 from a Mac terminal. The selected `libkrun` machine must already be running
 and expose the same absolute writable project path in its Linux guest. Verify
 the parent share as well when worktree mode is enabled. Keep the Mac launcher

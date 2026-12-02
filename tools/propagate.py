@@ -32,6 +32,8 @@ import sys
 import tempfile
 
 REFERENCE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import render_docs  # noqa: E402
 MANIFEST_FILE = 'tests/test_reference_copy.py'
 ALIGNMENT_FILE = 'tests/test_alignment.py'
 # Current-state documents; history (docs/validation.md, CHANGELOG.md, todo.md,
@@ -78,7 +80,7 @@ ENGINE_CASES = (
 WINDOWS_STEP = ('on a Windows host, from sandbox-container: .\\tools\\windows-validate.ps1 -Checkout <the Windows '
                 'checkout>, on Windows PowerShell 5.1')
 MACOS_STEP = ('copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then '
-              'verify setup and launch on Apple Silicon with rootless libkrun using the macOS README checklist')
+              'verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist')
 # Host unit tests need private, executable temporary storage: the toolchain
 # library refuses a world-writable ancestor such as /tmp.
 PRIVATE_STORAGE = 'SANDBOX_TEST_TMPDIR=<private directory> '
@@ -164,6 +166,31 @@ def read_manifest(target):
     return text, lines, (start, end), tags[0], commits[0], entries, siblings[0]
 
 
+def render_target_docs(target, new, new_files):
+    """Render docs/templates/*.md.tmpl from <new> using <target>/agent/profile.json, or ({}, set())."""
+    prefix = render_docs.TEMPLATE_DIR + '/'
+    template_paths = sorted(path for path in new_files if path.startswith(prefix) and path.endswith('.md.tmpl'))
+    if not template_paths:
+        return {}, set()
+    templates = {}
+    for path in template_paths:
+        raw = git(REFERENCE, 'show', f'{new}:{path}', data=True)
+        if b'\r' in raw:
+            raise PropagationError(f'{new}:{path} contains a carriage return byte')
+        templates[Path(path).name] = raw.decode('utf-8')
+    try:
+        _, profile, notes = render_docs.load_target_inputs(target)
+        rendered = render_docs.render_all(templates, profile, notes=notes, reference_tag=new, is_reference=False)
+    except render_docs.RenderError as error:
+        raise PropagationError(f'rendering docs from {new}: {error}') from None
+    changed = {}
+    for rel, text in rendered.items():
+        dest = target / rel
+        if not dest.is_file() or dest.read_bytes() != text.encode('utf-8'):
+            changed[rel] = text
+    return changed, set(rendered)
+
+
 def plan(target, old, new):
     target = Path(target).resolve()
     if not (target / '.git').exists():
@@ -203,8 +230,11 @@ def plan(target, old, new):
             not_adopted.append(path)
     changed = {p for p in (old_shared | new_shared) if old_files.get(p) != new_files.get(p)}
     not_adopted += sorted(changed - set(adopted) - set(added) - set(not_adopted))
+    rendered_docs, templated_paths = render_target_docs(target, new, new_files)
     documents = {}
     for name in DOCUMENTS:
+        if name in templated_paths:
+            continue
         path = target / name
         if path.is_file():
             # Also for the same tag, so that a contract the tool cannot read is refused.
@@ -213,7 +243,8 @@ def plan(target, old, new):
                 documents[name] = (replaced, kept)
     return dict(target=target, old=old, new=new, old_commit=old_commit, new_commit=new_commit, branch=branch,
                 modified=modified, added=added, removed=removed, not_adopted=sorted(not_adopted),
-                documents=documents, entries=checklist(target, modified + added + removed, qualified_code(new)),
+                documents=documents, rendered_docs=rendered_docs,
+                entries=checklist(target, modified + added + removed, qualified_code(new)),
                 review=review_lines(target, added + removed, set(adopted) | set(added), old_shared | new_shared),
                 changes=range_changes(target, old, new),
                 new_files=new_files, sibling=sibling, reference_name=REFERENCE.name)
@@ -578,6 +609,9 @@ def apply(result):
                                  result['old_commit'], result['new_commit'])
             write_atomic(path, text.encode(), path.stat().st_mode & 0o7777)
             written.append(name)
+        for name, content in sorted(result.get('rendered_docs', {}).items()):
+            write_atomic(target / name, content.encode('utf-8'), 0o644)
+            written.append(name)
     except BaseException as error:
         raise PropagationError(f'apply stopped after writing {written}: {error}; '
                                f'reset with git -C {target} checkout -- . and switch back') from error
@@ -591,6 +625,8 @@ def report(result, applied):
         out.append(f"{label.replace('_', ' ')}: " + (', '.join(result[label]) or 'none'))
     out.append('documents: ' + (', '.join(f'{n} ({r})' if k is None else f'{n} ({r}, {k} kept)'
                                           for n, (r, k) in result['documents'].items()) or 'none'))
+    if result.get('rendered_docs'):
+        out.append('rendered docs: ' + ', '.join(sorted(result['rendered_docs'])))
     out.append('manifest: ' + MANIFEST_FILE + f" -> {result['new']} ({result['new_commit']})")
     out += ['review: ' + line for line in result['review']]
     out.append('reference changes: ' + ('none' if not result['changes'] else str(len(result['changes']))))

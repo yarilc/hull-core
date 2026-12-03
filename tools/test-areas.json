@@ -15,6 +15,7 @@
   },
   "mode_order": ["--setup", "--setup-runtime", "--qualification", "--wrapper", "", "--network-feasibility",
                  "--network-policy", "--mux", "--guard", "--network"],
+  "wrapper_modes": ["--setup-runtime", "--qualification", "--wrapper", "", "--network"],
   "unselected_modes": {
     "--guard-idle": "the opt-in idle-resume case of --guard, run on request"
   },

@@ -35,6 +35,7 @@ SYNTHETIC = {
     'version': 1,
     'modes': {'test_alpha': '--alpha', 'test_gamma': ''},
     'mode_order': ['--alpha', '', '--beta'],
+    'wrapper_modes': ['', '--beta'],
     'unselected_modes': {},
     'images': {'always': ['agent'], 'modes': {'--beta': ['toolchain']},
                'tags': {'agent': 'latest', 'toolchain': 'development'}},
@@ -199,6 +200,8 @@ class Library(unittest.TestCase):
             (lambda m: m['lint_rules'].append(['*.py', 'pylint']), 'unknown lint'),
             (lambda m: m['areas'][1]['selections'][0].pop('pattern'), 'selections need'),
             (lambda m: m['modes'].update(test_x='--missing'), 'unknown mode'),
+            (lambda m: m['wrapper_modes'].append('--gamma'), 'wrapper_modes names the unknown mode'),
+            (lambda m: m.pop('wrapper_modes'), 'wrapper_modes must be a list'),
         )
         for mutate, message in cases:
             with self.subTest(message=message):

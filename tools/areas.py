@@ -70,6 +70,9 @@ def validate(value):
 
     for module, name in modes.items():
         mode(name, 'modes.' + module)
+    # The modes a wrapper's checklist keeps: its own image, profile and tests.
+    for name in _strings(value.get('wrapper_modes'), 'wrapper_modes', empty=True):
+        mode(name, 'wrapper_modes')
     for pattern, lint in lint_rules:
         if lint not in value['lint']:
             raise MapError(f'lint_rules names the unknown lint {lint!r}')

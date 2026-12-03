@@ -74,19 +74,23 @@ An applied run SHALL replace the old tag and commit with the new ones only in no
 - **THEN** `README.md` is generated directly from the template with `<new>` and `<new_commit>` rather than regex-rewritten by the legacy document pass, while `docs/network-contract.md` and other non-templated current-state documents keep tag rewriting
 
 ### Requirement: Verification checklist after adoption
-After a run, the tool SHALL print the commands to run in the target's working session, ready to run: runner modes that its `tests/run-runtime.sh` offers, `-k` selections of them and host unit tests, as "Checklist commands by changed component" defines. Host unit tests SHALL run with `SANDBOX_TEST_TMPDIR` on private storage. The tool SHALL also print the follow-up after closure, a validation-record template and a commit message. It SHALL NOT run the suites, commit, merge or push.
+After a run, the tool SHALL print, ready to run in the target's working session, the commands that "Checklist commands by changed component" defines, and the digest of `tools/test-areas.json`. Host unit tests SHALL run with `SANDBOX_TEST_TMPDIR` on private storage. The tool SHALL also print the follow-up after closure, a validation-record template and a commit message. It SHALL NOT run the suites, commit, merge or push.
 
 #### Scenario: Setup files changed
 - **WHEN** the propagated files include `setup/setup.py`
-- **THEN** the checklist names the target's `--setup` mode, and `--setup-runtime` when the target offers it
+- **THEN** the checklist names the target's `--setup-runtime` mode when the target offers it, and not `--setup`
 
 #### Scenario: Two modes in one runner condition
-- **WHEN** the target's `tests/run-runtime.sh` offers `--guard` as `[[ "${1:-}" == --guard || "${1:-}" == --guard-idle ]]` and the propagated files include `network/guard.c`
-- **THEN** the checklist names the target's `--guard` mode
+- **WHEN** the target's `tests/run-runtime.sh` offers `--network` in a `[[ … ]]` condition joined by `||` to another mode, and the propagated files include `network/session.py`
+- **THEN** the checklist names the target's `--network` mode
 
 #### Scenario: Host unit tests carry private storage
 - **WHEN** the checklist names host unit tests
 - **THEN** their printed command sets `SANDBOX_TEST_TMPDIR` to a private directory
+
+#### Scenario: Map digest in the report
+- **WHEN** the tool prints its report
+- **THEN** it names the SHA-256 of the `tools/test-areas.json` the checklist came from
 
 #### Scenario: No version-control side effects
 - **WHEN** an applied run finishes
@@ -278,19 +282,23 @@ The refusal SHALL name the problem.
 - **THEN** the tool exits nonzero naming the line, and writes nothing
 
 ### Requirement: Checklist commands by changed component
-The checklist SHALL always name the reference-copy and alignment tests. For the changed files it SHALL add what `tools/test-areas.json` selects, limited to the modes the target's runner offers, and the modes of each changed shared test module and of the target's test modules that import it; such a module without an offered mode SHALL join the host unit tests. It SHALL name each command once, and drop a `-k` selection of a mode it already names in full.
+The checklist SHALL name the host unit tests of the reference copy, the alignment and the agent profile, which read the target's real profile. For the changed files it SHALL add what `tools/test-areas.json` selects, limited to the map's wrapper modes that the target's runner offers, including the modes of each changed shared test module and of the target's test modules that import it. It SHALL name each command once, and drop a `-k` selection of a mode it already names in full.
 
 #### Scenario: Launcher core changed
 - **WHEN** the range changes `launcher/core.sh`
-- **THEN** the checklist names `--wrapper`, the default runtime mode, `--network` and `--qualification`
+- **THEN** the checklist names `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network`
 
 #### Scenario: Setup module run by the launcher changed
 - **WHEN** the range changes `setup/toolchains.py`
-- **THEN** the checklist names `--setup`, `--setup-runtime` and `--wrapper`
+- **THEN** the checklist names `--setup-runtime` and `--wrapper`, and not `--setup`
 
 #### Scenario: Session code changed
 - **WHEN** the range changes `network/session.py`
 - **THEN** the checklist names `--network` and `--qualification`, and not `--guard`
+
+#### Scenario: Fixture-only modes stay in the reference
+- **WHEN** the range changes `network/mux.py`, and the target's runner offers `--shared`, `--mux` and `--guard`
+- **THEN** the checklist names the default runtime mode and `--network`, and names neither `--shared`, `--mux` nor `--guard`
 
 #### Scenario: Engine inputs changed in a target with the engine cases
 - **WHEN** the range changes `setup/engine.py` or a file under `launcher/engine/`, and the target's `tests/test_runtime.py` defines `SessionEngineTests` and its `tests/test_network_runtime.py` defines `test_offline_session_engine_has_no_external_path`
@@ -306,7 +314,7 @@ The checklist SHALL always name the reference-copy and alignment tests. For the 
 
 #### Scenario: Shared test module without a runner mode
 - **WHEN** the range changes `tests/test_engine.py` and `tests/test_toolchains.py`
-- **THEN** the checklist's host unit command lists `tests.test_engine` and `tests.test_toolchains` beside the reference-copy and alignment tests
+- **THEN** the checklist's host unit command lists only `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`
 
 #### Scenario: Shared test helper changed
 - **WHEN** the range changes `tests/fake_podman.py`, and the target's `tests/test_launcher.py` names it
@@ -318,11 +326,11 @@ The checklist SHALL always name the reference-copy and alignment tests. For the 
 
 #### Scenario: File the map does not cover
 - **WHEN** the range changes a shared file that no area of the map covers
-- **THEN** the checklist names every mode the target's runner offers, and the report names the file
+- **THEN** the checklist names every wrapper mode the target's runner offers, and the report names the file
 
 #### Scenario: Claude's adoption of sandbox-ref-36
 - **WHEN** the checklist is computed for `claude-container` from `sandbox-ref-35` to `sandbox-ref-36`
-- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_engine` and `tests.test_toolchains`, then `--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full, because the range changes `launcher/core.sh`
+- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`, then `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full
 
 ### Requirement: Checklist of an adopted target
 With `--checklist`, the tool SHALL print the checklist for a target whose manifest names the new tag and its commit. It SHALL print one line for each entry, with:
@@ -370,30 +378,38 @@ The plan SHALL list each OpenSpec change of this repository whose directory a co
 - **THEN** the plan lists it as active
 
 ### Requirement: Adoption validation perimeter
-The procedure SHALL state that a wrapper validates an adoption in its working session: the checklist's commands the session can run and, for its own files changed in the adoption, the mode that runs them or its cases that exercise the change. The record SHALL list the commands not run, with the reference's record of the tag as their evidence. `tools/adoption-run.sh` on WSL or a native Linux host SHALL be follow-up after closure.
+The procedure SHALL state that a wrapper validates an adoption in its working session with the checklist's commands, which cover only its own image, profile and tests, and, for its own files changed in the adoption, the mode or cases that run them. Fixture-only shared tests SHALL NOT be rerun: the SHA-256 pin and the reference's record are their evidence. `tools/adoption-run.sh` on WSL or a native Linux host SHALL be follow-up after closure.
 
 #### Scenario: Maintainer reads the verification step
 - **WHEN** a maintainer reads the step of `docs/propagation.md` that verifies an adoption
-- **THEN** it names the working session, the record of the commands not run, and the runner as follow-up after closure
+- **THEN** it names the working session, the narrow perimeter with the reference's record as evidence, and the runner as follow-up after closure
+
+#### Scenario: First adoption after the perimeter changed
+- **WHEN** a wrapper adopts the first release after this rule
+- **THEN** its adoption narrows its own `--wrapper` mode to `tests/test_wrapper.py`, removes `--shared`, and drops the network runtime cases that `docs/launcher-test-map.md` assigns to the reference
 
 #### Scenario: Wrapper test changed in the adoption
 - **WHEN** an adoption changes the fixture setup of the wrapper's own `tests/test_network_runtime.py`
 - **THEN** the validation runs at least one `--network` case that uses that setup in the session, or records it as unavailable there and lists it in the follow-up, and the record names it
 
 ### Requirement: Native hosts verify a tag after it is created
-After a `sandbox-ref-N` tag is created, the checklist modes of its range SHALL run in full on WSL and on a native Linux host as follow-up, and the record SHALL give each mode's result per host under the tag's section. A failure caused by shared code SHALL be fixed by a new change under a new tag. Adoptions of the tag SHALL NOT wait for these runs.
+A release is the reference tag that the operator picks for the wrappers' next adoption. After a release tag, every mode of the full tier SHALL run without `-k` on WSL and on a native Linux host as follow-up, and the release's section SHALL record each result per host and name the tags it covers. Tags between releases SHALL NOT need their own host runs. A failure caused by shared code SHALL be fixed by a new change under a new tag.
 
 #### Scenario: Host results under the tag's section
-- **WHEN** the checklist for a tag names `--network -k test_offline_session_engine_has_no_external_path`
-- **THEN** the follow-up runs the whole `--network` mode on WSL and on the native Linux host, and the tag's section records both results
+- **WHEN** `sandbox-ref-55` is a release after `sandbox-ref-50`
+- **THEN** the follow-up runs every mode in full on WSL and on the native Linux host once, its section records both, and the pending host follow-ups of `sandbox-ref-51` to `sandbox-ref-54` resolve to it
+
+#### Scenario: Tag that is not a release
+- **WHEN** a tag is created and the operator does not pick it for an adoption
+- **THEN** its section records the session's checks and names no host run of its own
 
 #### Scenario: Shared defect found after the tag
 - **WHEN** a follow-up run on the native Linux host fails because of shared code
 - **THEN** a new reference change fixes it under a new tag, and the wrappers adopt that tag
 
 #### Scenario: Adoption before the host runs
-- **WHEN** a wrapper adopts a tag whose follow-up runs are still pending
-- **THEN** the adoption proceeds, and its record cites the tag's pending follow-up
+- **WHEN** a wrapper adopts a release whose follow-up runs are still pending
+- **THEN** the adoption proceeds, and its record cites the release's pending follow-up
 
 ### Requirement: Report separates the follow-up after closure
 The report SHALL list the follow-up after closure apart from the session commands: the `tools/adoption-run.sh` line for WSL or a native Linux host and every manual step. The record template SHALL have one table row per session command and list each follow-up entry as pending. The report SHALL also print the follow-up as plain bullets for `tasks.md`, without checkboxes.

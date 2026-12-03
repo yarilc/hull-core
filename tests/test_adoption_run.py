@@ -144,13 +144,13 @@ class AdoptionRun(unittest.TestCase):
         host = subprocess.run(['hostname', '-s'], capture_output=True, text=True).stdout.strip()
         self.assertTrue(logs.name.startswith(f'sbx-logs-target-sandbox-ref-2-{host}-'), logs.name)
         self.assertTrue(Path(str(logs) + '.tar.gz').is_file())
-        for name in ('unit', 'setup', 'setup-runtime', 'runtime-engine', 'network-engine', 'prepare-engine'):
+        for name in ('unit', 'setup-runtime', 'runtime-engine', 'network-engine', 'prepare-engine'):
             self.assertTrue((logs / (name + '.log')).is_file(), name)
         summary = (logs / 'summary.txt').read_text()
         self.assertIn('prepare engine exit=0\n', summary)
         self.assertIn('engine image: sha256:feed label=SETUID,SETGID,SYS_CHROOT,CHOWN\n', summary)
         self.assertIn('unit exit=0 OK (host Python 3.12.3)\n', summary)
-        self.assertIn('setup exit=0 OK (skipped=1)\n', summary)
+        self.assertIn('setup-runtime exit=0 OK (skipped=1)\n', summary)
         self.assertIn('setup-runtime tags: equal before and after\n', summary)
         self.assertIn('  skipped: test_y (tests.m.C.test_y): opt-in check\n', summary)
         self.assertIn('result: passed\n', summary)
@@ -161,7 +161,7 @@ class AdoptionRun(unittest.TestCase):
         self.assertIn('runner -k SessionEngineTests', calls)
         self.assertIn('runner --network -k test_offline_session_engine_has_no_external_path', calls)
         unit = next(call for call in calls if call.startswith('python '))
-        self.assertIn('-m unittest tests.test_reference_copy tests.test_alignment tests.test_shared -v', unit)
+        self.assertIn('-m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile -v', unit)
         private = unit.split('tmpdir=')[1]
         self.assertTrue(private.startswith(str(self.home / '.sbx-test-')), private)
         self.assertIn('private storage present', calls)
@@ -169,11 +169,11 @@ class AdoptionRun(unittest.TestCase):
         self.assertFalse([call for call in calls if call.startswith(('podman rmi', 'podman rm '))])
 
     def test_failure_in_the_middle_runs_the_rest(self):
-        result = self.run_tool(STUB_FAIL='--setup')
+        result = self.run_tool(STUB_FAIL='--setup-runtime')
         self.assertEqual(result.returncode, 1)
         (logs,) = self.runs()
         summary = (logs / 'summary.txt').read_text()
-        self.assertIn('setup exit=1 FAILED (failures=1)\n', summary)
+        self.assertIn('setup-runtime exit=1 FAILED (failures=1)\n', summary)
         self.assertIn('network-engine exit=0', summary)
         self.assertIn('result: failed\n', summary)
 
@@ -208,12 +208,12 @@ class AdoptionRun(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         first, second = self.runs()
         self.assertEqual(sorted(path.name for path in second.glob('*.log')), ['prepare-engine.log', 'unit.log'])
-        self.assertTrue((first / 'setup.log').is_file())
+        self.assertTrue((first / 'setup-runtime.log').is_file())
         self.assertFalse([call for call in self.calls() if call.startswith('runner ')])
         result = self.run_tool('--only', 'unit,bogus')
         self.assertEqual(result.returncode, 2)
         self.assertIn('no checklist entry bogus', result.stderr)
-        self.assertIn('unit setup setup-runtime runtime-engine network-engine', result.stderr)
+        self.assertIn('unit setup-runtime runtime-engine network-engine', result.stderr)
         self.assertEqual(len(self.runs()), 2)
 
     def test_old_host_python_runs_the_unit_tests_in_the_runtime_image(self):
@@ -225,7 +225,7 @@ class AdoptionRun(unittest.TestCase):
         run = next(call for call in self.calls() if call.startswith('podman run '))
         self.assertIn('--network=none', run)
         self.assertIn('--env SANDBOX_TEST_TMPDIR=/sandbox-test-tmp --entrypoint python3 localhost/pi:latest '
-                      '-m unittest tests.test_reference_copy tests.test_alignment tests.test_shared -v', run)
+                      '-m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile -v', run)
         self.assertIn(f'--volume {self.reference}:{self.reference}:ro', run)
         self.assertFalse([call for call in self.calls() if call.startswith('python ')])
 
@@ -238,7 +238,7 @@ class AdoptionRun(unittest.TestCase):
         summary = (self.runs()[0] / 'summary.txt').read_text()
         self.assertNotIn('prepare engine', summary)
         self.assertFalse([call for call in self.calls() if call.startswith('podman build ')])
-        self.assertIn('runner --setup', self.calls())
+        self.assertIn('runner --setup-runtime', self.calls())
 
     def test_checkout_on_the_old_tag_is_refused(self):
         self.adopt('sandbox-ref-1')

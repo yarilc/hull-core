@@ -1,5 +1,44 @@
 # Validation record
 
+## Releases and the wrapper perimeter (`validate-releases-in-batches`): 2026-12-03
+
+**Changes.**
+- **Wrapper perimeter.** `tools/test-areas.json` gains `wrapper_modes` (`--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode, `--network`), validated by `tools/areas.py`. `tools/propagate.py` `checklist()` keeps only those modes and their `-k` selections. Its host unit entry is always `tests.test_reference_copy tests.test_alignment tests.test_agent_profile`, and it never names `--shared`. The report prints `checklist map: tools/test-areas.json sha256 <digest>` and a `migration:` line while the wrapper's runner still offers `--shared` or its `--wrapper` mode still runs `test_launcher.py`.
+- **Procedure.** `docs/propagation.md` describes the narrow perimeter, the first adoption's migration of the wrappers' runners and network runtime tests, and host verification once per release.
+- **Guidelines.** The section "Change workflow and validation environments" of `AGENTS.md` gains the rules on choosing the checks, releases and parallel checks on faster models, with the same text in the six repositories.
+
+No shared file changed, so there is no tag.
+
+Working session: Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, host Python 3.11.2 with Git, `docgen:1.0.0` (Python 3.12.3) and Rocky 9 (Python 3.9.25).
+
+Selector on this change's working tree, `python3 -I tools/select-tests.py` (map sha256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`):
+- unit: `python3 -B tools/parallel_tests.py test_adoption_run test_areas test_propagate`;
+- lint: compile with Python 3.9 of `tests/test_adoption_run.py`, `tests/test_areas.py`, `tests/test_propagate.py`, `tools/areas.py`, `tools/propagate.py`;
+- checks: `git diff --check`, `python3 -I tools/render_docs.py --check`, `openspec validate validate-releases-in-batches --strict`;
+- no runner mode.
+
+| Check | Result |
+| --- | --- |
+| Unit tests on the host | 70 passed in 70 s with 4 workers. `test_areas` refuses a wrapper mode outside `mode_order` and a missing `wrapper_modes`. `test_propagate` covers the scenarios of the modified requirements: Claude's `sandbox-ref-35` to `sandbox-ref-36` order, the fixture-only modes and modules, the digest, and the `migration:` lines with `--wrapper` before `--shared` as in Codex's runner and for a narrowed runner. `test_adoption_run` consumes the narrow checklist unchanged. `test_propagate` passed again (37 tests) after a final import reorder |
+| Python 3.9 compile and `test_areas` in Rocky 9 (Python 3.9.25) | The five files compiled. `test_areas`: 25 tests, 2 skipped (`needs git`) |
+| Unit discovery through `tools/parallel_tests.py` in Docgen | 781 tests in 260 s, 91 skipped, no failure. The 47 errors are `git` missing from the image (`FileNotFoundError: … 'git'`): 37 in `test_propagate`, 8 in `test_adoption_run`, 2 in `test_alignment.LineEndings`. One test more than `select-tests-by-area`'s run, the new `test_propagate` case |
+| Dry run `python3 -I tools/propagate.py ../claude-container sandbox-ref-38 sandbox-ref-53` | Exit 0, wrapper unchanged (status, `HEAD` and branches compared). `Run in the session:` names the unit entry `tests.test_reference_copy tests.test_alignment tests.test_agent_profile`, then `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network`: every wrapper mode, because `network/agent_profile.py` changed in the range. It prints `checklist map: … sha256 f124dcd8…` and one `migration:` line (`--wrapper` still runs `test_launcher.py`) |
+| Dry run on `../codex-container`, same range | Exit 0, wrapper unchanged. The same commands, without `--shared`, and two `migration:` lines (`--shared` still offered, `--wrapper` still runs `test_launcher.py`) |
+| The six `AGENTS.md` sections | One SHA-256 for the six bodies of "Change workflow and validation environments", `fb5cb4159ddd95a0ae31c5534810a0e1c156c43faf9280dfe867c4fdace277f8`; each `CLAUDE.md` is `@AGENTS.md`; no line outside the introduction and "After closure" names another environment; `git diff --check` passed in the six repositories, each wrapper on its branch `validate-releases-in-batches` with only `AGENTS.md` changed |
+| Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check` and `openspec validate validate-releases-in-batches --strict` passed |
+
+Parallel load: two Haiku subagents ran the Docgen unit discovery and the Rocky 9 checks at the same time on the session engine, while the host unit tests ran on the host. Their reports were checked against the logs; the Rocky skip reasons were rerun to read them.
+
+Follow-up after closure:
+- The next release, chosen by the operator: every mode of `python3 -I tools/select-tests.py --full` on WSL and on the native Linux host, under the release's section. Pending.
+- Each wrapper's first adoption after this change: the migration of `docs/propagation.md` step 2. Pending.
+
+**Host follow-ups of the tags since `sandbox-ref-38`.** The sections of `sandbox-ref-39` to `sandbox-ref-53` above keep their pending entries as written. Those that are runner modes on WSL or on the native Linux host, and the `tools/adoption-run.sh` runs there, resolve to the next release's section once its host runs pass. The release is the tag the operator picks for the wrappers' next adoption, which then runs every mode of `python3 -I tools/select-tests.py --full` on both hosts. The other pending entries are unchanged:
+- Windows PowerShell 5.1 checks;
+- sessions opened on other hosts, such as the Apple Silicon machine;
+- operator checks with real accounts;
+- the items that open a change (the launcher's name race) or belong to a wrapper's adoption (its `tests/test_network_runtime.py` installation list).
+
 ## Test selection by area (`select-tests-by-area`): 2026-12-02
 
 **Changes.** The map `tools/test-areas.json`, the library `tools/areas.py`, the selector `tools/select-tests.py` and the guard `tests/test_areas.py`.

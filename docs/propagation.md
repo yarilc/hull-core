@@ -256,6 +256,10 @@ already ran:
   misses files such as `launcher/macos/guest.py`.
 - `AGENTS.md` "Testing Guidelines": no rule that reruns the shared launcher
   tests on every change.
+- `tests/test_runtime.py` and `tests/test_network_runtime.py`: each run names
+  its workspace with a random suffix, and the checks of remaining containers
+  and engines match only that run's names, as the reference's suites do since
+  `sandbox-ref-54`. Runner modes can then run at the same time on one engine.
 
 Record these edits in the adoption's tasks and record, with the cases that
 exercise them (step 3).

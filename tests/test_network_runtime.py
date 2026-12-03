@@ -11,6 +11,7 @@ the provider lifecycle every wrapper shares (cover-provider-lifecycle-in-referen
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import select
 import signal
@@ -162,7 +163,8 @@ class NetworkRuntime(unittest.TestCase):
         engine_profile = self.engine_profile()
         if engine_profile:
             shutil.copyfile(engine_profile, self.install / 'launcher/engine/seccomp.json')
-        self.project = self.base / 'project'
+        # A workspace name of its own: runs on one engine never share a name prefix.
+        self.project = self.base / f'project-{secrets.token_hex(3)}'
         self.project.mkdir()
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)

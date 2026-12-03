@@ -266,7 +266,7 @@ deferred exit at checkpoints).
 | Provider proxy started by `session.py start` in its own process group | n/a | yes | yes | yes | yes | yes | same | - |
 | Application command | `/bin/bash` + args in every mode | shell: `/bin/bash`, args dropped in every mode; agent restricted: `/usr/local/bin/claude` + args; agent unrestricted: image `ENTRYPOINT` | shell as C; agent restricted: `codex --no-daemon -c sandbox_mode=...` plus provider-only `-c` overrides | shell as C; agent restricted: `/usr/local/bin/antigravity-entrypoint` (D-Bus, keyring, remote sign-in) | as C (`/usr/local/bin/opencode`) | as C (`/usr/local/bin/pi`) | U14: shell mode runs the shell with the arguments in every mode; H2: restricted agent sessions run `AGENT_EXEC`, unrestricted ones the image `ENTRYPOINT` | `agent_command_args` (mode-specific protected arguments, X) |
 | Provider credential variable | n/a | `ANTHROPIC_API_KEY` | `OPENAI_API_KEY` for the API profiles | profile credential | profile credential | profile credential | U10: from `AGENT_CREDENTIALS`, keyed by policy profile | - |
-| Name reservation by `create`, up to 20 attempts; another session's name advances the index | yes | yes | yes | yes | yes | yes | same | - |
+| Name reservation by `create`, up to 20 attempts; another session's name advances the index | yes | yes | yes | yes | yes | yes | same; a name the engine reports absent behind a failed create is created once more, and a second such failure is reported (`retry-released-container-names`) | - |
 | Create interruptible (background client, `wait`) | yes | yes | `wait_for_create` | yes | yes | `wait_for_create` | same | - |
 | Own container behind a failed create (name owned by this session) | reported, recovered by label at shutdown | as S | `owned_collision`, reported as unresolved if not recovered | as X | tested (`test_owned_name_is_not_a_collision`) | as X | union: never treated as a collision; removed, or reported as unresolved | - |
 | CID record validation (64 hex, single record, no NUL) | regex on the file | as S | `recover_container_id` (NUL and LF aware) | as X | `read_cid` | as X | same: X | - |
@@ -290,6 +290,10 @@ deferred exit at checkpoints).
 
 Covering tests (both families): `test_exit_status_and_owned_cleanup`,
 `test_*collision*`, `test_owned_name_is_not_a_collision` (X, A, O, P),
+the released-name cases `test_released_name_is_created_once_more`,
+`test_name_removed_between_the_lookups_is_released`,
+`test_name_released_twice_reports_the_failure` and
+`test_failed_existence_lookup_is_not_a_release` (reference),
 `test_interrupted_creation_*`, `test_*signal*`, `test_stalled_creation_*`,
 `test_stubborn_application_and_stalled_cleanup_are_bounded` (X, P),
 `test_cleanup_failure_or_stall_preserves_application_status` (S, C),

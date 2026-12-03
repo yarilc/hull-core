@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import secrets
 import shlex
 import shutil
 import selectors
@@ -101,7 +102,8 @@ class RuntimeTests(unittest.TestCase):
         workspace_root.mkdir(exist_ok=True)
         self.base = Path(tempfile.mkdtemp(prefix='runtime-', dir=workspace_root))
         self.addCleanup(shutil.rmtree, self.base)
-        self.project = self.base / 'project with spaces'
+        # A workspace name of its own: runs on one engine never share a name prefix.
+        self.project = self.base / f'project with spaces {secrets.token_hex(3)}'
         self.project.mkdir()
         # With a Unix launch service this directory must exist at the identical
         # host path. The disposable runner supplies a native Linux volume.
@@ -251,8 +253,10 @@ git --version >/dev/null && openspec --version >/dev/null && ! command -v claude
         self.assertLess(time.monotonic() - started, 45)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f'session lifetime limit reached (3 s); exit status {result.returncode}', result.stderr)
-        self.assertNotIn(self.project.name, subprocess.run(['podman', 'ps', '--all', '--format', '{{.Names}}'],
-                         env=self.env, capture_output=True, text=True).stdout.replace(' ', '-'))
+        # The launcher names sessions after the workspace, with spaces as dashes.
+        self.assertNotIn(self.project.name.replace(' ', '-') + '-',
+                         subprocess.run(['podman', 'ps', '--all', '--format', '{{.Names}}'],
+                                        env=self.env, capture_output=True, text=True).stdout)
         result = self.shell('exit 7\n', SANDBOX_CONTAINER_RUN_TIMEOUT='30')
         self.assertEqual(result.returncode, 7)
         self.assertNotIn('lifetime limit', result.stderr)
@@ -654,7 +658,7 @@ class SessionEngineTests(unittest.TestCase):
         workspace_root.mkdir(exist_ok=True)
         self.base = Path(tempfile.mkdtemp(prefix='engine-', dir=workspace_root))
         self.addCleanup(shutil.rmtree, self.base, True)
-        self.project = self.base / 'project'
+        self.project = self.base / f'project-{secrets.token_hex(3)}'
         self.project.mkdir()
         # Bind sources (the session's hosts file, the store) must exist at the same
         # path for the engine service: the disposable runner supplies a native volume.
@@ -698,7 +702,7 @@ class SessionEngineTests(unittest.TestCase):
     def engines(self):
         listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=sandbox-engine.owner',
                                   '--format', '{{.Names}}'], capture_output=True, text=True, check=True).stdout
-        return [name for name in listing.split() if name.startswith('project-engine-')]
+        return [name for name in listing.split() if name.startswith(self.project.name + '-engine-')]
 
     def test_session_engine_runs_library_images_inside_the_session_boundaries(self):
         # session-container-engine: Loopback endpoint / Library images run offline from a read-only store /

@@ -2376,6 +2376,36 @@ class LauncherCreationTests(LauncherCase):
         self.assertEqual(creates[0][2], 'my-project-10')
         self.assertEqual(creates[1][2], 'my-project-11')
 
+    def created_names(self):
+        return [c[c.index('--name') + 1] for c in self.calls() if c[0] == 'create']
+
+    def test_released_name_is_created_once_more(self):
+        # Another session's container held the name and was removed before the lookup.
+        result = self.run_wrapper(FAKE_RELEASED='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.created_names(), ['my-project-0', 'my-project-0'])
+        self.assertTrue(any(c[0] == 'start' for c in self.calls()))
+        self.assertFalse(any(c[0] == 'rm' and 'my-project-0' in c for c in self.calls()))
+
+    def test_name_removed_between_the_lookups_is_released(self):
+        result = self.run_wrapper(FAKE_RELEASED='inspect')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.created_names(), ['my-project-0', 'my-project-0'])
+        self.assertEqual(len([c for c in self.calls() if c[:2] == ['container', 'exists']]), 2)
+
+    def test_name_released_twice_reports_the_failure(self):
+        result = self.run_wrapper(FAKE_RELEASED='always')
+        self.assertEqual(result.returncode, 125)
+        self.assertEqual(self.created_names(), ['my-project-0', 'my-project-0'])
+        self.assertEqual(result.stderr.count('is already in use'), 1)
+        self.assertFalse(any(c[0] in ('rm', 'start') for c in self.calls()))
+
+    def test_failed_existence_lookup_is_not_a_release(self):
+        result = self.run_wrapper(FAKE_CREATE_FAILURE='1', FAKE_EXISTS_STATUS='125')
+        self.assertEqual(result.returncode, 125)
+        self.assertEqual(self.created_names(), ['my-project-0'])
+        self.assertIn('create failed', result.stderr)
+
     def test_verification_preserves_exact_record_boundaries_and_status(self):
         for query, valid in (('INFO', 'true linux false'),):
             for raw, accepted in ((valid, True), (valid + '\n', True), ('', False),
@@ -2659,9 +2689,12 @@ class LauncherShutdownTests(LauncherCase):
         self.assertFalse(self.bounded() & {'build', 'create', 'start'}, self.bounded())
 
     def test_create_failure_preserved_without_cleanup_of_other_containers(self):
+        # The name is absent after the failure, so it is created once more; the
+        # second failure is reported once, with its status.
         result = self.run_wrapper(FAKE_CREATE_FAILURE='1')
         self.assertEqual(result.returncode, 125)
-        self.assertIn('create failed', result.stderr)
+        self.assertEqual(result.stderr.count('create failed'), 1)
+        self.assertEqual(len([c for c in self.calls() if c[0] == 'create']), 2)
         self.assertFalse(any(c[0] in ('rm', 'start') for c in self.calls()))
 
     def test_term_forwarding(self):

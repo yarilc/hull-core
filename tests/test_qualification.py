@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import secrets
 import shutil
 import signal
 import socket
@@ -1255,7 +1256,8 @@ class QualificationRuntime(unittest.TestCase):
             sys.path.insert(0, str(REAL_ROOT/'setup'))
             import engine as engine_module
             engine_module.write_seccomp(self.base/'default-seccomp.json', self.install/'launcher/engine/seccomp.json')
-        self.project=self.base/'project'; self.project.mkdir()
+        # A workspace name of its own: runs on one engine never share a name prefix.
+        self.project=self.base/f'project-{secrets.token_hex(3)}'; self.project.mkdir()
         self.home=self.base/'home'; self.home.mkdir(mode=0o700)
         self.runtime=self.base/'egress'; self.runtime.mkdir(mode=0o700)
         self.env=dict(PATH=os.environ['PATH'], HOME=str(self.home),

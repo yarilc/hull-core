@@ -22,6 +22,7 @@ import argparse
 import ast
 import collections
 import datetime
+import fnmatch
 import hashlib
 import importlib.util
 import json
@@ -224,7 +225,8 @@ def plan(target, old, new):
                 modified=modified, added=added, removed=removed, not_adopted=sorted(not_adopted),
                 documents=documents, rendered_docs=rendered_docs,
                 entries=checklist(target, modified + added + removed, qualified_code(new)),
-                uncovered=uncovered(modified + added + removed),
+                uncovered=uncovered(modified + added + removed), map_sha256=map_digest(),
+                migration=migration_notes(target),
                 review=review_lines(target, added + removed, set(adopted) | set(added), old_shared | new_shared),
                 changes=range_changes(target, old, new),
                 new_files=new_files, sibling=sibling, reference_name=REFERENCE.name)
@@ -461,6 +463,32 @@ def load_map(areas):
     return areas.load(AREAS_MAP or areas.MAP)
 
 
+def map_digest():
+    areas = areas_library()
+    return areas.digest(AREAS_MAP or areas.MAP)
+
+
+def migration_notes(target):
+    """What the wrapper's own runner still does that the narrow perimeter dropped (docs/propagation.md, step 2)."""
+    runner = target / RUNNER
+    if not runner.is_file():
+        return []
+    text = runner.read_text(errors='replace')
+    notes = []
+    if '--shared' in runner_modes(target):
+        notes.append(f'{RUNNER} still offers --shared: remove it, the checklist no longer names it')
+    # The first pattern= of the --wrapper branch: on its line (case) or within the next three (if).
+    lines = text.splitlines()
+    branch = next((i for i, line in enumerate(lines)
+                   if re.search(r'(?:==\s*["\']?--wrapper\b|^\s*--wrapper\))', line)), None)
+    found = None if branch is None else next(
+        (m for m in (re.search(r'\bpattern=([^\s;]+)', line) for line in lines[branch:branch + 4]) if m), None)
+    pattern = found.group(1).strip('\'"') if found else ''
+    if pattern and fnmatch.fnmatchcase('test_launcher.py', pattern):
+        notes.append(f'{RUNNER} --wrapper still runs test_launcher.py ({pattern}): run tests/test_wrapper.py only')
+    return notes
+
+
 def uncovered(changed):
     """The changed paths that select every mode: unmapped by the map, or listed as cross-cutting."""
     areas = areas_library()
@@ -476,8 +504,11 @@ def checklist(target, changed, shared_code=()):
     has_runner = (target / RUNNER).is_file()
 
     def available(mode):
-        return has_runner and (mode == '' or mode in offered)
-    modes, selections, unit, prepare, manual = set(), {}, ['tests.test_reference_copy', 'tests.test_alignment'], [], []
+        # The narrow perimeter: only the modes that run the wrapper's own image, profile and tests.
+        return has_runner and mode in amap['wrapper_modes'] and (mode == '' or mode in offered)
+    # The shared modules that read the wrapper's real profile; fixture-only modules are the reference's.
+    unit = ['tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile']
+    modes, selections, prepare, manual = set(), {}, [], []
     images = profile_images(target)
     for path in changed:
         kind = areas.classify(amap, path)
@@ -519,16 +550,9 @@ def checklist(target, changed, shared_code=()):
             modules = naming_modules(target, name)
         for module in modules:
             mode = amap['modes'].get(Path(module).stem)
-            if mode is not None and available(mode):
+            if mode is not None:
                 modes.add(mode)
-            else:
-                unit.append('tests.' + Path(module).stem)
-    entries = []
-    if '--shared' in offered:
-        # The target's unit discovery in its runner image, which also runs the changed modules.
-        entries.append(mode_entry('--shared'))
-    else:
-        entries.append(Entry('unit', 'unit', 'python3 -m unittest ' + ' '.join(dict.fromkeys(unit))))
+    entries = [Entry('unit', 'unit', 'python3 -m unittest ' + ' '.join(unit))]
     for mode in amap['mode_order']:
         if not available(mode):
             continue
@@ -645,8 +669,11 @@ def report(result, applied):
     if prepared:
         out.append('Prepare in the session: ' + '; '.join(prepared))
     out.append('Run in the session: ' + '; '.join(display(entry) for entry in runs))
+    if result.get('map_sha256'):
+        out.append('checklist map: tools/test-areas.json sha256 ' + result['map_sha256'])
+    out += ['migration: ' + note for note in result.get('migration', [])]
     if result.get('uncovered'):
-        out.append('every mode selected by: ' + ', '.join(result['uncovered'])
+        out.append('every wrapper mode selected by: ' + ', '.join(result['uncovered'])
                    + ' (unmapped or cross-cutting in tools/test-areas.json)')
     images = [entry.command for entry in entries if entry.kind == 'image']
     if images:

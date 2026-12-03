@@ -19,28 +19,35 @@ A change needs a new tag when it modifies, adds or removes a file under
 `network/`, `setup/` or `launcher/`, or a test listed in `SHARED_TESTS`. Changes to the
 wrapper, the agent profile, documentation, `tools/` or per-agent tests do not.
 
-Before tagging, run in this repository's working session at least every
-runner mode that `tools/propagate.py` will print for the wrappers
-(`checklist()`), for the shared files changed since the previous tag. Run each
-mode in full, without the `-k` selections a wrapper's checklist may use:
-`python3 -I tools/select-tests.py --tag <previous tag>` prints them. A mode
-the session cannot run, such as a runtime mode in a session without a container
-engine, is recorded as unavailable in the session with its reason, and does not
-block the tag. A mode that ran and fails because of the change does.
+Before tagging, run in this repository's working session every mode that
+`python3 -I tools/select-tests.py --tag <previous tag>` prints for the files
+changed since the previous tag, in full, without `-k` selections. This
+includes the fixture-only modes, which the wrappers no longer run (below): the
+reference's record is their evidence. A mode the session cannot run, such as a
+runtime mode in a session without a container engine, is recorded as
+unavailable in the session with its reason, and does not block the tag. A mode
+that ran and fails because of the change does.
 
-The checklist comes from the map of source areas, `tools/test-areas.json`,
-read through `tools/areas.py` (the `test-selection` capability). For each
-changed shared file it names the runner modes, `-k` selections, images to
-prepare and manual steps of the areas that cover the file, limited to the modes
-the target's runner offers:
+The wrappers' checklist comes from the map of source areas,
+`tools/test-areas.json`, read through `tools/areas.py` (the `test-selection`
+capability). It covers only what a wrapper's own inputs can change: its image,
+its profile, its own tests and the gate through its own wrapper. The map's
+`wrapper_modes` lists the runner modes that run them: `--setup-runtime`,
+`--qualification`, `--wrapper`, the default runtime mode and `--network`. The
+other modes (`--setup`, `--guard`, `--mux`, `--network-policy`,
+`--network-feasibility` and the unit discovery `--shared`) run only the shared
+tests with the fixture profiles, so their result in a wrapper equals the
+reference's. For each changed shared file the checklist names the runner modes,
+`-k` selections, images to prepare and manual steps of the areas that cover the
+file, limited to the wrapper modes the target's runner offers:
 
-- **Always:** `unit`, which is `tests/test_reference_copy.py` and
-  `tests/test_alignment.py` as host unit tests, with `SANDBOX_TEST_TMPDIR` on
-  private storage. A wrapper whose runner offers `--shared` (the unit
-  discovery) runs that instead.
-- **A changed shared test module:** the mode that runs it, and the modes of
-  the target's test modules that import it. A module without an offered mode
-  joins `unit`.
+- **Always:** `unit`, the host unit tests `tests.test_reference_copy` (the
+  pin), `tests.test_alignment` and `tests.test_agent_profile` (the shared
+  modules that read the wrapper's real profile), with `SANDBOX_TEST_TMPDIR` on
+  private storage. `--shared` is never named.
+- **A changed shared test module:** the mode that runs it, when it is a
+  wrapper mode, and the modes of the target's test modules that import it. A
+  fixture-only module runs in the reference only.
 - **A changed test helper:** the modes of the target's test modules that name
   it.
 - **A file in the new tag's `SHARED_CODE`:** `--qualification`.
@@ -49,22 +56,31 @@ the target's runner offers:
   when its mode is already named in full.
 - **A file the map does not cover, or one of its cross-cutting files** (the
   fixture profiles, `tests/sandbox_profile.py`, the runner,
-  `network/agent_profile.py`): every mode the target's runner offers. The
-  report names the file.
+  `network/agent_profile.py`): every wrapper mode the target's runner offers.
+  The report names the file.
+
+The report ends with `checklist map: tools/test-areas.json sha256 <digest>`,
+the map the checklist came from; the adoption's record keeps it.
 
 The reference uses the same map for its own changes:
 
 ```bash
 python3 -I tools/select-tests.py                         # the working tree's changes
 python3 -I tools/select-tests.py --tag sandbox-ref-N     # since the previous tag, modes in full
+python3 -I tools/select-tests.py --full                  # everything, for a release
 ```
+
+A change's verification task names the selector and runs what it prints; its
+record in `docs/validation.md` keeps that output with its `map sha256`, one
+result per command, the unavailable checks with their reason and the
+follow-up, and cites other sections instead of copying them.
 
 `tests/test_areas.py` fails when a tracked file, a runner mode, a
 qualified file or a launcher entry point is outside the map.
 
 The checklist also names the images the entries need: the runtime image
-always, and the guard toolchain for `--qualification`, `--guard` and
-`--network`. `SHARED_CODE` is read from the new tag: qualification digests
+always, and the guard toolchain for `--qualification` and `--network`.
+`SHARED_CODE` is read from the new tag: qualification digests
 those files, and the shared runtime fixtures must install them.
 
 Record every mode and its result in `docs/validation.md`, under a section that
@@ -84,12 +100,23 @@ moves only two cells of the "Contract adoption" column: the wrapper's own and
 the reference row's. The "Real enforcement" cells name the tag each result ran
 at, and keep it.
 
-After the tag, as follow-up, run the same modes in full on WSL and on the native
-Linux host. The tag's section lists them as pending until each result per host
-is added there. The wrappers do not wait for these runs: they validate an
-adoption in their own working session (step 3) and cite the tag's record. A
-failure caused by shared code is fixed by a new change here, under a new tag,
-which the wrappers adopt instead.
+### Releases
+
+Host verification runs once per release, not after every tag. A release is the
+tag the operator picks for the wrappers' next adoption; the tags since the
+previous release are batched into it. After the release tag, as follow-up, run
+every mode of `python3 -I tools/select-tests.py --full` in full, without `-k`,
+on WSL and on the native Linux host. Record them under a section
+``## Release `sandbox-ref-N` (date)`` in `docs/validation.md`, which names the
+tags it covers and lists each mode as pending until its result per host is
+added there.
+
+A tag that is not a release records only the session's checks. Its host
+follow-up line reads `resolved by the next release`, and names the release once
+the release's host runs pass. The wrappers do not wait for these runs: they
+validate an adoption in their own working session (step 3) and cite the
+release's record. A failure caused by shared code is fixed by a new change here,
+under a new tag, which the wrappers adopt instead.
 
 ## 2. Adopt the tag in each wrapper
 
@@ -130,7 +157,9 @@ The dry run prints:
   `reference changes:`;
 - the commands to run in the working session, by changed component (step 1):
   `Prepare in the session:` and `Run in the session:`, then the images they
-  need under `Images needed:`;
+  need under `Images needed:`, and the map's digest under `checklist map:`;
+- `migration:` lines while the wrapper's own runner still does what the
+  narrow perimeter dropped (below);
 - `Follow-up after closure:`, plain bullets with the runner line for WSL or the
   native Linux host and each manual step (step 5), ready to paste into the
   adoption's `tasks.md`;
@@ -209,6 +238,28 @@ History stays as written: `docs/validation.md`, `CHANGELOG.md`, `todo.md` and
 archived OpenSpec changes are never rewritten. The tool does not commit, merge,
 tag, push or run suites.
 
+### First adoption after `validate-releases-in-batches`
+
+The checklist no longer names `--shared` or the fixture-only modes. The first
+adoption of each wrapper after that change also narrows the wrapper's own
+files, on the same branch, so its runner stops rerunning what the reference
+already ran:
+
+- `tests/run-runtime.sh`: `--wrapper` runs `tests/test_wrapper.py` only, and
+  the `--shared` mode goes. The plan prints a `migration:` line for each item
+  still to do.
+- `tests/test_network_runtime.py`: the cases that
+  [the launcher test map](launcher-test-map.md#network-runtime-cases) assigns
+  to `reference:` go, and the installation copies every path of the qualified
+  shared code (`SHARED_CODE`) instead of a hand-written list, as the
+  reference's runtime tests do since `sandbox-ref-53`. A hand-written list
+  misses files such as `launcher/macos/guest.py`.
+- `AGENTS.md` "Testing Guidelines": no rule that reruns the shared launcher
+  tests on every change.
+
+Record these edits in the adoption's tasks and record, with the cases that
+exercise them (step 3).
+
 Two files belong to the shared set but lie outside the copied directories.
 When a tag introduces or changes them, copy them by hand on the same branch:
 
@@ -226,6 +277,9 @@ Review `git diff` in the wrapper, and the `review:` lines of the plan.
 An adoption is validated in the wrapper's working session: the environment
 where the adoption change is carried out. The copied files are byte-identical
 to the tag, and the reference's record of the tag holds its own runs (step 1).
+The session runs only the checklist, which covers the wrapper's own image,
+profile and tests; fixture-only shared tests are not rerun, because the
+SHA-256 pin and the reference's record are their evidence.
 In the session, run the commands the plan prints under `Run in the session:`,
 after the ones under `Prepare in the session:` when it prints them. Host unit
 tests use `SANDBOX_TEST_TMPDIR` on a new private directory; in a session where
@@ -271,7 +325,8 @@ repositories. The user pushes the branches and the tag.
 ## 5. Follow-up after closure
 
 After the adoption is merged, the runner runs its checklist on WSL or on the
-native Linux host where the wrapper is used. The user pushes `main`, so that the
+native Linux host where the wrapper is used. The wrappers adopt releases, so
+this runs once per release and wrapper. The user pushes `main`, so that the
 operator's native clone can take it. On that host, in the reference checkout
 beside the wrapper's native clone, run one line:
 

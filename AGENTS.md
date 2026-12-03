@@ -87,10 +87,12 @@ schema in `network/agent_profile.py` here first. Then tag the result when its
 change closes in the working session, and propagate the shared files to the
 sibling wrappers with `tools/propagate.py` (dry run first, then `--apply`),
 following `docs/propagation.md`; never edit a shared file in a sibling. After
-the tag, the full runner modes run on WSL and on the native Linux host as
-follow-up. Each adoption is validated in its working session; after it closes,
-`tools/adoption-run.sh` runs the checklist that `tools/propagate.py --checklist`
-prints on WSL or the native Linux host, as follow-up.
+a release tag, every runner mode runs in full on WSL and on the native Linux
+host as follow-up. Each adoption is validated in its working session with the
+checklist, which covers the wrapper's own image, profile and tests; after it
+closes, `tools/adoption-run.sh` runs the checklist that
+`tools/propagate.py --checklist` prints on WSL or the native Linux host, as
+follow-up.
 `tests/test_alignment.py` enforces the literal scan and wrapper/profile
 consistency, and `tests/test_propagate.py` and `tests/test_adoption_run.py`
 cover the two tools.
@@ -194,6 +196,20 @@ session, a native Linux host, a Windows host, nor a real installation.
   environment, is recorded in `docs/validation.md` as unavailable in the
   session, with its reason. It moves to the follow-up and does not block
   closure. A failure caused by the change is fixed in the change.
+- **Choosing the checks:** in `sandbox-container`, a change runs what
+  `python3 -I tools/select-tests.py` prints for its files, and its record
+  keeps that output with its `map sha256`. A wrapper adoption runs the
+  checklist that `tools/propagate.py` prints for it, which covers only the
+  wrapper's own image, profile and tests; the reference's record is the
+  evidence for the shared tests that use only the fixture profiles.
+- **Parallel checks:** an agent that can start subagents runs independent
+  checks in parallel on a faster model, such as Haiku, GPT Luna or Gemini
+  Hydrogen: separate runner modes, unit runs in different images, log
+  summaries. It checks each report against the logs before recording it,
+  and the record names the checks that shared an engine. A check that
+  failed because of another suite on the same engine runs again alone, and
+  the record names both results. An agent without subagents runs the checks
+  itself, in parallel processes where the tools allow.
 - **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
   there. Point `SANDBOX_TEST_TMPDIR` at a new directory on the workspace
   mount, and remove it afterwards, or tests with stubs fail for the
@@ -204,7 +220,10 @@ session, a native Linux host, a Windows host, nor a real installation.
   another host, and operator checks with real accounts. `tasks.md` lists
   them as plain bullets under "Follow-up after closure", never as
   checkboxes. `docs/validation.md` lists them as pending, then their
-  results. A defect they find opens a new change.
+  results. Host runner modes run once per release, the reference tag the
+  operator picks for the wrappers' next adoption; its runs cover the tags
+  since the previous release, whose host follow-ups resolve to it. A defect
+  they find opens a new change.
 
 `CLAUDE.md` imports this file for Claude Code and holds nothing else: edit
 only `AGENTS.md`.

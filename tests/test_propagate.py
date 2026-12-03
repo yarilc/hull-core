@@ -361,11 +361,15 @@ class Propagation(unittest.TestCase):
     def test_checklist_follows_the_changed_files_and_runner(self):
         result = self.run_tool()
         line = next(l for l in result.stdout.splitlines() if l.startswith('Run in the session: '))
-        self.assertEqual(line, 'Run in the session: bash tests/run-runtime.sh --shared')
+        # The narrow perimeter: the real-profile unit modules, never --shared.
+        self.assertEqual(line, 'Run in the session: SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile')
+        self.assertIn('migration: tests/run-runtime.sh still offers --shared: remove it, the checklist no longer names it',
+                      result.stdout)
+        self.assertRegex(result.stdout, r'\nchecklist map: tools/test-areas.json sha256 [0-9a-f]{64}\n')
         self.assertIn('## Adoption of `sandbox-ref-2`:', result.stdout)
         self.assertIn('Adopt sandbox-ref-2', result.stdout)
-        # The map selects the modes the runner offers: a setup module the launcher runs selects the
-        # setup modes and --wrapper; proxy code selects --network, and no longer --guard.
+        # The map selects the wrapper modes the runner offers: a setup module the launcher runs selects
+        # --wrapper (--setup is fixture-only); proxy code selects --network, and no longer --guard.
         new = {'network/a.py': 'a = 2\n', 'network/b.py': 'b = 1\n', 'network/c.py': 'c = 1\n',
                'network/proxy.py': 'proxy\n', 'setup/diagnostics.py': 'diagnostics = 2\n',
                'setup/common.py': 'common = 2\n',
@@ -376,7 +380,7 @@ class Propagation(unittest.TestCase):
         result = self.run_tool(new='sandbox-ref-3')
         self.assertEqual(result.returncode, 0, result.stderr)
         line = next(l for l in result.stdout.splitlines() if l.startswith('Run in the session: '))
-        self.assertEqual(line, 'Run in the session: bash tests/run-runtime.sh --shared; bash tests/run-runtime.sh --setup; '
+        self.assertEqual(line, 'Run in the session: SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile; '
                                'bash tests/run-runtime.sh --wrapper; bash tests/run-runtime.sh --network')
 
     def test_runner_modes_in_if_conditions(self):
@@ -385,11 +389,12 @@ class Propagation(unittest.TestCase):
         runner = self.target / 'tests/run-runtime.sh'
         runner.write_text('if [[ "${1:-}" == --wrapper ]]; then\n    pattern=w\n'
                           'elif [[ "${1:-}" == --setup ]]; then\n    pattern=s\n'
-                          'elif [[ "${1:-}" == --guard || "${1:-}" == --guard-idle ]]; then\n    pattern=g\nfi\n')
-        self.assertEqual(tool.runner_modes(self.target), {'--wrapper', '--setup', '--guard', '--guard-idle'})
-        self.assertEqual(tool.checklist(self.target, ['network/guard.c']), [
-            tool.Entry('unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment'),
-            tool.Entry('mode', 'guard', 'bash tests/run-runtime.sh --guard')])
+                          'elif [[ "${1:-}" == --network || "${1:-}" == --network-extra ]]; then\n    pattern=n\nfi\n')
+        self.assertEqual(tool.runner_modes(self.target), {'--wrapper', '--setup', '--network', '--network-extra'})
+        self.assertEqual(tool.checklist(self.target, ['network/session.py']), [
+            tool.Entry('unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile'),
+            tool.Entry('mode', 'wrapper', 'bash tests/run-runtime.sh --wrapper'),
+            tool.Entry('mode', 'network', 'bash tests/run-runtime.sh --network')])
 
     def claude_like(self, files=None):
         """The fixture target with Claude's runner shape, a profile naming images, and extra test files."""
@@ -410,7 +415,7 @@ class Propagation(unittest.TestCase):
     def test_setup_module_run_by_the_launcher(self):
         tool = self.claude_like()
         self.assertEqual(self.names(tool.checklist(self.target, ['setup/toolchains.py'])),
-                         ['unit', 'setup', 'setup-runtime', 'wrapper'])
+                         ['unit', 'setup-runtime', 'wrapper'])
 
     def test_session_code_selects_network_and_qualification_not_the_guard(self):
         tool = self.claude_like()
@@ -420,8 +425,7 @@ class Propagation(unittest.TestCase):
     def test_uncovered_file_selects_every_offered_mode(self):
         tool = self.claude_like()
         names = self.names(tool.checklist(self.target, ['network/new_helper.py']))
-        self.assertEqual(names, ['unit', 'setup', 'setup-runtime', 'qualification', 'wrapper', 'runtime', 'guard',
-                                 'network'])
+        self.assertEqual(names, ['unit', 'setup-runtime', 'qualification', 'wrapper', 'runtime', 'network'])
         self.assertEqual(tool.uncovered(['network/new_helper.py', 'network/a.py', 'network/agent_profile.py']),
                          ['network/new_helper.py', 'network/agent_profile.py'])
 
@@ -436,8 +440,7 @@ class Propagation(unittest.TestCase):
         entries = tool.checklist(self.target, changed, ('network/qualify.py', 'setup/engine.py'))
         runs = [entry for entry in entries if entry.kind in ('unit', 'mode')]
         self.assertEqual([entry.command for entry in runs], [
-            'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_engine tests.test_toolchains',
-            'bash tests/run-runtime.sh --setup', 'bash tests/run-runtime.sh --setup-runtime',
+            'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile', 'bash tests/run-runtime.sh --setup-runtime',
             'bash tests/run-runtime.sh --qualification', 'bash tests/run-runtime.sh --wrapper',
             'bash tests/run-runtime.sh', 'bash tests/run-runtime.sh --network'])
 
@@ -483,18 +486,32 @@ class Propagation(unittest.TestCase):
         self.assertEqual(tool.qualified_code('sandbox-ref-3'), ('network/a.py', 'setup/engine.py'))
         self.assertEqual(tool.qualified_code('sandbox-ref-1'), ())
 
-    def test_shared_test_modules_join_their_mode_or_the_unit_tests(self):
-        # The target's setup runtime tests import test_setup's helpers, so they run too.
+    def test_fixture_only_shared_test_modules_stay_in_the_reference(self):
+        # Fixture-only modules and modes are the reference's; the target's setup runtime tests
+        # import test_setup's helpers, so their own mode runs.
         tool = self.claude_like({'tests/test_setup_runtime.py': 'from test_setup import pty_run\n'})
         entries = tool.checklist(self.target, ['tests/test_engine.py', 'tests/test_toolchains.py', 'tests/test_setup.py'])
-        self.assertEqual(entries[-3:], [
-            tool.Entry('unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment '
-                       'tests.test_engine tests.test_toolchains'),
-            tool.Entry('mode', 'setup', 'bash tests/run-runtime.sh --setup'),
+        self.assertEqual([entry for entry in entries if entry.kind in ('unit', 'mode')], [
+            tool.Entry('unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile'),
             tool.Entry('mode', 'setup-runtime', 'bash tests/run-runtime.sh --setup-runtime')])
-        # A module whose mode the runner does not offer runs as a host unit test.
         entries = tool.checklist(self.target, ['tests/test_mux.py'])
-        self.assertIn('tests.test_mux', next(entry.command for entry in entries if entry.kind == 'unit'))
+        self.assertEqual(next(entry.command for entry in entries if entry.kind == 'unit'), 'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile')
+
+    def test_fixture_only_modes_stay_in_the_reference(self):
+        # As in Codex's runner: --wrapper's branch comes right before --shared's.
+        runner = ('case "${1:-}" in\n    --wrapper) pattern=\'test_[lw][ar][au]*.py\' ;;\n'
+                  "    --shared) pattern='' ;;\n    --mux) pattern=test_mux.py ;;\n"
+                  '    --guard) pattern=test_guard.py ;;\n    --network) pattern=n ;;\nesac\n')
+        tool = self.claude_like({'tests/run-runtime.sh': runner})
+        self.assertEqual(self.names(tool.checklist(self.target, ['network/mux.py'])), ['unit', 'runtime', 'network'])
+        self.assertEqual(tool.migration_notes(self.target), [
+            'tests/run-runtime.sh still offers --shared: remove it, the checklist no longer names it',
+            'tests/run-runtime.sh --wrapper still runs test_launcher.py (test_[lw][ar][au]*.py): '
+            'run tests/test_wrapper.py only'])
+        # A runner already narrowed has nothing left to migrate.
+        (self.target / 'tests/run-runtime.sh').write_text(
+            'if [[ "${1:-}" == --wrapper ]]; then\n    project_mode=ro\n    pattern=test_wrapper.py\nfi\n')
+        self.assertEqual(tool.migration_notes(self.target), [])
 
     def test_helper_selects_the_modules_that_name_it(self):
         tool = self.claude_like({'tests/test_launcher.py': "FAKE = (TESTS / 'fake_podman.py').read_text()\n",
@@ -528,12 +545,10 @@ class Propagation(unittest.TestCase):
         result = self.run_tool()
         self.assertEqual(result.returncode, 0, result.stderr)
         line = next(l for l in result.stdout.splitlines() if l.startswith('Run in the session: '))
-        self.assertEqual(line, 'Run in the session: SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest '
-                               'tests.test_reference_copy tests.test_alignment tests.test_new')
+        self.assertEqual(line, 'Run in the session: SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile')
         self.assertIn('Follow-up after closure:\n- on WSL or the native Linux host, from sandbox-container: '
                       f'bash tools/adoption-run.sh {self.target.resolve()} sandbox-ref-1 sandbox-ref-2\n', result.stdout)
-        self.assertIn('| `SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy '
-                      'tests.test_alignment tests.test_new` | <fill in> |', result.stdout)
+        self.assertIn('| `SANDBOX_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | <fill in> |', result.stdout)
 
     def windows_tag(self):
         """Tag sandbox-ref-3, which adds the Windows shim in the new shared directory launcher/."""
@@ -594,7 +609,7 @@ class Propagation(unittest.TestCase):
         for fields in lines:
             self.assertEqual(len(fields), 3, fields)
             self.assertIn(fields[0], ('unit', 'mode', 'prepare', 'image', 'manual'))
-        self.assertEqual(lines[0], ['mode', 'shared', 'bash tests/run-runtime.sh --shared'])
+        self.assertEqual(lines[0], ['unit', 'unit', 'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile'])
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'adopt-sandbox-ref-2')
         self.assertEqual(self.run_tool('--checklist', '--apply').returncode, 2)

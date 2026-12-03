@@ -1,5 +1,28 @@
 # Validation record
 
+## Runtime CA staging path (`fix-runtime-ca-staging-path`): 2026-12-03
+
+**Changes.** `RuntimeTests.setUp` in `tests/test_runtime.py` sets `TMPDIR` to its identical-path native volume, as `SessionEngineTests` already did. The launcher's unrestricted session directory, created by `mktemp -d`, holds the staged CA bundle since `sandbox-ref-48`. It now exists at the same path for the engine, instead of under the runner container's private `/tmp`. `docs/propagation.md` step 2 gains the item for the wrappers' own `tests/test_runtime.py`. No shared file changed, so there is no tag.
+
+Working session: as for `sandbox-ref-54` below.
+
+Selector on this change's working tree, `python3 -I tools/select-tests.py` (map sha256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`):
+- unit `test_runtime`;
+- Python 3.9 compile of `tests/test_runtime.py`;
+- `git diff --check`, the render check and strict validation;
+- the default runtime mode.
+
+| Check | Result |
+| --- | --- |
+| `bash tests/run-runtime.sh -k test_ca_mount_and_environment`, alone | Passed in 14 s, both state modes. Before the change it failed with `statfs /tmp/tmp.…/ca-bundle.pem: no such file or directory`, at `8ffba97` and in the `sandbox-ref-54` runs |
+| `bash tests/run-runtime.sh` (default), alone | 19 tests in 244 s, OK, 1 skip (`SessionEngineTests`: no engine image, which this session cannot run; `sandbox-ref-54` record). In the parallel `sandbox-ref-54` run, the two load failures and the CA failure were the only failures; all three pass here |
+| Unit `test_runtime` in Docgen | 25 skipped outside the runner, as designed |
+| Python 3.9 compile (Rocky 9), `git diff --check`, `python3 -I tools/render_docs.py --check`, `openspec validate fix-runtime-ca-staging-path --strict` | Passed |
+
+Follow-up after closure:
+- The default runtime mode on WSL and on the native Linux host: resolved by the next release.
+- Claude's first adoption at or after `sandbox-ref-48`: the `TMPDIR` item of `docs/propagation.md` step 2. Pending.
+
 ## Reference tag `sandbox-ref-54` (2026-12-03)
 
 **Changes** (`retry-released-container-names`):
@@ -48,7 +71,7 @@ Parallel load: two waves of three runtime modes on the session engine, each mode
 Follow-up after closure:
 - Host runner modes on WSL and on the native Linux host: resolved by the next release. On hosts that nest a rootless engine, these include `SessionEngineTests`, the network engine cases and the offline setup case.
 - Each wrapper's first adoption: the unique workspace names of its own runtime suites (`docs/propagation.md`, step 2).
-- The CA staging path of the runtime runner: a new change. Pending.
+- The CA staging path of the runtime runner: a new change. Fixed by `fix-runtime-ca-staging-path`.
 
 ## Releases and the wrapper perimeter (`validate-releases-in-batches`): 2026-12-03
 

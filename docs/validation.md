@@ -1,5 +1,55 @@
 # Validation record
 
+## Reference tag `sandbox-ref-54` (2026-12-03)
+
+**Changes** (`retry-released-container-names`):
+- **Launcher.** `launcher/core.sh` creates a name once more when create fails without publishing an ID and `container exists` then exits 1. A name whose ownership lookup fails counts as released only if a second existence lookup reports it absent. A second such failure is reported with its diagnostics and status. A lookup timeout or engine error is reported as before.
+- **Fake engine and cases.** `tests/fake_podman.py` gains `FAKE_RELEASED` (`1`, `inspect`, `always`) and `FAKE_EXISTS_STATUS`. `tests/test_launcher.py` gains four phase 6 cases. The unrelated-failure case now expects two creates and one copy of the stderr.
+- **Runtime suites.** `tests/test_runtime.py` (both classes), `tests/test_network_runtime.py` and `tests/test_qualification.py` give each run's workspace a random suffix, and the session-engine listing matches the run's own prefix.
+  - The cleanup check of `test_session_lifetime_limit_and_early_exit` compared the workspace name, with its spaces, against the engine's listing, where the launcher writes them as dashes, so it could never fail. It now looks for the sanitized prefix.
+  - The qualification gate keeps its own `phase/project` workspace (design D3).
+- **Documents.** `docs/launcher-contract.md` (name reservation row and covering tests), `docs/propagation.md` (first-adoption migration item) and the parity cell of `docs/network-contract.md`.
+
+This resolves the follow-up of `sandbox-ref-53` on the launcher's name race.
+
+Working session: Windows Podman Machine on WSL2 6.6.87.2, Linux x86_64, 4 CPUs and 7 GiB. Session engine Podman 6.2.0 with the `cgroupfs` cgroup manager. Host Python 3.11.2 with Git, `docgen:1.0.0` (Python 3.12.3) and Rocky 9 (Python 3.9.25).
+
+Selector (map sha256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`):
+- **On the working tree, `python3 -I tools/select-tests.py`:**
+  - unit `test_alignment test_guard test_launcher test_network_runtime test_propagate test_qualification test_runtime test_setup test_wrapper`;
+  - ShellCheck, and the Python 3.9 compile of the five changed Python files;
+  - `git diff --check`, the render check and strict validation;
+  - modes `--setup-runtime`, `--qualification`, `--wrapper`, default, `--guard`, `--network`.
+- **`--tag sandbox-ref-53`:** the whole unit discovery, the Python 3.9 compile of eleven files, four strict validations, and the same six modes in full.
+
+| Check | Result |
+| --- | --- |
+| `test_launcher` in Docgen | 133 passed in 148 s. The four released-name cases and the updated unrelated-failure case pass |
+| Mutation checks on a tmpfs copy | Retrying every absent name makes `test_name_released_twice_reports_the_failure` fail. Counting a lookup error as absent makes `test_failed_existence_lookup_is_not_a_release` fail. Unmutated, both pass |
+| Unit discovery through `tools/parallel_tests.py` in Docgen | 785 tests in 222 s, 91 skipped, no failure. The 47 errors are `git` missing from the image: 37 in `test_propagate`, 8 in `test_adoption_run`, 2 in `test_alignment.LineEndings`, all run on the host below. Four tests more than `validate-releases-in-batches`'s run, the new launcher cases |
+| `test_propagate`, `test_adoption_run`, `test_areas` and `test_alignment -k LineEndings` on the host (Git) | 70 passed with 2 workers, while the second wave ran, and 2 passed |
+| Python 3.9 compile (Rocky 9) | The eleven files of the tag tier compiled |
+| `bash tools/shellcheck.sh .`, `bash -n launcher/core.sh` | Passed |
+| First wave, at the same time: `--network`, `--qualification`, default | See the three rows below. No log contains `already in use` or `could not reserve a container name`: no launch failed on a name. A collision the launcher resolves prints nothing, so the logs cannot show whether one occurred |
+| `bash tests/run-runtime.sh --qualification` | 48 tests in 258 s, 1 skip (no authentication method in the checkout profile). It took 162 s alone at `sandbox-ref-53` |
+| `bash tests/run-runtime.sh --network` | 26 tests in 930 s: 3 failures, 1 error, 3 skips. `test_proxy_budgets_at_maximum_streams_and_slow_inspection` and both resource-exhaustion subtests failed for the session's `cgroupfs` engine, as at `sandbox-ref-53`. `test_agent_budgets_are_effective_and_lifetime_is_enforced` (provider) stopped on `cannot query the engine kernel version`, the 10 s bound of `engine info` under the load. Rerun alone, its provider subtest passed. Skipped: the two engine-image cases and the mirror refresh case (no registered RPM targets) |
+| `bash tests/run-runtime.sh` (default) | 19 tests in 303 s: 3 failures, 1 skip (`SessionEngineTests`, no engine image). `test_bounded_signal_shutdown_preserves_other_session` (INT: `cleanup rm failed or timed out (status 124)`; HUP: no `ready`) passed when rerun alone. `test_ca_mount_and_environment` fails alone too, and on an export of `HEAD` `8ffba97` before this change: see the finding below |
+| Second wave, at the same time: `--guard`, `--wrapper`, `--setup-runtime`, with the host Git tests | See the three rows below |
+| `bash tests/run-runtime.sh --wrapper` | 139 tests in 382 s, 1 skip (`no single-letter drive root under /mnt`). The four released-name cases pass in the runtime image |
+| `bash tests/run-runtime.sh --guard` | 26 tests in 327 s, 1 skip (`--guard-idle`). One failure, as recorded for this machine before: the unguarded AF_VSOCK control of `test_existing_late_sockets_and_aliases_across_bind_roots` (`Operation not permitted`) |
+| `bash tests/run-runtime.sh --setup-runtime` | Parallel: 2 failures in 210 s (PTY completion timeout; PTY closed before "Refresh prepared images"). Rerun alone: `test_unrestricted_fresh_setup_and_shell` passed. `test_fresh_offline_new_terminal_rerun_and_failed_update` built the engine image and stopped at `the qualification container engine did not answer as a rootless engine`: unavailable in the session (below) |
+| Session engine image | Unavailable in the session. The engine image was built from the pinned base (`ef549504…`, `SETUID,SETGID,SYS_CHROOT,CHOWN`) to run `SessionEngineTests` and the two network engine cases. Each failed with `cannot set up namespace using "/usr/bin/newuidmap": exit status 1`: this session cannot nest a rootless engine. With the image present, offline sessions also need the engine's qualification, which failed the same way. The image and its base were removed again |
+| Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check` and `openspec validate retry-released-container-names --strict` passed. `change-validation`, `reference-propagation` and `test-selection` validate strictly. `container-launcher` keeps the eight warnings of requirements over 500 characters it had at `8ffba97`; the added requirement has 490 characters and adds none |
+
+Parallel load: two waves of three runtime modes on the session engine, each mode on a Haiku subagent, with 4 CPUs. Their reports were checked against the logs. Every failure attributed to the load was rerun alone, and both results are above.
+
+**Finding, pre-existing: `test_ca_mount_and_environment` in the runner.** In unrestricted mode the launcher stages the CA bundle in its session directory, created by `mktemp -d` under the runner container's `/tmp`. The engine cannot see that path (`statfs /tmp/tmp.…/ca-bundle.pem: no such file or directory`). It fails the same way at `8ffba97`, so this change does not cause it. It opens a new change.
+
+Follow-up after closure:
+- Host runner modes on WSL and on the native Linux host: resolved by the next release. On hosts that nest a rootless engine, these include `SessionEngineTests`, the network engine cases and the offline setup case.
+- Each wrapper's first adoption: the unique workspace names of its own runtime suites (`docs/propagation.md`, step 2).
+- The CA staging path of the runtime runner: a new change. Pending.
+
 ## Releases and the wrapper perimeter (`validate-releases-in-batches`): 2026-12-03
 
 **Changes.**
@@ -116,7 +166,7 @@ For the changed shared file, `docs/propagation.md` asks for the unit discovery a
 Follow-up after closure:
 - On WSL and on the native Linux host (Rocky 9), run `--network` and `--qualification` in full, serially, on an engine with the `systemd` cgroup manager, including the budget and resource-exhaustion cases. Pending.
 - A wrapper that adopts this tag must fix its own `tests/test_network_runtime.py` installation list, which also misses `launcher/macos/guest.py`, or drop the cases the map assigns to the reference. Pending.
-- The launcher's name race above opens a new change. Pending.
+- The launcher's name race above opens a new change: fixed by `retry-released-container-names`, `sandbox-ref-54`.
 
 ## Reference tag `sandbox-ref-52` (2026-12-02)
 

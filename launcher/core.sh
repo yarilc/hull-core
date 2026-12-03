@@ -1821,6 +1821,9 @@ core_create_start() {
         printf '%s' "$((10#$now - ${1:-0}))"
     }
     started_at=$(elapsed_centiseconds)
+    # released: the current name already had its one extra create after the
+    # engine reported it absent behind a failed create.
+    local name_status=0 released=0
     for ((attempt=0; attempt<20; attempt++)); do
         name="$prefix-$next_index"
         cid_file=$session_dir/$attempt.cid
@@ -1846,22 +1849,42 @@ core_create_start() {
         else
             create_status=$?
             create_pid=''
-            if [[ ! -s "$cid_file" && ! -s "$create_output" ]] && creation_lookup container exists "$name" \
-                && creation_lookup inspect --type container --format "{{index .Config.Labels \"$ownership_label\"}}" "$name"; then
-                if [[ $(<"$session_dir/lookup") != "$session_token" ]]; then
+            if [[ ! -s "$cid_file" && ! -s "$create_output" ]]; then
+                # No ID was published: the name's state tells a collision from an
+                # unrelated failure. Only exit status 1 confirms an absent name; a
+                # timeout (124) or an engine error leaves it unconfirmed.
+                name_status=0
+                creation_lookup container exists "$name" || name_status=$?
+                if ((name_status == 0)); then
+                    if creation_lookup inspect --type container \
+                        --format "{{index .Config.Labels \"$ownership_label\"}}" "$name"; then
+                        if [[ $(<"$session_dir/lookup") != "$session_token" ]]; then
+                            creation_pending=0
+                            next_index=$((next_index + 1))
+                            released=0
+                            continue
+                        fi
+                        # This session's own container behind a failed create is never a
+                        # collision: shutdown removes it, or reports it unresolved.
+                        owned_collision=1
+                        cat -- "$create_error" >&2
+                        exit "$create_status"
+                    fi
+                    # The ownership lookup failed: the name may have gone in between.
+                    name_status=0
+                    creation_lookup container exists "$name" || name_status=$?
+                fi
+                if ((name_status == 1 && released == 0)); then
+                    # Another session's container held the name and was removed
+                    # before the lookup: create the same name once more. A second
+                    # failure with the name absent is not about the name.
+                    released=1
                     creation_pending=0
-                    next_index=$((next_index + 1))
                     continue
                 fi
-                # This session's own container behind a failed create is never a
-                # collision: shutdown removes it, or reports it unresolved.
-                owned_collision=1
-                cat -- "$create_error" >&2
-                exit "$create_status"
-            else
-                cat -- "$create_error" >&2
-                exit "$create_status"
             fi
+            cat -- "$create_error" >&2
+            exit "$create_status"
         fi
     done
     [[ -n "$container_id" ]] || die 'could not reserve a container name after 20 attempts'

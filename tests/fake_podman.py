@@ -255,6 +255,13 @@ elif args[0] == 'create':
         # FAKE_NAME_OWNER=self: the name holds this session's own container.
         Path(str(log) + '.collision-token').write_text(args[args.index('--label') + 1].split('=', 1)[1])
         sys.exit(125)
+    # FAKE_RELEASED: another session's container held the name and is gone by the
+    # lookup. 1 and inspect fail the first create only, always every create.
+    released = Path(str(log) + '.released')
+    if os.environ.get('FAKE_RELEASED') and (os.environ['FAKE_RELEASED'] == 'always' or not released.exists()):
+        released.touch()
+        print(f'Error: the container name "{args[args.index("--name") + 1]}" is already in use', file=sys.stderr)
+        sys.exit(125)
     if os.environ.get('FAKE_CREATE_FAILURE'):
         print('create failed', file=sys.stderr)
         sys.exit(125)
@@ -345,6 +352,10 @@ elif args[0] == 'inspect':
         reported = loads(proxy_command.read_text()) if proxy_command.exists() else ['']
         print(dumps([reported[0], reported[1:]]))
         sys.exit(0)
+    if os.environ.get('FAKE_RELEASED') == 'inspect' and args[-1] != 'a' * 64:
+        # The name went away between the existence and ownership lookups.
+        print(f'Error: no such container {args[-1]}', file=sys.stderr)
+        sys.exit(125)
     owner = Path(str(log) + '.collision-token')
     if os.environ.get('FAKE_NAME_OWNER') == 'self' and owner.exists() and args[-1] != 'a' * 64:
         print(owner.read_text())
@@ -362,6 +373,14 @@ elif args[:2] == ['container', 'inspect'] and 'sandbox-engine.owner' in args[-2]
 elif args[0] == 'exec' and os.environ.get('FAKE_NETWORK'):
     print(os.environ.get('FAKE_PROXY_EFFECTIVE', '{"pids":128,"memory":268435456,"capabilities":[0,0,0,0,0],"no_new_privs":1,"seccomp":2,"nproc":[63948,63948]}'))
 elif args[:2] == ['container', 'exists']:
+    # FAKE_EXISTS_STATUS models an engine error; FAKE_RELEASED=inspect finds the
+    # name at the first lookup only.
+    if 'FAKE_EXISTS_STATUS' in os.environ:
+        sys.exit(int(os.environ['FAKE_EXISTS_STATUS']))
+    seen = Path(str(log) + '.exists-seen')
+    if os.environ.get('FAKE_RELEASED') == 'inspect' and not seen.exists():
+        seen.touch()
+        sys.exit(0)
     sys.exit(0 if os.environ.get('FAKE_COLLISION') else 1)
 elif args[0] == 'kill':
     pid = Path(str(log) + '.pid')

@@ -79,7 +79,7 @@ class SetupRuntime(unittest.TestCase):
 
     def setup_run(self, mode, source=ROOT, ca=False):
         answers = self.answers(mode, ca=ca)
-        return pty_run(['bash', str(source / 'sandbox-container.sh'), '--container-setup'],
+        return pty_run(['bash', str(source / 'sandbox-container.sh'), '--container-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def test_fresh_offline_new_terminal_rerun_and_failed_update(self):

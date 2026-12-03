@@ -37,6 +37,17 @@ spec.loader.exec_module(setup)
 request = json.loads(sys.argv[2])
 if request['op'] == 'defaults':
     print(json.dumps(common.defaults(Path(request['installation']))))
+elif request['op'] == 'basic-refresh-failure':
+    setup.SOURCE = Path(request['source'])
+    def fail_refresh(value, previous, release, env, images, refresh, *args, **kwargs):
+        assert refresh and previous and images['runtime']
+        print('Injected refresh failure after selecting a candidate')
+        raise SystemExit(19)
+    setup.prepare_artifacts = fail_refresh
+    # This PTY test isolates the questionnaire and apply path from the engine.
+    setup.verify_socket = lambda *args: None
+    setup.verify_engine = lambda *args: None
+    setup.main(advanced=False)
 else:
     value = request['value']
     install = Path(value['installation'])
@@ -127,6 +138,9 @@ class SetupWrapperTests(unittest.TestCase):
         cases = (
             (['--container-setup'], 'requires an interactive terminal'),
             (['--container-setup', '--version'], 'must be used alone'),
+            (['--container-advanced-setup'], 'requires an interactive terminal'),
+            (['--container-advanced-setup', '--version'], 'must be used alone'),
+            (['--container-setup', '--container-advanced-setup'], 'must be used alone'),
             (['--container-qualify'], 'qualification requires an explicit same-host Unix endpoint'),
             (['--container-qualify', 'application'], 'must be used alone'),
             (['--container-qualify-probe', 'application'], 'must be used alone'),
@@ -147,11 +161,12 @@ class SetupWrapperTests(unittest.TestCase):
                     if args != ['--container-qualify-probe']:
                         self.assertNotIn('setup required:', result.stderr)
             result = subprocess.run(['/bin/bash', str(WRAPPER),
-                                     '--container-setup', '--container-qualify', '--container-help'],
+                                     '--container-setup', '--container-advanced-setup', '--container-qualify', '--container-help'],
                                     cwd=self.workspace, env=env | {'CLAUDE_YOLO': 'invalid'},
                                     text=True, capture_output=True, timeout=5)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('Container options:', result.stdout)
+            self.assertIn('--container-advanced-setup', result.stdout)
             code, output = pty_run(['/bin/bash', str(WRAPPER)],
                                    env, self.workspace, [])
             self.assertEqual(code, 1, output)
@@ -159,11 +174,43 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(self.calls())
         self.assertEqual(list(self.home.iterdir()), [])
 
+    def test_basic_pty_reuses_acknowledgement_after_failed_refresh(self):
+        release = self.release()
+        request = {'op': 'basic-refresh-failure', 'source': str(release)}
+        command = [sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps(request)]
+        mode = 'provider' if PROFILE.auth else 'mirror'
+        ack = ('Acknowledge that allowed provider hosts' if PROFILE.auth else 'Acknowledge that approved mirror')
+        questions = [('Agent memory limit', ''), ('Agent CPU limit', ''),
+                     ('Agent process limit', ''), ('Trust a host CA bundle', '')]
+        for first in (True, False):
+            answers = ([(ack, 'yes')] if first else []) + questions
+            code, output = pty_run(command, self.env, self.workspace, answers)
+            self.assertEqual(code, 19, output)
+            self.assertEqual(ack in output, first, output)
+            self.assertIn('network: ' + mode, output)
+            self.assertIn('Injected refresh failure after selecting a candidate', output)
+            self.assertNotIn('Apply this installation and authorize', output)
+            self.assertNotIn('Session lifetime in seconds', output)
+            self.assertNotIn('Protected native installation directory', output)
+            self.assertNotIn('CA bundle file', output)
+            self.assertEqual((release.parent.parent / 'current').resolve(), release)
+            self.assertEqual(list(release.parent.iterdir()), [release])
+
+    def test_basic_requires_a_verified_service_without_asking_or_mutating(self):
+        result, output = pty_run(['bash', str(WRAPPER), '--container-setup'],
+                                 self.env, self.workspace, [])
+        self.assertEqual(result, 1, output)
+        self.assertIn('No verified same-host Podman launch service', output)
+        self.assertIn('--container-advanced-setup', output)
+        self.assertNotIn('Continue with unrestricted networking', output)
+        self.assertFalse(self.calls())
+        self.assertEqual(list(self.home.iterdir()), [])
+
     def test_pty_questionnaire_before_invalid_provider_runtime_and_missing_image(self):
         env = self.env | {name('NETWORK'): 'provider', 'SETUP_TEST_MISSING': '1',
                           'SETUP_TEST_ENGINE': 'true linux false'}
         answers = self.answers() + [('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env,
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env,
                                self.workspace, answers)
         self.assertEqual(code, 1, output)
         self.assertIn('prepare/build missing image', output)
@@ -195,7 +242,7 @@ class SetupWrapperTests(unittest.TestCase):
                 elif kernel:
                     env['SETUP_TEST_KERNEL'] = kernel
                 answers = self.answers() + [('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-                code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env,
+                code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env,
                                        self.workspace, answers)
                 self.assertEqual(code, 1, output)
                 if kernel != 'cgroupfs':
@@ -226,7 +273,7 @@ class SetupWrapperTests(unittest.TestCase):
                     ('Agent CPU limit', ''), ('Agent process limit', ''), ('Session lifetime in seconds', ''),
                     ('Trust a host CA bundle', 'no'), ('Managed launch command path', self.value['command']),
                     ('Refresh prepared images', 'no'), ('Apply this installation', 'no')]
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env, self.workspace, answers)
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env, self.workspace, answers)
         self.assertEqual(code, 1, output)
         for text in ('No same-host Podman launch service answers', 'network: unrestricted', 'endpoint: local',
                      'cancelled before'):
@@ -236,7 +283,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(Path(self.value['installation']).exists())
         # Declining ends setup before any engine query or installation change.
         self.log.unlink(missing_ok=True)
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'], env, self.workspace,
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'], env, self.workspace,
                                answers[:1] + [('Continue with unrestricted networking', 'no')])
         self.assertEqual(code, 1, output)
         self.assertIn('Unrestricted networking not confirmed', output)
@@ -245,7 +292,7 @@ class SetupWrapperTests(unittest.TestCase):
         self.assertFalse(Path(self.value['installation']).exists())
 
     def test_questionnaire_cancellation_has_no_mutation(self):
-        code, output = pty_run(['bash', str(WRAPPER), '--container-setup'],
+        code, output = pty_run(['bash', str(WRAPPER), '--container-advanced-setup'],
                                self.env, self.workspace, [('Protected native installation directory', None)])
         self.assertEqual(code, 130, output)
         self.assertFalse(self.calls())
@@ -321,7 +368,7 @@ class SetupWrapperTests(unittest.TestCase):
                 saved = self.value | {'network': mode, 'auth': 'none' if mode == 'offline' else PROVIDER_METHOD,
                                       'endpoint': 'default' if mode == 'offline' else 'local'}
                 (release / 'setup.json').write_text(json.dumps(saved))
-                code, output = pty_run([str(command), '--container-setup'],
+                code, output = pty_run([str(command), '--container-advanced-setup'],
                                        self.env | {name('NETWORK'): 'invalid'}, self.workspace,
                                        [('Protected native installation directory', ''), ('Network mode', None)])
                 self.assertEqual(code, 130, output)

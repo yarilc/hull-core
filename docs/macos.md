@@ -12,7 +12,7 @@
 brew update && brew install podman
 ```
 
-- **Guest requirements** (provided by the standard rootless Podman Machine image): native Linux `aarch64`, rootless Podman with a user runtime directory, a `systemd` user manager or verified guest-local service, Python 3.9+, Bash, and GNU coreutils.
+- **Guest requirements** (provided by the standard rootless Podman Machine image): native Linux `aarch64`, rootless Podman with a user runtime directory, a verified guest-local Unix Podman service for basic setup, Python 3.9+, Bash, and GNU coreutils.
 
 ## Configure Machine Volumes Before `init`
 
@@ -62,6 +62,11 @@ cd /path/to/sandbox-container
 ./sandbox-container.sh --container-setup
 ```
 
+Basic setup resolves the Linux installation paths automatically. If you enable
+host CA trust, use a bundle readable inside the Podman Machine. To choose
+networking, state or other settings, run `./sandbox-container.sh --container-advanced-setup`
+from the same checkout.
+
 When guest setup succeeds, the macOS entry installs:
 - a private copy of the setup inputs at `~/.local/lib/sandbox-container/releases/<id>`, selected by `~/.local/lib/sandbox-container/current`;
 - the managed command `~/.local/bin/sandbox-container`, which runs that copy.
@@ -77,7 +82,7 @@ sandbox-container -c 'git status'
 ```
 
 - **Checkout independence:** `~/.local/bin/sandbox-container` keeps working even if the checkout moves or is deleted. You can also invoke a checkout's `./sandbox-container.sh` by absolute path.
-- **Reconfiguring:** run `sandbox-container --container-setup` to change settings from the installed copy.
+- **Reconfiguring:** run `sandbox-container --container-advanced-setup` to choose settings from the installed copy.
 - **Updating:** pull a newer checkout and run `./sandbox-container.sh --container-setup` from it to update both the guest release and the Mac copy.
 - **Removing the Mac command:** delete `~/.local/bin/sandbox-container` and `~/.local/lib/sandbox-container`. The installation inside the guest stays until the machine is reset.
 

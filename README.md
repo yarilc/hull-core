@@ -78,7 +78,8 @@ sandbox-container
 | Work inside a Git worktree (mounts parent directory) | `sandbox-container --container-git-worktree` |
 | Add or list host toolchains | `sandbox-container --container-toolchain add <recipe.json>` / `list` |
 | Add or list dependency mirror profiles | `sandbox-container --container-mirror add <profile.json>` / `list` |
-| Reconfigure settings or refresh after an update | `sandbox-container --container-setup` (Windows: `.\sandbox-container.ps1 --container-install`) |
+| Run basic setup or refresh after an update | `sandbox-container --container-setup` (Windows: `.\sandbox-container.ps1 --container-install`) |
+| Choose networking, paths and other setup options | `sandbox-container --container-advanced-setup` |
 | Show all options and environment variables | `sandbox-container --container-help` |
 
 ## Network Modes

@@ -14,50 +14,54 @@ available through `--container-help` without loading preferences or using Podman
 
 ## Choices and preparation
 
-The prompts cover network access, shared/fresh isolated state,
-worktree scope, host CA trust, installation/command paths and the Podman
-endpoint. The reference profile declares no authentication method and no
-permission bypass, so network access offers `offline`, `mirror` and `unrestricted`
-and there is no authentication or permission-bypass question; a profile with
-methods (the agent wrappers) also offers `provider`. First-run setup defaults to
-offline mode, shared state, current workspace only and CA trust off. Accept defaults with Enter; invalid choices are requested again. Existing
-saved choices are offered for review on rerun. The managed launcher applies the
-saved network choice. A direct invocation with `SANDBOX_CONTAINER_NETWORK` unset
-or empty uses `offline`, which needs a protected installation: from a checkout it
-stops with setup guidance before engine queries or state creation. Setup is never
-started automatically. An explicit empty network override on a managed
-invocation selects the offline default instead of the saved choice. Offline
-sessions have no external network.
+Use `--container-setup` for routine installation. Press Enter to accept a
+default.
 
-Offline and provider networking need a same-host Unix Podman service. Before the network question, setup checks, without changing
-anything, whether a service answers at `CONTAINER_HOST`, at the saved endpoint
-or at the default endpoint. It also checks whether a usable systemd user manager
-(`systemctl --user show-environment`) could start the user `podman.socket`.
+| Question | Default |
+| --- | --- |
+| Agent memory limit | `4g` |
+| Agent CPU limit | `2` |
+| Agent process limit | `512` |
+| Trust a host CA bundle? | `no` |
+| CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 
-In a Podman machine distribution on WSL both checks succeed only inside the
-PID and mount namespaces of the machine's systemd, where the Windows entry runs
-setup ([Windows with Podman machine](#windows-with-podman-machine)). In a plain
-`wsl.exe` shell of that distribution neither succeeds. When neither check
-succeeds, setup offers only unrestricted networking:
+Invalid budget answers are asked again. A budget requires a positive limit,
+and memory requires a unit. On Windows and macOS, the CA file must be readable
+inside the Linux Podman Machine.
 
-- it explains why, and asks `Continue with unrestricted networking?`, which
-  defaults to no;
-- it saves the local engine as the launch endpoint;
-- it skips the endpoint question.
+Basic setup selects `provider` for profiles with authentication methods and
+`mirror` for profiles without them, including this reference shell. On first
+use of each mode, setup asks you to acknowledge what that mode can expose.
+Provider mode allows traffic to approved hosts, including requests using
+foreign credentials. Mirror upstreams can see permitted request paths and
+timing. Both setup commands reuse the acknowledgement for that mode in the
+same protected installation.
 
-A saved offline mode is never changed silently: setup states that it cannot be
-kept and asks for the same confirmation. Declining ends setup without changes.
-To keep offline networking, make a service available first, then rerun setup:
+On a fresh installation, basic setup uses shared state and the current
+workspace. Reruns offer the same resource and CA defaults and reuse applicable
+defaults for omitted choices such as installation location, state and session
+lifetime. Basic setup enables YOLO for agent profiles that support it.
 
-- start a foreground `podman system service` with a private runtime directory;
-- or set `CONTAINER_HOST` to the `unix://` endpoint of an existing same-host
-  service.
+Run `--container-advanced-setup` to choose networking, authentication, state,
+workspace scope, installation paths, Podman endpoint, permission bypass where
+supported, CA settings, session lifetime and maintenance. Fresh advanced setup
+proposes `provider` where available and `offline` for this reference shell.
+Advanced setup offers the saved settings on rerun.
 
-After the worktree question, setup asks for the agent budgets and lifetime:
-`Agent memory limit` (default `4g`), `Agent CPU limit` (default `2`),
-`Agent process limit` (default `512`) and `Session lifetime in seconds, 0
-disables` (default `0`). Invalid answers are explained and asked again; `0`,
-`-1`, `max` and unitless memory are rejected, so a budget cannot be disabled.
+Basic setup checks explicit, saved and default Unix endpoints for a verified
+same-host rootless Podman service. If none works, start the service or point
+`CONTAINER_HOST` at a working same-host Unix endpoint and rerun setup. On
+Windows and macOS, check the selected Podman Machine and its service. Advanced
+setup can offer to start the user socket with consent. If there is no reachable
+or startable service, it offers only unrestricted networking with explicit
+confirmation and uses the local engine if accepted.
+
+A managed launch uses the saved mode unless an explicit environment override
+takes precedence. A direct invocation with `SANDBOX_CONTAINER_NETWORK` unset
+or empty, or a managed invocation with an explicit empty override, selects
+`offline`. Offline launches need a protected installation and have no external
+network access.
+
 The setup plan lists the values. They are saved in schema 3 preferences and
 supplied by the managed launcher as `SANDBOX_CONTAINER_MEMORY_LIMIT`,
 `SANDBOX_CONTAINER_CPU_LIMIT`, `SANDBOX_CONTAINER_PIDS_LIMIT` and
@@ -125,8 +129,7 @@ cannot use yet:
 `label for container use (SELinux, container_file_t:s0, recursive): <path>`.
 A directory needs no label when it already has the shared container label or
 lies on a filesystem mounted with a fixed `context=` option, such as the Podman
-machine's host share on a Mac. The "Apply this installation" consent covers the
-listed labels. After preparing the state directories, setup creates a missing
+machine's host share on a Mac. Applying the basic plan or approving the advanced plan covers the listed labels. After preparing the state directories, setup creates a missing
 library, labels each listed directory with `chcon -R -t container_file_t -l s0`
 and reports `Labeled for container use (SELinux): <path>` among the persistent
 preparation effects. A failing `chcon` stops setup with its error. Setup also
@@ -197,7 +200,7 @@ unrestricted launch. TCP/SSH, named contexts and implicitly
 remote engines remain unsupported. Bind/build paths must exist at their real
 absolute paths on that same Linux host, including when running from a container.
 
-When available, setup can run `systemctl --user enable --now podman.socket`
+When available, advanced setup can run `systemctl --user enable --now podman.socket`
 after separate confirmation. This persistent user-service change gives no
 session access to the socket. Without a working user manager, setup
 prints foreground `podman system service --time=0` instructions and stays
@@ -205,8 +208,9 @@ incomplete until an endpoint is verified. It does not leave a background daemon
 or repair an administrator-owned `/run` directory. A service enabled before
 later cancellation is reported and retained, since other clients may use it.
 
-Review the settings and image plan before approving preparation. A separate
-refresh question allows rebuilding prepared images/guard. Builds and pulls are
+Basic setup displays the plan and then applies it, refreshing prepared images
+and recompiling the guard where applicable. Advanced setup offers separate
+refresh and apply questions. Builds and pulls are
 host maintenance: their network traffic, including build-time package downloads,
 is outside runtime egress filtering even when the chosen session mode is offline.
 Preparation needs outbound HTTPS (443) to the container registry (`docker.io`),
@@ -218,12 +222,9 @@ interception CA: setup passes it to the runtime image and guard toolchain builds
 as a non-persisted build secret. Without it, such builds fail with a certificate verification error.
 On Windows, the Podman machine must first import the Windows CAs
 ([Windows with Podman machine](#windows-with-podman-machine)).
-Consent grants exact maintenance authorization only to these preparation
-commands. It is not saved or enabled for subsequent ordinary launches.
+Maintenance authorization applies to the preparation commands in that setup run. Ordinary launches still require separate authorization.
 
-Every mode needs a runtime image; offline mode also needs the static guard and
-its digest manifest. Setup reuses inspected artifacts when suitable and prepares
-missing ones from the existing recipes. Compiler tools are installed only in the
+Every mode needs a runtime image. Restricted modes also need the static guard and its digest manifest. Advanced setup can reuse suitable inspected artifacts and prepares missing ones from the existing recipes. Compiler tools are installed only in the
 pinned toolchain image. Compilation uses that immutable image without
 networking. Failed recipe/package acquisition does not change pins
 automatically; resolve the reported maintenance stage and rerun. Unrestricted
@@ -607,15 +608,15 @@ Setup then works as on Linux:
   the state go to the distribution's native storage, at the default paths
   above;
 - setup finds the machine's own service at
-  `/run/user/<uid>/podman/podman.sock`, so it offers every network mode that
-  the profile allows, with offline as the default (see
-  [Choices and preparation](#choices-and-preparation));
+  `/run/user/<uid>/podman/podman.sock`. Basic setup selects the network mode
+  from the profile. Advanced setup offers every mode the profile allows
+  (see [Choices and preparation](#choices-and-preparation));
 - host CA trust offers the machine's system bundle. On a network that
   intercepts TLS, that bundle contains the interception CA only after
   `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
   while the machine runs: stop it first. Podman then imports the CAs that Windows trusts at every
   machine start and runs `update-ca-trust`. Run it before setup, then answer
-  yes to host CA trust and keep the proposed bundle; otherwise pulls, builds
+  yes to host CA trust and give the imported bundle path inside the machine if it differs from the proposed path; otherwise pulls, builds
   and sessions fail certificate verification. The Windows guide section
   [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
   gives the commands;
@@ -628,7 +629,7 @@ After a successful setup the entry says to start sessions with
 `sandbox-container.ps1` from a project directory. A launch looks for the
 installation at `~/.local/lib/sandbox-container` in the distribution. When
 setup installed it elsewhere, set `SANDBOX_CONTAINER_WSL_INSTALLATION` to that
-absolute path. When the machine is recreated, the installation is gone, and a
+absolute path before running basic setup or launching. When the machine is recreated, the installation is gone, and a
 launch asks to rerun setup.
 
 ## Apple Silicon Podman Machine
@@ -644,9 +645,9 @@ Setup from the macOS entry also installs the managed command on the Mac
 - Before contacting the guest, the entry refuses an unrelated file at
   `~/.local/bin/<name>`, or a `~/.local/lib/<name>` that is not a private
   directory of the operator.
-- The plan lists `macOS command: <path>`, under the same "Apply this
-  installation" consent. The guest setup still asks for, and writes, its own
-  managed command path, which the macOS entry uses inside the guest.
+- Both setup plans list `macOS command: <path>` before applying. Basic setup
+  resolves the Linux paths automatically. In advanced setup, the path prompts
+  identify settings that refer to the Linux guest.
 - Only when the guest setup completes does the entry write the Mac copy:
   - every setup input, with the bytes sent to the guest, into a new private
     `~/.local/lib/<name>/releases/<id>`;

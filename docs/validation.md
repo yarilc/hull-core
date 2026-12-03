@@ -1,5 +1,77 @@
 # Validation record
 
+## Reference tag `sandbox-ref-55` (2026-12-03)
+
+Session evidence for `simplify-container-setup`. The session used aarch64 Linux
+7.2.11, Python 3.11.2, and Podman client 4.3.1 with the private session engine
+running server 6.2.0. Unit fixtures used a private executable directory on the
+workspace mount, outside the checkout. The unit runner used four workers.
+The shell and PowerShell check attempts and Python 3.9 compilation ran
+concurrently on the same session engine. The runtime modes ran sequentially.
+
+### Test selection
+
+```text
+27 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/sandbox-container:latest
+  localhost/sandbox-container-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_propagate test_render_docs test_setup test_setup_runtime test_setup_wrapper test_windows_bootstrap test_windows_enter test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/entry.py launcher/macos/guest.py setup/launch.py setup/setup.py tests/test_macos_launcher.py tests/test_setup.py tests/test_setup_runtime.py tests/test_setup_wrapper.py tools/render_docs.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate simplify-container-setup --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from sandbox-container: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b
+```
+
+### Session results
+
+| Check | Result |
+| --- | --- |
+| Focused setup tests | All six passed, including default and saved answers, CA validation, endpoint selection, refusal to enable a service, shared network acknowledgement and pending authentication. |
+| Setup wrapper, macOS launcher, Windows bootstrap and namespace helper, alignment | All 69 passed. The PTY case verified that an accepted mode survives a failed refresh, the previous release stays active, and a rerun skips the acknowledgement. The macOS transport was exercised with synthetic guest requests. |
+| Python 3.9 compilation | All nine selected files compiled with Python 3.9.25 in the pinned Rocky 9 image. |
+| Bash syntax, diff whitespace, generated docs, PowerShell ASCII and OpenSpec | `bash -n launcher/core.sh`, `git diff --check`, the generated-doc comparison, ASCII decoding of the changed PowerShell files and strict OpenSpec validation passed. |
+| ShellCheck | Unavailable. The pinned image was absent and the engine failed to resolve `registry-1.docker.io` to pull it. |
+| PowerShell lint and shim tests | Unavailable. The pinned image was absent, and PowerShell Gallery returned HTTP 502 for PSScriptAnalyzer 1.24.0. |
+| Six container runner invocations | Unavailable. `localhost/sandbox-container:latest` was absent and its registry connection was refused. The pinned Node base pull also failed at Docker Hub DNS resolution. |
+
+The full selected run collected 363 tests and reported 37 assertion failures,
+seven errors and 35 skips. The same nonpassing cases were reproduced on
+`HEAD`. The detached baseline collected 353 tests and reported 34 assertion
+failures, seven errors and 37 skips. Its sibling render check was skipped in
+the detached directory and reproduced separately against the live siblings,
+adding three assertion failures and replacing that skip.
+
+The baseline reproduced the launcher and setup failures
+associated with mismatched architecture fixtures, SELinux assumptions on the
+fixed-context virtiofs mount, denied Unix socket and FIFO creation, and
+`EBADF` overwriting certain dispatchers. The detached baseline also rendered
+against the live siblings. The Antigravity, Claude and Codex READMEs already
+exceeded the 160-line assertion. The change adds one setup row to that table.
+
+### Platform follow-up
+
+Native Linux and WSL runner modes for this tag are resolved by the next release.
+PowerShell 5.1 host validation and interactive setup in a real Apple Silicon
+Podman Machine are pending.
+Downstream wrapper validation follows propagation of the shared implementation.
+
 ## Runtime CA staging path (`fix-runtime-ca-staging-path`): 2026-12-03
 
 **Changes.** `RuntimeTests.setUp` in `tests/test_runtime.py` sets `TMPDIR` to its identical-path native volume, as `SessionEngineTests` already did. The launcher's unrestricted session directory, created by `mktemp -d`, holds the staged CA bundle since `sandbox-ref-48`. It now exists at the same path for the engine, instead of under the runner container's private `/tmp`. `docs/propagation.md` step 2 gains the item for the wrappers' own `tests/test_runtime.py`. No shared file changed, so there is no tag.

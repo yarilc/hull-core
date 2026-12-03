@@ -107,7 +107,8 @@ def _everyday_usage_table(profile):
         f'| Work inside a Git worktree (mounts parent directory) | `{name} --container-git-worktree` |',
         f'| Add or list host toolchains | `{name} --container-toolchain add <recipe.json>` / `list` |',
         f'| Add or list dependency mirror profiles | `{name} --container-mirror add <profile.json>` / `list` |',
-        f'| Reconfigure settings or refresh after an update | `{name} --container-setup` (Windows: `.\\{ps1} --container-install`) |',
+        f'| Run basic setup or refresh after an update | `{name} --container-setup` (Windows: `.\\{ps1} --container-install`) |',
+        f'| Choose networking, paths and other setup options | `{name} --container-advanced-setup` |',
         f'| Show all options and environment variables | `{name} --container-help` |',
     ]
     return '\n'.join(rows)

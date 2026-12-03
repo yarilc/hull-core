@@ -12,7 +12,7 @@
 brew update && brew install podman
 ```
 
-- **Guest requirements** (provided by the standard rootless Podman Machine image): native Linux `aarch64`, rootless Podman with a user runtime directory, a `systemd` user manager or verified guest-local service, Python 3.9+, Bash, and GNU coreutils.
+- **Guest requirements** (provided by the standard rootless Podman Machine image): native Linux `aarch64`, rootless Podman with a user runtime directory, a verified guest-local Unix Podman service for basic setup, Python 3.9+, Bash, and GNU coreutils.
 
 ## Configure Machine Volumes Before `init`
 
@@ -62,6 +62,11 @@ cd /path/to/{{NAME}}
 ./{{WRAPPER_SH}} --container-setup
 ```
 
+Basic setup resolves the Linux installation paths automatically. If you enable
+host CA trust, use a bundle readable inside the Podman Machine. To choose
+networking, state or other settings, run `./{{WRAPPER_SH}} --container-advanced-setup`
+from the same checkout.
+
 When guest setup succeeds, the macOS entry installs:
 - a private copy of the setup inputs at `~/.local/lib/{{NAME}}/releases/<id>`, selected by `~/.local/lib/{{NAME}}/current`;
 - the managed command `~/.local/bin/{{NAME}}`, which runs that copy.
@@ -77,7 +82,7 @@ cd /path/to/my-project
 ```
 
 - **Checkout independence:** `~/.local/bin/{{NAME}}` keeps working even if the checkout moves or is deleted. You can also invoke a checkout's `./{{WRAPPER_SH}}` by absolute path.
-- **Reconfiguring:** run `{{NAME}} --container-setup` to change settings from the installed copy.
+- **Reconfiguring:** run `{{NAME}} --container-advanced-setup` to choose settings from the installed copy.
 - **Updating:** pull a newer checkout and run `./{{WRAPPER_SH}} --container-setup` from it to update both the guest release and the Mac copy.
 - **Removing the Mac command:** delete `~/.local/bin/{{NAME}}` and `~/.local/lib/{{NAME}}`. The installation inside the guest stays until the machine is reset.
 

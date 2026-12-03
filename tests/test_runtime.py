@@ -113,7 +113,10 @@ class RuntimeTests(unittest.TestCase):
         self.state = self.native / 'state'
         self.host_home = self.native / 'synthetic-host-home'
         self.host_home.mkdir(mode=0o700)
-        self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home),
+        # The launcher's unrestricted session directory (mktemp -d under TMPDIR)
+        # holds bind sources such as the staged CA bundle: like the workspace, it
+        # must exist at the same path for the engine service.
+        self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
                     'SANDBOX_CONTAINER_NETWORK': 'unrestricted',
                     'SANDBOX_CONTAINER_MAINTENANCE': '1',
                     'SANDBOX_CONTAINER_IMAGE': IMAGE,

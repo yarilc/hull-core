@@ -260,6 +260,12 @@ already ran:
   its workspace with a random suffix, and the checks of remaining containers
   and engines match only that run's names, as the reference's suites do since
   `sandbox-ref-54`. Runner modes can then run at the same time on one engine.
+- `tests/test_runtime.py`: every class that starts unrestricted sessions sets
+  `TMPDIR` to its identical-path native volume, as the reference's do since
+  `fix-runtime-ca-staging-path`. The launcher's session directory, with the
+  staged CA bundle since `sandbox-ref-48`, must exist at the same path for the
+  engine; under the runner's private `/tmp` it does not, and
+  `test_ca_mount_and_environment` fails with `statfs …/ca-bundle.pem`.
 
 Record these edits in the adoption's tasks and record, with the cases that
 exercise them (step 3).

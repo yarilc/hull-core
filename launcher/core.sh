@@ -70,7 +70,7 @@ Container options:
   --container-setup      prepare a user installation with a short questionnaire
   --container-advanced-setup
                          configure networking, paths and other installation options
-  --container-qualify    verify a prepared restricted installation with fixed local controls
+  --container-qualify    run fixed qualification controls for diagnostics or manual preparation
   --container-build      build or refresh the container image; without other
                          arguments it builds and exits
   --container-shell      start a Bash shell instead of @COMMAND@ (always Bash
@@ -152,8 +152,9 @@ seccomp, a matching native guard and usable Landlock ABI >= 3.
 Unsupported setups fail closed. Image pulls/build RUN steps remain outside
 runtime filtering and require separate maintenance authorization.
 Restricted startup requires a protected static guard and SHA-256 manifest in
-network/bin plus a current protected local qualification report. Run setup or
---container-qualify alone after preparation or relevant updates. Kernel/server
+network/bin plus a current protected local qualification report. Managed launches
+qualify automatically when needed, including after a reboot. Direct use of a
+manually prepared installation requires --container-qualify. Kernel/server
 exact pins and upper bounds do not determine support. SELinux/AppArmor remains
 active when enabled; compatibility is not guaranteed and denials stop startup.
 The guard adds
@@ -1834,8 +1835,13 @@ core_create_start() {
     if [[ "$network_mode" != unrestricted ]] && ((qualification_probe == 0)); then
         # A session with a container engine also needs the engine's qualification.
         qualification_check=(check)
+        # setup/launch.py sets this as a non-exported readonly shell variable
+        # after validating the installed release and effective mounts.
+        if [[ ${managed_qualification:-} == 1 && ${managed_qualification@a} == r ]]; then
+            qualification_check=(bootstrap)
+        fi
         [[ -z "$engine_store" ]] || qualification_check+=(--engine)
-        env "${P}_IMAGE=$image" python3 -I "$script_dir/network/qualify.py" "${qualification_check[@]}" &
+        env "${P}_IMAGE=$image" python3 -I "$script_dir/network/qualify.py" "${qualification_check[@]}" </dev/null &
         qualification_check_pid=$!
         if wait "$qualification_check_pid"; then
             qualification_check_pid=''

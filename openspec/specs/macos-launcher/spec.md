@@ -210,6 +210,18 @@ The macOS entry SHALL coordinate dedicated Podman Machine startup and shutdown a
 - **THEN** the operating system releases the crashed process's lock automatically
 - **AND** when the remaining wrapper exits, it detects no live session locks and stops the dedicated machine
 
+### Requirement: Managed macOS bootstrap qualifies a new guest boot
+The managed macOS launcher SHALL hold its machine session lease from guest startup through any required restricted qualification and application execution. Qualification SHALL use the verified guest engine and the active protected release.
+
+#### Scenario: First cold launch after mirror setup
+- **WHEN** mirror setup succeeds, the dedicated machine stops, and the next invocation starts it with a new boot ID
+- **THEN** the launch qualifies the new boot and enters the mirror sandbox in that invocation
+- **AND** the machine follows the existing last-session shutdown rule
+
+#### Scenario: Qualification runs before application input is read
+- **WHEN** a managed restricted launch needs new evidence and the caller supplies terminal or piped input
+- **THEN** qualification uses its own fixed fixture input and the application receives the original input after the gate succeeds
+
 ### Requirement: Host sandbox data directory handoff on macOS
 The macOS entry SHALL verify that `~/.config/sandboxes` is caller-owned, non-symlink, and private (`0700` when present) and SHALL forward it to the guest for setup and ordinary launches. The guest launcher SHALL verify that the forwarded path resolves on a writable `virtiofs` share and SHALL admit wrapper state mounts strictly inside that root's wrapper or shared subtrees while enforcing POSIX `0700`.
 

@@ -394,11 +394,11 @@ The managed launcher SHALL supply the saved budgets and lifetime through `SANDBO
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
 - **THEN** the shell container receives the saved budgets and lifetime
-- **AND** a restricted launch matches the qualification report produced by setup
+- **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
 - **WHEN** the user exports `SANDBOX_CONTAINER_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
-- **THEN** the override is used and the qualification check stops the launch with requalification guidance
+- **THEN** the managed bootstrap qualifies the effective 16g limit and starts the application only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
 - **WHEN** setup runs its installed smoke check

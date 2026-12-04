@@ -75,10 +75,10 @@ network access.
 The setup plan lists the values. They are saved in schema 3 preferences and
 supplied by the managed launcher as `SANDBOX_CONTAINER_MEMORY_LIMIT`,
 `SANDBOX_CONTAINER_CPU_LIMIT`, `SANDBOX_CONTAINER_PIDS_LIMIT` and
-`SANDBOX_CONTAINER_RUN_TIMEOUT` unless those are exported. Smoke and
-qualification use the saved values. To change a budget, rerun setup; an
-exported different value makes restricted launches stop until
-`--container-qualify` is run with the same environment. Preferences saved by an
+`SANDBOX_CONTAINER_RUN_TIMEOUT` unless those are exported. Setup smoke and
+qualification use the saved values. An exported value overrides the saved value
+for that invocation. Managed restricted launches qualify the effective settings
+when a matching report is unavailable. Preferences saved by an
 earlier release are upgraded: schema 1 gets the default budgets proposed, and
 schema 1 and 2 lose the removed host Podman delegation settings. Saved
 preferences that still enable delegation stop every managed launch with
@@ -194,17 +194,18 @@ Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
 previous release selected. Authentication remains a separate status.
 
-Existing managed installations must rerun setup. Manually prepared installations
-can invoke `--container-qualify` alone with their existing explicit environment
-configuration; this command never starts an ordinary shell session or grants
-maintenance. Help and unrestricted launches do not require a report.
-
+Rerun setup from the updated checkout to deploy automatic qualification to an
+existing installation. The installed command runs the gate when current evidence
+is missing, including after a guest reboot. That first launch can take longer and
+prints its progress before opening the session. `--container-qualify` remains
+available for diagnostics and manually prepared installations. Help and
+unrestricted launches do not require a report.
 
 Reports bind kernel/boot, ABI, engine/backend/security artifacts, protected code,
-immutable images, selected policy/profile, CA trust and hardening. Relevant changes
-require requalification. Unobservable active LSM policy state forces a new gate
-each ordinary launch rather than unsafe reuse. Missing/stale/unsafe reports and
-unavailable required controls block launch; permissions are not repaired.
+immutable images, selected policy/profile, CA trust and hardening. Managed
+launches qualify changes to those inputs before starting the application.
+Unobservable active LSM policy state forces a new gate each ordinary launch.
+Unsafe reports and failed or unavailable controls block startup.
 Setup distinguishes `locally-qualified` from an exact `release-measured` record.
 Local success is not a claim about every native distribution, LSM or auth flow.
 

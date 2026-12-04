@@ -5,7 +5,7 @@
 
 ## Quick Start
 
-Clone this repository **outside** your project directories, then follow your platform below.
+Clone this repository **outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
 
 ### Linux / WSL
 

@@ -6325,3 +6325,82 @@ the long native path.
 - `bash tools/shellcheck.sh .` and `git diff --check` pass.
 - The table shows the final branch run, made after the cgroup manager rule was
   added. Every branch suite matched the earlier comparison with `main`.
+
+## Managed bootstrap qualification (2026-12-04)
+
+Validation for `qualify-during-managed-bootstrap`. The operator observed a
+fresh macOS mirror installation refuse the first ordinary launch after the
+Podman Machine restarted. Setup and the explicit qualification command both
+succeeded on their own guest boots. The Windows PowerShell lifecycle and WSL
+bootstrap reach the same managed launcher and qualification store. A new WSL
+kernel boot changes the report identity just as it does on macOS.
+
+### Test selection
+
+```text
+39 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/sandbox-container:latest
+  localhost/sandbox-container-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_guard test_launcher test_macos_launcher test_network_feasibility test_network_runtime test_platform test_propagate test_qualification test_render_docs test_setup test_setup_wrapper test_windows_bootstrap test_windows_enter test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/machine.py network/qualification_records.py network/qualify.py setup/launch.py setup/setup.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_qualification.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate avoid-interactive-podman-machine-start --strict
+  openspec validate qualify-during-managed-bootstrap --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from sandbox-container: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b
+```
+
+The selection includes the separate, already applied noninteractive machine
+startup change present in this working tree. Independent unit and lint checks
+ran concurrently on the Linux aarch64 session. Cached Rocky 9 compilation and
+cached Docgen unit retries used the same rootless engine, with separate
+disposable containers and networking disabled. The six runtime runner
+commands used that engine serially.
+
+| Check | Result |
+| --- | --- |
+| Bootstrap regressions | 4 passed under Python 3.11.2 with four workers. The tests cover the managed Mac, Windows and Linux paths, boot/mode/budget changes, the read-only reuse path, missing and unsafe reports, a failed gate before container creation, serialized qualification, lock timeout and interruption, PTY allocation and piped stdin. |
+| Qualification and platform | 49 passed and 8 expected opt-in runtime skips under Python 3.12.3 in cached Docgen 1.0.0 with private native executable tmpfs. The host attempt hit 14 Unix socket subcase errors (`EPERM`), all reproduced on clean HEAD `0fbe258`. |
+| Launcher family | All 56 tests in the reference wrapper, macOS launcher, Windows bootstrap and Windows namespace entry modules passed. The five-module host run discovered 192 tests and reproduced the same 33 failing cases or subcases and 33 skips as HEAD. The existing failures include an amd64 fake engine on aarch64, denied FIFO and Unix socket creation on the workspace and synthetic SELinux label expectations. A disposable run with the fake engine's default architecture corrected reduced failures to 16. |
+| Setup | All reference setup wrapper cases passed. Current and HEAD each discovered 127 setup tests on the host and in cached Docgen. The Docgen retry removed workspace write and socket errors and reproduced the same four architecture-mismatch subcase errors and one synthetic SELinux label assertion failure in both revisions. |
+| Alignment, guard and network module discovery | Host alignment and synthetic discovery cases passed. The combined run with qualification and platform discovered 131 tests and skipped 57 opt-in guard/runtime cases. Its 14 errors all came from the qualification Unix socket fixtures and passed on the native-tmpfs retry. |
+| Documentation and propagation | 37 propagation tests passed. The rendered reference docs and link checks passed. The render suite reproduced the same three sibling README line-limit failures as HEAD, with lengths 308, 163 and 225 against the 160-line limit. |
+| Bash and Python compatibility | Bash 5.2.15 parsed all 17 tracked shell scripts and two shell fixtures embedded in the Windows tests. All 8 selected Python files compiled with Python 3.9.25 in cached Rocky 9. |
+| ShellCheck and PowerShell | Unavailable. The pinned ShellCheck image was absent and the engine could not resolve Docker Hub. PowerShell Gallery returned HTTP 502 for PSScriptAnalyzer 1.24.0 and the session had no local PowerShell. All 8 tracked PowerShell files passed the ASCII and LF checks. |
+| Six runtime runner modes | All exited 125 before discovery. The required images were absent. The wrapper rejected the session's TCP engine endpoint and a direct image build stopped at DNS resolution for the pinned upstream base image. A temporary probe against the engine-side Unix socket returned permission denied. Engine versions were Podman 6.2.0 server and 4.3.1 client on Linux aarch64 with rootless cgroupfs. |
+| OpenSpec and Git | Both active changes passed strict validation. Reference render check and `git diff --check` passed. |
+
+### macOS host smoke test
+
+The operator removed the previous `sandboxes` machine, ran
+`--container-setup`, and opened a shell with the installed
+`sandbox-container` command. Two concurrent sessions shared the machine.
+Closing the first session left it running. Closing the last stopped it.
+The operator observed the session's `test.conf` on the Mac at
+`$HOME/.config/sandboxes/sandbox-container/config/test.conf`, confirming
+the host-backed shared configuration mount.
+
+### Platform follow-up
+
+- Apple Silicon with libkrun. Capture the qualification diagnostic from a
+  cold mirror launch and repeat with piped input.
+- Windows PowerShell 5.1 and 7. Update the installed release and check cold
+  startup through a new WSL kernel boot as well as a boot that remains active.
+- Native rootless engine with prepared images and verified Unix service. Run
+  the selected runtime modes, including protected launch with a new report.

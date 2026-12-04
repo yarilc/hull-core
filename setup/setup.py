@@ -353,7 +353,8 @@ def system_ca_bundle():
 
 def resource_and_ca_questions(value, *, advanced):
     print('Agent containers always run with memory, CPU and process budgets; they do not limit workspace or state storage.')
-    print('Managed launches use these values unless the corresponding variable is exported; restricted changes require requalification.')
+    print('Managed launches use these values unless overridden by an exported variable.')
+    print('A restricted managed launch qualifies its effective settings when needed.')
     for name, label in BUDGET_QUESTIONS if advanced else BUDGET_QUESTIONS[:-1]:
         suffix = BUDGETS[name]
         default = value[name] if advanced else agent_budgets.DEFAULTS[suffix]

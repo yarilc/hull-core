@@ -1423,6 +1423,112 @@ class LauncherHostStateTests(LauncherCase):
         self.assertEqual(build[-3:], ['--file', str(ROOT / 'Containerfile'), str(ROOT)])
         self.assertEqual(self.create()[-1], '--dangerously-skip-permissions')
 
+    def test_host_sandbox_dir_default_shared_and_readonly_mounts(self):
+        host_root = self.base / 'host-sandboxes'
+        host_root.mkdir(mode=0o700)
+        result = self.run_wrapper(
+            '--container-build', '-c', 'true',
+            FIXTURE_SHELL_STATE_DIR='',
+            WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected_config = (host_root / 'fixture-shell' / 'config').resolve()
+        expected_shared = (host_root / 'shared' / '.config/openspec').resolve()
+        self.assertTrue(expected_config.is_dir())
+        self.assertTrue(expected_shared.is_dir())
+        create = self.create()
+        self.assertIn(f'{expected_config}:/fixture-shell-home/.config/fixture-shell:rw', create)
+        self.assertIn(f'{expected_shared}:/fixture-shell-home/.config/openspec:rw', create)
+        # Read-only mode uses the same host-backed directories read-only without creating missing dirs.
+        self.log.unlink(missing_ok=True)
+        ro = self.run_wrapper(
+            '--container-build', '-c', 'true',
+            FIXTURE_SHELL_STATE_DIR='',
+            FIXTURE_SHELL_READONLY_STATE='1',
+            WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+        )
+        self.assertEqual(ro.returncode, 0, ro.stderr)
+        ro_create = self.create()
+        self.assertIn(f'{expected_config}:/fixture-shell-home/.config/fixture-shell:ro', ro_create)
+        self.assertIn(f'{expected_shared}:/fixture-shell-home/.config/openspec:ro', ro_create)
+        shutil.rmtree(expected_shared)
+        missing_ro = self.run_wrapper(
+            '--container-build', '-c', 'true',
+            FIXTURE_SHELL_STATE_DIR='',
+            FIXTURE_SHELL_READONLY_STATE='1',
+            WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+        )
+        self.assertEqual(missing_ro.returncode, 1)
+        self.assertIn(str(expected_shared), missing_ro.stderr)
+        self.assertFalse(expected_shared.exists())
+
+    def test_host_verified_drvfs_admission_and_fail_closed_in_core_sh(self):
+        host_root = self.base / 'drvfs-root'
+        cfg = host_root / 'fixture-shell' / 'config'
+        cfg.mkdir(parents=True, mode=0o777)
+        cfg.chmod(0o777)
+        shared = host_root / 'shared' / '.config/openspec'
+        shared.mkdir(parents=True, mode=0o777)
+        shared.chmod(0o777)
+        outside = self.base / 'outside-dir'
+        outside.mkdir(mode=0o777)
+        outside.chmod(0o777)
+        link = host_root / 'fixture-shell' / 'cfg-link'
+        link.symlink_to(cfg)
+        stat_shim = self.bin / 'stat'
+        stat_shim.write_text('#!/bin/bash\nif [[ "$2" == %a ]]; then echo 777; else exec /usr/bin/stat "$@"; fi\n')
+        stat_shim.chmod(0o755)
+        findmnt_shim = self.bin / 'findmnt'
+        findmnt_shim.write_text(
+            '#!/bin/bash\n'
+            'if [[ "$*" == *FSTYPE* ]]; then echo "${FAKE_FSTYPE:-ext4}"; exit 0; fi\n'
+            'echo "rw,relatime"\n'
+        )
+        findmnt_shim.chmod(0o755)
+        # Admitted on confirmed drvfs/9p strictly inside WRAPPER_HOST_SANDBOX_DIR with WRAPPER_HOST_SANDBOX_DRVFS=1.
+        for fstype in ('drvfs', '9p'):
+            self.log.unlink(missing_ok=True)
+            ok = self.run_wrapper(
+                '--container-build', '-c', 'true',
+                FIXTURE_SHELL_STATE_DIR='',
+                WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+                WRAPPER_HOST_SANDBOX_DRVFS='1',
+                FAKE_FSTYPE=fstype,
+            )
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+        # Refused when fstype is ext4 or virtiofs, even with WRAPPER_HOST_SANDBOX_DRVFS=1.
+        for fstype in ('ext4', 'virtiofs'):
+            bad = self.run_wrapper(
+                '--container-build', '-c', 'true',
+                FIXTURE_SHELL_STATE_DIR='',
+                WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+                WRAPPER_HOST_SANDBOX_DRVFS='1',
+                FAKE_FSTYPE=fstype,
+            )
+            self.assertEqual(bad.returncode, 1)
+            self.assertIn('state directory must be private', bad.stderr)
+        # Refused when WRAPPER_HOST_SANDBOX_DRVFS is unset.
+        unverified = self.run_wrapper(
+            '--container-build', '-c', 'true',
+            FIXTURE_SHELL_STATE_DIR='',
+            WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+            FAKE_FSTYPE='drvfs',
+        )
+        self.assertEqual(unverified.returncode, 1)
+        self.assertIn('state directory must be private', unverified.stderr)
+        # Refused when state directory is outside WRAPPER_HOST_SANDBOX_DIR or is a symlink under it.
+        for bad_cfg in (outside, link):
+            bad = self.run_wrapper(
+                '--container-build', '-c', 'true',
+                FIXTURE_SHELL_STATE_DIR='',
+                FIXTURE_SHELL_CONFIG_DIR=str(bad_cfg),
+                WRAPPER_HOST_SANDBOX_DIR=str(host_root),
+                WRAPPER_HOST_SANDBOX_DRVFS='1',
+                FAKE_FSTYPE='drvfs',
+            )
+            self.assertEqual(bad.returncode, 1, str(bad_cfg))
+            self.assertIn('state directory must be private', bad.stderr)
+
 
 class LauncherMountImageTests(LauncherCase):
     """Phase 5: mounts, toolchains, mirrors, CA and the image."""

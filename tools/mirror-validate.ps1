@@ -50,8 +50,12 @@ $al2023Path = 'al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a14
 
 $entry = [IO.Path]::Combine($Checkout, $name + '.ps1')
 $exe = (Get-Process -Id $PID).Path
+$machineName = [Environment]::GetEnvironmentVariable($P + '_WINDOWS_MACHINE')
+if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'sandboxes' }
 $distro = [Environment]::GetEnvironmentVariable($P + '_WSL_DISTRO')
-if ([string]::IsNullOrEmpty($distro)) { $distro = 'podman-machine-default' }
+if ([string]::IsNullOrEmpty($distro)) {
+    $distro = if ($machineName -ceq 'podman-machine-default') { 'podman-machine-default' } else { 'podman-' + $machineName }
+}
 $user = [Environment]::GetEnvironmentVariable($P + '_WSL_USER')
 if ([string]::IsNullOrEmpty($user)) { $user = 'user' }
 $installation = [Environment]::GetEnvironmentVariable($P + '_WSL_INSTALLATION')

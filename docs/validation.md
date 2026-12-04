@@ -1,5 +1,126 @@
 # Validation record
 
+## Host-backed sandbox data persistence (`persist-sandbox-data-on-host`): 2026-12-04
+
+Session evidence for `persist-sandbox-data-on-host`. The session used aarch64
+Linux 7.2.11, host Python 3.11.2, `localhost/docgen:1.0.0` (Python 3.12.3),
+`docker.io/rockylinux/rockylinux` (`21dfb2320b56`, Python 3.9.25), and Podman
+client 4.3.1 with the private session engine running server 6.2.0. Container
+unit runs mounted the checkout read-only with a private `0700` `exec` `tmpfs`
+for `HOME` and `SANDBOX_TEST_TMPDIR`; git-backed checks ran on the host with a
+private temporary directory outside the checkout.
+
+### Test selection
+
+```text
+61 changed paths since HEAD (working tree, cumulative with Change 1), tier default
+Images:
+  localhost/sandbox-container:latest
+  localhost/sandbox-container-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_engine test_launcher test_macos_launcher test_mirror_profiles test_mirror_validate test_propagate test_render_docs test_session test_setup test_setup_runtime test_setup_wrapper test_toolchains test_windows_bootstrap test_windows_enter test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/entry.py launcher/macos/guest.py launcher/macos/machine.py setup/common.py setup/mirrors.py setup/setup.py setup/toolchains.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_mirror_profiles.py tests/test_render_docs.py tests/test_setup.py tests/test_toolchains.py tests/test_windows_bootstrap.py tests/test_windows_enter.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate persist-sandbox-data-on-host --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from sandbox-container: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b
+```
+
+### Session results
+
+| Check | Result |
+| --- | --- |
+| Core host persistence, privacy gate & setup (`test_setup` new cases, `test_launcher` new cases, `test_setup_wrapper`, `test_wrapper`) | All 6 new `test_setup` cases (host-backed `default_config_dir`/`default_state_dir`/`shared_dirs_base`, positive allowlist isolation inside `<host_root>`, host-verified `drvfs`/`9p` admission vs. fail-closed on native/`virtiofs`/unverified/symlinks, portable `preferences.json` v1 round-trip and rejections, fresh-VM seeding without credential import, and post-setup toolchain restore accept/decline/failure-non-rollback/noop), both new `test_launcher` cases (host-backed shared & read-only mounts and `core.sh` verified-`drvfs` admission/fail-closed), all 11 `test_setup_wrapper`, and all 6 `test_wrapper` passed cleanly. |
+| Host-backed mirror library (`test_mirror_profiles`) | All 17/17 passed on both Docgen Python 3.12 and Rocky 9 Python 3.9.25 (including `<host_root>/shared/mirrors` persistence across simulated guest `$HOME` loss, guest-local runtime lockfile on host shares, and `drvfs` admission vs. unverified/`virtiofs` refusal). |
+| Toolchain recipe snapshots & `restore` (`test_toolchains`) | All 3 new snapshot/`restore` tests passed (atomic save on `add`, non-write on failure, delete on `remove`, topological dependency `restore`, single-target `restore <name>`, skip already-installed, graceful per-recipe missing local archive handling, and symlink/mismatch rejection); 70/71 full `test_toolchains` passed inside Docgen (the 1 remaining failure reproduces the pre-existing container `tmpfs` `container_file_t:s0` SELinux baseline). |
+| macOS launcher & `virtiofs` handoff (`test_macos_launcher`) | All 29/29 passed on both Docgen Python 3.12 and Rocky 9 Python 3.9.25 (including `~/.config/sandboxes` `0700`/non-symlink host verification, `WRAPPER_HOST_SANDBOX_DIR` forwarding on setup & launch, `guest.consume()` `virtiofs` admission, and control/sibling overlap refusal). |
+| Windows WSL transport & PowerShell audit (`test_windows_bootstrap`, `test_windows_enter`, static PowerShell audit) | All 10/10 `test_windows_bootstrap` and all 10/10 `test_windows_enter` passed on both Docgen Python 3.12 and Rocky 9 Python 3.9.25 (including `WRAPPER_WINDOWS_SANDBOX_TRUSTED=1` promotion to `WRAPPER_HOST_SANDBOX_DIR` + `WRAPPER_HOST_SANDBOX_DRVFS=1` on both launches and `WRAPPER_WINDOWS_SETUP=1`, plus untrusted stripping). All `.ps1` files verified ASCII-only, balanced braces/parens, and zero unused local variables in added functions. |
+| Alignment, area map, propagation, docs & engine (`test_alignment`, `test_areas`, `test_propagate`, `test_render_docs`, `test_engine`, `test_mirror_validate`) | All 83/83 host alignment+areas+propagate (1 tag-range skip), all 110/110 Docgen selected unit run (`test_wrapper`, `test_macos_launcher`, `test_mirror_profiles`, `test_windows_bootstrap`, `test_windows_enter`, `test_render_docs`, `test_setup_wrapper`, `test_engine`; 1 sibling-checkout skip), and all 15 Python files compiled cleanly under Rocky 9 Python 3.9.25. |
+| Bash syntax, diff whitespace, rendered docs, OpenSpec | `bash -n launcher/core.sh launcher/windows/bootstrap.sh launcher/windows/enter.sh`, `git diff --check`, `python3 -I tools/render_docs.py --check`, `openspec validate persist-sandbox-data-on-host --strict`, `openspec validate --specs` (21/21), and agent-neutrality checks all passed. |
+| ShellCheck, PowerShell PSScriptAnalyzer / `shim_tests.ps1`, six container runner modes | Unavailable in this session (`registry-1.docker.io` DNS unavailable for ShellCheck/runtime images, PowerShell Gallery HTTP 502 / no `pwsh` binary on host). Existing `test_setup` / `test_launcher` / `test_session` non-passing cases in container runs reproduce the session baseline (`x86_64` fixture vs `aarch64` kernel and SELinux fixed-context/container `tmpfs` xattrs). |
+
+### Platform follow-up
+
+- Real Apple Silicon macOS (`libkrun`, Homebrew Podman 6.0+): verify `~/.config/sandboxes/` host persistence, `findmnt` SELinux options on `virtiofs`, and full recovery after `podman machine rm -f sandboxes` + `--container-setup` + `--container-toolchain restore`.
+- Real Windows 11 (`Windows PowerShell 5.1` & `PowerShell 7`, rootless WSL Podman Machine): run `.\tools\windows-validate.ps1` and `shim_tests.ps1`, verify fresh `%USERPROFILE%\.config\sandboxes` user-only NTFS ACL creation (`icacls`), foreign/inherited ACL and NTFS junction refusals, `drvfs` state/mirror/recipe persistence, and recovery after machine recreation.
+- Host runner modes (`tests/run-runtime.sh`), `tools/shellcheck.sh`, and `tools/powershell.sh` on a host with container images and lint tools, followed by downstream wrapper propagation after release tag.
+
+## Dedicated Podman Machine (`manage-dedicated-podman-machine`): 2026-12-03
+
+Session evidence for `manage-dedicated-podman-machine`. The session used
+aarch64 Linux 7.2.11, host Python 3.11.2, `localhost/docgen:1.0.0` (Python
+3.12.3), `docker.io/rockylinux/rockylinux` (`21dfb2320b56`, Python 3.9.25), and
+Podman client 4.3.1 with the private session engine running server 6.2.0. Host
+unit runs used a private executable temporary directory outside the checkout;
+container runs mounted the checkout read-only with a private `0700` `exec`
+`tmpfs` for `HOME` and `SANDBOX_TEST_TMPDIR`. The Docgen run, Rocky 9 run, and
+host checks ran concurrently on the same session engine.
+
+### Test selection
+
+```text
+34 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/sandbox-container:latest
+  localhost/sandbox-container-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_engine test_launcher test_macos_launcher test_mirror_profiles test_mirror_validate test_propagate test_render_docs test_session test_setup test_setup_runtime test_setup_wrapper test_toolchains test_windows_bootstrap test_windows_enter test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/entry.py launcher/macos/machine.py setup/common.py setup/setup.py tests/test_macos_launcher.py tests/test_render_docs.py tests/test_setup.py tests/test_windows_bootstrap.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate manage-dedicated-podman-machine --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from sandbox-container: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b
+```
+
+### Session results
+
+| Check | Result |
+| --- | --- |
+| macOS launcher & dedicated machine tests (`test_macos_launcher`) | All 26 passed on host Python 3.11, Docgen Python 3.12, and Rocky 9 Python 3.9.25 (including host RAM cap, volume construction with/without `/Users` overlap, `machine.json` v1 persistence/validation, conflict refusal, `flock` multi-session start/share/stop + `SIGKILL` recovery, advanced in-place `set` vs confirmed recreate + busy guard, `known_hosts` refresh, protected `~/.config/sandboxes`, and `WRAPPER_HOST_CA_TRUST` handoff). |
+| Focused setup & Windows host-path tests (`test_setup`, `test_setup_wrapper`, `test_windows_bootstrap`, `test_windows_enter`) | All 6 basic/CA-handoff cases, all 11 `test_setup_wrapper`, all 10 `test_windows_bootstrap` (including optional Windows sandbox config/state translation), and all 9 `test_windows_enter` passed across Python 3.9/3.11/3.12. |
+| Alignment, area map, propagation, engine, mirrors, wrapper (`test_alignment`, `test_areas`, `test_propagate`, `test_engine`, `test_mirror_profiles`, `test_mirror_validate`, `test_wrapper`) | All passed on host Python 3.11 (83/83 in alignment+areas+propagate with 1 tag-range skip; 0 agent/sibling identifier hits; ASCII PowerShell and LF checks clean; `tools/test-areas.json` complete). |
+| Docgen full selected unit suite (Python 3.12, 533 tests) | Passed every changed and unaffected area; the remaining non-passing cases reproduce the existing session baseline (`git` absent inside Docgen for git-backed alignment/propagate cases, `x86_64` fixture vs `aarch64` kernel, and SELinux fixed-context mount). |
+| Python 3.9 compilation (Rocky 9) | All 8 selected Python files compiled cleanly with Python 3.9.25. |
+| Bash syntax, diff whitespace, generated docs, PowerShell static/ASCII checks, OpenSpec | `bash -n launcher/core.sh`, `bash -n launcher/windows/bootstrap.sh`, `sh -n` on embedded `fakeWsl`/`fakePodman` shims, `git diff --check`, `python3 -I tools/render_docs.py --check`, PowerShell ASCII/LF/delimiter/approved-verb/var-usage audit, and `openspec validate manage-dedicated-podman-machine --strict` all passed. Reference checks in `test_render_docs` passed (the 3 sibling README length failures reproduce pre-existing sibling `agent/readme-notes.md` sizes). |
+| ShellCheck (`bash tools/shellcheck.sh .`) | Unavailable in this session: the pinned image was absent and `registry-1.docker.io` DNS resolution failed. |
+| PowerShell lint & shim tests (`bash tools/powershell.sh .`) | Unavailable in this session: the pinned PowerShell image was absent and PowerShell Gallery returned HTTP 502 for PSScriptAnalyzer 1.24.0. |
+| Six container runner modes | Unavailable in this session: `localhost/sandbox-container:latest` is absent and external registry pulls are unavailable. |
+
+### Platform follow-up
+
+- Real Apple Silicon macOS (`libkrun`, Homebrew Podman 6.0+) validation: pending.
+- Real Windows host validation (`.\tools\windows-validate.ps1` on Windows PowerShell 5.1 & PowerShell 7, plus `bash tools/powershell.sh .` and `bash tools/shellcheck.sh .` on a host with lint images): pending.
+- Native Linux and WSL runner modes with the next reference release: pending.
+- Downstream wrapper propagation after release tag, and follow-up Change 2 (`persist-sandbox-data-on-host`): pending.
+
 ## Reference tag `sandbox-ref-55` (2026-12-03)
 
 Session evidence for `simplify-container-setup`. The session used aarch64 Linux

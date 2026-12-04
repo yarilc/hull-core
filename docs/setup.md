@@ -38,9 +38,19 @@ timing. Both setup commands reuse the acknowledgement for that mode in the
 same protected installation.
 
 On a fresh installation, basic setup uses shared state and the current
-workspace. Reruns offer the same resource and CA defaults and reuse applicable
-defaults for omitted choices such as installation location, state and session
-lifetime. Basic setup enables YOLO for agent profiles that support it.
+workspace. On native Linux, shared state defaults to `~/.config/<wrapper>` and
+`~/.config/openspec`; on macOS and Windows Podman Machine hosts, shared state
+defaults to `${HOME}/.config/sandboxes/<wrapper>/config` (and isolated state
+defaults to `${HOME}/.config/sandboxes/<wrapper>/state`) with shared
+directories under `${HOME}/.config/sandboxes/shared/<relative>`, so user data
+survives machine recreation. When a host sandbox directory is active, setup
+saves portable non-secret choices (`schema_version: 1`) atomically to
+`${HOME}/.config/sandboxes/<wrapper>/preferences.json` on activation and seeds
+fresh-machine setup defaults from it without copying or importing guest-local
+credentials. Reruns offer the same resource and CA defaults and reuse
+applicable defaults for omitted choices such as installation location, state
+and session lifetime. Basic setup enables YOLO for agent profiles that support
+it.
 
 Run `--container-advanced-setup` to choose networking, authentication, state,
 workspace scope, installation paths, Podman endpoint, permission bypass where
@@ -107,7 +117,13 @@ new runtime image, and prints `Re-verifying toolchains checked on another base
 image: …` followed by one result per toolchain. A failed check does not fail
 setup; that toolchain gets no default environment until
 `--container-toolchain verify <name>` succeeds. Setup checks nothing when every
-toolchain was verified on the new base.
+toolchain was verified on the new base. On macOS and Windows Podman Machine
+hosts, if `${HOME}/.config/sandboxes/shared/toolchains/` holds saved toolchain
+recipes that are not yet installed in the machine's guest library (for example
+after recreating the dedicated machine), setup lists them after activation and
+re-verification and offers interactively to restore them via
+`--container-toolchain restore`; declining or encountering a restore failure
+leaves the activated sandbox ready and prints the manual restore command.
 
 Setup and qualification refuse provider mode for this profile before any
 image, proxy or container operation. The provider CONNECT/SNI binding, its
@@ -551,15 +567,22 @@ The entry first checks these things, and stops with status 1 when one fails:
 - `sandbox-container.sh`, `launcher/core.sh`, `agent/launcher.sh` and
   `launcher/windows/enter.sh` have LF line endings; the message names the
   first file with CRLF and the command above;
-- the WSL distribution is registered: `podman-machine-default`, or
-  `SANDBOX_CONTAINER_WSL_DISTRO`;
-- the distribution is running: start the machine with Podman Desktop or
-  `podman machine start`. The entry never starts it with `wsl.exe`;
+- both `podman.exe` and `wsl.exe` are available on `PATH`;
+- no other Podman Machine (such as `podman-machine-default`) is currently
+  running; if one is running, stop it with `podman machine stop <name>` first;
+- if the dedicated `sandboxes` machine (override: `SANDBOX_CONTAINER_WINDOWS_MACHINE`)
+  does not exist yet, setup initializes it as a rootless WSL machine (leaving
+  CPU, memory, drives and `.wslconfig` to WSL), configures `--import-native-ca`
+  if you opt into Windows host CA trust, saves `%USERPROFILE%\.config\sandboxes\machine.json`,
+  acquires a session lock under `%LOCALAPPDATA%\sandboxes`, and starts the machine;
 - the user's runtime directory `/run/user/<uid>` exists and is writable in the
-  distribution. Podman creates it when it starts the machine. A distribution
-  that `wsl.exe` alone started lacks it, and no `podman` command works there
-  (status 125). Run `wsl --terminate podman-machine-default`, then start the
-  machine with Podman.
+  resolved WSL distribution (typically `podman-sandboxes`, override:
+  `SANDBOX_CONTAINER_WSL_DISTRO`). Podman creates it when it starts the machine.
+  A distribution that `wsl.exe` alone started lacks it, and no `podman` command
+  works there (status 125). Run `wsl --terminate <distro>`, then retry.
+
+When setup finishes, the entry releases its session lock and stops the dedicated
+machine if no other sandbox wrapper session is active.
 
 It then runs `bash sandbox-container.sh --container-setup` inside that
 distribution as its user (`user`, or `SANDBOX_CONTAINER_WSL_USER`), starting in
@@ -582,11 +605,13 @@ provide; otherwise setup stops with status 1 and says so. Inside those
 namespaces setup and the machine's service share one rootless user namespace,
 and the service check and the user manager work as on Linux.
 
-No Windows variable is forwarded to setup, except `WRAPPER_WINDOWS_SETUP=1`.
-That marker makes setup leave out the Linux `PATH` guidance and the
-managed-command lines, and print that the Windows entry starts sessions; the
-entry then prints the exact command. In an agent wrapper, the pending
-authentication steps are for PowerShell too:
+No Windows variable is forwarded to setup, except `WRAPPER_WINDOWS_SETUP=1`,
+`WRAPPER_HOST_CA_TRUST=0|1` (forwarding the host CA opt-in captured before
+machine start so guest setup does not ask a second time), and an optional
+`WRAPPER_WINDOWS_INSTALLATION`. That setup marker makes setup leave out the
+Linux `PATH` guidance and the managed-command lines, and print that the Windows
+entry starts sessions; the entry then prints the exact command. In an agent
+wrapper, the pending authentication steps are for PowerShell too:
 
 - a login that the user postpones is `<name>.ps1` followed by the login
   arguments, for example `claude-container.ps1 auth login --claudeai`, or
@@ -611,15 +636,13 @@ Setup then works as on Linux:
   `/run/user/<uid>/podman/podman.sock`. Basic setup selects the network mode
   from the profile. Advanced setup offers every mode the profile allows
   (see [Choices and preparation](#choices-and-preparation));
-- host CA trust offers the machine's system bundle. On a network that
-  intercepts TLS, that bundle contains the interception CA only after
-  `podman machine set --import-native-ca` (Podman 6.0 or later), which fails
-  while the machine runs: stop it first. Podman then imports the CAs that Windows trusts at every
-  machine start and runs `update-ca-trust`. Run it before setup, then answer
-  yes to host CA trust and give the imported bundle path inside the machine if it differs from the proposed path; otherwise pulls, builds
-  and sessions fail certificate verification. The Windows guide section
-  [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows)
-  gives the commands;
+- host CA trust is captured once on the Windows host before starting the
+  dedicated `sandboxes` machine. On a network that intercepts TLS (Podman 6.0
+  or later), opting in configures `--import-native-ca` on the machine before
+  boot, persists the choice in `%USERPROFILE%\.config\sandboxes\machine.json`,
+  and passes `WRAPPER_HOST_CA_TRUST=1` to guest setup so basic setup selects
+  the machine's imported system bundle automatically without prompting a second
+  time (see [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows));
 - the engine uses the `cgroupfs` manager: the memory and CPU budgets are not
   enforced, and the process budget uses the process rlimit, as the launch
   notices state;

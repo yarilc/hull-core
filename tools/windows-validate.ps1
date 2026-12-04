@@ -54,8 +54,12 @@ $shellOption = ''
 if ($wrapperProfile.native.command -cne 'bash') { $shellOption = '--container-shell' }
 $entry = [IO.Path]::Combine($Checkout, $name + '.ps1')
 $exe = (Get-Process -Id $PID).Path
+$machineName = [Environment]::GetEnvironmentVariable($P + '_WINDOWS_MACHINE')
+if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'sandboxes' }
 $distro = [Environment]::GetEnvironmentVariable($P + '_WSL_DISTRO')
-if ([string]::IsNullOrEmpty($distro)) { $distro = 'podman-machine-default' }
+if ([string]::IsNullOrEmpty($distro)) {
+    $distro = if ($machineName -ceq 'podman-machine-default') { 'podman-machine-default' } else { 'podman-' + $machineName }
+}
 $user = [Environment]::GetEnvironmentVariable($P + '_WSL_USER')
 if ([string]::IsNullOrEmpty($user)) { $user = 'user' }
 $sessionLabel = $wrapperProfile.label_namespace + '.session'
@@ -450,15 +454,15 @@ try {
 
     # Distribution, user and installation diagnosis.
     Test-Outcome 'Missing installation' (Invoke-Case ('$env:' + $P + '_WSL_INSTALLATION = ''/nonexistent/validate''; & $E')) 1 ('.\' + $name + '.ps1 --container-setup')
-    Test-Outcome 'Missing distribution' (Invoke-Case ('$env:' + $P + '_WSL_DISTRO = ''validate-missing''; & $E')) 1 'is not registered'
+    Test-Outcome 'Missing machine' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''validate-missing''; & $E')) 1 'does not exist'
     Test-Outcome 'Missing user' (Invoke-Case ('$env:' + $P + '_WSL_USER = ''validate-missing''; & $E')) 1 'does not exist'
-    Test-Outcome 'Invalid name' (Invoke-Case ('$env:' + $P + '_WSL_DISTRO = ''bad name''; & $E')) 1 'must contain only letters'
+    Test-Outcome 'Invalid name' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''bad name''; & $E')) 1 'must contain only letters'
 
     # Help and setup routing.
     $r = Invoke-Case '& $E --container-help'
-    Test-Outcome 'Help with a machine (Windows part)' $r 0 ($P + '_WSL_DISTRO')
+    Test-Outcome 'Help with a machine (Windows part)' $r 0 ($P + '_WINDOWS_MACHINE')
     Test-Outcome 'Help with a machine (wrapper help)' $r 0 'Usage:'
-    Test-Outcome 'Help without a machine' (Invoke-Case ('$env:' + $P + '_WSL_DISTRO = ''validate-missing''; & $E --container-help')) 0 'Podman Desktop'
+    Test-Outcome 'Help without a machine' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''validate-missing''; & $E --container-help')) 0 '--container-setup'
     Test-Outcome 'Setup with other arguments' (Invoke-Case '& $E --container-setup --container-shell') 1 'must be used alone'
 
     # Toolchain library, in a validation library of its own: a Windows recipe

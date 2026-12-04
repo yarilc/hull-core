@@ -1,5 +1,34 @@
 # Validation record
 
+## Release `sandbox-ref-57` (2026-12-04)
+
+This release covers the CA qualification fix merged at `de6648c` after
+`sandbox-ref-56`. The updated reference wrapper passed the operator smoke on
+the enforcing Apple Silicon Podman Machine with host CA import enabled. The
+[change record](#ca-bundle-qualification-on-selinux-fix-selinux-qualification-ca-2026-12-04)
+describes the failure on the old probe and the scope of the operator test.
+
+The tag-tier selection came from `python3 -I tools/select-tests.py --tag sandbox-ref-56`
+and map SHA-256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+The session ran Linux aarch64 `7.2.11-300.fc45.aarch64`, host Python 3.11.2,
+and rootless Podman 4.3.1 client with a 6.2.0 server. Unit discovery and the
+previous-tag comparison ran in parallel with separate private workspace
+directories. The runner attempt and Rocky Linux compile shared the engine
+sequentially.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py` | 828 tests ran on the release source and 825 on `sandbox-ref-56`. Both runs reported the same 44 failures, 21 errors and 134 skips. In both, the npm fixture stalled because the session relay already occupied port 18081. The stuck test workers were stopped and the runners reported one unfinished case each. All three new CA regression cases passed. |
+| Isolated npm fixture rerun | Passed after changing only the loopback test port in a disposable copy. The release files retain their original port. |
+| Rocky Linux Python 3.9 compile of `network/qualification_records.py` and `tests/test_qualification.py` | Passed on Python 3.9.25 using the local Rocky Linux 9 image. |
+| `openspec validate host-ca-trust --strict --type spec` | Exited 1 on both commits with the same requirement-length warning for the existing read-only bundle mount. Standard validation passed. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable. The runtime and guard toolchain images were absent. Podman exited 125 before test discovery when the localhost registry refused the connection for the runtime image. |
+| `git diff --check` | Passed. |
+
+Full release runner modes selected by `python3 -I tools/select-tests.py --full`
+on WSL and native Linux are pending. Claude qualification and the imported-CA
+smoke on the Claude wrapper follow adoption.
+
 ## CA bundle qualification on SELinux (`fix-selinux-qualification-ca`), 2026-12-04
 
 The Antigravity operator's macOS setup reached the confined identity probe

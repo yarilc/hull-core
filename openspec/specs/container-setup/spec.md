@@ -23,12 +23,12 @@ Provide an interactive, repeatable host-side procedure that prepares a usable sa
 - **THEN** help succeeds without loading managed preferences, prompting or requiring Podman
 
 ### Requirement: Workflow questionnaire with explicit defaults
-Basic setup SHALL select `provider` wherever the profile supports it and `mirror` otherwise. For choices omitted from the basic questionnaire, it SHALL resolve the defaults the advanced questionnaire would offer, including compatible saved settings, subject to the basic overrides for networking, resources, CA trust and YOLO. Advanced setup SHALL offer the existing conditional choices and saved answers.
+Basic setup SHALL select `provider` wherever the profile supports it and `mirror` otherwise. For choices omitted from the basic questionnaire, it SHALL resolve the defaults the advanced questionnaire would offer, including compatible saved settings (and host `preferences.json` on a fresh Podman Machine), subject to the basic overrides for networking, resources, CA trust and YOLO. When a host sandbox data directory is active, default shared configuration SHALL be `<host_root>/<wrapper>/config` and default isolated state SHALL be `<host_root>/<wrapper>/state`. Advanced setup SHALL offer the existing conditional choices and saved answers.
 
 #### Scenario: First basic setup
 - **WHEN** a profile is installed for the first time through basic setup
 - **THEN** setup selects its first declared authentication method for `provider`, or no authentication for `mirror`
-- **AND** it uses shared state, the current workspace and the default installation, command and runtime paths
+- **AND** it uses shared state (`<host_root>/<wrapper>/config` when a host sandbox data directory is active, or `~/.config/<wrapper>` on native Linux), the current workspace and the default installation, command and runtime paths
 
 #### Scenario: Basic rerun over advanced preferences
 - **WHEN** basic setup reruns over an installation with a saved mode different from the basic selection
@@ -67,7 +67,7 @@ Advanced setup SHALL explain and require deliberate choices for unrestricted net
 - **AND** a profile without that variable saves permission bypass disabled
 
 ### Requirement: Installed host prerequisites only
-Setup SHALL check that Podman is installed and the chosen engine supports Linux rootless operation. It SHALL diagnose missing user-session, rootless, native-storage and selected-mode dependencies with actionable guidance. It SHALL NOT install host packages, invoke privilege escalation, edit subordinate ID ranges, enable lingering or modify system-wide WSL configuration.
+Setup SHALL check that Podman is installed and the chosen engine supports Linux rootless operation. It SHALL diagnose missing user-session, rootless, native-storage and selected-mode dependencies with actionable guidance. It SHALL NOT install host packages, invoke privilege escalation, edit subordinate ID ranges, enable lingering or modify system-wide WSL configuration. On macOS and Windows, the host entry MAY initialize and configure the user-scoped dedicated Podman Machine through the installed `podman` CLI without privilege escalation or modifying `.wslconfig` or `~/.config/containers/containers.conf`.
 
 #### Scenario: Podman missing or rootless unavailable
 - **WHEN** Podman is absent or the engine cannot operate rootlessly
@@ -77,6 +77,11 @@ Setup SHALL check that Podman is installed and the chosen engine supports Linux 
 #### Scenario: Unsupported restricted platform
 - **WHEN** the selected restricted mode fails the existing platform or enforcement prerequisites
 - **THEN** setup reports that mode as unavailable and does not publish a ready configuration or select unrestricted mode automatically
+
+#### Scenario: Dedicated Podman Machine preparation stays user-scoped
+- **WHEN** macOS or Windows setup initializes or configures the dedicated `sandboxes` Podman Machine
+- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/sandboxes/machine.json`
+- **AND** it does not install packages, escalate privileges, edit `~/.config/containers/containers.conf`, or edit `%USERPROFILE%\.wslconfig`
 
 ### Requirement: User-scoped Podman service preparation
 Basic setup SHALL use a verified same-host Unix endpoint and SHALL stop with guidance when it cannot resolve one. Advanced setup SHALL retain the option to enable and start `podman.socket` through a working systemd user session with explicit confirmation. Both workflows SHALL verify the selected rootless endpoint before image operations.
@@ -114,7 +119,7 @@ Both workflows SHALL display the effective configuration and planned effects, in
 - **AND** ordinary launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all files needed for the selected workflow in a native installation outside writable workspace, worktree-parent and state trees, including the shared launcher core and the agent launcher part. It SHALL validate ownership, ancestor permissions and overlaps, create missing private directories, and refuse unsafe existing paths without recursive permission repair, credential imports, relabeling or added privileges. Managed launches SHALL verify the entry script, the launcher core and the agent launcher part as protected files. Setup and its smoke checks SHALL ignore host values of `SANDBOX_CONTAINER_ENV_VARS` and `SANDBOX_CONTAINER_READONLY_STATE`.
+Setup SHALL prepare all files needed for the selected workflow in a native installation outside writable workspace, worktree-parent and state trees, including the shared launcher core and the agent launcher part. It SHALL validate ownership, ancestor permissions and overlaps, create missing private directories, and refuse unsafe existing paths without recursive permission repair, credential imports, relabeling or added privileges. When a host sandbox data directory is active, setup SHALL allow the wrapper's own state mounts inside `<host_root>/<wrapper>/` and `<host_root>/shared/<shared_dir>` while keeping workspaces outside `<host_root>` and isolating state mounts from `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and sibling wrapper directories. Managed launches SHALL verify the entry script, the launcher core and the agent launcher part as protected files. Setup and its smoke checks SHALL ignore host values of `SANDBOX_CONTAINER_ENV_VARS` and `SANDBOX_CONTAINER_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
@@ -122,8 +127,12 @@ Setup SHALL prepare all files needed for the selected workflow in a native insta
 - **AND** it does not require executing a compiled guard on the source mount
 
 #### Scenario: Unsafe installation or state path
-- **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions or overlaps an application-writable mount
+- **WHEN** a chosen path has unsafe ancestors, cannot enforce private permissions (and is not under a Windows host-NTFS-ACL-verified sandbox root on `drvfs`), or overlaps an application-writable mount
 - **THEN** setup identifies the path and fails without modifying existing permissions or claiming completion
+
+#### Scenario: Host sandbox control and sibling paths stay isolated from state mounts
+- **WHEN** setup or a managed launch with `<host_root>` active selects a state directory that equals `<host_root>`, `<host_root>/<wrapper>`, or `<host_root>/shared`, or overlaps `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's subtree
+- **THEN** validation fails before image preparation or container launch naming the conflicting path
 
 #### Scenario: Installed launcher core
 - **WHEN** setup completes an installation
@@ -625,7 +634,7 @@ When the verified engine reports SELinux enabled, guided setup SHALL list in its
 - **THEN** no operator workspace or project directory is listed or labeled
 
 ### Requirement: Basic setup questions and defaults
-Basic setup SHALL ask for the agent memory, CPU and process limits with respective defaults `4g`, `2` and `512`, then ask whether to trust a host CA bundle with default `no`. When trust is enabled, it SHALL ask for a bundle file with default `/etc/ssl/certs/ca-certificates.crt`. These defaults apply on first setup and reruns.
+Basic setup SHALL ask for the agent memory, CPU and process limits with respective defaults `4g`, `2` and `512`, then ask whether to trust a host CA bundle with default `no`. When trust is enabled, it SHALL ask for a bundle file with default `/etc/ssl/certs/ca-certificates.crt`. These defaults apply on first setup and reruns. When invoked by the macOS or Windows entry with a host-captured CA trust selection from dedicated machine pre-setup, basic setup SHALL apply that selection without asking for host CA trust a second time, resolving the guest's imported system bundle automatically when enabled while still validating that the file is readable before image preparation.
 
 #### Scenario: Effective default answers
 - **WHEN** the user accepts the basic questionnaire defaults
@@ -633,11 +642,46 @@ Basic setup SHALL ask for the agent memory, CPU and process limits with respecti
 - **AND** it does not ask for a bundle path
 
 #### Scenario: CA opt-in inside a Podman Machine
-- **WHEN** the user enables host CA trust on Windows or macOS
-- **THEN** the prompt gives the specified default and identifies the path as one readable inside the Linux machine
+- **WHEN** the user enables host CA trust during macOS or Windows dedicated machine pre-setup
+- **THEN** guest basic setup applies host CA trust without prompting for CA trust again and selects the machine's imported system CA bundle automatically
+- **AND** guest advanced setup proposes that imported system CA bundle as the default while still allowing a custom guest-readable bundle path
 - **AND** setup requires a readable regular file before preparing images under the selected trust settings
 
 #### Scenario: Basic setup skips advanced questions
 - **WHEN** the user runs basic setup with a usable service
-- **THEN** the only questions are the basic questionnaire and any outstanding acknowledgement for the selected network mode
+- **THEN** the only guest questions are the basic questionnaire (excluding the already-answered host CA question when provided by macOS or Windows pre-setup) and any outstanding acknowledgement for the selected network mode
 - **AND** authentication uses the existing credentials or prints pending instructions without asking to log in
+
+### Requirement: Portable host wrapper preferences for machine recovery
+When a host sandbox data directory is active, setup SHALL save versioned non-secret portable preferences (`schema_version: 1`: `wrapper`, `network`, `auth`, `state_mode`, `yolo`, `worktree`, budgets, `run_timeout`, `trust_ca`) atomically to `<host_root>/<wrapper>/preferences.json` upon activation. On a fresh machine with no guest `setup.json`, setup SHALL validate and load `preferences.json` to seed defaults without auto-migrating guest credentials.
+
+#### Scenario: Portable preferences saved on activation
+- **WHEN** setup activates a release with a host sandbox data directory active
+- **THEN** setup writes `<host_root>/<wrapper>/preferences.json` atomically with `schema_version: 1`, matching `wrapper`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
+
+#### Scenario: Fresh Podman Machine seeds defaults from host preferences
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/<wrapper>/preferences.json` exists, and the operator runs `--container-setup` or `--container-advanced-setup`
+- **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/<wrapper>/config` or `<host_root>/<wrapper>/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
+
+#### Scenario: Malformed or untrusted host preferences refused
+- **WHEN** `<host_root>/<wrapper>/preferences.json` is a symlink, has an unsupported schema version, contains unknown fields, mismatches the wrapper name, or fails privacy validation
+- **THEN** setup fails naming `preferences.json` before mutating installation state or preparing images
+
+### Requirement: Post-setup saved toolchain restore prompt
+After setup activates a release and finishes re-verification while a host sandbox data directory is active, if `<host_root>/shared/toolchains/` holds saved recipes not installed in the guest library, setup SHALL list them and offer interactively to restore them. Declining or encountering a restore failure SHALL NOT fail or roll back the activated release.
+
+#### Scenario: Operator accepts post-setup toolchain restore
+- **WHEN** setup activates a release on a fresh machine while `<host_root>/shared/toolchains/` contains saved recipes absent from the guest library and the operator answers yes
+- **THEN** setup invokes `--container-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
+
+#### Scenario: Operator declines post-setup toolchain restore
+- **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
+- **THEN** setup completes normally, keeps the activated release ready, and prints the `<command> --container-toolchain restore` command for later use
+
+#### Scenario: Restore failure does not roll back the activated sandbox
+- **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore (for example due to a missing local archive or offline failure)
+- **THEN** setup reports the restore failure and retry command, keeps the activated release ready, and does not roll back the sandbox installation
+
+#### Scenario: No prompt when all saved toolchains are already installed
+- **WHEN** no host recipe directory exists or every saved recipe under `<host_root>/shared/toolchains/` is already present in the guest library
+- **THEN** setup displays no toolchain restore prompt

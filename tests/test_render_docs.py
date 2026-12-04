@@ -94,9 +94,9 @@ class RenderDocsTests(unittest.TestCase):
         self.assertLessEqual(len(lines), 160)
         for expected in (
             'brew update && brew install podman',
-            '~/.config/containers/containers.conf',
-            '"/Users:/Users"',
-            '"/Volumes:/Volumes"',
+            'sandboxes',
+            '/Users',
+            '/Volumes',
             'export PATH="$HOME/.local/bin:$PATH"',
             './sandbox-container.sh --container-setup',
             '.\\sandbox-container.ps1 --container-install',

@@ -49,7 +49,13 @@ unset SANDBOX_CONTAINER_CONFIG_DIR
 SANDBOX_CONTAINER_STATE_DIR="$HOME/.local/share/sandbox-container/home" sandbox-container
 ```
 
-The isolated home must be caller-owned, private (`0700` on native storage; the wrapper never runs recursive `chmod`), free of escaping symlinks, and outside the workspace (and worktree parent). Unset `SANDBOX_CONTAINER_STATE_DIR` to return to shared state; the dedicated directory stays on disk.
+The isolated home must be caller-owned, private (`0700` on native storage and macOS `virtiofs`, or user-only Windows NTFS ACLs inside `%USERPROFILE%\.config\sandboxes` on Windows; the wrapper never runs recursive `chmod` or silent ACL repair), free of escaping symlinks, and outside the workspace (and worktree parent). Unset `SANDBOX_CONTAINER_STATE_DIR` to return to shared state; the dedicated directory stays on disk.
+
+### Host persistence & explicit migration on Podman Machine hosts
+
+On macOS and Windows Podman Machine hosts, user-owned state defaults to `${HOME}/.config/sandboxes/` on the host (`~/.config/sandboxes/` on macOS, `%USERPROFILE%\.config\sandboxes\` on Windows): `<wrapper>/config/` (shared state), `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable non-secret setup defaults), `shared/<relative>` (shared directories such as `.config/openspec`), `shared/mirrors/` (mirror profiles), and `shared/toolchains/` (saved recipe JSONs). Managed releases, egress runtime sockets, container images, and extracted toolchain binaries/OCI stores remain on native Linux guest storage inside the machine.
+
+The wrapper never copies or merges credentials automatically. To migrate legacy guest-local credentials into host storage, stop all sessions, copy only the desired files from inside the machine into `${HOME}/.config/sandboxes/sandbox-container/config/` (verifying `chmod 700` on macOS or user-only NTFS ACLs on Windows), and rerun `--container-setup`.
 
 ## Hardening, Budgets & Lifetime
 

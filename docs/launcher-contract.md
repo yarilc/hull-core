@@ -815,39 +815,64 @@ variables. Values come from the environment, and an empty value counts as
 unset. The shim then handles the call in this order:
 
 1. `--container-help`, anywhere in the arguments, takes precedence. The shim
-   prints the Windows part, then runs the checkout's wrapper help in the
-   distribution. Without a registered and running distribution or an
-   existing user it prints the machine guidance instead and exits 0.
-2. It refuses with status 1, before running `wsl.exe`:
+   prints the Windows part (including `<P>_WINDOWS_MACHINE`, default
+   `sandboxes`), then runs the checkout's wrapper help in the distribution only
+   when it is already running. Without `podman.exe`, `wsl.exe`, a registered
+   and running distribution or an existing user it prints the machine guidance
+   instead and exits 0 without initializing or starting any machine.
+2. It refuses with status 1, before running `podman.exe` or `wsl.exe`:
    - pipeline input. Windows PowerShell 5.1 also reports standard input that
      `cmd.exe` redirects to `powershell -File <name>.ps1` as pipeline input;
      the shim accepts it when standard input is redirected and the process
      runs the entry itself with `-File`, which no PowerShell pipeline can feed;
    - an argument that is a PowerShell list, from an unquoted comma, or that
      contains NUL;
-   - an invalid `<P>_WSL_DISTRO`, `<P>_WSL_USER` (letters, digits, `.`, `_`
-     and `-`) or `<P>_WSL_INSTALLATION` (an absolute path of the same
-     characters and `/`);
-   - `--container-setup` with other arguments;
+   - an invalid `<P>_WINDOWS_MACHINE`, `<P>_WSL_DISTRO`, `<P>_WSL_USER`
+     (letters, digits, `.`, `_` and `-`) or `<P>_WSL_INSTALLATION` (an absolute
+     path of the same characters and `/`);
+   - `--container-setup` or `--container-advanced-setup` with other arguments;
    - `<P>_PODMAN=1`: refused with the launcher's migration message; delegation was removed.
      `<P>_NETWORK` and `--container-qualify` reach the launcher, which checks
      them as on Linux.
-3. `--container-setup` checks the LF line endings of the Bash entry,
-   `launcher/core.sh`, `agent/launcher.sh` and `launcher/windows/enter.sh`,
-   that the distribution is registered and running, and that the user's
-   runtime directory `/run/user/<uid>` is a writable directory there
-   (`sh -c 'test -d /run/user/$(id -u) -a -w /run/user/$(id -u)'`). It then runs
-   `wsl.exe -d <distro> -u <user> --cd <entry directory> --exec /bin/bash launcher/windows/enter.sh <name> /bin/bash <entry>.sh --container-setup`,
-   with only `WRAPPER_WINDOWS_SETUP=1` in `WSLENV`, so that setup leaves out
-   its Linux shell guidance. Help runs the wrapper directly, because it
-   queries no engine.
+3. `launcher/windows/machine.ps1` manages the shared dedicated rootless Podman
+   Machine (`sandboxes` by default, overrideable with `<P>_WINDOWS_MACHINE` or
+   `<P>_WSL_DISTRO`) using `podman.exe` (with `CONTAINER_HOST`,
+   `CONTAINER_CONNECTION` and `DOCKER_HOST` stripped). All machine transitions
+   serialize on `%LOCALAPPDATA%\sandboxes\machines\<machine>\lifecycle.lock`
+   and track active sessions with kernel-released exclusive `FileStream` locks
+   under `sessions\`: any other running Podman Machine (such as
+   `podman-machine-default`) stops setup, install and launches with status 1;
+   the first active wrapper starts the dedicated machine, concurrent wrappers
+   share it, stale locks from crashed sessions are cleaned up, and the last
+   exiting wrapper stops it. Shared host settings persist in
+   `%USERPROFILE%\.config\sandboxes\machine.json` (`schema_version: 1`); WSL
+   CPU, memory, drive mounts and `%USERPROFILE%\.wslconfig` are never modified.
+4. `--container-setup` and `--container-advanced-setup` check the LF line
+   endings of the Bash entry, `launcher/core.sh`, `agent/launcher.sh` and
+   `launcher/windows/enter.sh`, require `podman.exe` and `wsl.exe`, run host
+   pre-setup (initializing the dedicated machine if absent and applying
+   `--import-native-ca` when toggled while idle), acquire a session lock and
+   start the machine, resolve its WSL distribution and user via `podman machine
+   inspect`, verify `/run/user/<uid>` is writable, and run
+   `wsl.exe -d <distro> -u <user> --cd <entry directory> --exec /bin/bash launcher/windows/enter.sh <name> /bin/bash <entry>.sh <option>`,
+   forwarding `WRAPPER_WINDOWS_SETUP=1`, `WRAPPER_HOST_CA_TRUST=0|1` and
+   optional `WRAPPER_WINDOWS_INSTALLATION` in `WSLENV`, then release the lock
+   and stop the machine on exit if no other wrapper session is active.
    The entry directory must be a folder on a Windows drive.
-4. A launch refuses a location outside the FileSystem provider, encodes the
-   arguments, checks that the distribution is registered and running, and runs
-   `wsl.exe -d <distro> -u <user> --exec /bin/sh -c 'cd && exec /bin/bash <bootstrap>'`.
+5. An ordinary launch refuses a location outside the FileSystem provider or
+   overlapping `%USERPROFILE%\.config\sandboxes` or `%LOCALAPPDATA%\sandboxes`,
+   encodes the arguments, requires `podman.exe` and `wsl.exe`, refuses a missing
+   dedicated machine with `--container-setup` guidance without initializing it,
+   acquires a session lock and starts a stopped machine, resolves its WSL
+   distribution and user, checks that the distribution is registered and
+   running, and runs
+   `wsl.exe -d <distro> -u <user> --exec /bin/sh -c 'cd && exec /bin/bash <bootstrap>'`
+   (also forwarding `WRAPPER_WINDOWS_SANDBOX_CONFIG` and
+   `WRAPPER_WINDOWS_SANDBOX_STATE` so `setup/common.py` blocks saved-worktree
+   overlap), releasing the lock and stopping the machine in `finally` when last.
    The bootstrap path is `.local/lib/<name>/current/launcher/windows/bootstrap.sh`
    relative to the user's home, or `<P>_WSL_INSTALLATION/current/...`.
-5. After a failure, exit code -1 or 255 leads to a user probe
+6. After a failure, exit code -1 or 255 leads to a user probe
    (`--exec /bin/true`). A missing user stops with status 1, and so does -1
    from `wsl.exe` itself; a 255 from the session is returned. Exit code 127
    leads to an installation probe (`sh -c 'cd && test -f <bootstrap>'`). A
@@ -858,8 +883,9 @@ unset. The shim then handles the call in this order:
 A launch forwards these names, each with `/u` in `WSLENV` and only with a
 nonempty value:
 
-- `<P>_*` names of letters, digits and `_`, except `<P>_WSL_*`; another
-  name gets a notice, because `:` or `/` would split `WSLENV`;
+- `<P>_*` names of letters, digits and `_`, except `<P>_WSL_*` and
+  `<P>_WINDOWS_*`; another name gets a notice, because `:` or `/` would split
+  `WSLENV`;
 - the profile's configuration-directory variable, only with a distribution
   path (starting with `/`); a Windows path gets a notice;
 - the profile's approval-bypass variable;
@@ -869,44 +895,44 @@ nonempty value:
   provider session;
 - the valid names listed in `<P>_ENV_VARS`.
 
-It never forwards `WSLENV`, `WRAPPER_WINDOWS_*`, `BASH_ENV`, `ENV`,
-`SHELLOPTS`, `BASHOPTS`, `CDPATH`, `GLOBIGNORE`, `IFS`, `PS4`, `LD_*`,
+It never forwards `WSLENV`, `WRAPPER_WINDOWS_*`, `WRAPPER_HOST_*`, `BASH_ENV`,
+`ENV`, `SHELLOPTS`, `BASHOPTS`, `CDPATH`, `GLOBIGNORE`, `IFS`, `PS4`, `LD_*`,
 `PYTHON*`, `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `PWD`, `OLDPWD`,
 `TMPDIR`, `XDG_*`, `WSL_*`, `CONTAINER_*` or `CONTAINERS_*`. It prints one
 notice for each such name listed in `<P>_ENV_VARS`, and for a key variable with
 such a name that is set. The help's Windows part names the key variables.
 
-The shim never starts a stopped distribution: `wsl.exe -l --running -q`, then
-`wsl.exe -l -q` tell a running, stopped or missing distribution apart without
-starting it. A stopped one is refused with `podman machine start`, because a
-distribution that `wsl.exe` starts lacks `/run/user/<uid>`, and no `podman`
-command works there. The bootstrap refuses that state for every ordinary
-launch, before any Podman command, and asks to run `wsl --terminate <distro>`
-and then start the machine with Podman.
+The shim never starts a distribution directly via `wsl.exe`: `wsl.exe -l
+--running -q` and `wsl.exe -l -q` inspect state without starting WSL, and all
+machine starts go through `podman.exe machine start`. A distribution that
+`wsl.exe` alone started lacks `/run/user/<uid>`, so setup and bootstrap refuse
+it before any Podman command inside WSL and ask to run `wsl --terminate
+<distro>` and retry.
 
 The encoded arguments and `WSLENV` are limited to 32766 characters each. The
 shim sets the `WRAPPER_WINDOWS_*` variables and `WSLENV` for the child only.
 When `wsl.exe` returns, it restores the previous values and removes the
 variables that were absent. The user's `WSLENV` is replaced, not extended.
-Setup, help and the probes run without `WSLENV`.
+Help and the probes run without `WSLENV`.
 
 Covering tests: `tests/windows/shim_tests.ps1`, run by `tools/powershell.sh`
-with a fake `wsl.exe`; `test_powershell_entry_is_the_fixed_thin_entry` and
-`test_powershell_files_are_ascii` in `tests/test_alignment.py`.
+with fake `podman.exe` and `wsl.exe`; `test_powershell_entry_is_the_fixed_thin_entry`
+and `test_powershell_files_are_ascii` in `tests/test_alignment.py`.
 
 ### Installer
 
 `--container-install` and `--container-uninstall` must each be the only
-argument. Uninstall works from the installed copy and from a checkout, before
-the mode checks. An install runs the setup checks first: drive path, line
-endings, a running machine started by Podman. It then reads the payload list:
-setup's own `MANIFEST`, from
-`wsl.exe ... --cd <checkout> --exec python3 -I -B setup/common.py --manifest`
-(NUL-terminated names on standard output only; `wsl.exe` warnings on standard
-error are ignored, and `-B` writes no bytecode into the source), plus the entry
-and the `launcher/windows/*.ps1` files with a plain lowercase name. With
-that list it calls `launcher/windows/install.ps1`, then runs setup from the
-installed copy.
+argument. Uninstall works from the installed copy and from a checkout without
+querying, starting, modifying or stopping any Podman Machine. An install runs
+local checks first (drive path, LF line endings, target reparse-point and owner
+check via `install.ps1 -Action Check`, `podman.exe` and `wsl.exe` presence, and
+conflict check against other running Podman Machines). It then initializes (if
+absent) and starts the dedicated machine under a session lock, verifies
+`/run/user/<uid>`, reads the payload list (`setup/common.py --manifest` plus the
+entry and lowercase `launcher/windows/*.ps1` files including `machine.ps1`),
+calls `launcher/windows/install.ps1 -Action Install`, runs basic setup from the
+installed copy with the host CA handoff, and stops the machine in `finally`
+when no other wrapper session is active.
 
 | Path | Content |
 | --- | --- |
@@ -1097,3 +1123,94 @@ configuration error keeps the generic message.
 Covering tests: `test_writable_mounts_must_not_reach_the_windows_entry`,
 `test_windows_entry_comparison_ignores_case_only_on_drive_mounts`,
 `test_managed_launch_names_the_overlapping_windows_entry`.
+
+## macOS dedicated Podman Machine lifecycle
+
+On Apple Silicon macOS, `launcher/macos/entry.py` and `launcher/macos/machine.py`
+manage one shared rootless Podman Machine named `sandboxes` by default
+(`<P>_MACOS_MACHINE` overrides the machine name).
+
+- **Configuration persistence:** shared settings are stored atomically in
+  `~/.config/sandboxes/machine.json` (`schema_version: 1`, directory `0700`,
+  file `0600`) with `machine`, `import_native_ca`, `cpus` (default `4`),
+  `memory_mib` (default `min(8192, max(2048, host_ram_mib // 2))`),
+  `disk_size_gib` (default `100`), and `extra_volumes` (default `[]`).
+- **Baseline and extra volumes:** `podman machine init` always passes explicit
+  `--volume /Users:/Users` and `--volume /Volumes:/Volumes` flags without
+  editing `~/.config/containers/containers.conf`, adds
+  `~/.config/sandboxes` only when `$HOME` lies outside `/Users` and `/Volumes`,
+  and validates any extra directories configured in `--container-advanced-setup`.
+- **Conflict refusal and multi-session locking:** all transitions serialize on
+  `~/.local/state/sandboxes/machines/<machine>/lifecycle.lock` (`fcntl.flock`).
+  Any other running or starting Podman Machine (such as `podman-machine-default`)
+  fails closed with `podman machine stop <name>` guidance before mutating or
+  starting anything. Each active wrapper holds a kernel-released
+  `sessions/<pid>-<uuid>.lock` (`O_CLOEXEC`, `LOCK_EX | LOCK_NB`): the first
+  wrapper starts the machine, concurrent sessions share it, stale locks from
+  crashed sessions are cleaned automatically, and the last exiting wrapper stops
+  it.
+- **Setup pre-flight and CA handoff:** `--container-setup` and
+  `--container-advanced-setup` capture host CA opt-in before machine boot so
+  `--import-native-ca` applies prior to guest setup, pass `WRAPPER_HOST_CA_TRUST`
+  (`0` or `1`) to guest `setup/setup.py` so the operator is not prompted twice,
+  refresh stale `known_hosts` aliases whenever a new machine is created, refuse
+  machine mutations while another wrapper session holds a lock, and require
+  explicit confirmation before recreating the machine for `libkrun` disk or
+  volume changes. Ordinary launches never create a missing machine, and
+  `--container-help` never queries or mutates any machine.
+- **Protected host paths:** `~/.config/sandboxes` and `~/.local/state/sandboxes`
+  are excluded from writable workspace and worktree-parent binds before machine
+  startup.
+
+Covering tests: `tests/test_macos_launcher.py` (`MacOSMachineTests` and
+`MacOSLauncherTests`).
+
+## Host-backed sandbox data persistence (`${HOME}/.config/sandboxes/`)
+
+When a wrapper runs through the macOS (`launcher/macos/entry.py`) or Windows
+(`launcher/windows/core.ps1`) Podman Machine entry, persistent user-owned data
+defaults to `${HOME}/.config/sandboxes/` on the host (`~/.config/sandboxes/` on
+macOS, `%USERPROFILE%\.config\sandboxes\` on Windows), while native Linux hosts
+keep `~/.config/<wrapper>`, `~/.config/openspec`, and
+`~/.local/share/sandbox-mirrors` unchanged.
+
+- **Internal handoff contract:**
+  - `WRAPPER_HOST_SANDBOX_DIR`: canonical absolute Linux path of the host
+    `${HOME}/.config/sandboxes` root inside the guest, forwarded only by the
+    host entry (`WRAPPER_*` names are stripped from caller environments).
+  - `WRAPPER_HOST_SANDBOX_DRVFS`: set to `1` only by the Windows WSL transport
+    (`bootstrap.sh` for launches, `enter.sh` for setup) after the Windows host
+    verifies non-reparse-point safety and user-only NTFS ACLs (inheritance
+    disabled; only current user SID, `SYSTEM`, and `Administrators`).
+- **Host vs. guest storage boundary:**
+  - **Host (`${HOME}/.config/sandboxes/`):** `machine.json`,
+    `<wrapper>/config/` (shared config/credentials/history),
+    `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable
+    non-secret `schema_version: 1` setup choices), `shared/<relative>` (profile
+    `shared_dirs` such as `.config/openspec`, mounted rw or ro under
+    `<P>_READONLY_STATE=1`), `shared/mirrors/` (operator mirror profiles), and
+    `shared/toolchains/` (normalized schema-2 toolchain recipe snapshots).
+  - **Native guest Linux storage:** `~/.local/lib/<wrapper>/` (releases, guard,
+    `setup.json`, qualification reports), `~/.local/bin/<wrapper>`, egress
+    runtime sockets, container images, and `~/.local/share/sandbox-toolchains/`
+    (extracted binaries, `env.sh`, `index.json`, `toolchains.md`, and `.images/`
+    OCI store).
+- **Privacy and overlap isolation:**
+  - Native Linux and macOS `virtiofs` enforce strict POSIX `0700`/`0600`
+    caller-owned checks without exception.
+  - Windows `drvfs`/`9p` relaxes POSIX mode-bit checks *only* for non-symlink
+    paths strictly inside `WRAPPER_HOST_SANDBOX_DIR` when
+    `WRAPPER_HOST_SANDBOX_DRVFS=1` and kernel mount info (`mountinfo` /
+    `findmnt`) confirms `drvfs` or `9p`.
+  - Workspaces (and worktree parents) are refused on any overlap with
+    `${HOME}/.config/sandboxes/`. Wrapper state mounts overlapping
+    `${HOME}/.config/sandboxes/` must stay strictly inside
+    `<host_root>/<wrapper>/` (excluding `preferences.json`) or strictly inside
+    `<host_root>/shared/` (excluding `shared/mirrors` and `shared/toolchains`),
+    isolating `machine.json`, `preferences.json`, shared libraries, and sibling
+    wrappers.
+
+Covering tests: `tests/test_setup.py`, `tests/test_launcher.py`,
+`tests/test_mirror_profiles.py`, `tests/test_toolchains.py`,
+`tests/test_macos_launcher.py`, `tests/test_windows_bootstrap.py`,
+`tests/test_windows_enter.py`, and `tests/windows/shim_tests.ps1`.

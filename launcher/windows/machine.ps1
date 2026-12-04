@@ -165,31 +165,39 @@ function Test-PodmanExecutable {
 }
 
 function Invoke-PodmanProbe([string[]]$PodmanArguments) {
-    $ErrorActionPreference = 'Continue'
-    $saved = @{}
+    $podman = Get-Command -Name 'podman.exe' -CommandType Application -ErrorAction SilentlyContinue
+    if ($null -eq $podman) { Exit-Entry 'podman.exe was not found on PATH' }
+
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $podman.Path
+    $info.WorkingDirectory = $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath
+    # The arguments are fixed switches and validated machine names, all single tokens.
+    $info.Arguments = $PodmanArguments -join ' '
+    $info.UseShellExecute = $false
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
     foreach ($varName in @('CONTAINER_HOST', 'CONTAINER_CONNECTION', 'DOCKER_HOST')) {
-        $saved[$varName] = [Environment]::GetEnvironmentVariable($varName)
+        $info.EnvironmentVariables.Remove($varName)
     }
     try {
-        foreach ($varName in $saved.Keys) { Restore-Variable $varName $null }
-        $raw = @(& podman.exe @PodmanArguments 2>&1)
-        $code = $LASTEXITCODE
-        $stdoutLines = New-Object 'System.Collections.Generic.List[string]'
-        $stderrLines = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($item in $raw) {
-            if ($item -is [System.Management.Automation.ErrorRecord]) {
-                $stderrLines.Add(([string]$item -replace "`0", '').TrimEnd())
-            } else {
-                $stdoutLines.Add(([string]$item -replace "`0", '').TrimEnd())
-            }
-        }
+        $process = [System.Diagnostics.Process]::Start($info)
+    } catch {
+        Exit-Entry ('cannot run podman.exe: ' + $_.Exception.Message)
+    }
+    try {
+        # A terminal stdin can make machine start prompt to change the default connection.
+        $process.StandardInput.Close()
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
         return [pscustomobject]@{
-            Code = $code
-            Stdout = ($stdoutLines -join "`n")
-            Stderr = ($stderrLines -join "`n")
+            Code = $process.ExitCode
+            Stdout = ($stdout.Result -replace "`0", '').Replace("`r`n", "`n").TrimEnd()
+            Stderr = ($stderr.Result -replace "`0", '').Replace("`r`n", "`n").TrimEnd()
         }
     } finally {
-        foreach ($varName in $saved.Keys) { Restore-Variable $varName $saved[$varName] }
+        $process.Dispose()
     }
 }
 

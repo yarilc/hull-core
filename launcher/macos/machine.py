@@ -267,8 +267,8 @@ def effective_volumes(host_home, extra_volumes=()):
 
 def run_podman(args, env, *, timeout=120):
     try:
-        return subprocess.run(['podman', *args], env=clean_env(env), capture_output=True, text=True,
-                              timeout=timeout, check=False)
+        return subprocess.run(['podman', *args], env=clean_env(env), stdin=subprocess.DEVNULL,
+                              capture_output=True, text=True, timeout=timeout, check=False)
     except FileNotFoundError:
         fail('podman CLI was not found on PATH. Install Podman via Homebrew (brew install podman) and retry.')
     except subprocess.TimeoutExpired:

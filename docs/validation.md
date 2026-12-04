@@ -1,5 +1,35 @@
 # Validation record
 
+## CA bundle qualification on SELinux (`fix-selinux-qualification-ca`), 2026-12-04
+
+The Antigravity operator's macOS setup reached the confined identity probe
+with host CA import enabled and hit `PermissionError` on
+`/qualification-ca`. Setup with standard CA trust passed. The reference fix
+labels a private stage beside the protected release, writes a `0400` copy of
+the selected bundle, and mounts that copy read-only. The probe still hashes
+the file it reads inside the container.
+
+The selected checks use `tools/test-areas.json` with SHA-256
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+Host tests used four workers with private fixture storage. The runner attempt
+and Rocky Linux compile used the same rootless engine sequentially
+(Linux aarch64 `7.2.11-300.fc45.aarch64`, Podman 4.3.1 client,
+6.2.0 server, Netavark, crun 1.31, SELinux disabled).
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_guard test_network_feasibility test_network_runtime test_platform test_qualification` | 113 collected. 42 passed, 57 skipped for runner requirements and 14 hit `EPERM` when creating an `AF_UNIX` socket. A disposable checkout of `sandbox-ref-56` had the same 14 errors and 57 skips among 110 tests. |
+| Three CA regression cases | Passed. Verified label-before-copy, private modes, read-only mount of the selected bytes, disabled and SELinux-free paths, and cleanup when the label or probe failed. |
+| Fingerprint with simulated engine replies | Passed. Real platform validation and fingerprint assembly bound the copied CA bytes to the identity, omitted the CA mount when disabled, and removed the stage after reading. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable. Exit 125 before test discovery because `localhost/sandbox-container:latest` was absent and the localhost registry refused the connection. |
+| Static checks | Both changed Python modules compiled on Rocky Linux 9.8 with Python 3.9.25. Strict OpenSpec validation and `git diff --check` passed. |
+
+### macOS operator smoke
+
+The operator confirmed that the updated reference `sandbox-container` worked
+on the same Mac with host CA import enabled. Verification of the adopted
+Antigravity build with CA import and a cold launch remains pending.
+
 ## Host-backed sandbox data persistence (`persist-sandbox-data-on-host`): 2026-12-04
 
 Session evidence for `persist-sandbox-data-on-host`. The session used aarch64

@@ -6442,11 +6442,21 @@ The operator observed the session's `test.conf` on the Mac at
 `$HOME/.config/sandboxes/sandbox-container/config/test.conf`, confirming
 the host-backed shared configuration mount.
 
+### Windows 11 host smoke test passed
+
+The operator confirmed the smoke test passed on Windows 11 after removing
+the previous `sandboxes` machine. `--container-setup` completed and the
+installed `sandbox-container` command opened a shell. Two concurrent
+sessions shared the machine. Closing the first session left it running.
+Closing the last stopped it.
+The session's `test.conf` was present on the Windows host at
+`C:\Users\yari\.config\sandboxes\sandbox-container\config\test.conf`.
+
 ### Platform follow-up
 
 - Apple Silicon with libkrun. Capture the qualification diagnostic from a
   cold mirror launch and repeat with piped input.
-- Windows PowerShell 5.1 and 7. Update the installed release and check cold
-  startup through a new WSL kernel boot as well as a boot that remains active.
+- Windows PowerShell 5.1 and 7. Capture the qualification diagnostic on a
+  new WSL kernel boot and check report reuse on a boot that remains active.
 - Native rootless engine with prepared images and verified Unix service. Run
   the selected runtime modes, including protected launch with a new report.

@@ -785,6 +785,24 @@ class MacOSMachineTests(unittest.TestCase):
         self.assertEqual(known.read_text(), 'podman-machine-other ssh-ed25519 AAAAkeep\n')
         self.assertEqual(known.stat().st_mode & 0o777, 0o600)
 
+    def test_cold_start_uses_noninteractive_podman_with_another_default_connection(self):
+        listing = [
+            {'Name': 'podman-machine-default*', 'Default': True, 'Running': False},
+            {'Name': 'sandboxes', 'Default': False, 'Running': False},
+        ]
+        results = [
+            subprocess.CompletedProcess([], 0, stdout=json.dumps(listing), stderr=''),
+            subprocess.CompletedProcess([], 0, stdout='', stderr=''),
+            subprocess.CompletedProcess([], 0, stdout='', stderr=''),
+        ]
+        with patch.object(machine_mod.subprocess, 'run', side_effect=results) as run:
+            with machine_mod.machine_session('sandboxes', self.home, {}):
+                start = run.call_args
+                self.assertEqual(start.args[0], ['podman', 'machine', 'start', 'sandboxes'])
+                self.assertEqual(start.kwargs['timeout'], 180)
+            self.assertEqual(run.call_args.args[0], ['podman', 'machine', 'stop', 'sandboxes'])
+        self.assertEqual([call.kwargs['stdin'] for call in run.call_args_list], [subprocess.DEVNULL] * 3)
+
     def test_multi_session_flock_starts_shares_stops_and_recovers_after_crash(self):
         calls = []
         state = {'running': False}

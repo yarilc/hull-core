@@ -6326,6 +6326,52 @@ the long native path.
 - The table shows the final branch run, made after the cgroup manager rule was
   added. Every branch suite matched the earlier comparison with `main`.
 
+## Noninteractive Podman Machine commands (2026-12-04)
+
+Session evidence for `avoid-interactive-podman-machine-start`. The operator
+reported that host Podman waited for a hidden connection-selection prompt
+during macOS `libkrun` startup and saw a similar stall on Windows. The
+session verified the subprocess boundaries using synthetic launchers.
+
+### Test selection
+
+```text
+10 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_macos_launcher test_windows_bootstrap test_windows_enter
+Lint:
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/machine.py tests/test_macos_launcher.py
+Checks:
+  git diff --check
+  openspec validate avoid-interactive-podman-machine-start --strict
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from sandbox-container: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b
+```
+
+| Check | Result |
+| --- | --- |
+| Selected unit suites | 71 passed with four workers under Python 3.11.2 on Linux aarch64. The macOS cold-start test verified detached stdin for machine commands. The macOS guest transport and WSL namespace tests also passed their terminal and redirected-stream cases. |
+| Windows fixture | ASCII and embedded shell syntax checks passed. The fake Podman command accepted a closed empty pipe and rejected input bytes, an inherited null device and an open pipe. |
+| PowerShell lint and shim tests | Unavailable. The pinned image was absent, `pwsh` was unavailable, and PowerShell Gallery returned HTTP 502 for PSScriptAnalyzer 1.24.0. |
+| Python 3.9 compilation | Both selected modules compiled under Python 3.9.25 in the pinned Rocky Linux 9 image. |
+| OpenSpec and Git | Strict change validation and `git diff --check` passed. |
+
+The selected unit suites, PowerShell prerequisite attempt, Python 3.9
+compilation and static checks ran concurrently. The Rocky compilation used
+the session Podman engine and a read-only checkout.
+
+### Platform follow-up
+
+- Apple Silicon with `libkrun`: pending automatic cold start from a terminal
+  with a different default Podman connection, guest terminal use and
+  last-session shutdown.
+- Windows PowerShell 5.1 and PowerShell 7: pending host verification of setup,
+  install and launch with a stopped machine and a different default
+  connection. Verify guest input with the host validation script.
+
 ## Managed bootstrap qualification (2026-12-04)
 
 Validation for `qualify-during-managed-bootstrap`. The operator observed a

@@ -194,11 +194,16 @@ During `--container-setup` or `--container-advanced-setup`, the macOS entry SHAL
 - **THEN** the entry recreates the dedicated machine using the saved settings, clears stale `known_hosts` for that machine, and proceeds with guest setup
 
 ### Requirement: Shared macOS machine start and stop across sessions
-The macOS entry SHALL coordinate dedicated Podman Machine startup and shutdown across all sandbox wrappers using kernel-released per-session host locks. The first active wrapper SHALL start the dedicated machine when stopped, concurrent sessions across any wrapper SHALL share the running machine without restarting it, and the last active wrapper to exit SHALL stop the dedicated machine.
+The macOS entry SHALL coordinate dedicated Podman Machine startup and shutdown across all sandbox wrappers using kernel-released per-session host locks. The first active wrapper SHALL start the dedicated machine when stopped, concurrent sessions across any wrapper SHALL share the running machine without restarting it, and the last active wrapper to exit SHALL stop the dedicated machine. Host-side Podman Machine commands SHALL run without reading launcher stdin.
 
 #### Scenario: First wrapper starts a stopped dedicated machine
 - **WHEN** the dedicated `sandboxes` machine exists and is stopped and an operator launches any sandbox wrapper
 - **THEN** the entry acquires a session lock, starts the dedicated machine, runs the guest session, releases its lock on exit, and stops the machine when no other wrapper lock remains
+
+#### Scenario: Terminal launch with a different default Podman connection
+- **WHEN** an operator starts setup or a session from a terminal with `sandboxes` stopped, no conflicting machine running and another Podman connection set as the default
+- **THEN** the entry starts `sandboxes` without waiting for a Podman connection-selection response
+- **AND** the existing default Podman connection stays selected and terminal input is available to guest setup or the session
 
 #### Scenario: Concurrent sessions across wrappers share one running machine
 - **WHEN** two sandbox wrapper sessions run concurrently against the dedicated machine and the first session exits

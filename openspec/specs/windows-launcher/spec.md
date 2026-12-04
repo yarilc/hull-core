@@ -361,7 +361,12 @@ The bootstrap SHALL exit with status 1, before running the managed command, when
 - **THEN** the bootstrap runs the managed command
 
 ### Requirement: Shared Windows machine start and stop across sessions
-The Windows entry SHALL coordinate dedicated Podman Machine startup and shutdown across all sandbox wrappers using kernel-released exclusive per-session file locks under `%LOCALAPPDATA%\sandboxes`. The first active wrapper SHALL start the dedicated machine via `podman.exe`, concurrent sessions across any wrapper SHALL share it, and the last active wrapper to exit SHALL stop it via `podman.exe`.
+The Windows entry SHALL coordinate dedicated Podman Machine startup and shutdown across all sandbox wrappers using kernel-released exclusive per-session file locks under `%LOCALAPPDATA%\sandboxes`. The first active wrapper SHALL start the dedicated machine via `podman.exe`, concurrent sessions across any wrapper SHALL share it, and the last active wrapper to exit SHALL stop it via `podman.exe`. Host-side Podman Machine commands SHALL run without reading launcher stdin.
+
+#### Scenario: Terminal launch with a different default Podman connection
+- **WHEN** an operator invokes `--container-setup`, `--container-advanced-setup`, `--container-install` or an ordinary launch from a terminal with `sandboxes` stopped, no conflicting machine running and another Podman connection set as the default
+- **THEN** the entry starts `sandboxes` without waiting for a Podman connection-selection response
+- **AND** the existing default Podman connection stays selected and caller input is available to the setup questionnaire or WSL session
 
 #### Scenario: Concurrent sessions across wrappers share one running machine
 - **WHEN** two sandbox wrapper sessions run concurrently on Windows and the first session exits

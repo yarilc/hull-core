@@ -141,7 +141,9 @@ case "$sub" in
             case " $running " in *" $m "*) is_run=true ;; esac
             [ "$first" -eq 1 ] || printf ','
             first=0
-            printf '{"Name":"%s","Running":%s,"Starting":false,"VMType":"wsl"}' "$m" "$is_run"
+            label=$m
+            if [ "$m" = "${FAKE_PODMAN_DEFAULT_CONNECTION:-}" ]; then label="$m*"; fi
+            printf '{"Name":"%s","Running":%s,"Starting":false,"VMType":"wsl"}' "$label" "$is_run"
         done
         if [ -n "${FAKE_PODMAN_CONFLICT:-}" ]; then
             [ "$first" -eq 1 ] || printf ','
@@ -196,6 +198,13 @@ case "$sub" in
         exit 0 ;;
     start)
         name=$1
+        if [ -n "${FAKE_PODMAN_DEFAULT_CONNECTION:-}" ] && [ "$name" != "$FAKE_PODMAN_DEFAULT_CONNECTION" ]; then
+            # The shim suite runs on Linux. A redirected pipe must reach EOF without a reply.
+            if [ ! -p /dev/stdin ] || ! bash -c 'IFS= read -r -t 2 reply; [ "$?" -eq 1 ] && [ -z "$reply" ]'; then
+                echo 'machine start inherited stdin or waited for a connection choice' >&2
+                exit 125
+            fi
+        fi
         add_token "$state_dir/running" "$name"
         add_token "$state_dir/wsl-running" "$(distro_for "$name")"
         exit 0 ;;
@@ -744,6 +753,26 @@ try {
         Assert-Equal 0 $r.Code ('status: ' + $r.Err)
         Assert-True ((@($r.PodmanCalls | Where-Object { ($_.Arguments -join ' ') -ceq 'machine start sandboxes' })).Count -eq 1) 'started stopped machine'
         Assert-True ((@($r.PodmanCalls | Where-Object { ($_.Arguments -join ' ') -ceq 'machine stop sandboxes' })).Count -eq 1) 'stopped machine on exit'
+    }
+    Test-Case 'Shared Windows machine start and stop / Terminal launch with a different default Podman connection' {
+        $env:FAKE_PODMAN_DEFAULT_CONNECTION = 'podman-machine-default'
+        foreach ($option in @('', '--container-setup', '--container-advanced-setup', '--container-install')) {
+            Set-FakeMachineState 'podman-machine-default sandboxes' '' 'podman-machine-default podman-sandboxes' ''
+            if ($option -eq '') {
+                $r = Invoke-Entry { & $Entry -c true }
+                $null = Get-LaunchCall $r
+            } elseif ($option -eq '--container-install') {
+                $r = Invoke-Install "yes`n"
+            } else {
+                $r = Invoke-Entry { & $Core -EntryDirectory $WinEntry -Arguments @($option) } "yes`n"
+            }
+            Assert-Equal 0 $r.Code ('status for ' + $option + ': ' + $r.Err)
+            $starts = @($r.PodmanCalls | Where-Object { ($_.Arguments -join ' ') -ceq 'machine start sandboxes' })
+            Assert-Equal 1 $starts.Count ('dedicated machine starts for ' + $option)
+            if ($option) {
+                Assert-Equal '1' $r.Calls[-1].Env['WRAPPER_HOST_CA_TRUST'] ('host questionnaire input for ' + $option)
+            }
+        }
     }
     Test-Case 'Machine started by Podman / Another Podman Machine is running' {
         $env:FAKE_PODMAN_CONFLICT = 'podman-machine-default'

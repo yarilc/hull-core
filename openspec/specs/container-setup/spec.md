@@ -7,7 +7,7 @@ Provide an interactive, repeatable host-side procedure that prepares a usable sa
 ## Requirements
 
 ### Requirement: Dedicated interactive setup invocation
-`--container-setup` SHALL run basic setup and `--container-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary session. Help SHALL take precedence, describe both commands and remain side effect free.
+`--hull-setup` SHALL run basic setup and `--hull-advanced-setup` SHALL run advanced setup before ordinary runtime preflight. Each command SHALL require an interactive terminal and SHALL be used alone. Setup SHALL never implicitly start an ordinary session. Help SHALL take precedence, describe both commands and remain side effect free.
 
 #### Scenario: Setup before runtime configuration exists
 - **WHEN** a terminal user requests either setup command with no protected installation or prepared image
@@ -104,8 +104,8 @@ Setup SHALL check that Podman is installed and the chosen engine supports Linux 
 - **THEN** setup reports that mode as unavailable and does not publish a ready configuration or select unrestricted mode automatically
 
 #### Scenario: Dedicated Podman Machine preparation stays user-scoped
-- **WHEN** macOS or Windows setup initializes or configures the dedicated `sandboxes` Podman Machine
-- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/sandboxes/machine.json`
+- **WHEN** macOS or Windows setup initializes or configures the dedicated `hull` Podman Machine
+- **THEN** it uses only the installed user-scoped `podman` CLI and writes shared machine settings under the user's `~/.config/hull/machine.json`
 - **AND** it does not install packages, escalate privileges, edit `~/.config/containers/containers.conf`, or edit `%USERPROFILE%\.wslconfig`
 
 ### Requirement: User-scoped Podman service preparation
@@ -144,7 +144,7 @@ Both workflows SHALL display the effective configuration and planned effects, in
 - **AND** ordinary launches still require separate authorization for missing-image builds or refreshes
 
 ### Requirement: Protected complete installation
-Setup SHALL prepare all files needed for the selected workflow in a native installation outside writable workspace, worktree-parent and state trees, including the shared launcher core and the agent launcher part. It SHALL validate ownership, ancestor permissions and overlaps, create missing private directories, and refuse unsafe existing paths without recursive permission repair, credential imports, relabeling or added privileges. When a host sandbox data directory is active, setup SHALL allow the wrapper's own state mounts inside `<host_root>/<wrapper>/` and `<host_root>/shared/<shared_dir>` while keeping workspaces outside `<host_root>` and isolating state mounts from `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and sibling wrapper directories. Managed launches SHALL verify the entry script, the launcher core and the agent launcher part as protected files. Setup and its smoke checks SHALL ignore host values of `SANDBOX_CONTAINER_ENV_VARS` and `SANDBOX_CONTAINER_READONLY_STATE`.
+Setup SHALL prepare all files needed for the selected workflow in a native installation outside writable workspace, worktree-parent and state trees, including the shared launcher core and the agent launcher part. It SHALL validate ownership, ancestor permissions and overlaps, create missing private directories, and refuse unsafe existing paths without recursive permission repair, credential imports, relabeling or added privileges. When a host sandbox data directory is active, setup SHALL allow the wrapper's own state mounts inside `<host_root>/<wrapper>/` and `<host_root>/shared/<shared_dir>` while keeping workspaces outside `<host_root>` and isolating state mounts from `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and sibling wrapper directories. Managed launches SHALL verify the entry script, the launcher core and the agent launcher part as protected files. Setup and its smoke checks SHALL ignore host values of `HULL_CORE_ENV_VARS` and `HULL_CORE_READONLY_STATE`.
 
 #### Scenario: Checkout on a Windows mount
 - **WHEN** setup runs from a checkout on a permission-emulating Windows filesystem and the user selects a valid native installation
@@ -204,7 +204,7 @@ When restricted setup needs a new guard, the rootless compiler SHALL be able to 
 - **AND** the previously active release stays selected
 
 ### Requirement: Persistent non-secret managed launch preferences
-Setup SHALL save versioned non-secret preferences and provide a managed launcher usable from another workspace without repeated exports. Preferences and launcher code SHALL remain outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and current-directory semantics. Direct wrapper invocation SHALL support explicit environment-based runtime modes; an unset or empty effective network mode SHALL follow the wrapper's admission rule, which in the reference is the offline default. The saved workspace scope SHALL apply only to session launches: host management commands such as `--container-toolchain` and `--container-mirror` SHALL reach the wrapper with their arguments unchanged.
+Setup SHALL save versioned non-secret preferences and provide a managed launcher usable from another workspace without repeated exports. Preferences and launcher code SHALL remain outside application-writable mounts and be validated before use. The launcher SHALL preserve arguments, stdin, terminal handling and current-directory semantics. Direct wrapper invocation SHALL support explicit environment-based runtime modes; an unset or empty effective network mode SHALL follow the wrapper's admission rule, which in the reference is the offline default. The saved workspace scope SHALL apply only to session launches: host management commands such as `--hull-toolchain` and `--hull-mirror` SHALL reach the wrapper with their arguments unchanged.
 
 #### Scenario: New terminal and workspace
 - **WHEN** the user invokes the managed launcher in a new terminal from a separate workspace
@@ -236,7 +236,7 @@ Setup SHALL save versioned non-secret preferences and provide a managed launcher
 - **AND** existing mode-specific readiness and qualification checks still determine whether an application can start
 
 #### Scenario: Empty network override is not replaced
-- **WHEN** an operator explicitly sets `SANDBOX_CONTAINER_NETWORK` to an empty value for a managed launch whose saved mode is unrestricted
+- **WHEN** an operator explicitly sets `HULL_CORE_NETWORK` to an empty value for a managed launch whose saved mode is unrestricted
 - **THEN** the empty value overrides the saved mode and the wrapper applies its offline default
 - **AND** it does not silently restore the saved unrestricted mode
 
@@ -246,12 +246,12 @@ Setup SHALL save versioned non-secret preferences and provide a managed launcher
 - **AND** mode selection alone does not authorize maintenance or restricted qualification
 
 #### Scenario: Toolchain command with the saved worktree scope
-- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--container-toolchain list`, on Linux or through the Windows entry
+- **WHEN** setup saved the worktree scope and the operator runs the managed launcher with `--hull-toolchain list`, on Linux or through the Windows entry
 - **THEN** the toolchain command lists the library and no session starts
 - **AND** a session started by the same launcher still mounts the parent of the current directory
 
 #### Scenario: Mirror command with the saved worktree scope
-- **WHEN** setup saved the worktree scope and the operator invokes `--container-mirror add` through the managed launcher
+- **WHEN** setup saved the worktree scope and the operator invokes `--hull-mirror add` through the managed launcher
 - **THEN** the management command runs on the host and validates the import against the effective widened workspace and state mounts
 
 ### Requirement: Credential-preserving authentication assistance
@@ -414,7 +414,7 @@ Both workflows SHALL validate the budget answers using the launcher's rules and 
 - **AND** basic setup offers memory `6g` and carries forward lifetime `3600` without a question
 
 ### Requirement: Saved budgets govern managed launches and verification
-The managed launcher SHALL supply the saved budgets and lifetime through `SANDBOX_CONTAINER_MEMORY_LIMIT`, `SANDBOX_CONTAINER_CPU_LIMIT`, `SANDBOX_CONTAINER_PIDS_LIMIT` and `SANDBOX_CONTAINER_RUN_TIMEOUT` when these are absent from the launch environment. An explicitly present variable SHALL take precedence. Setup smoke and qualification SHALL use the saved values for every budget the engine can enforce, through its cgroup controller or the process rlimit fallback.
+The managed launcher SHALL supply the saved budgets and lifetime through `HULL_CORE_MEMORY_LIMIT`, `HULL_CORE_CPU_LIMIT`, `HULL_CORE_PIDS_LIMIT` and `HULL_CORE_RUN_TIMEOUT` when these are absent from the launch environment. An explicitly present variable SHALL take precedence. Setup smoke and qualification SHALL use the saved values for every budget the engine can enforce, through its cgroup controller or the process rlimit fallback.
 
 #### Scenario: Managed launch uses saved budgets
 - **WHEN** the user launches through the managed command with no budget variables exported
@@ -422,7 +422,7 @@ The managed launcher SHALL supply the saved budgets and lifetime through `SANDBO
 - **AND** a restricted launch reuses the setup report when it matches the current identity and is reusable, or qualifies the same settings for the current host
 
 #### Scenario: Explicit override differs from qualified values
-- **WHEN** the user exports `SANDBOX_CONTAINER_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
+- **WHEN** the user exports `HULL_CORE_MEMORY_LIMIT=16g` for a restricted managed launch qualified with `4g`
 - **THEN** the managed bootstrap qualifies the effective 16g limit and starts the application only after qualification succeeds
 
 #### Scenario: Smoke verifies saved values
@@ -569,7 +569,7 @@ Before copying installation inputs into a new release, setup SHALL refuse any in
 When the Windows entry starts setup, setup SHALL omit the shell `PATH` guidance and the managed-command lines for launching and reviewing setup from its plan and summary, and SHALL state that the Windows entry starts sessions. Its pending authentication steps SHALL name `<name>.ps1` and PowerShell's `$env:`, not the managed command. Setup started from a Linux shell SHALL keep that guidance.
 
 #### Scenario: Setup from the Windows entry
-- **WHEN** the user runs `<name>.ps1 --container-setup`, or `--container-install` runs setup from the installed copy
+- **WHEN** the user runs `<name>.ps1 --hull-setup`, or `--hull-install` runs setup from the installed copy
 - **THEN** the setup output contains no `export PATH=` line, no shell startup file and no distribution path of the managed command, and the entry then prints how to start sessions
 
 #### Scenario: Login postponed from the Windows entry
@@ -627,12 +627,12 @@ Every image build context shipped by a release SHALL admit through its `.contain
 #### Scenario: Proxy image build context admits all mirror modules
 - **WHEN** setup builds the egress proxy image from `network/Containerfile`
 - **THEN** `network/.containerignore` admits `Containerfile`, `.containerignore`, and every module named in `COPY` (including `mirror.py`, `mirror_policy.py`, `mirror_cache.py`, and `mirror_metadata.py`)
-- **AND** every local module imported by those proxy files is copied into `/opt/sandbox-egress/`
+- **AND** every local module imported by those proxy files is copied into `/opt/hull-egress/`
 
 #### Scenario: Runtime image includes modules imported by copied egress code
 - **WHEN** the runtime image is built from `Containerfile`
 - **THEN** `.containerignore` admits every file copied by `Containerfile`
-- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/sandbox-egress/mux.py` resolves its local imports inside the built image
+- **AND** `Containerfile` copies `network/revisions.py` alongside `network/relay.py` and `network/mux.py` so `/opt/hull-egress/mux.py` resolves its local imports inside the built image
 
 #### Scenario: Proxy image reuse invalidates when the build-context allowlist changes
 - **WHEN** `network/.containerignore` differs between the previous release and the candidate release during setup
@@ -685,7 +685,7 @@ When a host sandbox data directory is active, setup SHALL save versioned non-sec
 - **THEN** setup writes `<host_root>/<wrapper>/preferences.json` atomically with `schema_version: 1`, matching `wrapper`, and only non-secret portable settings (omitting guest-local paths, image IDs, and credentials)
 
 #### Scenario: Fresh Podman Machine seeds defaults from host preferences
-- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/<wrapper>/preferences.json` exists, and the operator runs `--container-setup` or `--container-advanced-setup`
+- **WHEN** the Podman Machine was recreated so no guest `setup.json` exists, `<host_root>/<wrapper>/preferences.json` exists, and the operator runs `--hull-setup` or `--hull-advanced-setup`
 - **THEN** setup validates `preferences.json`, seeds the questionnaire defaults (including `state_mode` mapping to `<host_root>/<wrapper>/config` or `<host_root>/<wrapper>/state`, `worktree`, `auth`, and saved budgets/lifetime in advanced setup), and neither copies nor imports guest-local credentials
 
 #### Scenario: Malformed or untrusted host preferences refused
@@ -697,11 +697,11 @@ After setup activates a release and finishes re-verification while a host sandbo
 
 #### Scenario: Operator accepts post-setup toolchain restore
 - **WHEN** setup activates a release on a fresh machine while `<host_root>/shared/toolchains/` contains saved recipes absent from the guest library and the operator answers yes
-- **THEN** setup invokes `--container-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
+- **THEN** setup invokes `--hull-toolchain restore` using the activated release so missing toolchains are installed in dependency order and verified against the new runtime image
 
 #### Scenario: Operator declines post-setup toolchain restore
 - **WHEN** saved host toolchain recipes are missing from the guest library and the operator declines the post-setup restore prompt
-- **THEN** setup completes normally, keeps the activated release ready, and prints the `<command> --container-toolchain restore` command for later use
+- **THEN** setup completes normally, keeps the activated release ready, and prints the `<command> --hull-toolchain restore` command for later use
 
 #### Scenario: Restore failure does not roll back the activated sandbox
 - **WHEN** the operator accepts the post-setup restore prompt and one or more saved recipes fail to restore (for example due to a missing local archive or offline failure)

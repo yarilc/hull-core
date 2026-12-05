@@ -1,0 +1,59 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Profile-driven delta validation across all wrappers
+`tools/mirror-validate.sh` and `tools/mirror-validate.ps1` SHALL read `<checkout>/agent/profile.json` and run the dependency mirror delta matrix against `hull-core` or any sibling agent wrapper checkout. When `native.command` is not `bash`, session commands SHALL pass `--hull-shell` before `-c`.
+
+#### Scenario: Reference shell checkout
+- **WHEN** the operator runs `tools/mirror-validate.sh` or `tools/mirror-validate.ps1` against `hull-core`
+- **THEN** the validator derives the wrapper name, environment prefix, and direct shell invocation without `--hull-shell`
+
+#### Scenario: Agent wrapper checkout
+- **WHEN** the operator runs either validator against a sibling wrapper checkout such as `hull-amber` or `hull-jade`
+- **THEN** the validator uses that wrapper's name, environment prefix, and `--hull-shell` before `-c`, and enables `provider` + `/mirror/` coexistence checks when the wrapper declares authentication methods
+
+### Requirement: Static build-context preflight
+Before launching sessions, both validators SHALL inspect the target checkout and fail a dedicated preflight case if `Containerfile` or `.containerignore` omits `network/revisions.py`, or if `network/.containerignore` omits any `mirror*.py` module copied by `network/Containerfile`. Preflight SHALL NOT require bundled `setup/mirror-catalog/` files.
+
+#### Scenario: Missing revisions entry in a wrapper checkout
+- **WHEN** a wrapper checkout adopts the shared mirror files without adding `network/revisions.py` to its `Containerfile` or `.containerignore`
+- **THEN** the build-context preflight case reports `RESULT FAIL` naming the missing entry
+
+#### Scenario: Checkout without bundled mirror catalog passes preflight
+- **WHEN** a validator runs against a checkout whose `setup/mirror-catalog/` directory has been removed and whose `Containerfile`, `.containerignore`, and `network/.containerignore` are aligned
+- **THEN** the build-context preflight case reports `RESULT PASS`
+
+### Requirement: Host mirror library CLI validation without operator side effects
+`tools/mirror-validate.sh` SHALL run `--hull-mirror add`, `list`, `verify`, and `remove` on host Python with an isolated private `0700` `XDG_DATA_HOME` library and temporary workspace, leaving `~/.local/share/hull-mirrors` unchanged. It SHALL generate temporary RPM and multi-ecosystem profile files outside writable mounts, verifying installation, live probing, and refusal of unsafe `/tmp` paths.
+
+#### Scenario: Isolated library on Rocky Linux 9 host Python 3.9
+- **WHEN** `tools/mirror-validate.sh` runs on native Rocky Linux 9 with host Python 3.9
+- **THEN** `--hull-mirror add` for generated temporary Rocky 9 and AL2023 profile files, `list`, `verify`, `/tmp` refusal, and custom multi-ecosystem profile `add`/`verify`/`remove` execute against the isolated `XDG_DATA_HOME` library and leave `~/.local/share/hull-mirrors` untouched
+
+#### Scenario: Podman Machine automatic namespace entry
+- **WHEN** `tools/mirror-validate.sh` runs inside a Podman Machine WSL distribution outside the machine's `systemd` namespaces
+- **THEN** it re-executes itself inside the machine's namespaces through `launcher/windows/enter.sh` before running Podman or wrapper commands
+
+### Requirement: Live mirror session validation
+Both validators SHALL qualify and launch a `mirror` session verifying `CapEff=0`, `NoNewPrivs=1`, client settings (`PIP_INDEX_URL`, `npm_config_registry`, `GOPROXY`, `/opt/hull-egress/client/*`), direct egress denial, HTTP `403` controls, live `repomd.xml` HTTP `200` reads, clean-cache `npm install`, and adaptive live `go get` with `GOSUMDB=sum.golang.org` against `validate-mirror-langs` (`sumdb` `https://sum.golang.org/`). `--no-live`/`-NoLive` SHALL skip live fetches.
+
+#### Scenario: Live mirror checks pass
+- **WHEN** a validator runs against a prepared installation in `mirror` or `provider` mode with network access
+- **THEN** mirror hardening, HTTP `403`/`200`, and fresh-cache `npm install` cases report `RESULT PASS`
+
+#### Scenario: Adaptive live Go verification when Go is available
+- **WHEN** a validator runs with live checks enabled and `go` is available on the session `PATH` (for example through the default `go` toolchain)
+- **THEN** the session runs `go get golang.org/x/text@v0.21.0` with `GOSUMDB=sum.golang.org` against the narrow `golang.org/x/text` prefix and `https://sum.golang.org/` `sumdb`, confirming checksum-verified resolution and `RESULT PASS`
+- **AND** when `go` is absent from the session `PATH`, the check reports `RESULT SKIP` cleanly
+
+#### Scenario: Offline-only invocation skips live network checks
+- **WHEN** the operator passes `--no-live` (or `-NoLive` on PowerShell)
+- **THEN** live upstream verification, `repomd.xml` fetch, `npm install`, live `go get`, and nested DNF downloads report `RESULT SKIP` with an explicit reason while local preflight, boundary, hardening, HTTP `403`, and `offline` checks still run
+
+### Requirement: Offline regression and provider coexistence
+Both validators SHALL verify an `offline` regression (`--hull-qualify` and a session with no listener on `127.0.0.1:18081`). When an agent wrapper's saved mode is `provider`, validators SHALL also verify that `provider` mode serves `/mirror/` and blocks unauthorized routes without credentials or live provider API requests.
+
+#### Scenario: Offline regression and provider mirror coexistence
+- **WHEN** a validator runs against a wrapper installation with saved `provider` mode
+- **THEN** the `offline` session confirms `127.0.0.1:18081` is unreachable and the `provider` session confirms `/mirror/` serves approved routes while rejecting write/traversal requests with HTTP `403`

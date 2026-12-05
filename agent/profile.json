@@ -1,24 +1,24 @@
 {
   "schema": 1,
-  "name": "sandbox-container",
-  "display_name": "Sandbox",
-  "wrapper": "sandbox-container.sh",
-  "env_prefix": "SANDBOX_CONTAINER",
-  "label_namespace": "io.sandbox-container",
-  "identifiers": ["sandbox-container"],
+  "name": "hull-core",
+  "display_name": "Hull core",
+  "wrapper": "hull-core.sh",
+  "env_prefix": "HULL_CORE",
+  "label_namespace": "io.hull-core",
+  "identifiers": ["hull-core", "hull_core"],
   "images": {
-    "agent": "localhost/sandbox-container",
-    "proxy": "localhost/sandbox-container-egress",
-    "toolchain": "localhost/sandbox-container-guard-toolchain"
+    "agent": "localhost/hull-core",
+    "proxy": "localhost/hull-core-egress",
+    "toolchain": "localhost/hull-core-guard-toolchain"
   },
   "install": {
-    "state_name": "sandbox-container-egress"
+    "state_name": "hull-core-egress"
   },
   "native": {
-    "home": "/sandbox-home",
+    "home": "/hull-home",
     "command": "bash",
-    "config_dir_env": "SANDBOX_CONTAINER_CONFIG_DIR",
-    "config_home": ".config/sandbox-container",
+    "config_dir_env": "HULL_CORE_CONFIG_DIR",
+    "config_home": ".config/hull-core",
     "shared_dirs": [".config/openspec"]
   },
   "auth": {}

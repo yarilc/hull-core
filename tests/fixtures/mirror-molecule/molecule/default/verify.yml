@@ -19,6 +19,6 @@
       ansible.builtin.command:
         argv: [podman, exec, "{{ item.name }}", journalctl, --no-pager, -u, "{{ unit }}"]
       register: journal
-      failed_when: "journal.rc != 0 or 'sandbox-mirror-fixture' not in journal.stdout"
+      failed_when: "journal.rc != 0 or 'hull-mirror-fixture' not in journal.stdout"
       changed_when: false
       loop: "{{ targets }}"

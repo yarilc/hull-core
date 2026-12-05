@@ -272,7 +272,7 @@ In provider mode, the shared session helper SHALL set consistent uppercase/lower
 #### Scenario: Host CA off and on
 - **WHEN** an offline session runs with host CA trust unset and then enabled with `1`
 - **THEN** the first run has no host CA mount or wrapper CA variables
-- **AND** the second has only the read-only bundle at `/sandbox-home/ca/bundle.pem` and the four existing CA variables pointing there
+- **AND** the second has only the read-only bundle at `/hull-home/ca/bundle.pem` and the four existing CA variables pointing there
 
 ### Requirement: Optional traffic remains opt-in
 Provider profiles SHALL disable unnecessary telemetry, updates, connectors, artifact/documentation lookups, and runtime plugin downloads using settings supported by the tested CLI. A missing supported disable control SHALL NOT broaden the allowlist. Shell and native permission-bypass modes SHALL retain the same outer restrictions.
@@ -633,7 +633,7 @@ For every profile that declares authentication methods, provider help, setup gui
 
 #### Scenario: Help follows the policy
 - **WHEN** the fixture agent's default policy lists two hosts for a base profile
-- **THEN** `--container-help` names both hosts in the provider disclosure
+- **THEN** `--hull-help` names both hosts in the provider disclosure
 
 ### Requirement: Credential-injecting interception remains unimplemented
 The network contract SHALL describe credential-injecting TLS interception as a separately evaluated option only. In that option the proxy holds the credentials and the agent never sees them. The contract SHALL state that it conflicts with the no-decryption guarantee, and that it requires an explicit operator decision and its own change before implementation. The proxy SHALL NOT decrypt, terminate or re-sign provider TLS.
@@ -656,7 +656,7 @@ When an approved name resolves to several validated addresses, the provider prox
 - **THEN** the tunnel is rejected as upstream-unavailable before any client bytes are forwarded
 
 ### Requirement: Private runtime hierarchies admit only verified read-only masks
-Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/sandbox-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. A writable or non-tmpfs `/run/secrets` SHALL be rejected like any other nested mount.
+Before agent code runs, the restricted bootstrap SHALL reject every nested mount below `/tmp`, `/run` and `/var/tmp`, except the engine metadata file `/run/.containerenv`, the provider runtime `/run/hull-egress` and `/run/secrets` when it is a `tmpfs` whose per-mount options are read-only. A writable or non-tmpfs `/run/secrets` SHALL be rejected like any other nested mount.
 
 #### Scenario: Read-only secrets mask
 - **WHEN** a restricted session starts with the read-only tmpfs mask at `/run/secrets`
@@ -686,7 +686,7 @@ Every container that local enforcement qualification starts from the runtime ima
 - **THEN** they reach their fixtures by absolute paths and produce the same evidence as before
 
 ### Requirement: Runtime modes with an offline default
-The reference wrapper SHALL accept `SANDBOX_CONTAINER_NETWORK=offline|mirror|unrestricted` and apply `offline` when it is unset or empty. `mirror` SHALL require explicit selection or a validated saved operator choice. `provider` SHALL be accepted only for a profile that declares authentication methods. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the destination boundary; session-writable configuration SHALL NOT select or broaden it.
+The reference wrapper SHALL accept `HULL_CORE_NETWORK=offline|mirror|unrestricted` and apply `offline` when it is unset or empty. `mirror` SHALL require explicit selection or a validated saved operator choice. `provider` SHALL be accepted only for a profile that declares authentication methods. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the destination boundary; session-writable configuration SHALL NOT select or broaden it.
 
 #### Scenario: Default and invalid selection
 - **WHEN** an ordinary invocation leaves the effective mode unset or empty

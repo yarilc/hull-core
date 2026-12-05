@@ -76,7 +76,7 @@ TREE = {
 
 class Library(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='areas-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='areas-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         for path, text in TREE.items():
@@ -384,7 +384,7 @@ class Command(unittest.TestCase):
     """tools/select-tests.py on a temporary Git repository and on this checkout."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='select-tests-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='select-tests-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.repo = Path(self.tmp.name)
         self.git('init', '-q')
@@ -414,11 +414,11 @@ class Command(unittest.TestCase):
 
     @unittest.skipUnless((ROOT / '.git').exists(), 'needs this checkout\'s history')
     def test_reference_range_and_json(self):
-        tags = subprocess.run(['git', '-C', str(ROOT), 'tag', '-l', 'sandbox-ref-52', 'sandbox-ref-53'],
+        tags = subprocess.run(['git', '-C', str(ROOT), 'tag', '-l', 'hull-ref-52', 'hull-ref-53'],
                               capture_output=True, text=True).stdout.split()
         if len(tags) < 2:
-            self.skipTest('needs the sandbox-ref-52 and sandbox-ref-53 tags')
-        result = self.run_selector('sandbox-ref-52', 'sandbox-ref-53')
+            self.skipTest('needs the hull-ref-52 and hull-ref-53 tags')
+        result = self.run_selector('hull-ref-52', 'hull-ref-53')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('  bash tests/run-runtime.sh --qualification\n', result.stdout)
         self.assertIn('  bash tests/run-runtime.sh --network\n', result.stdout)
@@ -426,7 +426,7 @@ class Command(unittest.TestCase):
         self.assertIn('  bash tests/run-runtime.sh --guard\n', result.stdout)
         self.assertRegex(result.stdout, r'parallel_tests\.py [\w ]*test_network_runtime')
         self.assertRegex(result.stdout, r'\nmap sha256 [0-9a-f]{64}\n$')
-        result = self.run_selector('--json', '--tag', 'sandbox-ref-52', 'sandbox-ref-53')
+        result = self.run_selector('--json', '--tag', 'hull-ref-52', 'hull-ref-53')
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(result.stdout)
         self.assertTrue(data['selection']['whole_discovery'])

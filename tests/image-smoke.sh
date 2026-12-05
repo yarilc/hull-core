@@ -13,9 +13,9 @@ python3 --version
 bwrap --version
 nano --version >/dev/null
 [[ "$EDITOR" == nano && "$VISUAL" == nano ]]
-[[ "$HOME" == /sandbox-home && "$SANDBOX_CONTAINER_CONFIG_DIR" == /sandbox-home/.config/sandbox-container ]]
-[[ "$HISTFILE" == "$SANDBOX_CONTAINER_CONFIG_DIR/bash_history" ]]
-[[ -w "$SANDBOX_CONTAINER_CONFIG_DIR" && -w /tmp && ! -w /usr ]]
+[[ "$HOME" == /hull-home && "$HULL_CORE_CONFIG_DIR" == /hull-home/.config/hull-core ]]
+[[ "$HISTFILE" == "$HULL_CORE_CONFIG_DIR/bash_history" ]]
+[[ -w "$HULL_CORE_CONFIG_DIR" && -w /tmp && ! -w /usr ]]
 findmnt --noheadings --output OPTIONS --target / | grep -Eq '(^|,)ro(,|$)'
 for path in /tmp /run /var/tmp; do
     options=$(findmnt --noheadings --output OPTIONS --target "$path")
@@ -33,5 +33,5 @@ if grep -Ev '^URIs:([[:space:]]+https://[^[:space:]]+)+[[:space:]]*$' <<< "$uris
 fi
 [[ ! -e /tmp/apt-bootstrap-ca.pem ]]
 [[ -s /etc/ssl/certs/ca-certificates.crt ]]
-touch /tmp/sandbox-image-smoke
+touch /tmp/hull-image-smoke
 printf 'Image smoke checks passed.\n'

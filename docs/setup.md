@@ -5,16 +5,16 @@ The [archived change](../openspec/changes/archive/2026-11-07-add-interactive-con
 retains the design, completed tasks and delta specifications.
 
 Setup is the mandatory first step for new users. Run
-`bash ./sandbox-container.sh --container-setup` from a reviewed checkout,
+`bash ./hull-core.sh --hull-setup` from a reviewed checkout,
 as the non-root Linux/WSL user who will use the sandbox. Podman and its rootless
 dependencies must already be installed. Host Python 3, Bash and GNU coreutils
 are also required. Setup needs terminal stdin/stdout; redirected answers and
 combinations with launch flags or shell arguments are rejected. Help is always
-available through `--container-help` without loading preferences or using Podman.
+available through `--hull-help` without loading preferences or using Podman.
 
 ## Choices and preparation
 
-Use `--container-setup` for routine installation. Press Enter to accept a
+Use `--hull-setup` for routine installation. Press Enter to accept a
 default.
 
 | Question | Default |
@@ -47,19 +47,19 @@ the release and never asks for an API key.
 On a fresh installation, basic setup uses shared state and the current
 workspace. On native Linux, shared state defaults to `~/.config/<wrapper>` and
 `~/.config/openspec`; on macOS and Windows Podman Machine hosts, shared state
-defaults to `${HOME}/.config/sandboxes/<wrapper>/config` (and isolated state
-defaults to `${HOME}/.config/sandboxes/<wrapper>/state`) with shared
-directories under `${HOME}/.config/sandboxes/shared/<relative>`, so user data
+defaults to `${HOME}/.config/hull/<wrapper>/config` (and isolated state
+defaults to `${HOME}/.config/hull/<wrapper>/state`) with shared
+directories under `${HOME}/.config/hull/shared/<relative>`, so user data
 survives machine recreation. When a host sandbox directory is active, setup
 saves portable non-secret choices (`schema_version: 1`) atomically to
-`${HOME}/.config/sandboxes/<wrapper>/preferences.json` on activation and seeds
+`${HOME}/.config/hull/<wrapper>/preferences.json` on activation and seeds
 fresh-machine setup defaults from it without copying or importing guest-local
 credentials. Reruns offer the same resource and CA defaults and reuse
 applicable defaults for omitted choices such as installation location, state
 and session lifetime. Basic setup enables YOLO for agent profiles that support
 it.
 
-Run `--container-advanced-setup` to choose networking, authentication, state,
+Run `--hull-advanced-setup` to choose networking, authentication, state,
 workspace scope, installation paths, Podman endpoint, permission bypass where
 supported, CA settings, session lifetime and maintenance. Fresh advanced setup
 proposes `provider` where available and `offline` for this reference shell.
@@ -74,15 +74,15 @@ or startable service, it offers only unrestricted networking with explicit
 confirmation and uses the local engine if accepted.
 
 A managed launch uses the saved mode unless an explicit environment override
-takes precedence. A direct invocation with `SANDBOX_CONTAINER_NETWORK` unset
+takes precedence. A direct invocation with `HULL_CORE_NETWORK` unset
 or empty, or a managed invocation with an explicit empty override, selects
 `offline`. Offline launches need a protected installation and have no external
 network access.
 
 The setup plan lists the values. They are saved in schema 3 preferences and
-supplied by the managed launcher as `SANDBOX_CONTAINER_MEMORY_LIMIT`,
-`SANDBOX_CONTAINER_CPU_LIMIT`, `SANDBOX_CONTAINER_PIDS_LIMIT` and
-`SANDBOX_CONTAINER_RUN_TIMEOUT` unless those are exported. Setup smoke and
+supplied by the managed launcher as `HULL_CORE_MEMORY_LIMIT`,
+`HULL_CORE_CPU_LIMIT`, `HULL_CORE_PIDS_LIMIT` and
+`HULL_CORE_RUN_TIMEOUT` unless those are exported. Setup smoke and
 qualification use the saved values. An exported value overrides the saved value
 for that invocation. Managed restricted launches qualify the effective settings
 when a matching report is unavailable. Preferences saved by an
@@ -95,41 +95,41 @@ image toolchains replace it, and saves the preferences without it.
 Setup smoke and qualification run in a private temporary workspace, never in
 the directory from which setup was started. Ordinary launches refuse sensitive
 workspace roots such as `/`, your home, system directories and WSL drive roots
-unless exact `SANDBOX_CONTAINER_ALLOW_UNSAFE_WORKSPACE=1` is set.
+unless exact `HULL_CORE_ALLOW_UNSAFE_WORKSPACE=1` is set.
 
 Operators can still invoke a manually prepared wrapper with explicit `offline`
 or `unrestricted` mode. All existing prerequisites, protected paths,
 qualification and authority checks apply. Image maintenance additionally
-requires exact `SANDBOX_CONTAINER_MAINTENANCE=1`; that consent alone does not
+requires exact `HULL_CORE_MAINTENANCE=1`; that consent alone does not
 select a mode. Help and standalone setup/qualification retain their own dispatch checks.
-Standalone `--container-qualify` keeps its offline default when no mode is set
+Standalone `--hull-qualify` keeps its offline default when no mode is set
 and can run only fixed controls, never a supplied command.
 
-This repository took over the reference role from `claude-container`; its
+This repository took over the reference role from `hull-amber`; its
 history and earlier validation entries were recorded for the Claude wrapper.
 The installation, command, state and image names differ from that wrapper, so
 an existing Claude installation is untouched and this shell needs its own setup.
 
 The toolchain library (`add-toolchain-library`) changes the wrapper and adds
 `setup/toolchains.py` to the installed and qualified code, so rerun
-`--container-setup` after upgrading. Setup does not manage toolchains: the
-operator adds them with `--container-toolchain`, and every session mounts the
+`--hull-setup` after upgrading. Setup does not manage toolchains: the
+operator adds them with `--hull-toolchain`, and every session mounts the
 library read-only at `/toolchains` (see [docs/toolchains.md](toolchains.md)).
-`--container-toolchain add` pulls digest-pinned images and downloads
+`--hull-toolchain add` pulls digest-pinned images and downloads
 SHA-256-pinned archives without maintenance consent, because it runs no code
 while fetching; it never builds an image, and image builds keep requiring
-`SANDBOX_CONTAINER_MAINTENANCE=1`. After it selects a new release, setup reruns
+`HULL_CORE_MAINTENANCE=1`. After it selects a new release, setup reruns
 the check of each installed toolchain verified on another base image, with the
 new runtime image, and prints `Re-verifying toolchains checked on another base
 image: …` followed by one result per toolchain. A failed check does not fail
 setup; that toolchain gets no default environment until
-`--container-toolchain verify <name>` succeeds. Setup checks nothing when every
+`--hull-toolchain verify <name>` succeeds. Setup checks nothing when every
 toolchain was verified on the new base. On macOS and Windows Podman Machine
-hosts, if `${HOME}/.config/sandboxes/shared/toolchains/` holds saved toolchain
+hosts, if `${HOME}/.config/hull/shared/toolchains/` holds saved toolchain
 recipes that are not yet installed in the machine's guest library (for example
 after recreating the dedicated machine), setup lists them after activation and
 re-verification and offers interactively to restore them via
-`--container-toolchain restore`; declining or encountering a restore failure
+`--hull-toolchain restore`; declining or encountering a restore failure
 leaves the activated sandbox ready and prints the manual restore command.
 
 Setup and qualification refuse provider mode for this profile before any
@@ -195,7 +195,7 @@ starts. An ignored delegated limit or an incompatible image
 makes setup incomplete and preserves the previous working release. Setup never
 adds privileges, changes host security policy or asks for host changes.
 
-Before activation, setup runs `--container-qualify` against its protected
+Before activation, setup runs `--hull-qualify` against its protected
 candidate using fixed disposable IP/IPC/TLS controls and no real credentials.
 Only a complete passing result is published atomically under the release's
 private `qualification/` directory. A failed or interrupted candidate keeps the
@@ -204,7 +204,7 @@ previous release selected. Authentication remains a separate status.
 Rerun setup from the updated checkout to deploy automatic qualification to an
 existing installation. The installed command runs the gate when current evidence
 is missing, including after a guest reboot. That first launch can take longer and
-prints its progress before opening the session. `--container-qualify` remains
+prints its progress before opening the session. `--hull-qualify` remains
 available for diagnostics and manually prepared installations. Help and
 unrestricted launches do not require a report.
 
@@ -270,11 +270,11 @@ therefore gives a new profile and a new qualification identity.
 
 ### Dependency mirror profiles
 
-Manage profiles from the host with `--container-mirror list`,
-`--container-mirror add <profile.json>`, `--container-mirror remove <name>`
-and `--container-mirror verify [<name>]`. Verification uses the trusted HTTPS
+Manage profiles from the host with `--hull-mirror list`,
+`--hull-mirror add <profile.json>`, `--hull-mirror remove <name>`
+and `--hull-mirror verify [<name>]`. Verification uses the trusted HTTPS
 and address checks and reports the result for each upstream. The private library is shared across
-wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/sandbox-mirrors`. On Windows
+wrappers at `${XDG_DATA_HOME:-$HOME/.local/share}/hull-mirrors`. On Windows
 the managed launcher uses that directory inside Podman Machine. Ready-to-use
 public RPM and language mirror profile files are distributed with the standalone
 toolchain kit repositories (`rocky9-systemd-toolchain`,
@@ -299,15 +299,15 @@ contains only routing information.
 
 In a mirror-enabled session, installed profiles marked as defaults are
 selected in name order. A project can select other installed profiles in
-`.sandbox-mirrors.json` at its workspace root. The file contains a single
+`.hull-mirrors.json` at its workspace root. The file contains a single
 `profiles` array. Selections from the file follow its array order, with
 matching default toolchain declarations (`registries`) appended in toolchain
 name order. The launcher keeps the first occurrence of each name, warns about
-uninstalled names requested by `.sandbox-mirrors.json`, silently omits
+uninstalled names requested by `.hull-mirrors.json`, silently omits
 uninstalled names declared only by toolchain `registries`, and reports the
 selected revisions. Edits apply to subsequent sessions. Existing installed
 toolchains can be refreshed to pick up updated `registries` and `notes` by
-rerunning `--container-toolchain add <recipe.json>`.
+rerunning `--hull-toolchain add <recipe.json>`.
 
 For DNF, configure a scenario repository with `baseurl` pointing to the
 active local mirror URL and `gpgcheck=1`. Set `gpgkey` to the distribution or
@@ -335,7 +335,7 @@ route while allowing only approved upstream artifact prefixes.
 BaseOS, AppStream and Extras profiles under `rocky9`. `al2023-systemd-toolchain`
 provides release-pinned Amazon Linux 2023 (`x86_64` and `aarch64`) split-CDN
 profiles under `al2023`. After installing an `al2023` profile file via
-`--container-mirror add <profile.json>`, use the `core` local route and append
+`--hull-mirror add <profile.json>`, use the `core` local route and append
 the `/al2023/core/guids/<guid>/<arch>/` path from that profile's `base_url`.
 When reviewing a new AL2023 release, retrieve its `mirror.list` for the
 specific release and architecture, review the direct HTTPS prefix and the
@@ -349,7 +349,7 @@ containers and build steps. To also exercise package signatures and a service,
 pass `--repo /path/to/signed-repository --package NAME --unit NAME.service`.
 The test repository needs a signed package, signed metadata and its test
 public key at `fixture-key.asc`. The service starts, remains active and writes
-`sandbox-mirror-fixture` to the journal.
+`hull-mirror-fixture` to the journal.
 
 For Molecule, run `molecule test` from `tests/fixtures/mirror-molecule/`
 with an Ansible-native controller in the mirror-enabled session. Set
@@ -362,14 +362,14 @@ client, the registered images, and the fixture marker above.
 The standalone language toolchain repositories (`jvm-toolchain`,
 `python-toolchain`, `node-toolchain`, `rust-toolchain`) also ship opt-in
 (`default: false`) public language profile files (`maven-central`, `pypi`,
-`npm` and `crates-io`). Install them via `--container-mirror add <profile.json>`
-and verify with `--container-mirror verify`. Their companion toolchain recipes
+`npm` and `crates-io`). Install them via `--hull-mirror add <profile.json>`
+and verify with `--hull-mirror verify`. Their companion toolchain recipes
 declare these profile names in `registries` and print mirror guidance when
 added.
 
 With an active Maven upstream (`maven-central`), the launcher sets Maven 3.9's
 `MAVEN_ARGS` to the generated settings path. To select it explicitly, pass
-`mvn --settings /opt/sandbox-egress/client/maven-settings.xml`. The settings
+`mvn --settings /opt/hull-egress/client/maven-settings.xml`. The settings
 apply to dependency and plugin repositories for the Maven invocation.
 
 For PyPI (`pypi`), use the index origin root as `base_url` and approve any
@@ -384,7 +384,7 @@ Use a lockfile generated with the active mirror settings, or a lockfile whose
 resolved URLs already point within its approved routes. Rejecting registry
 write requests is part of the mirror policy.
 
-For Cargo (`crates-io`), use `cargo --config /opt/sandbox-egress/client/cargo.toml fetch`.
+For Cargo (`crates-io`), use `cargo --config /opt/hull-egress/client/cargo.toml fetch`.
 The generated file selects the approved sparse index and replaces the default
 crates.io source. Approve the crate download prefix under `artifact_bases`.
 
@@ -427,9 +427,9 @@ small approved module index when the first prefix is a broad host or org prefix:
 
 Default paths:
 
-- Installation: `$HOME/.local/lib/sandbox-container` on native Linux storage.
-- Command: `$HOME/.local/bin/sandbox-container`.
-- Optional fresh isolated home: `$HOME/.local/share/sandbox-container/home`.
+- Installation: `$HOME/.local/lib/hull-core` on native Linux storage.
+- Command: `$HOME/.local/bin/hull-core`.
+- Optional fresh isolated home: `$HOME/.local/share/hull-core/home`.
 
 Source may be on a Windows mount; installation, private state and executable
 guard output need permission-enforcing native storage with protected ancestors.
@@ -490,9 +490,9 @@ Use the absolute completion command, or add its directory to PATH yourself:
 
 ```bash
 cd /path/to/my-project
-"$HOME/.local/bin/sandbox-container"
-"$HOME/.local/bin/sandbox-container" -c 'git status'
-"$HOME/.local/bin/sandbox-container" --container-setup
+"$HOME/.local/bin/hull-core"
+"$HOME/.local/bin/hull-core" -c 'git status'
+"$HOME/.local/bin/hull-core" --hull-setup
 ```
 
 Setup does not edit shell startup files. If the command directory is absent from
@@ -504,7 +504,7 @@ non-secret JSON and execs the installed wrapper; preferences are never sourced
 as shell code. It preserves current directory, stdin, arguments, terminal and
 exit/signal handling. Settings provide defaults only for variables absent from
 the environment. Explicit values, including empty values, take precedence and
-must pass normal validation. A nonempty `SANDBOX_CONTAINER_CONFIG_DIR` conflicts with an
+must pass normal validation. A nonempty `HULL_CORE_CONFIG_DIR` conflicts with an
 isolated home; unset it deliberately rather than expecting setup to discard it.
 
 The installation and command remain outside writable mounts on every managed
@@ -523,7 +523,7 @@ Existing dispatchers from before this path-check protocol are upgraded
 atomically by setup. Such a dispatcher can still request help/setup, but normal
 launch against the new helper fails closed until the upgrade. Run setup from the
 updated checkout to install both matching components; no image refresh is needed.
-Direct `sandbox-container.sh` retains its existing environment-based behavior and
+Direct `hull-core.sh` retains its existing environment-based behavior and
 does not load a global configuration. Managed help bypasses preferences and
 Python, including when preferences are corrupt. Setup rerun uses saved choices;
 to repair invalid JSON, first review/restore the affected file or use a reviewed
@@ -533,7 +533,7 @@ Rerunning from the installed command reconfigures that installed source version.
 To install updated source, run setup from the reviewed updated checkout and
 select the same installation root. Runtime images use distinct candidate tags;
 proxy references are immutable IDs. An explicitly authorized ordinary
-`--container-build` still operates on the selected named runtime image and is
+`--hull-build` still operates on the selected named runtime image and is
 separate from setup's release transaction.
 
 The previous release is retained. For rollback, stop setup updates, take the
@@ -567,34 +567,34 @@ On Windows, setup runs from the checkout through the PowerShell entry, in an
 interactive window:
 
 ```powershell
-.\sandbox-container.ps1 --container-setup
+.\hull-core.ps1 --hull-setup
 ```
 
 The entry first checks these things, and stops with status 1 when one fails:
 
-- `sandbox-container.sh`, `launcher/core.sh`, `agent/launcher.sh` and
+- `hull-core.sh`, `launcher/core.sh`, `agent/launcher.sh` and
   `launcher/windows/enter.sh` have LF line endings; the message names the
   first file with CRLF and the command above;
 - both `podman.exe` and `wsl.exe` are available on `PATH`;
 - no other Podman Machine (such as `podman-machine-default`) is currently
   running; if one is running, stop it with `podman machine stop <name>` first;
-- if the dedicated `sandboxes` machine (override: `SANDBOX_CONTAINER_WINDOWS_MACHINE`)
+- if the dedicated `hull` machine (override: `HULL_CORE_WINDOWS_MACHINE`)
   does not exist yet, setup initializes it as a rootless WSL machine (leaving
   CPU, memory, drives and `.wslconfig` to WSL), configures `--import-native-ca`
-  if you opt into Windows host CA trust, saves `%USERPROFILE%\.config\sandboxes\machine.json`,
-  acquires a session lock under `%LOCALAPPDATA%\sandboxes`, and starts the machine;
+  if you opt into Windows host CA trust, saves `%USERPROFILE%\.config\hull\machine.json`,
+  acquires a session lock under `%LOCALAPPDATA%\hull`, and starts the machine;
 - the user's runtime directory `/run/user/<uid>` exists and is writable in the
-  resolved WSL distribution (typically `podman-sandboxes`, override:
-  `SANDBOX_CONTAINER_WSL_DISTRO`). Podman creates it when it starts the machine.
+  resolved WSL distribution (typically `podman-hull`, override:
+  `HULL_CORE_WSL_DISTRO`). Podman creates it when it starts the machine.
   A distribution that `wsl.exe` alone started lacks it, and no `podman` command
   works there (status 125). Run `wsl --terminate <distro>`, then retry.
 
 When setup finishes, the entry releases its session lock and stops the dedicated
 machine if no other sandbox wrapper session is active.
 
-It then runs `bash sandbox-container.sh --container-setup` inside that
-distribution as its user (`user`, or `SANDBOX_CONTAINER_WSL_USER`), starting in
-the checkout's drive mount, for example `/mnt/c/Work/sandbox-container`.
+It then runs `bash hull-core.sh --hull-setup` inside that
+distribution as its user (`user`, or `HULL_CORE_WSL_USER`), starting in
+the checkout's drive mount, for example `/mnt/c/Work/hull-core`.
 
 Setup runs through the checkout's `launcher/windows/enter.sh`. The machine runs
 systemd, its user manager and the Podman service in PID and mount namespaces
@@ -622,17 +622,17 @@ entry starts sessions; the entry then prints the exact command. In an agent
 wrapper, the pending authentication steps are for PowerShell too:
 
 - a login that the user postpones is `<name>.ps1` followed by the login
-  arguments, for example `claude-container.ps1 auth login --claudeai`, or
+  arguments, for example `hull-amber.ps1 auth login --claudeai`, or
   `<name>.ps1` alone for an interactive sign-in;
 - an API key method asks to set `$env:<KEY> = '...'` in PowerShell before
   `<name>.ps1`, for example `$env:ANTHROPIC_API_KEY`. The entry forwards that
   variable by name.
 
-`.\sandbox-container.ps1 --container-install` runs the same checks, copies
+`.\hull-core.ps1 --hull-install` runs the same checks, copies
 the checkout's setup inputs and Windows scripts into
-`%LOCALAPPDATA%\Programs\sandbox-container`, adds that folder to the user
-`PATH`, and then runs setup from that copy. Later, `sandbox-container
---container-setup` also runs from the installed copy, so the checkout can be
+`%LOCALAPPDATA%\Programs\hull-core`, adds that folder to the user
+`PATH`, and then runs setup from that copy. Later, `hull-core
+--hull-setup` also runs from the installed copy, so the checkout can be
 deleted.
 
 Setup then works as on Linux:
@@ -645,9 +645,9 @@ Setup then works as on Linux:
   from the profile. Advanced setup offers every mode the profile allows
   (see [Choices and preparation](#choices-and-preparation));
 - host CA trust is captured once on the Windows host before starting the
-  dedicated `sandboxes` machine. On a network that intercepts TLS (Podman 6.0
+  dedicated `hull` machine. On a network that intercepts TLS (Podman 6.0
   or later), opting in configures `--import-native-ca` on the machine before
-  boot, persists the choice in `%USERPROFILE%\.config\sandboxes\machine.json`,
+  boot, persists the choice in `%USERPROFILE%\.config\hull\machine.json`,
   and passes `WRAPPER_HOST_CA_TRUST=1` to guest setup so basic setup selects
   the machine's imported system bundle automatically without prompting a second
   time (see [Trusting a host CA on Windows](windows.md#trusting-a-host-ca-on-windows));
@@ -657,9 +657,9 @@ Setup then works as on Linux:
 - the images are built by the machine's engine.
 
 After a successful setup the entry says to start sessions with
-`sandbox-container.ps1` from a project directory. A launch looks for the
-installation at `~/.local/lib/sandbox-container` in the distribution. When
-setup installed it elsewhere, set `SANDBOX_CONTAINER_WSL_INSTALLATION` to that
+`hull-core.ps1` from a project directory. A launch looks for the
+installation at `~/.local/lib/hull-core` in the distribution. When
+setup installed it elsewhere, set `HULL_CORE_WSL_INSTALLATION` to that
 absolute path before running basic setup or launching. When the machine is recreated, the installation is gone, and a
 launch asks to rerun setup.
 
@@ -704,8 +704,8 @@ are excluded by the entry.
 Add pinned Linux `aarch64` toolchain recipes and `aarch64` RPM or language
 mirror profiles from protected guest paths (for example from the standalone
 toolchain kit repositories' `aarch64` recipes and mirror profiles) using
-`--container-toolchain add <recipe.json>` and
-`--container-mirror add <profile.json>`.
+`--hull-toolchain add <recipe.json>` and
+`--hull-mirror add <profile.json>`.
 
 ### ARM64 nested systemd check
 
@@ -718,7 +718,7 @@ cgroup manager for this check.
 sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052
 podman pull "$sample"
 podman image inspect --format '{{.Os}}/{{.Architecture}}' "$sample"
-SANDBOX_RUNTIME_TESTS=1 SANDBOX_TEST_SYSTEMD_SAMPLE="$sample" \
+HULL_RUNTIME_TESTS=1 HULL_TEST_SYSTEMD_SAMPLE="$sample" \
   python3 -m unittest discover -s tests -p test_runtime.py -k test_systemd_runs_in_nested_containers
 ```
 
@@ -736,7 +736,7 @@ denial and own-loopback/pair compatibility. ABI query success alone is not
 accepted. Failure prevents activation and returns nonzero.
 
 When the smoke launch fails, or does not confirm readiness, setup prints the
-last lines of the wrapper's standard error, labeled `sandbox-container: smoke:`,
+last lines of the wrapper's standard error, labeled `hull-core: smoke:`,
 before `setup incomplete`. For example, a wrapper refusal of a state directory
 appears there. The excerpt holds at most 5 non-empty lines of at most 2048
 characters, with control characters removed. A successful smoke prints none of

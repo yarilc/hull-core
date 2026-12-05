@@ -122,7 +122,7 @@ class ImagePinTests(unittest.TestCase):
         _, args, installs = pins(self.recipe)
         self.assertEqual(installs, ['@fission-ai/openspec@' + args['OPENSPEC_VERSION']])
         self.assertIn('ENTRYPOINT ["bash"]', self.recipe)
-        self.assertRegex(self.recipe, r'(?m)^\s+HOME=/sandbox-home$')
+        self.assertRegex(self.recipe, r'(?m)^\s+HOME=/hull-home$')
 
     def test_mutated_recipes_are_rejected(self):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
@@ -147,7 +147,7 @@ class ImagePinTests(unittest.TestCase):
     def test_workdir_exists_in_the_image(self):
         self.assertEqual(workdir_violations(self.recipe), [])
         self.assertIn('WORKDIR /workspace', self.recipe)
-        mutated = self.recipe.replace('mkdir -p /sandbox-home /workspace', 'mkdir -p /sandbox-home')
+        mutated = self.recipe.replace('mkdir -p /hull-home /workspace', 'mkdir -p /hull-home')
         self.assertNotEqual(mutated, self.recipe)
         self.assertEqual(workdir_violations(mutated), ['WORKDIR is not created by a build step: /workspace'])
         self.assertTrue(workdir_violations('FROM x@sha256:' + 'a' * 64 + '\nRUN mkdir -p /other\nWORKDIR /workspace\n'))

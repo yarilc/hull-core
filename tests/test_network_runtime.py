@@ -84,18 +84,18 @@ class NetworkRuntimeInstallation(unittest.TestCase):
         return [path for path in records.SHARED_CODE if path not in GUARD_FILES and not (root / path).is_file()]
 
     def test_checkout_installation_holds_every_qualified_file(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_TMPDIR')) as directory:
             install(Path(directory), installation_files())
             self.assertEqual(self.missing(Path(directory)), [])
         self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
 
     def test_fixture_installation_holds_every_qualified_file(self):
-        with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_TMPDIR')) as directory:
+        with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_TMPDIR')) as directory:
             root = fixture_root(AGENT_FIXTURE, parent=directory)
             self.assertEqual(self.missing(root), [])
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless engine')
 class NetworkRuntime(unittest.TestCase):
     _shared_fixtures = False
     _provider_cache = None
@@ -108,7 +108,7 @@ class NetworkRuntime(unittest.TestCase):
         cls._provider_cache = None
         cls._provider_install = None
         cls._fixture_image = None
-        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT'))
+        cls.guard_output = tempfile.TemporaryDirectory(prefix='network-guard-', dir=os.environ.get('HULL_TEST_STATE_ROOT'))
         cls.addClassCleanup(cls.guard_output.cleanup)
         result = subprocess.run(['bash', str(ROOT / 'network/build-guard.sh'), cls.guard_output.name],
             env=os.environ | {real_env('MAINTENANCE'): '1'}, capture_output=True, text=True, timeout=60)
@@ -145,7 +145,7 @@ class NetworkRuntime(unittest.TestCase):
         return result.stdout.strip()
 
     def setUp(self):
-        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.base = Path(tempfile.mkdtemp(prefix='network-runtime-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.base)
         self.install = Path(self.guard_output.name) / 'installed' if self._shared_fixtures else self.base / 'installed'
         self.install.mkdir(mode=0o700, exist_ok=True)
@@ -154,10 +154,10 @@ class NetworkRuntime(unittest.TestCase):
         self.wrapper.chmod(0o700)
         binary_dir = self.install / 'network/bin'
         binary_dir.mkdir(mode=0o700, exist_ok=True)
-        for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
+        for name in ('hull-egress-guard', 'hull-egress-guard.sha256'):
             (binary_dir / name).unlink(missing_ok=True)
             shutil.copyfile(Path(self.guard_output.name) / name, binary_dir / name)
-        (binary_dir / 'sandbox-egress-guard').chmod(0o500)
+        (binary_dir / 'hull-egress-guard').chmod(0o500)
         # With the engine image prepared, the installation gets the engine's seccomp
         # profile as setup would write it (qualification then covers the engine).
         engine_profile = self.engine_profile()
@@ -219,7 +219,7 @@ class NetworkRuntime(unittest.TestCase):
             cwd=self.project, env=clean, capture_output=True, text=True, timeout=360)
         if check.returncode:
             started = time.monotonic()
-            result = subprocess.run([str(root / profile.wrapper), '--container-qualify'], cwd=self.project,
+            result = subprocess.run([str(root / profile.wrapper), '--hull-qualify'], cwd=self.project,
                 env=clean, capture_output=True, text=True, timeout=600)
             self.assert_success(result)
             print(f'qualification gate: {profile.name} {time.monotonic() - started:.1f} s', flush=True)
@@ -229,8 +229,8 @@ class NetworkRuntime(unittest.TestCase):
         """This checkout's wrapper for offline and mirror cases; the fixture launcher for provider cases."""
         if self.provider(environment):
             launcher = self.provider_installation() / FIXTURE.wrapper
-            return [str(launcher), '--container-shell'], self.provider_values(environment)
-        return [str(self.wrapper), '--container-shell'], self.env | environment
+            return [str(launcher), '--hull-shell'], self.provider_values(environment)
+        return [str(self.wrapper), '--hull-shell'], self.env | environment
 
     def shell(self, script, qualify=True, **environment):
         command, values = self.session_command(environment)
@@ -262,9 +262,9 @@ class NetworkRuntime(unittest.TestCase):
         # Host Podman delegation was removed: the exact old opt-in stops every
         # restricted launch, and other values or the old socket override change nothing.
         for state in ('', self.env[real_env('STATE_DIR')]):
-            for arguments in ((), ('--container-shell',), ('-c', 'true')):
+            for arguments in ((), ('--hull-shell',), ('-c', 'true')):
                 result = subprocess.run([str(self.wrapper), *arguments], cwd=self.project,
-                    env=self.env | {real_env('STATE_DIR'): state, real_env('PODMAN'): '1', 'CLAUDE_YOLO': '1'},
+                    env=self.env | {real_env('STATE_DIR'): state, real_env('PODMAN'): '1', 'HULL_AMBER_YOLO': '1'},
                     input='', capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(real_env('PODMAN') + '=1: host Podman delegation was removed', result.stderr)
@@ -276,8 +276,8 @@ class NetworkRuntime(unittest.TestCase):
 
     def test_offline_session_engine_has_no_external_path(self):
         # session-container-engine: Engine shares the session network boundary / Offline nested container.
-        engine_image = os.environ.get('SANDBOX_CONTAINER_ENGINE_IMAGE', 'localhost/sandbox-container-engine:latest')
-        sample = os.environ.get('SANDBOX_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
+        engine_image = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
+        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                                 'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
         for image in (engine_image, sample):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
@@ -287,8 +287,8 @@ class NetworkRuntime(unittest.TestCase):
         values = {'TMPDIR': str(self.base), real_env('ENGINE_IMAGE'): engine_image}
         recipe = self.base / 'sample.json'
         recipe.write_text(json.dumps({'schema': 2, 'name': 'sample', 'version': '1', 'default': False,
-                                      'images': [{'local': 'sha256:' + sample_id, 'name': 'localhost/sandbox-test-sample:1'}],
-                                      'check': ['podman', 'run', '--rm', '--network=none', 'localhost/sandbox-test-sample:1',
+                                      'images': [{'local': 'sha256:' + sample_id, 'name': 'localhost/hull-test-sample:1'}],
+                                      'check': ['podman', 'run', '--rm', '--network=none', 'localhost/hull-test-sample:1',
                                                 'true']}))
         added = subprocess.run([sys.executable, '-I', str(self.install / 'setup/toolchains.py'), 'add', str(recipe)],
                                cwd=self.project, env=self.env | values, capture_output=True, text=True, timeout=300)
@@ -301,7 +301,7 @@ test "$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ' | sort | tr '\n' ' ')
 podman network create engine-test-net >/dev/null
 for network in host none default engine-test-net; do
   flags=(--network="$network"); [ "$network" != default ] || flags=()
-  out=$(podman run --rm "${flags[@]}" localhost/sandbox-test-sample:1 sh -c \
+  out=$(podman run --rm "${flags[@]}" localhost/hull-test-sample:1 sh -c \
     'wget -q -T 3 -O /dev/null http://1.1.1.1/ && echo REACHED; nslookup -timeout=2 example.com >/dev/null 2>&1 && echo RESOLVED; echo RAN' 2>&1)
   case $out in *REACHED*|*RESOLVED*) echo "EXTERNAL_PATH $network: $out"; exit 1 ;; esac
   case $out in *RAN*) ;; *) echo "NOT_RUN $network: $out"; exit 1 ;; esac
@@ -315,8 +315,8 @@ echo OFFLINE_ENGINE_OK
 
     def test_image_recipe_check_runs_without_network(self):
         # toolchain-library: Verified against the runtime image / Image check without network.
-        engine_image = os.environ.get('SANDBOX_CONTAINER_ENGINE_IMAGE', 'localhost/sandbox-container-engine:latest')
-        sample = os.environ.get('SANDBOX_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
+        engine_image = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
+        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                                 'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
         for image in (engine_image, sample):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
@@ -327,7 +327,7 @@ echo OFFLINE_ENGINE_OK
                 ('offline-ok', ['true'], True),
                 ('needs-network', ['wget', '-q', '-T', '3', '-O', '/dev/null', 'http://1.1.1.1/'], False)):
             with self.subTest(name=name):
-                reference = 'localhost/sandbox-test-' + name + ':1'
+                reference = 'localhost/hull-test-' + name + ':1'
                 recipe = self.base / (name + '.json')
                 recipe.write_text(json.dumps({'schema': 2, 'name': name, 'version': '1', 'default': False,
                                               'images': [{'local': 'sha256:' + sample_id, 'name': reference}],
@@ -338,7 +338,7 @@ echo OFFLINE_ENGINE_OK
                 self.assertEqual(added.returncode == 0, accepted, added.stdout + added.stderr)
                 if accepted:
                     self.remove_toolchain_on_cleanup(name, values)
-                library = Path(self.env['HOME']) / '.local/share/sandbox-toolchains'
+                library = Path(self.env['HOME']) / '.local/share/hull-toolchains'
                 self.assertEqual((library / name / 'toolchain.json').exists(), accepted)
                 if not accepted:
                     self.assertIn('toolchain check failed', added.stderr)
@@ -414,13 +414,13 @@ left.close(); right.close()
             install = fixture_root(AGENT_FIXTURE, parent=parent)
             binary_dir = install / 'network/bin'
             binary_dir.mkdir(mode=0o700, exist_ok=True)
-            for name in ('sandbox-egress-guard', 'sandbox-egress-guard.sha256'):
+            for name in ('hull-egress-guard', 'hull-egress-guard.sha256'):
                 shutil.copyfile(Path(self.guard_output.name) / name, binary_dir / name)
             # Copies from a permission-emulating checkout may carry group/other
             # write bits; a protected installation must not.
             for path in (install, *install.rglob('*')):
                 path.chmod(path.stat().st_mode & 0o755)
-            (binary_dir / 'sandbox-egress-guard').chmod(0o500)
+            (binary_dir / 'hull-egress-guard').chmod(0o500)
             self.provider_install = install
             if self._shared_fixtures:
                 type(self)._provider_install = install
@@ -436,7 +436,7 @@ left.close(); right.close()
             context.mkdir(mode=0o700)
             # Build production proxy from the checked-out source and pin the result
             # by immutable image ID for this disposable operator policy invocation.
-            proxy_tag = 'localhost/sandbox-egress-test-' + uuid.uuid4().hex
+            proxy_tag = 'localhost/hull-egress-test-' + uuid.uuid4().hex
             cleanup = type(self).addClassCleanup if self._shared_fixtures else self.addCleanup
             cleanup(self.podman, 'rmi', '--force', proxy_tag)
             self.podman('build', '--pull=never', '--tag', proxy_tag, '--file',
@@ -452,7 +452,7 @@ left.close(); right.close()
             (context / 'Containerfile').write_text(f'FROM {proxy_id}\nCOPY cert.pem key.pem upstream.py /test/\nENTRYPOINT ["python3", "/test/upstream.py"]\n')
             # Synthetic key is world-readable inside only this disposable test image.
             (context / 'key.pem').chmod(0o644)
-            fixture_tag = 'localhost/sandbox-tls-test-' + uuid.uuid4().hex
+            fixture_tag = 'localhost/hull-tls-test-' + uuid.uuid4().hex
             cleanup(self.podman, 'rmi', '--force', fixture_tag)
             self.podman('build', '--pull=never', '--tag', fixture_tag, str(context))
             fixture_id = self.podman('image', 'inspect', '--format', '{{.Id}}', fixture_tag)
@@ -611,7 +611,7 @@ for attempt in $(seq 1 300); do test -f /toolchains/live/env.sh && break; sleep 
 if python3 -c 'import socket; socket.create_connection(("1.1.1.1", 443), timeout=3)' 2>/dev/null; then echo direct-network; fi
 exit 0"""
         proc = self.start_session(command, {})
-        added = subprocess.run([str(self.wrapper), '--container-toolchain', 'add', str(recipe)], cwd=self.project,
+        added = subprocess.run([str(self.wrapper), '--hull-toolchain', 'add', str(recipe)], cwd=self.project,
                                env=self.env, capture_output=True, text=True, timeout=300)
         self.assert_success(added)
         output, errors = proc.communicate(timeout=60)
@@ -685,7 +685,7 @@ print('AGENT_BUDGETS_OK')
         if self.engine_budgets()[1] != 'rlimit':
             self.skipTest('the engine does not use the process rlimit fallback')
         _, environment = self.provider_fixture()
-        crowd = 'sandbox-test-crowd-' + uuid.uuid4().hex[:12]
+        crowd = 'hull-test-crowd-' + uuid.uuid4().hex[:12]
         self.addCleanup(subprocess.run, ['podman', 'rm', '--force', '--time', '0', '--ignore', crowd],
                         capture_output=True, timeout=60)
         self.podman('run', '--detach', '--rm', '--name', crowd, '--userns=keep-id', '--user',
@@ -972,7 +972,7 @@ PY
         self.assertIn('network mode=mirror', result.stderr)
         self.assertFalse(list(self.runtime.iterdir()))
 
-    @unittest.skipUnless(os.environ.get('SANDBOX_TEST_MIRROR_RPM_RUNTIME') == '1',
+    @unittest.skipUnless(os.environ.get('HULL_TEST_MIRROR_RPM_RUNTIME') == '1',
                          'needs registered RPM targets and the session engine loopback')
     def test_mirror_repository_refresh_in_nested_systemd_and_builds(self):
         result = subprocess.run([sys.executable, '-I', str(ROOT / 'tests/mirror_rpm_runtime.py')],
@@ -1058,7 +1058,7 @@ PY
         self.assertEqual(self.owned_proxies(), [])
 
     def test_tampered_bootstrap_fails_before_application(self):
-        guard = self.install / 'network/bin/sandbox-egress-guard'
+        guard = self.install / 'network/bin/hull-egress-guard'
         guard.chmod(0o700)
         with guard.open('ab') as output:
             output.write(b'tampered')

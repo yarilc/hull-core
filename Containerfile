@@ -8,11 +8,11 @@ ARG OPENSPEC_VERSION=2.0.0
 # Bash history lives in the configuration directory, which is the persistent
 # writable state in both the shared and the isolated state mode.
 ENV DEBIAN_FRONTEND=noninteractive \
-    SANDBOX_CONTAINER_CONFIG_DIR=/sandbox-home/.config/sandbox-container \
-    HISTFILE=/sandbox-home/.config/sandbox-container/bash_history \
+    HULL_CORE_CONFIG_DIR=/hull-home/.config/hull-core \
+    HISTFILE=/hull-home/.config/hull-core/bash_history \
     EDITOR=nano \
     VISUAL=nano \
-    HOME=/sandbox-home
+    HOME=/hull-home
 
 # Debian packages are fetched only over verified HTTPS, so builds need no outbound
 # port 80. The slim base has no ca-certificates, so the pinned base's Node.js root
@@ -58,9 +58,9 @@ RUN --mount=type=secret,id=build-ca,required=false \
     && echo 'unset historylog' >> /etc/nanorc \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* /root/.npm \
-    && mkdir -p /sandbox-home /workspace \
-    && chmod 1777 /sandbox-home
+    && mkdir -p /hull-home /workspace \
+    && chmod 1777 /hull-home
 
 WORKDIR /workspace
-COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/
+COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/
 ENTRYPOINT ["bash"]

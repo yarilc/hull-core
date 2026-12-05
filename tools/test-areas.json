@@ -34,10 +34,11 @@
   "lint_rules": [["*.sh", "shellcheck"], ["*.ps1", "powershell"]],
   "checks": {
     "diff": "git diff --check",
-    "render": "python3 -I tools/render_docs.py --check"
+    "render": "python3 -I tools/render_docs.py --check",
+    "legacy": "python3 -I tools/legacy-names.py"
   },
   "manual": {
-    "windows": "on a Windows host, from sandbox-container: .\\tools\\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1",
+    "windows": "on a Windows host, from hull-core: .\\tools\\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1",
     "macos": "copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist"
   },
   "ignore": ["LICENSE", ".gitignore", "docs/validation.md"],
@@ -45,7 +46,7 @@
            "network/agent_profile.py"],
   "areas": [
     {"name": "launcher-core",
-     "paths": ["launcher/core.sh", "sandbox-container.sh", "agent/launcher.sh"],
+     "paths": ["launcher/core.sh", "hull-core.sh", "agent/launcher.sh"],
      "unit": ["test_launcher", "test_wrapper", "test_setup", "test_alignment"],
      "modes": ["--wrapper", "", "--network", "--qualification", "--setup-runtime"]},
     {"name": "core-entry-points",
@@ -120,6 +121,7 @@
      "paths": ["tools/render_docs.py", "docs/templates/", "agent/readme-notes.md"],
      "unit": ["test_render_docs", "test_propagate"],
      "checks": ["render"]},
+    {"name": "legacy-names", "paths": ["tools/legacy-names.py"], "unit": ["test_legacy_names"], "checks": ["legacy"]},
     {"name": "parallel-runner",
      "paths": ["tools/parallel_tests.py"],
      "unit": ["test_parallel_tests"]},

@@ -1,6 +1,6 @@
 # Launcher test map
 
-Every `tests/test_wrapper.py` case of the six repositories on `sandbox-ref-21`,
+Every `tests/test_wrapper.py` case of the six repositories on `hull-ref-21`,
 mapped to a phase of `docs/launcher-contract.md` and to its destination when
 the wrapper adopts the shared core:
 
@@ -539,7 +539,7 @@ Shared cases added for Windows support, with the requirement each one covers.
 | `tests/test_launcher.py` | `test_windows_system_and_profile_folders_refused_before_engine` | Sensitive workspace roots are refused (Windows folders) |
 | `tests/test_setup.py` | `test_launch_service_checks_endpoints_then_the_user_manager`, `test_user_manager_needs_a_working_systemctl_user_session` | Setup without a launch service offers only unrestricted networking (probe) |
 | `tests/test_setup.py` | `test_restricted_mode_proposes_a_service_endpoint_over_a_saved_local_engine` | Restricted modes propose a service endpoint |
-| `tests/test_launcher.py` | `test_setup_guidance_from_the_windows_entry_names_the_windows_step`, `test_provider_setup_guidance_from_the_windows_entry` | Network modes from setup, without delegation (restricted mode without a prepared installation: the guidance names `<name>.ps1 --container-setup` from Windows) |
+| `tests/test_launcher.py` | `test_setup_guidance_from_the_windows_entry_names_the_windows_step`, `test_provider_setup_guidance_from_the_windows_entry` | Network modes from setup, without delegation (restricted mode without a prepared installation: the guidance names `<name>.ps1 --hull-setup` from Windows) |
 | `tests/test_guard.py` (`--guard`) | `test_terminal_interrupt_reaches_an_application_without_a_handler`, `test_terminal_interrupt_is_delivered_once`, `test_term_sent_to_the_container_reaches_the_application`, `test_exit_status_does_not_wait_for_background_processes`, `test_waiting_guard_is_confined_and_keeps_only_standard_error`, `test_real_provider_preconnect_and_descriptor_contract` (the guard holds no FD 3) | Restricted sessions run the application under a confined init (`network-egress`) |
 | `tests/test_setup.py` | `test_without_a_launch_service_only_unrestricted_networking_is_offered`, `test_declined_unrestricted_networking_without_a_service_changes_nothing`, `test_saved_offline_mode_without_a_service_needs_explicit_confirmation` | Setup without a launch service offers only unrestricted networking (questionnaire) |
 | `tests/test_setup_wrapper.py` | `test_setup_without_a_launch_service_offers_only_unrestricted_networking` | Setup without a launch service offers only unrestricted networking (real wrapper) |
@@ -580,7 +580,7 @@ the leftover delegation refusal (change `replace-podman-delegation-with-session-
 ## Network runtime cases
 
 Every case of the five wrappers' `tests/test_network_runtime.py` at their adopted
-tag (`sandbox-ref-38`), and where it is covered since `cover-provider-lifecycle-in-reference`.
+tag (`hull-ref-38`), and where it is covered since `cover-provider-lifecycle-in-reference`.
 "reference" names the case of the reference's `tests/test_network_runtime.py`
 that runs the same behavior with the fixture profile: provider sessions through
 the fixture agent's own launcher and gate, offline sessions through the
@@ -604,7 +604,7 @@ until then they keep running every case.
 | `test_codex_native_sandbox_fails_closed_under_the_guard` | X | agent-specific: the agent's native sandbox under the guard |
 | `test_concurrent_policies_and_signal_cleanup_are_owned` | CXAOP | reference: `test_concurrent_policies_and_signal_cleanup_are_owned` |
 | `test_documentation_mcp_host_only_with_account_and_api_docs` | X | agent-specific: the agent's real policy profiles and hosts |
-| `test_documented_toolchain_examples_in_an_offline_session` | C | obsolete from `sandbox-ref-49`: the bundled toolchain catalog it adds by name was removed |
+| `test_documented_toolchain_examples_in_an_offline_session` | C | obsolete from `hull-ref-49`: the bundled toolchain catalog it adds by name was removed |
 | `test_guarded_arguments_stdin_status_and_tty_both_state_modes` | CXAOP | stays: an agent-mode launch through the agent's entry program; the reference case of the same name covers shell mode |
 | `test_image_recipe_check_runs_without_network` | CXAOP | reference: `test_image_recipe_check_runs_without_network` |
 | `test_interrupted_and_failed_creation_recovers_both_roles` | CXAOP | reference: `test_interrupted_and_failed_creation_recovers_both_roles` |

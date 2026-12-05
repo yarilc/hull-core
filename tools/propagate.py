@@ -3,7 +3,7 @@
 
 Usage: python3 -I tools/propagate.py <target> <old-tag> <new-tag> [--apply | --checklist]
 
-Reference-only: this tool lives in sandbox-container and is never copied.
+Reference-only: this tool lives in hull-core and is never copied.
 It reads the tags from this checkout, verifies that the target is a clean,
 unforked adopter of <old-tag>, and prints (dry run) or applies the changes:
 shared files, the tests/test_reference_copy.py manifest and the tag/commit
@@ -63,13 +63,15 @@ AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
 AREAS_MAP = None  # tests only: another map than tools/test-areas.json
 # Host unit tests need private, executable temporary storage: the toolchain
 # library refuses a world-writable ancestor such as /tmp.
-PRIVATE_STORAGE = 'SANDBOX_TEST_TMPDIR=<private directory> '
+PRIVATE_STORAGE = 'HULL_TEST_TMPDIR=<private directory> '
 # Lines of the target that are history or planning, never checked for review.
 REVIEW_EXCLUDED = ('docs/validation.md', 'CHANGELOG.md')
 CHANGES = 'openspec/changes'
 
 # One checklist line: kind is unit, mode, prepare, image or manual.
 Entry = collections.namedtuple('Entry', 'kind name command')
+# Every adoption checks the target for pre-rename names with the reference's tool, from the sibling checkout.
+LEGACY_CHECK = Entry('check', 'legacy', 'python3 -I ../hull-core/tools/legacy-names.py .')
 
 
 class PropagationError(Exception):
@@ -193,7 +195,7 @@ def plan(target, old, new):
         expected = git(REFERENCE, 'show', f'{old}:{path}', data=True)
         local = target / path
         if not local.is_file() or local.read_bytes() != expected:
-            raise PropagationError(f'{path} differs from {old} in {target}; a fork must be fixed in sandbox-container first')
+            raise PropagationError(f'{path} differs from {old} in {target}; a fork must be fixed in hull-core first')
     complete_directories = {d for d in directories
                             if {p for p in old_shared if p.startswith(d + '/')} <= set(adopted)}
     # A shared directory that the new tag introduces is adopted with the tag.
@@ -310,7 +312,7 @@ def adopted_checklist(target, old, new):
 
 
 def tag_pattern(tag):
-    # Whole word: sandbox-ref-1 must not match sandbox-ref-10.
+    # Whole word: hull-ref-1 must not match hull-ref-10.
     return re.compile(r'(?<![\w-])' + re.escape(tag) + r'(?![\w-])')
 
 
@@ -552,7 +554,7 @@ def checklist(target, changed, shared_code=()):
             mode = amap['modes'].get(Path(module).stem)
             if mode is not None:
                 modes.add(mode)
-    entries = [Entry('unit', 'unit', 'python3 -m unittest ' + ' '.join(unit))]
+    entries = [Entry('unit', 'unit', 'python3 -m unittest ' + ' '.join(unit)), LEGACY_CHECK]
     for mode in amap['mode_order']:
         if not available(mode):
             continue
@@ -664,7 +666,7 @@ def report(result, applied):
     if result['sibling'] != result['reference_name']:
         out.append(f"manifest: names {result['reference_name']} instead of {result['sibling']}")
     entries = result['entries']
-    runs = [entry for entry in entries if entry.kind in ('unit', 'mode')]
+    runs = [entry for entry in entries if entry.kind in ('unit', 'check', 'mode')]
     prepared = [entry.command for entry in entries if entry.kind == 'prepare']
     if prepared:
         out.append('Prepare in the session: ' + '; '.join(prepared))
@@ -679,14 +681,14 @@ def report(result, applied):
     if images:
         out.append('Images needed: ' + ', '.join(images))
     # Other environments run after the adoption closes; these bullets also go into the change's tasks.md.
-    follow_up = [f"on WSL or the native Linux host, from sandbox-container: bash tools/adoption-run.sh "
+    follow_up = [f"on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh "
                  f"{result['target']} {result['old']} {result['new']}"]
     follow_up += [entry.command for entry in entries if entry.kind == 'manual']
     out += ['Follow-up after closure:'] + ['- ' + item for item in follow_up]
     copied = result['modified'] + result['added']
     out += ['', 'Validation record template (docs/validation.md):', '',
             f"## Adoption of `{result['new']}`: {datetime.date.today().isoformat()}", '',
-            f"Copied from `sandbox-container` tag `{result['new']}` (commit `{result['new_commit'][:7]}`): "
+            f"Copied from `hull-core` tag `{result['new']}` (commit `{result['new_commit'][:7]}`): "
             + (', '.join(f'`{p}`' for p in copied) or 'no files') + '.'
             + (' Removed: ' + ', '.join(f'`{p}`' for p in result['removed']) + '.' if result['removed'] else ''),
             'The `tests/test_reference_copy.py` manifest moved to the tag.', '',
@@ -694,7 +696,7 @@ def report(result, applied):
     out += [f'| `{display(entry)}` | <fill in> |' for entry in runs]
     out += ['', 'Follow-up after closure:', ''] + [f'- {item}: pending' for item in follow_up]
     out += ['', 'Commit message:', '', f"Adopt {result['new']}", '',
-            f"Copy the changed shared files from sandbox-container {result['new']} and move",
+            f"Copy the changed shared files from hull-core {result['new']} and move",
             'the reference manifest and the current-state references to the tag.']
     print('\n'.join(out))
 

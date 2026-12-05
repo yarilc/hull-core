@@ -15,7 +15,7 @@ Sessions SHALL use a read-only container root, `--userns=keep-id`, and the calle
 - **AND** a host sentinel outside all selected mounts is inaccessible, also through containers started by the session's container engine
 
 #### Scenario: Worktree expansion
-- **WHEN** `--container-git-worktree` selects the immediate physical parent
+- **WHEN** `--hull-git-worktree` selects the immediate physical parent
 - **THEN** the entire selected parent is writable as specified by `workspace-mounts`, with no additional inferred Git mounts
 
 ### Requirement: Ephemeral constrained temporary storage
@@ -117,14 +117,14 @@ Offline/provider session containers and session egress proxy containers SHALL dr
 - **AND** no egress proxy, guard or network restriction is added to that session
 
 ### Requirement: Agent containers have explicit resource budgets
-Every shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `SANDBOX_CONTAINER_MEMORY_LIMIT`, `SANDBOX_CONTAINER_CPU_LIMIT` and `SANDBOX_CONTAINER_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
+Every shell container SHALL be created with a memory limit, a CPU limit and a process limit for each budget whose cgroup v2 controller (`memory`, `cpu`, `pids`) the verified rootless engine delegates. The defaults are 6 GiB memory, 4 CPUs and 1024 processes. `HULL_CORE_MEMORY_LIMIT`, `HULL_CORE_CPU_LIMIT` and `HULL_CORE_PIDS_LIMIT` SHALL override them. No value SHALL disable a budget; only a missing controller leaves it unenforced.
 
 #### Scenario: Default budgets
 - **WHEN** a session starts with none of the budget variables set on an engine delegating the `cpu`, `memory` and `pids` controllers
 - **THEN** the container is created with 6 GiB memory, 4 CPUs and 1024 processes
 
 #### Scenario: Operator overrides budgets
-- **WHEN** the operator sets `SANDBOX_CONTAINER_MEMORY_LIMIT=8g`, `SANDBOX_CONTAINER_CPU_LIMIT=1.5` and `SANDBOX_CONTAINER_PIDS_LIMIT=1024` on an engine delegating all three controllers
+- **WHEN** the operator sets `HULL_CORE_MEMORY_LIMIT=8g`, `HULL_CORE_CPU_LIMIT=1.5` and `HULL_CORE_PIDS_LIMIT=1024` on an engine delegating all three controllers
 - **THEN** the container is created with exactly those limits
 
 #### Scenario: Invalid or unbounded budget value
@@ -166,7 +166,7 @@ Every agent container, every provider proxy and every qualification gate contain
 - **THEN** the agent container still has the empty read-only tmpfs there, and the session behaves as before
 
 ### Requirement: Shell options do not weaken the network boundary
-The reference wrapper SHALL expose no approval-bypass control. A session container engine SHALL NOT widen the session's network boundary, independently of state mode, worktree scope and the command passed to the shell. A leftover exact `SANDBOX_CONTAINER_PODMAN=1` SHALL stop startup in every mode.
+The reference wrapper SHALL expose no approval-bypass control. A session container engine SHALL NOT widen the session's network boundary, independently of state mode, worktree scope and the command passed to the shell. A leftover exact `HULL_CORE_PODMAN=1` SHALL stop startup in every mode.
 
 #### Scenario: Delegation combinations in either state mode
 - **WHEN** unrestricted mode is selected with and without a leftover exact Podman opt-in, in shared and isolated modes
@@ -175,10 +175,10 @@ The reference wrapper SHALL expose no approval-bypass control. A session contain
 #### Scenario: Shell commands cannot change egress
 - **WHEN** an offline session runs a command passed to the wrapper or an interactive Bash shell
 - **THEN** offline restriction still applies
-- **AND** a leftover exact `SANDBOX_CONTAINER_PODMAN=1` stops startup in either state mode, and containers started by the session's engine reach no external service
+- **AND** a leftover exact `HULL_CORE_PODMAN=1` stops startup in either state mode, and containers started by the session's engine reach no external service
 
 #### Scenario: Agent approval variable has no effect
-- **WHEN** `CLAUDE_YOLO` or another agent's approval variable is set in the caller environment
+- **WHEN** `HULL_AMBER_YOLO` or another agent's approval variable is set in the caller environment
 - **THEN** the wrapper ignores it and passes no permission-bypass argument to Bash
 
 ### Requirement: Only the systemd cgroup manager delegates controllers
@@ -297,7 +297,7 @@ Every restricted launch SHALL mount staged, verified copies of the release files
 - **AND** confined containers read the staged bundle without relabeling the operator's original file, and the staged copy is removed at shutdown
 
 #### Scenario: Image build with host CA bundle on an SELinux engine
-- **WHEN** SELinux is enforcing and `--container-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
+- **WHEN** SELinux is enforcing and `--hull-build`, an on-demand build, or setup's guard-toolchain build runs with host CA trust enabled
 - **THEN** the build creates a private temporary stage directory, gives the empty directory the shared container label before writing the `0400` bundle copy, passes the staged copy as `id=build-ca`, and removes the stage directory afterwards
 - **AND** a failure to label the stage directory stops the build before invoking `podman build` and removes the stage directory
 

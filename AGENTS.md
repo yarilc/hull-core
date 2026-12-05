@@ -7,12 +7,12 @@ air-gapped (offline by default) Bash shell with every sandbox feature, and the
 source of the shared components adopted by the Claude, Codex, OpenCode, Pi and
 Antigravity wrappers:
 
-- `sandbox-container.sh` is the thin entry script, identical in every wrapper:
+- `hull-core.sh` is the thin entry script, identical in every wrapper:
   it sources the shared launcher core `launcher/core.sh` with this wrapper's
   agent part `agent/launcher.sh` (profile values and hooks). The core owns
   argument parsing, mounts, user mapping, Podman checks and the session
   lifecycle; `docs/launcher-contract.md` is its contract.
-- `sandbox-container.ps1` is the thin Windows entry, identical in every
+- `hull-core.ps1` is the thin Windows entry, identical in every
   wrapper: it runs the shared shim `launcher/windows/core.ps1`, which starts
   the managed installation inside a Podman machine's WSL distribution through
   `launcher/windows/bootstrap.sh`, and runs sessions and setup in the machine's
@@ -63,11 +63,11 @@ Antigravity wrappers:
 `tests/fake_podman.py`) are written here and copied unchanged to the Claude, Codex, Antigravity,
 OpenCode and Pi wrappers. Never add an agent identifier (any of the profile's `identifiers`) to
 them. Read agent-specific values from the profile, or pass them from host code
-to in-container helpers. In-container paths are neutral: `/opt/sandbox-egress`,
-`/run/sandbox-egress`, `/tmp/sandbox-runtime` and `sandbox-egress-guard`.
+to in-container helpers. In-container paths are neutral: `/opt/hull-egress`,
+`/run/hull-egress`, `/tmp/hull-runtime` and `hull-egress-guard`.
 
 These files are per wrapper:
-- `agent/`, `sandbox-container.sh`, `sandbox-container.ps1` (the same text in
+- `agent/`, `hull-core.sh`, `hull-core.ps1` (the same text in
   every wrapper, under the wrapper's name), `Containerfile` and
   `.containerignore`;
 - the end-to-end tests: `test_wrapper.py` (reference shell checks only; the
@@ -96,6 +96,10 @@ follow-up.
 `tests/test_alignment.py` enforces the literal scan and wrapper/profile
 consistency, and `tests/test_propagate.py` and `tests/test_adoption_run.py`
 cover the two tools.
+`tools/legacy-names.py` reports pre-rename names (products, prefixes, options,
+paths, tags) in the current-state files of this checkout or of a sibling; the
+adoption checklist runs it on the wrapper, and `tests/test_legacy_names.py`
+covers it.
 - `docs/setup.md` documents guided installation, maintenance consent and rollback.
 - `docs/network-contract.md` defines the shared mode and rollout contract;
   sibling wrappers remain independently unassessed.
@@ -105,10 +109,10 @@ cover the two tools.
 Run these commands from the repository root:
 
 ```bash
-SANDBOX_CONTAINER_NETWORK=unrestricted SANDBOX_CONTAINER_MAINTENANCE=1 ./sandbox-container.sh --container-build
-SANDBOX_CONTAINER_NETWORK=unrestricted ./sandbox-container.sh
-SANDBOX_CONTAINER_NETWORK=unrestricted ./sandbox-container.sh -c 'git status'
-bash -n sandbox-container.sh             # Validate Bash syntax
+HULL_CORE_NETWORK=unrestricted HULL_CORE_MAINTENANCE=1 ./hull-core.sh --hull-build
+HULL_CORE_NETWORK=unrestricted ./hull-core.sh
+HULL_CORE_NETWORK=unrestricted ./hull-core.sh -c 'git status'
+bash -n hull-core.sh             # Validate Bash syntax
 bash tools/shellcheck.sh .               # ShellCheck at warning level (also for a wrapper checkout)
 bash tools/powershell.sh .               # PSScriptAnalyzer and shim tests (pinned PowerShell 7 image)
 git diff --check                         # Detect whitespace errors
@@ -132,7 +136,7 @@ Configured launches require host Podman and its launch engine must verify as
 Linux and rootless. Unrestricted local use requires no API socket; explicit same-host
 Unix `CONTAINER_HOST` use verifies that launch service, which never reaches the
 session. Reject named connections and TCP/SSH contexts. Host Podman delegation was
-removed: an exact `SANDBOX_CONTAINER_PODMAN=1` stops every launch with migration
+removed: an exact `HULL_CORE_PODMAN=1` stops every launch with migration
 guidance before any engine query. Container-based tests use the session container
 engine instead: a private rootless engine started with the session when the
 toolchain library holds image toolchains (`launcher/engine/`, the
@@ -140,7 +144,7 @@ toolchain library holds image toolchains (`launcher/engine/`, the
 session or into the engine.
 
 Setup is the mandatory first step for offline use. An unset or empty
-`SANDBOX_CONTAINER_NETWORK` selects `offline`; `unrestricted` must be explicit
+`HULL_CORE_NETWORK` selects `offline`; `unrestricted` must be explicit
 (operator or validated managed launcher); `provider` is refused because the
 profile declares no authentication method. An offline launch without a protected
 installation (no guard manifest in `network/bin`) must stop with setup guidance
@@ -177,7 +181,7 @@ arrays for commands with user-controlled arguments. Keep functions small and
 fail with actionable messages. Use four-space indentation within Bash blocks,
 lower-case `snake_case` for local variables, and upper-case names for
 environment/configuration variables. Keep image and file names descriptive and
-lowercase (`Containerfile`, `sandbox-container.sh`). Write documentation, code
+lowercase (`Containerfile`, `hull-core.sh`). Write documentation, code
 comments, help text, and user-facing messages in English.
 
 ## Change workflow and validation environments
@@ -196,7 +200,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   environment, is recorded in `docs/validation.md` as unavailable in the
   session, with its reason. It moves to the follow-up and does not block
   closure. A failure caused by the change is fixed in the change.
-- **Choosing the checks:** in `sandbox-container`, a change runs what
+- **Choosing the checks:** in `hull-core`, a change runs what
   `python3 -I tools/select-tests.py` prints for its files, and its record
   keeps that output with its `map sha256`. A wrapper adoption runs the
   checklist that `tools/propagate.py` prints for it, which covers only the
@@ -211,7 +215,7 @@ session, a native Linux host, a Windows host, nor a real installation.
   the record names both results. An agent without subagents runs the checks
   itself, in parallel processes where the tools allow.
 - **Test storage in a session:** `$HOME`, `/tmp` and `/var/tmp` are `noexec`
-  there. Point `SANDBOX_TEST_TMPDIR` at a new directory on the workspace
+  there. Point `HULL_TEST_TMPDIR` at a new directory on the workspace
   mount, and remove it afterwards, or tests with stubs fail for the
   session's reasons.
 - **After closure:** runs on other environments are follow-up verification:
@@ -268,10 +272,10 @@ Never use `--ulimit nproc`: the engine applies it before it creates the
 container's user namespace, so the kernel counts every container of the user
 against it. Wrapper tests use synthetic
 HOME/configuration and fake Podman on executable native temporary storage;
-`SANDBOX_TEST_TMPDIR` overrides the temporary directory. No real credentials or
+`HULL_TEST_TMPDIR` overrides the temporary directory. No real credentials or
 remote Git repositories belong in tests.
 
-With a built image and rootless engine, run `SANDBOX_RUNTIME_TESTS=1 python3 -m
+With a built image and rootless engine, run `HULL_RUNTIME_TESTS=1 python3 -m
 unittest discover -s tests -p test_runtime.py -v` or `bash tests/run-runtime.sh`.
 The latter uses disposable native state and same-host Unix service access;
 `--wrapper` runs wrapper tests there if host Python is unavailable. Verify both
@@ -292,7 +296,7 @@ read-only".
 Run `bash tests/run-runtime.sh --network-feasibility`, `--network-policy`, and
 `--network` for the isolated topology, trusted policy/proxy tests, and production
 wrapper acceptance. Use disposable native storage with protected ancestors for
-policy path tests; do not weaken path checks for `/tmp`, `/sandbox-home`, or `/mnt/d`
+policy path tests; do not weaken path checks for `/tmp`, `/hull-home`, or `/mnt/d`
 permissions. Existing runtime regressions explicitly select unrestricted mode
 and maintenance authorization. The reference has no provider mode, so
 `--network` runs provider sessions through the fixture agent's own launcher
@@ -329,9 +333,9 @@ Keep help independent of setup preferences, strict declarative JSON outside all
 writable mounts, exact maintenance consent and last-working-release rollback.
 
 Changes to host CA handling must also verify both modes: with
-`SANDBOX_CONTAINER_TRUST_HOST_CA` unset, no CA mount or CA variables are
+`HULL_CORE_TRUST_HOST_CA` unset, no CA mount or CA variables are
 present; with it set to `1`, the bundle is mounted read-only at
-`/sandbox-home/ca/bundle.pem` and the four CA variables point at it.
+`/hull-home/ca/bundle.pem` and the four CA variables point at it.
 
 Without Podman, stub `podman` on `PATH` and run a copy of the script to check
 the assembled arguments and the validation errors. `/tmp` may be mounted
@@ -346,7 +350,7 @@ security or mount changes, and update `README.md` when usage changes.
 
 ## Security & Configuration
 
-Treat the shell configuration directory (`~/.config/sandbox-container`, with
+Treat the shell configuration directory (`~/.config/hull-core`, with
 the Bash history) and the Podman socket as sensitive. Do not copy credentials
 into the image, broaden mounts unnecessarily, or add `--privileged`. Preserve
 the host workspace's absolute path so containers launched by the host Podman
@@ -363,13 +367,13 @@ work. Only that startup step runs as the root of the engine's user namespace;
 the launcher's commands in the engine run as its `podman` user.
 
 Host CA trust is opt-in. Mount only the selected CA bundle file, read-only, at
-`/sandbox-home/ca/bundle.pem`. Never mount the host certificate directory
+`/hull-home/ca/bundle.pem`. Never mount the host certificate directory
 (`/etc/ssl/certs/`), and never make it writable from the container.
 
-Keep `~/.config/sandbox-container`/`SANDBOX_CONTAINER_CONFIG_DIR` and shared
+Keep `~/.config/hull-core`/`HULL_CORE_CONFIG_DIR` and shared
 host OpenSpec configuration as the default. Nonempty
-`SANDBOX_CONTAINER_STATE_DIR` selects an isolated writable home and conflicts
-with nonempty host `SANDBOX_CONTAINER_CONFIG_DIR`. Create private state,
+`HULL_CORE_STATE_DIR` selects an isolated writable home and conflicts
+with nonempty host `HULL_CORE_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
 that home. Do not recursively repair permissions or import credentials. Keep
 `noexec` tmpfs and standard seccomp/SELinux policy; do not automatically relabel

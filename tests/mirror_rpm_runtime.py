@@ -24,7 +24,7 @@ import relay  # noqa: E402
 ROCKY = 'docker.io/rockylinux/rockylinux@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086'
 AMAZON = 'localhost/al2023-systemd:1.0.0'
 BASE_URL = 'http://127.0.0.1:18081/mirror/fixture/rpm/'
-REPO = 'sandbox-mirror-test'
+REPO = 'hull-mirror-test'
 
 
 def repository():
@@ -56,8 +56,8 @@ async def makecache(images, directory, seen, signed=None):
         flags.extend((f'--setopt={REPO}.repo_gpgcheck=1', f'--setopt={REPO}.gpgkey=file:///fixture-key.asc'))
     for image in images:
         suffix = uuid.uuid4().hex
-        name = 'sandbox-mirror-rpm-' + suffix
-        tag = 'localhost/sandbox-mirror-rpm:' + suffix
+        name = 'hull-mirror-rpm-' + suffix
+        tag = 'localhost/hull-mirror-rpm:' + suffix
         try:
             await command('podman', 'run', '--detach', '--pull=never', '--systemd=always', '--network=host',
                           '--name', name, '--entrypoint', '/sbin/init', image)
@@ -84,7 +84,7 @@ async def makecache(images, directory, seen, signed=None):
                 await command('podman', 'exec', name, 'systemctl', 'start', signed.unit)
                 await command('podman', 'exec', name, 'systemctl', 'is-active', signed.unit)
                 journal = await command('podman', 'exec', name, 'journalctl', '--no-pager', '-u', signed.unit)
-                if 'sandbox-mirror-fixture' not in journal.stdout:
+                if 'hull-mirror-fixture' not in journal.stdout:
                     raise RuntimeError('installed unit did not write the fixture journal marker')
                 shutil.copyfile(signed.repo / 'fixture-key.asc', context / 'fixture-key.asc')
                 steps.extend(('COPY fixture-key.asc /fixture-key.asc',

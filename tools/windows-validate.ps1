@@ -1,7 +1,7 @@
 # Operator validation of the Windows entry on a Windows host, with Windows
 # PowerShell 5.1 or PowerShell 7. Reference-only: never copied.
 #
-# Run it after <name>.ps1 --container-setup, with the Podman machine set up and
+# Run it after <name>.ps1 --hull-setup, with the Podman machine set up and
 # started by Podman, and another WSL distribution (for example Ubuntu) running.
 # It stops at once when the machine is stopped, without starting it:
 #
@@ -49,13 +49,13 @@ $wrapperProfile = [IO.File]::ReadAllText([IO.Path]::Combine($Checkout, 'agent', 
 $name = $wrapperProfile.name
 $P = $wrapperProfile.env_prefix
 # An agent wrapper passes every other argument to its agent, so -c reaches Bash
-# only after --container-shell. The cases splat $C before -c.
+# only after --hull-shell. The cases splat $C before -c.
 $shellOption = ''
-if ($wrapperProfile.native.command -cne 'bash') { $shellOption = '--container-shell' }
+if ($wrapperProfile.native.command -cne 'bash') { $shellOption = '--hull-shell' }
 $entry = [IO.Path]::Combine($Checkout, $name + '.ps1')
 $exe = (Get-Process -Id $PID).Path
 $machineName = [Environment]::GetEnvironmentVariable($P + '_WINDOWS_MACHINE')
-if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'sandboxes' }
+if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'hull' }
 $distro = [Environment]::GetEnvironmentVariable($P + '_WSL_DISTRO')
 if ([string]::IsNullOrEmpty($distro)) {
     $distro = if ($machineName -ceq 'podman-machine-default') { 'podman-machine-default' } else { 'podman-' + $machineName }
@@ -87,7 +87,7 @@ if ($Install) {
     }
     if (Test-Path -LiteralPath $installFolder) {
         [Console]::Error.WriteLine('-Install refuses to start: ' + $installFolder + ' exists; run ' + $name +
-            ' --container-uninstall first')
+            ' --hull-uninstall first')
         exit 2
     }
 }
@@ -260,7 +260,7 @@ try {
     # Setup state: the release bootstrap must exist.
     $state = Invoke-Probe @('-d', $distro, '-u', $user, '--exec', '/bin/sh', '-c', ('cd && test -f ' + $bootstrap))
     if ($state.Code -ne 0) {
-        Add-Result 'FAIL' 'Setup state' ('no installation (' + $bootstrap + '); run .\' + $name + '.ps1 --container-setup first')
+        Add-Result 'FAIL' 'Setup state' ('no installation (' + $bootstrap + '); run .\' + $name + '.ps1 --hull-setup first')
         return
     }
     Add-Result 'PASS' 'Setup state' ('release bootstrap present: ' + $bootstrap)
@@ -362,18 +362,18 @@ try {
         if ($savedMode -eq 'mirror' -or $savedMode -eq 'provider') {
             # Qualification reports are per network mode, and setup qualified
             # mirror or provider only: an offline session needs its own qualification.
-            Test-Outcome 'Offline qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E --container-qualify')) 0 'status='
+            Test-Outcome 'Offline qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E --hull-qualify')) 0 'status='
         }
         Test-Outcome 'Offline session (no network access)' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E @C -c ' +
             (ConvertTo-Literal $connect))) 0 'blocked'
-        Test-Outcome 'Qualification' (Invoke-Case '& $E --container-qualify') 0 'status='
+        Test-Outcome 'Qualification' (Invoke-Case '& $E --hull-qualify') 0 'status='
         Add-Result 'SKIP' 'Restricted mode without a prepared installation' ('setup saved ' + $savedMode +
             ' networking; run the script again after an unrestricted setup')
     } else {
         # The launcher's guidance names the Windows step, not the wrapper path in the machine.
-        Test-Outcome 'Restricted mode without a prepared installation' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E @C -c true')) 1 ('setup required: offline sessions need a protected installation; run ' + $name + '.ps1 --container-setup from Windows')
+        Test-Outcome 'Restricted mode without a prepared installation' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E @C -c true')) 1 ('setup required: offline sessions need a protected installation; run ' + $name + '.ps1 --hull-setup from Windows')
         Add-Result 'SKIP' 'Offline session; Qualification' ('setup saved ' + $savedMode + ' networking; run .\' + $name +
-            '.ps1 --container-setup with offline networking, then the script again')
+            '.ps1 --hull-setup with offline networking, then the script again')
     }
 
     # One engine: the machine's launch service runs a command in, and removes, a
@@ -396,7 +396,7 @@ try {
             Start-Sleep -Seconds 2
             $listed = Invoke-ServicePodman ('engines=$XDG_RUNTIME_DIR/validate-engines.$$; ' +
                 'podman --remote --url $service ps --filter label=' + $sessionLabel +
-                ' --filter label=sandbox-engine.owner --format {{.ID}} > $engines; ' +
+                ' --filter label=hull-engine.owner --format {{.ID}} > $engines; ' +
                 'podman --remote --url $service ps --filter label=' + $sessionLabel +
                 ' --format {{.ID}} | grep -vxF -f $engines; rm -f $engines')
             $container = @($listed.Output | ForEach-Object { $_.Trim() } | Where-Object { $_ -cmatch '^[0-9a-f]{12,64}$' } |
@@ -429,7 +429,7 @@ try {
         Add-Result 'SKIP' 'Sibling checks' ($sibling + ' already exists')
     } else {
         [void](New-Item -ItemType Directory -Path $sibling)
-        Test-Outcome 'Worktree scope with a sibling checkout' (Invoke-Case '& $E @C --container-git-worktree -c true' $sibling) 1 'overlaps the writable mount'
+        Test-Outcome 'Worktree scope with a sibling checkout' (Invoke-Case '& $E @C --hull-git-worktree -c true' $sibling) 1 'overlaps the writable mount'
         if ($scopeSaved) {
             Add-Result 'SKIP' 'Sibling without worktree scope' $scopeSkip
         } else {
@@ -442,7 +442,7 @@ try {
     if (Get-Command -Name 'cmd.exe' -CommandType Application -ErrorAction SilentlyContinue) {
         $inputFile = Join-Path $work 'input.bin'
         [IO.File]::WriteAllBytes($inputFile, [byte[]](0x61, 0x0a, 0xc3, 0xa8, 0x0d, 0x0a, 0x00, 0x7a))
-        # An agent wrapper needs --container-shell for -c to reach Bash, as $C does above.
+        # An agent wrapper needs --hull-shell for -c to reach Bash, as $C does above.
         $shellArgument = ''
         if ($shellOption) { $shellArgument = $shellOption + ' ' }
         $r = Invoke-Process 'cmd.exe' ('/d /s /c ""' + $exe + '" -NoProfile -NonInteractive -File "' + $entry +
@@ -453,17 +453,17 @@ try {
     } else { Add-Result 'SKIP' 'Redirected input' 'no cmd.exe' }
 
     # Distribution, user and installation diagnosis.
-    Test-Outcome 'Missing installation' (Invoke-Case ('$env:' + $P + '_WSL_INSTALLATION = ''/nonexistent/validate''; & $E')) 1 ('.\' + $name + '.ps1 --container-setup')
+    Test-Outcome 'Missing installation' (Invoke-Case ('$env:' + $P + '_WSL_INSTALLATION = ''/nonexistent/validate''; & $E')) 1 ('.\' + $name + '.ps1 --hull-setup')
     Test-Outcome 'Missing machine' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''validate-missing''; & $E')) 1 'does not exist'
     Test-Outcome 'Missing user' (Invoke-Case ('$env:' + $P + '_WSL_USER = ''validate-missing''; & $E')) 1 'does not exist'
     Test-Outcome 'Invalid name' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''bad name''; & $E')) 1 'must contain only letters'
 
     # Help and setup routing.
-    $r = Invoke-Case '& $E --container-help'
+    $r = Invoke-Case '& $E --hull-help'
     Test-Outcome 'Help with a machine (Windows part)' $r 0 ($P + '_WINDOWS_MACHINE')
     Test-Outcome 'Help with a machine (wrapper help)' $r 0 'Usage:'
-    Test-Outcome 'Help without a machine' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''validate-missing''; & $E --container-help')) 0 '--container-setup'
-    Test-Outcome 'Setup with other arguments' (Invoke-Case '& $E --container-setup --container-shell') 1 'must be used alone'
+    Test-Outcome 'Help without a machine' (Invoke-Case ('$env:' + $P + '_WINDOWS_MACHINE = ''validate-missing''; & $E --hull-help')) 0 '--hull-setup'
+    Test-Outcome 'Setup with other arguments' (Invoke-Case '& $E --hull-setup --hull-shell') 1 'must be used alone'
 
     # Toolchain library, in a validation library of its own: a Windows recipe
     # path, a network path and, when setup saved it, the worktree scope. The
@@ -487,11 +487,11 @@ try {
                 '"path": ["bin"], "env": {"npm_config_cache": {"value": "/tmp/npm-cache"}}, ' +
                 '"check": ["node", "--version"], "default": false}'
             [IO.File]::WriteAllText($recipeFile, $nodeRecipe)
-            Test-Outcome 'Recipe path from PowerShell' (Invoke-Case ($useLibrary + '& $E --container-toolchain add ' +
+            Test-Outcome 'Recipe path from PowerShell' (Invoke-Case ($useLibrary + '& $E --hull-toolchain add ' +
                 (ConvertTo-Literal $recipeFile))) 0 'Added toolchain validate-node24'
             Test-Outcome 'Toolchain recipe on a network share' (Invoke-Case ($useLibrary +
-                '& $E --container-toolchain add ''\\server\share\node24.json''')) 1 'network or device path'
-            $listing = Invoke-Case ($useLibrary + '& $E --container-toolchain list')
+                '& $E --hull-toolchain add ''\\server\share\node24.json''')) 1 'network or device path'
+            $listing = Invoke-Case ($useLibrary + '& $E --hull-toolchain list')
             if ($scopeSaved) {
                 Test-Outcome 'Toolchain command with the saved worktree scope' $listing 0 'validate-node24'
             } else {
@@ -507,7 +507,7 @@ try {
             [IO.File]::WriteAllText($imageRecipe, ('{"schema": 2, "name": "validate-image", "version": "1", ' +
                 '"default": false, "images": ["' + $image + '"], ' +
                 '"check": ["podman", "run", "--rm", "--network=none", "' + $image + '", "true"]}'))
-            Test-Outcome 'Image toolchain' (Invoke-Case ($useLibrary + '& $E --container-toolchain add ' +
+            Test-Outcome 'Image toolchain' (Invoke-Case ($useLibrary + '& $E --hull-toolchain add ' +
                 (ConvertTo-Literal $imageRecipe))) 0 'Added toolchain validate-image'
             if ($savedMode -eq 'offline' -or $savedMode -eq 'mirror' -or $savedMode -eq 'provider') {
                 $nested = 'printf "engine=%s\n" "$CONTAINER_HOST"; podman run --rm --pull=never ' + $image +
@@ -519,10 +519,10 @@ try {
                 Test-Outcome 'Session with library images (offline)' $r 0 'nested-blocked'
             } else {
                 Add-Result 'SKIP' 'Session with library images' ('setup saved ' + $savedMode +
-                    ' networking; run .\' + $name + '.ps1 --container-setup with offline networking, then the script again')
+                    ' networking; run .\' + $name + '.ps1 --hull-setup with offline networking, then the script again')
             }
             Test-Outcome 'Image toolchain removed' (Invoke-Case ($useLibrary +
-                '& $E --container-toolchain remove validate-image')) 0 'Removed toolchain validate-image'
+                '& $E --hull-toolchain remove validate-image')) 0 'Removed toolchain validate-image'
         } finally {
             # Image layers in the store can belong to subordinate IDs.
             $null = Invoke-Probe @('-d', $distro, '-u', $user, '--exec', 'podman', 'unshare', 'rm', '-rf', '--', $library)
@@ -569,9 +569,9 @@ try {
                     $r = Invoke-Case '& $E @C -c ''printf ok'''
                     Test-Outcome 'Saved delegation' $r 1 'saved host Podman delegation, which was removed'
                     [Console]::Out.WriteLine('Setup over saved delegation: answer the setup questions as for ' +
-                        '--container-setup. It must announce that the saved host Podman delegation was removed.')
+                        '--hull-setup. It must announce that the saved host Podman delegation was removed.')
                     $process = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-File', ('"' + $entry + '"'),
-                        '--container-setup') -WorkingDirectory $Checkout -NoNewWindow -Wait -PassThru
+                        '--hull-setup') -WorkingDirectory $Checkout -NoNewWindow -Wait -PassThru
                     $check = Invoke-Probe @('-d', $distro, '-u', $user, '--cd', '~', '--exec', 'python3', '-I', '-c',
                         $migrated, $setupFile)
                     if ($process.ExitCode -eq 0 -and $check.Code -eq 0) {
@@ -595,9 +595,9 @@ try {
         $before = Read-UserPath
         $installedEntry = Join-Path $installFolder ($name + '.ps1')
         try {
-            [Console]::Out.WriteLine('Install: answer the setup questions as for --container-setup.')
+            [Console]::Out.WriteLine('Install: answer the setup questions as for --hull-setup.')
             $process = Start-Process -FilePath $exe -ArgumentList @('-NoProfile', '-File', ('"' + $entry + '"'),
-                '--container-install') -WorkingDirectory $Checkout -NoNewWindow -Wait -PassThru
+                '--hull-install') -WorkingDirectory $Checkout -NoNewWindow -Wait -PassThru
             $markerFile = Join-Path $installFolder 'install.json'
             $state = ''
             if (Test-Path -LiteralPath $markerFile) { $state = ([IO.File]::ReadAllText($markerFile) | ConvertFrom-Json).state }
@@ -618,8 +618,8 @@ try {
                 '[Environment]::GetEnvironmentVariable(''Path'', ''User''); '
             Test-Outcome 'Command on the user PATH (new window)' (Invoke-Case ($fresh + '& ' + $name + ' @C -c ''printf ok''')) 0 'ok'
             Test-Outcome 'Install from the installed copy' (Invoke-Case ('& ' + (ConvertTo-Literal $installedEntry) +
-                ' --container-install')) 1 'this is the installed copy'
-            $removed = Invoke-Case ('& ' + (ConvertTo-Literal $installedEntry) + ' --container-uninstall')
+                ' --hull-install')) 1 'this is the installed copy'
+            $removed = Invoke-Case ('& ' + (ConvertTo-Literal $installedEntry) + ' --hull-uninstall')
             $restored = Read-UserPath
             if ($restored.Value -ceq $before.Value -and ($before.Value -eq '' -or $restored.Kind -eq $before.Kind)) {
                 Add-Result 'PASS' 'Uninstall (user PATH)' 'restored to its value before the install'
@@ -643,7 +643,7 @@ try {
                 [Console]::Out.WriteLine('Removed ' + $installFolder + ' from the user PATH after the run.')
             }
             if (Test-Path -LiteralPath $installFolder) {
-                [Console]::Out.WriteLine('Left ' + $installFolder + '; remove it with --container-uninstall from ' +
+                [Console]::Out.WriteLine('Left ' + $installFolder + '; remove it with --hull-uninstall from ' +
                     'the checkout.')
             }
         }
@@ -652,7 +652,7 @@ try {
     if ($StopMachine) {
         Invoke-DistributionStop
         Test-Outcome 'Stopped machine' (Invoke-Case '& $E @C -c ''printf ok''') 1 'podman machine start'
-        Test-Outcome 'Help with a stopped machine' (Invoke-Case '& $E --container-help') 0 'The Podman machine is stopped'
+        Test-Outcome 'Help with a stopped machine' (Invoke-Case '& $E --hull-help') 0 'The Podman machine is stopped'
         $running = Invoke-Probe @('-l', '--running', '-q')
         if (@($running.Output | ForEach-Object { $_.Trim() }) -contains $distro) {
             Add-Result 'FAIL' 'Stopped machine stays stopped' ($distro + ' is running after the refusals')
@@ -660,7 +660,7 @@ try {
         # Started by wsl.exe alone: no /run/user/<uid>, so no podman command works.
         $null = Invoke-Probe @('-d', $distro, '-u', $user, '--exec', '/bin/true')
         Test-Outcome 'Distribution started by WSL alone (launch)' (Invoke-Case '& $E @C -c ''printf ok''') 1 'wsl --terminate'
-        Test-Outcome 'Distribution started by WSL alone (setup)' (Invoke-Case '& $E --container-setup') 1 'runs without the Podman machine'
+        Test-Outcome 'Distribution started by WSL alone (setup)' (Invoke-Case '& $E --hull-setup') 1 'runs without the Podman machine'
         Invoke-DistributionStop
         $podman = Get-Command -Name 'podman.exe' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($podman) {

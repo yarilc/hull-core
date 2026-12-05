@@ -19,9 +19,9 @@ default.
 
 | Question | Default |
 | --- | --- |
-| Agent memory limit | `4g` |
-| Agent CPU limit | `2` |
-| Agent process limit | `512` |
+| Agent memory limit | `6g` |
+| Agent CPU limit | `4` |
+| Agent process limit | `1024` |
 | Trust a host CA bundle? | `no` |
 | CA bundle file, if trust is enabled | `/etc/ssl/certs/ca-certificates.crt` |
 

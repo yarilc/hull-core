@@ -100,6 +100,19 @@ The Windows entry SHALL run basic or advanced setup in the selected dedicated ma
 - **WHEN** the user runs either setup option through the installed command
 - **THEN** setup copies its inputs from `%LOCALAPPDATA%\Programs\<name>`
 
+### Requirement: Windows setup reports WSL machine capacity
+Both setup modes SHALL display the online logical CPUs and total memory visible inside the selected running WSL 2 machine. They SHALL explain where to configure `processors` and `memory` globally for WSL 2 and how to restart WSL for the changes to take effect. Setup SHALL read the values without changing WSL settings or invoking a WSL shutdown.
+
+#### Scenario: Either Windows setup reports machine resources
+- **WHEN** basic or advanced setup runs in the selected WSL 2 machine
+- **THEN** setup reports that machine's guest-visible CPU count and memory with units, separately from the per-sandbox budgets
+- **AND** it points to WSL Settings or `%USERPROFILE%\.wslconfig` and explains that the settings apply to all WSL 2 distributions
+- **AND** any restart guidance explains that `wsl --shutdown` stops all running WSL distributions
+
+#### Scenario: Resource readings are unavailable
+- **WHEN** setup cannot determine one or both guest resource values
+- **THEN** it identifies each unavailable value and still shows the WSL configuration guidance
+
 ### Requirement: Windows entry help
 `--container-help` SHALL take precedence over every other argument. The entry SHALL print the Windows variables `<P>_WINDOWS_MACHINE`, `<P>_WSL_DISTRO`, `<P>_WSL_USER` and `<P>_WSL_INSTALLATION`, the supported modes, both setup options and the install and uninstall options, then the checkout's wrapper help from the distribution when it is already running. Help SHALL create no state, query no engine, and never initialize or start a machine. When the distribution is not running or unavailable, it SHALL print the Windows part and the machine guidance and exit with status 0.
 

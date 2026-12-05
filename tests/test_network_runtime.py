@@ -661,7 +661,7 @@ print('AGENT_BUDGETS_OK')
 """
         # Each mode and each budget set once (design D5 of cover-provider-lifecycle-in-reference).
         _, provider = self.provider_fixture()
-        cases = (('offline', {}, (4 << 30, 2 * 10**9, 512)),
+        cases = (('offline', {}, (6 << 30, 4 * 10**9, 1024)),
                  ('provider', provider | {fixture_env('MEMORY_LIMIT'): '2g', fixture_env('CPU_LIMIT'): '0.5',
                                           fixture_env('PIDS_LIMIT'): '384'}, (2 << 30, 500000000, 384)))
         for mode, environment, expected in cases:

@@ -1,5 +1,45 @@
 # Validation record
 
+## Dynamic session engine budgets and desktop setup (2026-12-05)
+
+The session ran Linux aarch64 `7.2.11-300.fc45.aarch64`, Bash 5.2.15, Python
+3.11.2, and the Podman 4.3.1 client. Independent synthetic runs used private,
+executable scratch directories on the workspace mount. The full launcher
+and qualification baseline used an isolated archive of `f09d90b`.
+
+The test selector map SHA-256 was
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+The change-scoped selector includes the alignment, engine, guard, launcher,
+macOS launcher, mirror profiles, network feasibility, network runtime,
+propagation, qualification, documentation rendering, runtime, session, setup,
+setup runtime, setup wrapper, toolchain, and wrapper modules. It selects the
+default runtime and the `--setup`, `--setup-runtime`, `--qualification`,
+`--wrapper`, `--guard`, and `--network` modes. The full working-tree selector
+also includes an existing change to `network/agent_profile.py` and expands to
+full unit discovery, PowerShell lint, and the other runtime modes.
+
+| Check | Result |
+| --- | --- |
+| Focused launcher budget and setup tests | Passed. Budget defaults, legacy migration, saved and exported values, delegated controllers, fallback, undersized budgets and warning text, and distinct agent and engine verification were exercised. |
+| Engine owning the session network | Passed in unrestricted and offline synthetic sessions when the fake Podman host architecture was set to match the aarch64 runner. The default engine received 2 CPUs, 4 GiB, and 921 tasks. |
+| Complete launcher module | 137 tests, 33 failed cases or subcases and 33 skips. An isolated run of the 136-test baseline showed the same failure and skip counts. The failures involve synthetic platform or SELinux prerequisites and FIFO creation in signal handling tests on the workspace filesystem. |
+| macOS launcher, Windows namespace entry, and Windows bootstrap | The 30 macOS and 20 Windows Python tests passed. The macOS tests covered creation with selected sizing, inspected defaults in both setup modes, and manual replacement diagnostics without a machine mutation. Windows capacity reporting passed with mock guest readings, including independently unavailable CPU and memory values. |
+| Setup and documentation suites | The combined setup, Windows entry and bootstrap, and rendering run had 149 tests, four failed cases and seven errors. The setup cases match the existing session limitations recorded below. The preview length check for Antigravity, Claude, and Codex also fails with the baseline templates, whose rendered README lengths were 315, 163, and 232 lines against a 160-line limit. Reference documentation rendering passed. |
+| Qualification | The four focused default, override, budget measurement, and report verification checks passed. The full 54-test module reproduced the isolated baseline's 14 `AF_UNIX` errors and eight native runtime skips. |
+| Full unit discovery | The two-worker run reported 836 tests, 45 failed cases or subcases, 21 errors, and 136 skips. One npm mirror fixture was stopped after it failed to finish. A bounded isolated baseline run of that fixture also timed out. Isolated baseline checks reproduced the launcher, qualification, standalone session, and toolchain SELinux cases. The discovery run also exposed two setup wrapper assertions using the old PID default. After updating them, the setup wrapper module passed all 11 tests. |
+| Static checks | Bash syntax, Python compilation and Python 3.9 grammar parsing, `git diff --check`, rendered documentation, and strict OpenSpec validation passed. |
+| Live Podman, ShellCheck, and PowerShell in the development session | Podman refused execution with status 125 and `operation not permitted`, so the runtime runner could not start here. The PowerShell helper also received HTTP 502 from the analyzer download and no local PowerShell executable was available. |
+
+The operator registered an Alpine image toolchain and opened a locally
+qualified mirror session on the Apple Silicon Podman Machine. A nested probe
+read the engine's `cpu.max` as `200000 100000`, `memory.max` as `4294967296`,
+and `pids.max` as `921`. This confirms 2 CPUs, 4 GiB, and 921 tasks for the
+engine on this host. The engine's PID 1 soft and hard process limits were
+both 31615, with the lower cgroup limit enforcing the task budget.
+
+The full macOS setup checklist, live WSL 2 setup, and a live measurement of the
+engine's startup rlimit fallback remain pending.
+
 ## Release `sandbox-ref-57` (2026-12-04)
 
 This release covers the CA qualification fix merged at `de6648c` after

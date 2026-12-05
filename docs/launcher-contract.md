@@ -49,9 +49,9 @@ defaults. Only the wording differs ("shell", "agent" or "session").
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MEMORY_LIMIT` | `4g` | memory budget |
-| `CPU_LIMIT` | `2` | CPU budget, up to 3 decimals |
-| `PIDS_LIMIT` | `512` | process budget |
+| `MEMORY_LIMIT` | `6g` | memory budget |
+| `CPU_LIMIT` | `4` | CPU budget, up to 3 decimals |
+| `PIDS_LIMIT` | `1024` | process budget |
 | `RUN_TIMEOUT` | `0` (disabled) | container lifetime in whole seconds |
 | `ALLOW_UNSAFE_WORKSPACE` | disabled | exact `1` permits a refused sensitive workspace with a warning |
 | `TRUST_HOST_CA` | disabled | `1`, `true` or `yes` trusts a host CA bundle |

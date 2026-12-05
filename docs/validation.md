@@ -14,7 +14,7 @@ and container compilation attempts all stopped before starting an engine.
 | Check | Result |
 | --- | --- |
 | `python3 -B tools/parallel_tests.py -j 4` | Both runs reached the 125-second bound. The npm mirror fixture requires loopback port 18081, which was already in use in this session. |
-| `python3 -B tools/parallel_tests.py -j 3` with npm absent from the test PATH | At the 160-second bound, the candidate had reported 830 outcomes and the baseline 828. Both had the same 27 failing test IDs, 11 error IDs and 98 skips, including the npm fixture. The three added cases and the updated macOS lifecycle case passed. The launcher lifetime case was run separately below. |
+| `python3 -B tools/parallel_tests.py -j 3` with npm absent from the test PATH | At the 160-second bound, the candidate had reported 830 outcomes and the baseline 828. Both had the same 27 failing test IDs, 11 error IDs and 98 skips, including the npm fixture. The new engine budget and WSL capacity cases and the updated macOS lifecycle case passed. The launcher lifetime case was run separately below. |
 | `python3 -B tools/parallel_tests.py -j 1 test_launcher.LauncherCreationLifetimeTests` | The isolated lifetime test passed on both commits. |
 | `git diff --check sandbox-ref-57..6a2f4f1` and `git diff --check` | Passed. |
 | `python3 -IB tools/render_docs.py --check` | Passed. |

@@ -37,6 +37,13 @@ foreign credentials. Mirror upstreams can see permitted request paths and
 timing. Both setup commands reuse the acknowledgement for that mode in the
 same protected installation.
 
+For wrappers that enable the basic provider question, setup lists the methods
+declared by the protected profile. Choose one explicitly on a fresh install.
+On rerun, Enter keeps a compatible method from the active release or restored
+desktop preferences. The selected method determines the protected provider
+policy and credential instructions. Setup saves the method when it activates
+the release and never asks for an API key.
+
 On a fresh installation, basic setup uses shared state and the current
 workspace. On native Linux, shared state defaults to `~/.config/<wrapper>` and
 `~/.config/openspec`; on macOS and Windows Podman Machine hosts, shared state

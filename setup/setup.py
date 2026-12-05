@@ -204,9 +204,8 @@ def machine_path_label(label):
     return label
 
 
-def seed_from_host_preferences(base):
+def seed_from_host_preferences(base, host_prefs):
     """On a fresh machine without guest setup.json, seed defaults from host preferences.json."""
-    host_prefs = load_host_preferences()
     if host_prefs is None:
         return base
     seeded = dict(base)
@@ -244,14 +243,16 @@ def questionnaire(*, advanced=True):
     else:
         root = Path(installation)
     old = current_release(root)
-    previous = load(old / 'setup.json', migrate=True) if old else seed_from_host_preferences(defaults(root))
+    host_prefs = None if old else load_host_preferences()
+    previous = load(old / 'setup.json', migrate=True) if old else seed_from_host_preferences(defaults(root), host_prefs)
     if old and saved_delegation(read_preferences(old / 'setup.json')):
         print('The saved host Podman delegation was removed and will not be kept. Sessions get a private '
               'container engine when the toolchain library holds images (--container-toolchain add).')
     value = previous.copy()
     value['installation'] = str(root)
     if not advanced:
-        return basic_questionnaire(value, root), old
+        saved_auth = previous['auth'] if old or host_prefs is not None else ''
+        return basic_questionnaire(value, root, saved_auth), old
     # Restricted modes need a same-host service; without one that answers or
     # can be started, only unrestricted networking can be prepared.
     service = launch_service(previous)
@@ -321,7 +322,7 @@ def questionnaire(*, advanced=True):
     return value, old
 
 
-def basic_questionnaire(value, root):
+def basic_questionnaire(value, root, saved_auth):
     value['network'] = 'provider' if PROFILE.auth else 'mirror'
     value['auth'] = (value['auth'] if value['auth'] in PROFILE.auth
                      else next(iter(PROFILE.auth), 'none'))
@@ -333,6 +334,10 @@ def basic_questionnaire(value, root):
     if value['state_dir'] and os.environ.get(PROFILE.config_dir_env):
         raise SetupError('Unset ' + PROFILE.config_dir_env + ' before using the saved isolated state, '
                          'or choose shared state in --container-advanced-setup.')
+    if PROFILE.prompt_for_provider and len(PROFILE.auth) > 1:
+        methods = tuple(PROFILE.auth)
+        default = saved_auth if saved_auth in PROFILE.auth else ''
+        value['auth'] = ask('Provider (' + ', '.join(methods) + ')', default, methods)
     if not acknowledge_network(value['network'], root):
         raise SetupError('Setup cancelled before installation/image preparation: network mode not acknowledged.')
     value['yolo'] = bool(PROFILE.approval_bypass_env)

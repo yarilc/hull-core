@@ -79,6 +79,34 @@ both 31615, with the lower cgroup limit enforcing the task budget.
 The full macOS setup checklist, live WSL 2 setup, and a live measurement of the
 engine's startup rlimit fallback remain pending.
 
+## Provider selection in basic setup (2026-12-04)
+
+Added the opt-in profile Boolean `prompt_for_provider`. The basic question
+uses the methods in the protected profile. The initial selection is explicit
+and reruns can keep a compatible method from the active release or recovered
+desktop preferences. The selected method is applied through the existing
+qualification and activation path.
+
+`python3 -I tools/select-tests.py` selected the default full unit tier because
+`network/agent_profile.py` is cross-cutting. The map SHA-256 was
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+The session used Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2, and
+Podman 4.3.1. Independent suites used private workspace scratch directories.
+Engine checks ran sequentially.
+
+| Check | Result |
+| --- | --- |
+| Focused host tests in `tests.test_agent_profile` and `tests.test_setup` | Eight passed, covering profile parsing, first selection, saved and recovered defaults, profiles with zero or one method, cancellation and candidate activation. The simulated smoke checked the selected policy without a credential. Successful activation saved the method and printed its credential guidance. Failed smoke preserved the prior release and portable preferences. |
+| `python3 -B -m unittest -q tests.test_setup tests.test_agent_profile` | 143 tests with one failure, seven errors and two skips. The isolated retry with scratch outside the checkout reproduced exactly the failing and skipped counts of the unmodified `f09d90b` baseline (137 tests), including the same failure and error IDs. The affected cases cover SELinux mocks, native architecture checks, protected script replacement and `AF_UNIX` permissions. |
+| `python3 -B tools/parallel_tests.py` | Attempted with a 55-second bound. Timed out with unfinished workers, so full discovery has no completed result. |
+| Engine image preparation and the ten selected modes in `tests/run-runtime.sh` | Unavailable. Podman exited 125 with `operation not permitted` before runner test discovery. |
+| `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .` | Unavailable. Podman exited 125. The PowerShell fallback could not fetch PSScriptAnalyzer because the gallery returned HTTP 502. |
+| Python compile and static checks | Changed modules compiled on host Python and parsed against Python 3.9 grammar. The Rocky Linux 9 Python 3.9 runtime check was unavailable because Podman exited 125. The render check, `git diff --check` and strict OpenSpec change validation passed. |
+
+After the supporting reference tag is available, adopt it in Pi and OpenCode,
+enable the profile option and verify each wrapper's provider list and restored
+default. Run the release-selected live checks on the host.
+
 ## Release `sandbox-ref-57` (2026-12-04)
 
 This release covers the CA qualification fix merged at `de6648c` after

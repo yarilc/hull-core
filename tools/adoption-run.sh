@@ -23,16 +23,16 @@
 # containers, or changes the checkout; besides its logs, archive and private
 # temporary directory it only rebuilds the engine image tag.
 #
-# Test-only variables: SANDBOX_ADOPTION_REFERENCE (the reference checkout that
+# Test-only variables: HULL_ADOPTION_REFERENCE (the reference checkout that
 # tools/propagate.py reads, through its --reference option),
-# SANDBOX_ADOPTION_HOST_PYTHON (the Python of the host unit tests) and
-# SANDBOX_ADOPTION_MIN_FREE_KIB (the free space floor).
+# HULL_ADOPTION_HOST_PYTHON (the Python of the host unit tests) and
+# HULL_ADOPTION_MIN_FREE_KIB (the free space floor).
 set -Euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-reference=${SANDBOX_ADOPTION_REFERENCE:-$(cd -- "$here/.." && pwd -P)}
-min_free_kib=${SANDBOX_ADOPTION_MIN_FREE_KIB:-1048576}
-host_python=${SANDBOX_ADOPTION_HOST_PYTHON:-python3}
+reference=${HULL_ADOPTION_REFERENCE:-$(cd -- "$here/.." && pwd -P)}
+min_free_kib=${HULL_ADOPTION_MIN_FREE_KIB:-1048576}
+host_python=${HULL_ADOPTION_HOST_PYTHON:-python3}
 
 usage() {
     printf 'Usage: bash tools/adoption-run.sh [--only <name>[,<name>...]] <wrapper-checkout> <old-tag> <new-tag>\n' >&2
@@ -51,7 +51,7 @@ old=$2
 new=$3
 
 propagate=(python3 -I "$here/propagate.py" "$checkout" "$old" "$new" --checklist)
-[[ -z "${SANDBOX_ADOPTION_REFERENCE:-}" ]] || propagate+=(--reference "$SANDBOX_ADOPTION_REFERENCE")
+[[ -z "${HULL_ADOPTION_REFERENCE:-}" ]] || propagate+=(--reference "$HULL_ADOPTION_REFERENCE")
 checklist=$("${propagate[@]}") || exit 1
 
 kinds=()
@@ -66,7 +66,7 @@ done <<< "$checklist"
 
 entry_names=()
 for i in "${!kinds[@]}"; do
-    [[ "${kinds[$i]}" == unit || "${kinds[$i]}" == mode ]] && entry_names+=("${names[$i]}")
+    [[ "${kinds[$i]}" == unit || "${kinds[$i]}" == check || "${kinds[$i]}" == mode ]] && entry_names+=("${names[$i]}")
 done
 selected=" ${entry_names[*]} "
 if [[ -n "$only" ]]; then
@@ -174,7 +174,7 @@ for i in "${!kinds[@]}"; do
         note "manual: ${commands[$i]}"
         continue
     fi
-    [[ "$kind" == unit || "$kind" == mode ]] || continue
+    [[ "$kind" == unit || "$kind" == check || "$kind" == mode ]] || continue
     [[ "$selected" == *" $name "* ]] || continue
     log="$logs/$name.log"
     read -ra words <<< "${commands[$i]}"
@@ -184,7 +184,7 @@ for i in "${!kinds[@]}"; do
         if "$host_python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
             private=$(mktemp -d "$HOME/.sbx-test-XXXXXX")
             where="host $("$host_python" --version 2>&1)"
-            (cd -- "$checkout" && SANDBOX_TEST_TMPDIR="$private" "$host_python" "${words[@]:1}" -v) > "$log" 2>&1
+            (cd -- "$checkout" && HULL_TEST_TMPDIR="$private" "$host_python" "${words[@]:1}" -v) > "$log" 2>&1
             status=$?
             [[ "$private" == "$HOME"/.sbx-test-* ]] && rm -rf -- "$private"
         else
@@ -192,11 +192,16 @@ for i in "${!kinds[@]}"; do
             where="runtime image $runtime (host $("$host_python" --version 2>&1) is older than 3.11)"
             podman run --rm --network=none --userns=keep-id --user "$(id -u):$(id -g)" \
                 --volume "$checkout:$checkout" --volume "$reference:$reference:ro" --workdir "$checkout" \
-                --mount type=tmpfs,destination=/sandbox-test-tmp,tmpfs-mode=0700,U=true,tmpfs-size=1g \
-                --env SANDBOX_TEST_TMPDIR=/sandbox-test-tmp --entrypoint python3 "$runtime" \
+                --mount type=tmpfs,destination=/hull-test-tmp,tmpfs-mode=0700,U=true,tmpfs-size=1g \
+                --env HULL_TEST_TMPDIR=/hull-test-tmp --entrypoint python3 "$runtime" \
                 "${words[@]:1}" -v > "$log" 2>&1
             status=$?
         fi
+    elif [[ "$kind" == check ]]; then
+        # The printed command names the hull-core sibling; run this reference's own copy of the tool instead.
+        where="reference $(basename -- "${words[2]}")"
+        (cd -- "$checkout" && "${words[0]}" "${words[1]}" "$here/$(basename -- "${words[2]}")" "${words[@]:3}") > "$log" 2>&1
+        status=$?
     else
         (cd -- "$checkout" && "${words[@]}") > "$log" 2>&1
         status=$?

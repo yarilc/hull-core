@@ -1,12 +1,12 @@
-# End-to-end validation of the sandbox-ref-37 dependency mirror delta on a
+# End-to-end validation of the hull-ref-37 dependency mirror delta on a
 # Windows host with Podman Machine, on Windows PowerShell 5.1 or PowerShell 7.
-# Reference-only: lives in sandbox-container and is never copied to wrappers.
+# Reference-only: lives in hull-core and is never copied to wrappers.
 #
 # Usage:
 #   .\tools\mirror-validate.ps1 [-Checkout <wrapper checkout>] [-RequireNested] [-NoLive] [-LogDir <dir>]
 #
 # Reads <Checkout>\agent\profile.json so the same script validates both
-# sandbox-container and the five sibling agent wrappers through their real
+# hull-core and the five sibling agent wrappers through their real
 # <name>.ps1 Windows entry. Snapshots existing installed mirror profiles before
 # adding test profiles and removes only the profiles and temporary folders it
 # created in finally. ASCII only: Windows PowerShell 5.1 reads BOM-less files
@@ -38,7 +38,7 @@ if ($null -ne $nativeProp -and $null -ne $nativeProp.Value) {
     }
 }
 $shellOption = ''
-if ($nativeCmd -cne 'bash') { $shellOption = '--container-shell' }
+if ($nativeCmd -cne 'bash') { $shellOption = '--hull-shell' }
 $hasProvider = $false
 $authProp = $wrapperProfile.PSObject.Properties['auth']
 if ($null -ne $authProp -and $null -ne $authProp.Value) {
@@ -51,7 +51,7 @@ $al2023Path = 'al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a14
 $entry = [IO.Path]::Combine($Checkout, $name + '.ps1')
 $exe = (Get-Process -Id $PID).Path
 $machineName = [Environment]::GetEnvironmentVariable($P + '_WINDOWS_MACHINE')
-if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'sandboxes' }
+if ([string]::IsNullOrEmpty($machineName)) { $machineName = 'hull' }
 $distro = [Environment]::GetEnvironmentVariable($P + '_WSL_DISTRO')
 if ([string]::IsNullOrEmpty($distro)) {
     $distro = if ($machineName -ceq 'podman-machine-default') { 'podman-machine-default' } else { 'podman-' + $machineName }
@@ -335,7 +335,7 @@ try {
     Add-Result 'PASS' 'Saved installation preferences' ('saved mode: ' + $savedMode + '; worktree=' + $savedWorktree)
 
     # Snapshot already-installed mirror profiles so finally removes only what we added.
-    $beforeList = Invoke-Case '& $E --container-mirror list'
+    $beforeList = Invoke-Case '& $E --hull-mirror list'
     Save-Log '00-mirror-list-before.log' $beforeList
     $preInstalled = New-Object 'System.Collections.Generic.HashSet[string]'
     foreach ($line in ($beforeList.Out -split "`r?`n")) {
@@ -344,7 +344,7 @@ try {
         }
     }
 
-    # Group 2: Host CLI --container-mirror through <name>.ps1 (including Windows drive paths).
+    # Group 2: Host CLI --hull-mirror through <name>.ps1 (including Windows drive paths).
     $rocky9Json = @'
 {
   "schema": 1,
@@ -383,13 +383,13 @@ try {
     $al2023ProfileFile = Join-Path $profilesFolder 'validate-mirror-al2023.json'
     Write-Utf8NoBom $al2023ProfileFile $al2023Json
 
-    if (Test-Outcome 'Mirror CLI: add Rocky 9 RPM profile' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $rocky9File))) 0 'Added mirror profile validate-mirror-rocky9' '01-mirror-add-rocky9.log') {
+    if (Test-Outcome 'Mirror CLI: add Rocky 9 RPM profile' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $rocky9File))) 0 'Added mirror profile validate-mirror-rocky9' '01-mirror-add-rocky9.log') {
         if (-not $preInstalled.Contains('validate-mirror-rocky9')) { $addedProfiles.Add('validate-mirror-rocky9') }
     }
-    if (Test-Outcome 'Mirror CLI: add AL2023 RPM profile' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $al2023ProfileFile))) 0 'Added mirror profile validate-mirror-al2023' '02-mirror-add-al2023.log') {
+    if (Test-Outcome 'Mirror CLI: add AL2023 RPM profile' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $al2023ProfileFile))) 0 'Added mirror profile validate-mirror-al2023' '02-mirror-add-al2023.log') {
         if (-not $preInstalled.Contains('validate-mirror-al2023')) { $addedProfiles.Add('validate-mirror-al2023') }
     }
-    $listAfter = Invoke-Case '& $E --container-mirror list'
+    $listAfter = Invoke-Case '& $E --hull-mirror list'
     Save-Log '03-mirror-list.log' $listAfter
     if ($listAfter.Code -eq 0 -and $listAfter.Out.Contains('validate-mirror-rocky9') -and $listAfter.Out.Contains('validate-mirror-al2023')) {
         Add-Result 'PASS' 'Mirror CLI: list installed profiles' 'validate-mirror-rocky9 and validate-mirror-al2023 listed'
@@ -400,8 +400,8 @@ try {
     if ($NoLive) {
         Add-Result 'SKIP' 'Mirror CLI: verify RPM profiles' 'skipped (-NoLive)'
     } else {
-        $verRocky = Invoke-Case '& $E --container-mirror verify validate-mirror-rocky9'
-        $verAl = Invoke-Case '& $E --container-mirror verify validate-mirror-al2023'
+        $verRocky = Invoke-Case '& $E --hull-mirror verify validate-mirror-rocky9'
+        $verAl = Invoke-Case '& $E --hull-mirror verify validate-mirror-al2023'
         Save-Log '04a-mirror-verify-rocky9.log' $verRocky
         Save-Log '04b-mirror-verify-al2023.log' $verAl
         if ($verRocky.Code -eq 0 -and $verRocky.Out.Contains('validate-mirror-rocky9 baseos verified') -and
@@ -433,27 +433,27 @@ try {
     # Negative overlap checks: workspace, entry directory, and (if enabled) widened worktree.
     $insideWs = Join-Path $project 'inside-ws.json'
     Write-Utf8NoBom $insideWs $customJson
-    [void](Test-Outcome 'Mirror CLI: refuse workspace overlap' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $insideWs))) 1 'overlaps a writable workspace or state mount' '05a-overlap-workspace.log')
+    [void](Test-Outcome 'Mirror CLI: refuse workspace overlap' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $insideWs))) 1 'overlaps a writable workspace or state mount' '05a-overlap-workspace.log')
 
     $entryOverlap = [IO.Path]::Combine($Checkout, 'agent', 'profile.json')
-    [void](Test-Outcome 'Mirror CLI: refuse Windows entry overlap' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $entryOverlap))) 1 'overlaps a writable workspace or state mount' '05b-overlap-entry.log')
+    [void](Test-Outcome 'Mirror CLI: refuse Windows entry overlap' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $entryOverlap))) 1 'overlaps a writable workspace or state mount' '05b-overlap-entry.log')
 
     if ($savedWorktree) {
         $wtSibling = Join-Path $work 'worktree-sibling.json'
         Write-Utf8NoBom $wtSibling $customJson
-        [void](Test-Outcome 'Mirror CLI: refuse widened worktree overlap' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $wtSibling))) 1 'overlaps a writable workspace or state mount' '05c-overlap-worktree.log')
+        [void](Test-Outcome 'Mirror CLI: refuse widened worktree overlap' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $wtSibling))) 1 'overlaps a writable workspace or state mount' '05c-overlap-worktree.log')
     } else {
         Add-Result 'SKIP' 'Mirror CLI: refuse widened worktree overlap' 'saved worktree scope is false'
     }
 
-    if (Test-Outcome 'Mirror CLI: add Windows-drive custom profile' (Invoke-Case ('& $E --container-mirror add ' + (ConvertTo-Literal $customFile))) 0 'Added mirror profile validate-mirror-langs' '06-mirror-add-custom.log') {
+    if (Test-Outcome 'Mirror CLI: add Windows-drive custom profile' (Invoke-Case ('& $E --hull-mirror add ' + (ConvertTo-Literal $customFile))) 0 'Added mirror profile validate-mirror-langs' '06-mirror-add-custom.log') {
         if (-not $preInstalled.Contains('validate-mirror-langs')) { $addedProfiles.Add('validate-mirror-langs') }
     }
 
     if ($NoLive) {
         Add-Result 'SKIP' 'Mirror CLI: verify custom 5-ecosystem profile' 'skipped (-NoLive)'
     } else {
-        $verCustom = Invoke-Case '& $E --container-mirror verify validate-mirror-langs'
+        $verCustom = Invoke-Case '& $E --hull-mirror verify validate-mirror-langs'
         Save-Log '07-mirror-verify-custom.log' $verCustom
         if ($verCustom.Code -eq 0 -and
                 $verCustom.Out.Contains('validate-mirror-langs maven verified') -and
@@ -470,10 +470,10 @@ try {
     # Group 3 & 4: Live mirror session and adaptive nested systemd + DNF checks.
     $mirrorReady = ($savedMode -eq 'mirror' -or $savedMode -eq 'provider')
     if (-not $mirrorReady) {
-        Add-Result 'SKIP' 'Mirror session and nested checks' ('saved mode is ' + $savedMode + '; rerun ' + $name + '.ps1 --container-setup with mirror or provider mode')
+        Add-Result 'SKIP' 'Mirror session and nested checks' ('saved mode is ' + $savedMode + '; rerun ' + $name + '.ps1 --hull-setup with mirror or provider mode')
     } else {
-        Write-Utf8NoBom (Join-Path $project '.sandbox-mirrors.json') '{"profiles": ["validate-mirror-rocky9", "validate-mirror-al2023", "validate-mirror-langs"]}'
-        [void](Test-Outcome 'Mirror qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''mirror''; & $E --container-qualify')) 0 'SANDBOX_QUALIFICATION_OK' '09-mirror-qualify.log')
+        Write-Utf8NoBom (Join-Path $project '.hull-mirrors.json') '{"profiles": ["validate-mirror-rocky9", "validate-mirror-al2023", "validate-mirror-langs"]}'
+        [void](Test-Outcome 'Mirror qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''mirror''; & $E --hull-qualify')) 0 'HULL_QUALIFICATION_OK' '09-mirror-qualify.log')
 
         $noLiveFlag = $(if ($NoLive) { '1' } else { '0' })
         $alRepomd = '/mirror/validate-mirror-al2023/core/' + $al2023Path + 'repodata/repomd.xml'
@@ -495,7 +495,7 @@ for var in PIP_INDEX_URL npm_config_registry npm_config_audit GOPROXY GOSUMDB; d
     [[ -n "${!var:-}" ]] || client_missing+=("$var")
 done
 [[ "${npm_config_audit:-}" == false ]] || client_missing+=("npm_config_audit!=false")
-for f in /opt/sandbox-egress/client/cargo.toml /opt/sandbox-egress/client/maven-settings.xml; do
+for f in /opt/hull-egress/client/cargo.toml /opt/hull-egress/client/maven-settings.xml; do
     [[ -f "$f" ]] || client_missing+=("$f")
 done
 if (( ${#client_missing[@]} == 0 )); then
@@ -739,7 +739,7 @@ fi
     if ($savedMode -eq 'unrestricted') {
         Add-Result 'SKIP' 'Offline regression' 'saved mode is unrestricted; restricted guard not prepared'
     } else {
-        [void](Test-Outcome 'Offline qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E --container-qualify')) 0 'SANDBOX_QUALIFICATION_OK' '12-offline-qualify.log')
+        [void](Test-Outcome 'Offline qualification' (Invoke-Case ('$env:' + $P + '_NETWORK = ''offline''; & $E --hull-qualify')) 0 'HULL_QUALIFICATION_OK' '12-offline-qualify.log')
         $offlineScript = @'
 #!/usr/bin/env bash
 set -uo pipefail
@@ -775,7 +775,7 @@ fi
 
     if ($hasProvider) {
         if ($savedMode -eq 'provider') {
-            $provQual = Invoke-Case ('$env:' + $P + '_NETWORK = ''provider''; & $E --container-qualify')
+            $provQual = Invoke-Case ('$env:' + $P + '_NETWORK = ''provider''; & $E --hull-qualify')
             Save-Log '14a-provider-qualify.log' $provQual
             $noLiveFlag = $(if ($NoLive) { '1' } else { '0' })
             $providerScript = @'
@@ -827,7 +827,7 @@ PY
     }
 } finally {
     foreach ($profileName in $addedProfiles) {
-        $null = Invoke-Case ('& $E --container-mirror remove ' + (ConvertTo-Literal $profileName))
+        $null = Invoke-Case ('& $E --hull-mirror remove ' + (ConvertTo-Literal $profileName))
     }
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue }
     if (Test-Path -LiteralPath $profilesFolder) { Remove-Item -LiteralPath $profilesFolder -Recurse -Force -ErrorAction SilentlyContinue }

@@ -94,12 +94,12 @@ class RenderDocsTests(unittest.TestCase):
         self.assertLessEqual(len(lines), 160)
         for expected in (
             'brew update && brew install podman',
-            'sandboxes',
+            'hull',
             '/Users',
             '/Volumes',
             'export PATH="$HOME/.local/bin:$PATH"',
-            './sandbox-container.sh --container-setup',
-            '.\\sandbox-container.ps1 --container-install',
+            './hull-core.sh --hull-setup',
+            '.\\hull-core.ps1 --hull-install',
             'offline',
             'Reference Role',
             'docs/linux.md',
@@ -117,7 +117,7 @@ class RenderDocsTests(unittest.TestCase):
             self.templates,
             profile,
             notes='## Fixture Agent Notes\n\nCustom tip for fixture agent.\n',
-            reference_tag='sandbox-ref-50',
+            reference_tag='hull-ref-50',
             is_reference=False,
         )
         self.assertEqual(
@@ -127,34 +127,58 @@ class RenderDocsTests(unittest.TestCase):
         )
         readme = rendered['README.md']
         self.assertLessEqual(len(readme.splitlines()), 160)
-        self.assertIn('fixture-agent --container-shell -c', readme)
+        self.assertIn('fixture-agent --hull-shell -c', readme)
         self.assertIn('`provider`', readme)
         self.assertIn('residual exfiltration', readme.lower())
-        self.assertIn('sandbox-ref-50', readme)
+        self.assertIn('hull-ref-50', readme)
         self.assertIn('Custom tip for fixture agent.', readme)
         for item in profile.auth.values():
             for host in item['hosts']:
                 self.assertIn(f'`{host}`', readme)
-        self.assertIn('fixture-agent --container-git-worktree --container-shell', rendered['docs/security.md'])
+        self.assertIn('fixture-agent --hull-git-worktree --hull-shell', rendered['docs/security.md'])
         self.assertIn(profile.approval_bypass_env, rendered['docs/security.md'])
         self.assertIn(profile.credential_envs[0], rendered['docs/windows.md'])
         # Without notes, there must be no triple blank lines.
         rendered_no_notes = self.tool.render_all(
-            self.templates, profile, notes='', reference_tag='sandbox-ref-50', is_reference=False
+            self.templates, profile, notes='', reference_tag='hull-ref-50', is_reference=False
         )
         self.assertNotIn('\n\n\n', rendered_no_notes['README.md'])
         self.assertNotIn('Custom tip', rendered_no_notes['README.md'])
+
+    def test_title_tagline_and_affiliation_notice(self):
+        # rename-to-hull D4: the README names the product; a wrapper's README names its harness and vendor.
+        agent = self.ap.load(ROOT / 'tests/fixtures/agent/profile.json')
+        shell = self.ap.load(ROOT / 'tests/fixtures/shell-agent/profile.json')
+        readme = self.tool.render_all(self.templates, agent, notes='', reference_tag='hull-ref-50',
+                                      is_reference=False)['README.md']
+        lines = readme.splitlines()
+        self.assertEqual(lines[1], '# ' + agent.name)
+        self.assertIn('Hardened Unprivileged Landlock Launcher for ' + agent.harness['name'] + '.', readme)
+        notice = [line for line in lines if 'not affiliated with or endorsed by' in line]
+        self.assertEqual(len(notice), 1)
+        self.assertIn(agent.harness['vendor'], notice[0])
+        self.assertIn(f"({agent.harness['name']})", readme)
+        self.assertIsNone(shell.harness)
+        readme = self.tool.render_all(self.templates, shell, notes='', reference_tag='hull-ref-50',
+                                      is_reference=False)['README.md']
+        self.assertEqual(readme.splitlines()[1], '# ' + shell.name)
+        self.assertNotIn('not affiliated', readme)
+        self.assertNotIn('\n\n\n', readme)
 
     def test_render_preview_against_sibling_wrappers(self):
         siblings = [p.parent.parent for p in sorted(ROOT.parent.glob('*/' + self.ap.PROFILE))
                     if p.parent.parent.resolve() != ROOT.resolve()]
         if not siblings:
-            self.skipTest('no sibling wrapper checkout next to sandbox-container')
+            self.skipTest('no sibling wrapper checkout next to hull-core')
         for repo in siblings:
             with self.subTest(wrapper=repo.name):
+                raw = json.loads((repo / self.ap.PROFILE).read_text(encoding='utf-8'))
+                if raw.get('auth') and 'harness' not in raw:
+                    # A sibling that has not yet adopted hull-ref-1 lacks the harness metadata it requires.
+                    self.skipTest(f'{repo.name} has not adopted a release with harness metadata')
                 _, profile, notes = self.tool.load_target_inputs(repo)
                 rendered = self.tool.render_all(
-                    self.templates, profile, notes=notes, reference_tag='sandbox-ref-50', is_reference=False
+                    self.templates, profile, notes=notes, reference_tag='hull-ref-50', is_reference=False
                 )
                 self.assertLessEqual(len(rendered['README.md'].splitlines()), 160)
                 for rel, text in rendered.items():

@@ -7,7 +7,7 @@ Propagate each new reference tag of the shared network and setup components from
 ## Requirements
 
 ### Requirement: Documented propagation procedure
-The repository SHALL document how a change to the shared components reaches the other wrappers: when a new `sandbox-ref-N` tag is needed, how to create it, how to adopt it in each wrapper, which suites to run, how to record the results, and how to update the five-wrapper parity table. A defect found during adoption SHALL be fixed in this repository first and published under a new tag; the other wrappers SHALL NOT carry a fork.
+The repository SHALL document how a change to the shared components reaches the other wrappers: when a new `hull-ref-N` tag is needed, how to create it, how to adopt it in each wrapper, which suites to run, how to record the results, and how to update the five-wrapper parity table. A defect found during adoption SHALL be fixed in this repository first and published under a new tag; the other wrappers SHALL NOT carry a fork.
 
 #### Scenario: Maintainer prepares a new reference
 - **WHEN** a maintainer changes a shared file and reads the procedure
@@ -74,7 +74,7 @@ An applied run SHALL replace the old tag and commit with the new ones only in no
 - **THEN** `README.md` is generated directly from the template with `<new>` and `<new_commit>` rather than regex-rewritten by the legacy document pass, while `docs/network-contract.md` and other non-templated current-state documents keep tag rewriting
 
 ### Requirement: Verification checklist after adoption
-After a run, the tool SHALL print, ready to run in the target's working session, the commands that "Checklist commands by changed component" defines, and the digest of `tools/test-areas.json`. Host unit tests SHALL run with `SANDBOX_TEST_TMPDIR` on private storage. The tool SHALL also print the follow-up after closure, a validation-record template and a commit message. It SHALL NOT run the suites, commit, merge or push.
+After a run, the tool SHALL print, ready to run in the target's working session, the commands that "Checklist commands by changed component" defines, and the digest of `tools/test-areas.json`. Host unit tests SHALL run with `HULL_TEST_TMPDIR` on private storage. The tool SHALL also print the follow-up after closure, a validation-record template and a commit message. It SHALL NOT run the suites, commit, merge or push.
 
 #### Scenario: Setup files changed
 - **WHEN** the propagated files include `setup/setup.py`
@@ -86,7 +86,7 @@ After a run, the tool SHALL print, ready to run in the target's working session,
 
 #### Scenario: Host unit tests carry private storage
 - **WHEN** the checklist names host unit tests
-- **THEN** their printed command sets `SANDBOX_TEST_TMPDIR` to a private directory
+- **THEN** their printed command sets `HULL_TEST_TMPDIR` to a private directory
 
 #### Scenario: Map digest in the report
 - **WHEN** the tool prints its report
@@ -97,7 +97,7 @@ After a run, the tool SHALL print, ready to run in the target's working session,
 - **THEN** the target has an uncommitted working tree on `adopt-<new tag>`, and no commit, merge, tag or push was made
 
 ### Requirement: Reference runs the adoption suites before tagging
-Before a new `sandbox-ref-N` tag is created, this repository SHALL pass in its working session every checklist mode for the shared files changed since the previous tag that the session can run, in full and without `-k` selections, and the qualification mode whenever a changed file is digested by qualification. A mode the session cannot run SHALL be recorded as unavailable with its reason. No tag SHALL be created while a mode run there fails because of the change.
+Before a new `hull-ref-N` tag is created, this repository SHALL pass in its working session every checklist mode for the shared files changed since the previous tag that the session can run, in full and without `-k` selections, and the qualification mode whenever a changed file is digested by qualification. A mode the session cannot run SHALL be recorded as unavailable with its reason. No tag SHALL be created while a mode run there fails because of the change.
 
 #### Scenario: Qualification inputs changed
 - **WHEN** a change modifies a file that qualification digests, such as the qualification records or a setup module listed as shared code
@@ -120,21 +120,31 @@ Before a new `sandbox-ref-N` tag is created, this repository SHALL pass in its w
 - **THEN** it names the checklist that `tools/propagate.py` prints as the minimum set of reference runner modes, the qualification rule, the working session, and the runs on the two native hosts after the tag
 
 ### Requirement: The reference repository is agent-neutral
-`sandbox-container` SHALL be the only repository that edits the shared files, holds `tools/propagate.py` and `docs/propagation.md`, and creates `sandbox-ref-N` tags. Its tag history SHALL continue the earlier tags `sandbox-ref-1` to `sandbox-ref-18` with the same commits. Every agent wrapper, Claude included, SHALL adopt tags as a target of the tool.
+`hull-core` SHALL be the only repository that edits the shared files, holds `tools/propagate.py` and `docs/propagation.md`, and creates `hull-ref-N` tags, starting at `hull-ref-1`. The release tags created before the rename SHALL stay unchanged as history, and the tool SHALL accept one of them as the old tag of an adoption. Every agent wrapper, Claude included, SHALL adopt tags as a target of the tool.
 
 #### Scenario: Adoption from a previous tag
-- **WHEN** the tool runs from `sandbox-container` against a wrapper whose manifest names `sandbox-ref-18` and its commit
+- **WHEN** the tool runs from `hull-core` against a wrapper whose manifest names `hull-ref-18` and its commit
 - **THEN** it resolves both from this repository and proposes the adoption of the requested new tag
 
 #### Scenario: Claude is a target
 - **WHEN** the maintainer reads the procedure or the tool's messages
-- **THEN** they name `sandbox-container` as the reference and list Claude among the adopting wrappers
+- **THEN** they name `hull-core` as the reference and list Claude among the adopting wrappers
+
+#### Scenario: First release after the rename
+
+- **WHEN** the reference tags its first release after the rename
+- **THEN** the tag is `hull-ref-1`
+
+#### Scenario: Adoption from a release tag created before the rename
+
+- **WHEN** the tool runs from `hull-core` against a wrapper whose manifest names a release tag created before the rename and its commit
+- **THEN** it resolves both from this repository, proposes the adoption of `hull-ref-1`, and moves the manifest to `hull-ref-1`
 
 ### Requirement: Shared mechanics tests use a fixed fixture profile
 The shared test set SHALL include an agent-neutral fixture profile and policy with at least two authentication methods on synthetic `.test` hosts, an approval-bypass variable and an agent-variable prefix. Shared tests that exercise the shared modules SHALL use that fixture, never the checkout's profile. Tests that launch the checkout's wrapper SHALL be per-agent, except the qualification gate, which SHALL use the real profile.
 
 #### Scenario: Provider mechanics in the reference
-- **WHEN** the shared suite runs in `sandbox-container`, whose own profile declares no authentication method
+- **WHEN** the shared suite runs in `hull-core`, whose own profile declares no authentication method
 - **THEN** provider policy, proxy and setup tests still run against the fixture profile and pass
 
 #### Scenario: Same result in every wrapper
@@ -146,7 +156,7 @@ The shared test set SHALL include an agent-neutral fixture profile and policy wi
 - **THEN** it lives in the per-agent `tests/test_setup_wrapper.py`, outside the shared set, because wrappers differ in mode admission
 
 #### Scenario: Qualification gate through the wrapper
-- **WHEN** the shared qualification runtime tests run `--container-qualify` through the checkout's wrapper
+- **WHEN** the shared qualification runtime tests run `--hull-qualify` through the checkout's wrapper
 - **THEN** they use the real profile and wrapper, because the gate behaves the same in every wrapper
 
 #### Scenario: Production code never loads the fixture
@@ -157,7 +167,7 @@ The shared test set SHALL include an agent-neutral fixture profile and policy wi
 The shared test set SHALL include checks of the checkout's own profile and policy: schema validity, identifier coverage, distinct variable names, and, when the profile declares authentication methods, one policy profile per method with the declared hosts. Checks that need methods SHALL be skipped with a stated reason when the profile declares none.
 
 #### Scenario: Reference profile without methods
-- **WHEN** the real-profile checks run in `sandbox-container`
+- **WHEN** the real-profile checks run in `hull-core`
 - **THEN** schema and identifier checks pass and method-to-policy checks are reported as skipped because no authentication method is declared
 
 #### Scenario: Agent profile with a missing policy profile
@@ -165,26 +175,15 @@ The shared test set SHALL include checks of the checkout's own profile and polic
 - **THEN** the real-profile checks fail naming the method
 
 ### Requirement: Parity table names the reference
-The parity table in `docs/network-contract.md` SHALL have a row for `sandbox-container` and one row for each wrapper, Claude included, identical in every repository. Its contract adoption cell SHALL read `Reference (sandbox-ref-N, ...)` with the latest tag in the reference row, and `Adopted sandbox-ref-N: ...` with the adopted tag in each wrapper row. The real enforcement cells SHALL name the tag each result ran at, and keep it when a later tag is adopted.
+The parity table in `docs/network-contract.md` SHALL have a row for `hull-core` and one row for each wrapper, Claude included, identical in every repository. Its contract adoption cell SHALL read `Reference (hull-ref-N, ...)` with the latest tag in the reference row, and `Adopted hull-ref-N: ...` with the adopted tag in each wrapper row. The real enforcement cells SHALL name the tag each result ran at, and keep it when a later tag is adopted.
 
 #### Scenario: Tag created
-- **WHEN** `sandbox-ref-19` is created
+- **WHEN** `hull-ref-19` is created
 - **THEN** the reference row names it, and each wrapper row names the tag that wrapper has adopted
 
 #### Scenario: Results from an earlier tag
 - **WHEN** a wrapper adopts a new tag, and its real enforcement cell records results from the previous tag
 - **THEN** those results still name the previous tag, and results of the new tag are added beside them
-
-### Requirement: Adopted manifest names the reference repository
-An applied run SHALL make the target's `tests/test_reference_copy.py` name the repository the tool runs from: the sibling checkout path it compares against, its docstring and its skip message. The dry run SHALL report this manifest change. A manifest that already names the reference SHALL be left as it is.
-
-#### Scenario: Manifest written while claude-container held the role
-- **WHEN** the tool applies a new tag from `sandbox-container` to a wrapper whose manifest names `claude-container` as its sibling
-- **THEN** the manifest names `sandbox-container` in its sibling path, docstring and skip message, and its sibling check compares against the `sandbox-container` checkout
-
-#### Scenario: Sibling check after adoption
-- **WHEN** the adopted wrapper's reference-copy test runs next to a `sandbox-container` checkout that has the new tag
-- **THEN** the sibling check runs against that tag instead of being skipped
 
 ### Requirement: Shared tests do not read wrapper variable names
 A shared test that uses an agent wrapper's runtime harness SHALL obtain the values it needs without naming that wrapper's variables, because the shared test sees only the fixture profile while the harness uses the wrapper's own names.
@@ -205,7 +204,7 @@ A shared test that runs a checkout's real agent image SHALL take every property 
 - **THEN** the guarded production-container test mounts that home writable and passes
 
 #### Scenario: Reference checkout
-- **WHEN** the same test runs in `sandbox-container`
+- **WHEN** the same test runs in `hull-core`
 - **THEN** it mounts the shell profile's home and passes
 
 ### Requirement: Reference runs provider sessions through the fixture agent's launcher
@@ -250,15 +249,15 @@ In `docs/network-contract.md`, an applied run SHALL replace only:
 The target's own row SHALL be the row labeled with the `display_name` of the target's `agent/profile.json`. The dry run SHALL report the references it will replace and the old-tag mentions it keeps.
 
 #### Scenario: Parity history keeps the old tag
-- **WHEN** a real enforcement cell of the target's parity table records a result as `sandbox-ref-34 modes passed`, and the target adopts `sandbox-ref-35` from `sandbox-ref-34`
-- **THEN** that cell still names `sandbox-ref-34` after the applied run, while the target's and the reference's contract adoption cells name `sandbox-ref-35`
+- **WHEN** a real enforcement cell of the target's parity table records a result as `hull-ref-34 modes passed`, and the target adopts `hull-ref-35` from `hull-ref-34`
+- **THEN** that cell still names `hull-ref-34` after the applied run, while the target's and the reference's contract adoption cells name `hull-ref-35`
 
 #### Scenario: Other wrappers keep their adoption
-- **WHEN** Codex adopts `sandbox-ref-35` from `sandbox-ref-28`, and the Antigravity row of its parity table reads `Adopted sandbox-ref-28`
-- **THEN** the Antigravity row is unchanged after the applied run, and only the Codex row's contract adoption cell names `sandbox-ref-35`
+- **WHEN** Codex adopts `hull-ref-35` from `hull-ref-28`, and the Antigravity row of its parity table reads `Adopted hull-ref-28`
+- **THEN** the Antigravity row is unchanged after the applied run, and only the Codex row's contract adoption cell names `hull-ref-35`
 
 #### Scenario: Reference line
-- **WHEN** the target's network contract says that the shared components come from `sandbox-container` at the old tag, with its commit
+- **WHEN** the target's network contract says that the shared components come from `hull-core` at the old tag, with its commit
 - **THEN** after the applied run that line names the new tag and the new commit
 
 #### Scenario: Dry run counts kept mentions
@@ -281,7 +280,152 @@ The refusal SHALL name the problem.
 - **WHEN** a row of the target's parity table has more cells than the header
 - **THEN** the tool exits nonzero naming the line, and writes nothing
 
-### Requirement: Checklist commands by changed component
+### Requirement: Checklist of an adopted target
+With `--checklist`, the tool SHALL print the checklist for a target whose manifest names the new tag and its commit. It SHALL print one line for each entry, with:
+- a short name, its kind and its command;
+- one line for each preparation, such as the engine image rebuild;
+- one line for each manual step.
+
+It SHALL write nothing and SHALL NOT require a clean tree. A target on another tag SHALL be refused.
+
+#### Scenario: Runner input
+- **WHEN** the tool runs with `--checklist` against a wrapper that adopted `hull-ref-36` from `hull-ref-35`
+- **THEN** it prints one tab-separated line per entry, preparation and manual step, and the target is unchanged
+
+#### Scenario: Target not yet adopted
+- **WHEN** the tool runs with `--checklist` against a wrapper whose manifest names the old tag
+- **THEN** it exits nonzero naming the manifest's tag, and prints no entry
+
+### Requirement: Review warnings for listed shared files
+When the range adds or removes a shared file, the plan SHALL list each line of the target's own tracked files that names a shared file of the same directory, the added or removed one included, with path and line number. Shared files, the manifest, `docs/validation.md`, `CHANGELOG.md` and the target's `openspec/` directory SHALL be excluded. The warnings SHALL NOT block a dry or an applied run.
+
+#### Scenario: Hand-written list of engine inputs
+- **WHEN** the range adds `launcher/engine/start.sh`, and the target's own `tests/test_network_runtime.py` names `launcher/engine/entrypoint.sh` on line 90
+- **THEN** the dry run lists `tests/test_network_runtime.py:90` for review, and the run completes
+
+#### Scenario: Range without additions or removals
+- **WHEN** the range only modifies shared files
+- **THEN** the plan lists no review warning
+
+### Requirement: Reference changes of the range
+The plan SHALL list each OpenSpec change of this repository whose directory a commit between the tags touched. For each change it SHALL give:
+- its location at this checkout's `HEAD`, archived or active;
+- its delta spec files;
+- the capabilities among them that have no main spec in the target.
+
+#### Scenario: Changes archived after the tag
+- **WHEN** the range from `hull-ref-35` to `hull-ref-36` holds `support-nested-systemd-containers` and `declare-engine-image-capabilities`, and both were archived later
+- **THEN** the plan lists both with their archive directories and their `session-container-engine` deltas
+
+#### Scenario: Reference-only capability
+- **WHEN** a change of the range has a delta for `reference-propagation`, which the target has no main spec for
+- **THEN** the plan marks that delta as not in the target
+
+#### Scenario: Change still active
+- **WHEN** a change of the range is still active at `HEAD`
+- **THEN** the plan lists it as active
+
+### Requirement: Adoption validation perimeter
+The procedure SHALL state that a wrapper validates an adoption in its working session with the checklist's commands, which cover only its own image, profile and tests, and, for its own files changed in the adoption, the mode or cases that run them. Fixture-only shared tests SHALL NOT be rerun: the SHA-256 pin and the reference's record are their evidence. `tools/adoption-run.sh` on WSL or a native Linux host SHALL be follow-up after closure.
+
+#### Scenario: Maintainer reads the verification step
+- **WHEN** a maintainer reads the step of `docs/propagation.md` that verifies an adoption
+- **THEN** it names the working session, the narrow perimeter with the reference's record as evidence, and the runner as follow-up after closure
+
+#### Scenario: First adoption after the perimeter changed
+- **WHEN** a wrapper adopts the first release after this rule
+- **THEN** its adoption narrows its own `--wrapper` mode to `tests/test_wrapper.py`, removes `--shared`, and drops the network runtime cases that `docs/launcher-test-map.md` assigns to the reference
+
+#### Scenario: Wrapper test changed in the adoption
+- **WHEN** an adoption changes the fixture setup of the wrapper's own `tests/test_network_runtime.py`
+- **THEN** the validation runs at least one `--network` case that uses that setup in the session, or records it as unavailable there and lists it in the follow-up, and the record names it
+
+### Requirement: Native hosts verify a tag after it is created
+A release is the reference tag that the operator picks for the wrappers' next adoption. After a release tag, every mode of the full tier SHALL run without `-k` on WSL and on a native Linux host as follow-up, and the release's section SHALL record each result per host and name the tags it covers. Tags between releases SHALL NOT need their own host runs. A failure caused by shared code SHALL be fixed by a new change under a new tag.
+
+#### Scenario: Host results under the tag's section
+- **WHEN** `hull-ref-55` is a release after `hull-ref-50`
+- **THEN** the follow-up runs every mode in full on WSL and on the native Linux host once, its section records both, and the pending host follow-ups of `hull-ref-51` to `hull-ref-54` resolve to it
+
+#### Scenario: Tag that is not a release
+- **WHEN** a tag is created and the operator does not pick it for an adoption
+- **THEN** its section records the session's checks and names no host run of its own
+
+#### Scenario: Shared defect found after the tag
+- **WHEN** a follow-up run on the native Linux host fails because of shared code
+- **THEN** a new reference change fixes it under a new tag, and the wrappers adopt that tag
+
+#### Scenario: Adoption before the host runs
+- **WHEN** a wrapper adopts a release whose follow-up runs are still pending
+- **THEN** the adoption proceeds, and its record cites the release's pending follow-up
+
+### Requirement: Report separates the follow-up after closure
+The report SHALL list the follow-up after closure apart from the session commands: the `tools/adoption-run.sh` line for WSL or a native Linux host and every manual step. The record template SHALL have one table row per session command and list each follow-up entry as pending. The report SHALL also print the follow-up as plain bullets for `tasks.md`, without checkboxes.
+
+#### Scenario: Windows step is follow-up
+- **WHEN** the range changes a file under `launcher/windows/`
+- **THEN** the Windows validation step is listed under "Follow-up after closure" with the runner line, the template's table has no row for it, and the template lists it as pending
+
+#### Scenario: Follow-up block for the tasks
+- **WHEN** the report is printed
+- **THEN** it holds a "Follow-up after closure" block of plain bullets that names the runner line and each manual step, ready to paste into `tasks.md`
+
+#### Scenario: Checklist lines for the runner
+- **WHEN** the tool prints `--checklist` for an adopted target
+- **THEN** each line still gives the kind, the name and the command, and a manual step keeps the kind `manual`
+
+### Requirement: Templated user documentation rendering
+`hull-core` SHALL keep agent-neutral user documentation templates in `docs/templates/*.md.tmpl` and render `README.md` plus `docs/{linux,macos,windows,toolchains,mirrors,security}.md` from `<target>/agent/profile.json` and optional `agent/readme-notes.md`. Rendering SHALL fail on any unknown or unresolved placeholder. When `<new>` contains `docs/templates/`, `tools/propagate.py` SHALL plan and write rendered docs without copying raw templates.
+
+#### Scenario: Reference docs match templates without drift
+- **WHEN** `tools/render_docs.py --check` runs in `hull-core`
+- **THEN** it verifies that `README.md` and the six guides in `docs/` match the rendered output of `docs/templates/` byte for byte and exits zero
+- **AND** it exits nonzero naming any stale file when a template and its rendered file diverge
+
+#### Scenario: Propagation renders target-specific docs from templates
+- **WHEN** `tools/propagate.py` runs dry-run or `--apply` for a new tag containing `docs/templates/` against a wrapper checkout
+- **THEN** dry-run lists the rendered documentation files without writing anything and `--apply` renders each template with the target's `agent/profile.json` and optional `agent/readme-notes.md`, writing exact wrapper names, variables, and allowed hosts without copying `docs/templates/` into the target
+- **AND** raw templates contain no agent identifiers and rendered docs stay outside `CLOSED_DIRECTORIES` in `tests/test_reference_copy.py`
+
+#### Scenario: Unresolved or unknown placeholder rejected
+- **WHEN** a template contains an unknown or unexpanded `{{...}}` token
+- **THEN** rendering fails before writing any file and reports the offending placeholder and template
+
+#### Scenario: Legacy tags without templates keep prior behavior
+- **WHEN** `tools/propagate.py` runs for a new tag that has no `docs/templates/` directory
+- **THEN** it performs no template rendering and keeps its existing shared-file and document-rewriting behavior unchanged
+
+#### Scenario: Product title and harness notice
+
+- **WHEN** the templates render documentation for a profile that declares harness metadata
+- **THEN** the README and the guides use the profile's name as their title, the README describes the product as a launcher for the harness's full name, and it states that the product is independent and not affiliated with or endorsed by the vendor
+- **AND** a profile without harness metadata gets the product title and no notice
+
+### Requirement: Legacy-name check
+
+`hull-core` SHALL provide `tools/legacy-names.py`. It SHALL scan the tracked files of `hull-core` or of a sibling checkout for the family's old product names, environment prefixes, options, shared variables, paths, images and release tag prefix, and SHALL exit nonzero naming each file and line it finds. The reference's unit tests SHALL run it on `hull-core`, and the adoption checklist SHALL run it on the target.
+
+#### Scenario: History is not scanned
+
+- **WHEN** an old name appears only in `openspec/changes/` (archived and active planning), `docs/validation.md`, a released section of `CHANGELOG.md`, the parity table of `docs/network-contract.md`, or `tools/legacy-names.py` and its tests
+- **THEN** the tool does not report it
+
+#### Scenario: Deliberate citation
+
+- **WHEN** an old name appears in a file and form that the tool lists as a deliberate citation, such as the requirement and the launcher test that give the old option prefix no meaning
+- **THEN** the tool does not report it, and the same name elsewhere in that file is still reported
+
+#### Scenario: Old name in a current file
+
+- **WHEN** a tracked current-state file of the checked checkout names `SANDBOX_CONTAINER_NETWORK`, `--container-setup` or `/opt/sandbox-egress`
+- **THEN** the tool exits nonzero and names the file, the line and the old name
+
+#### Scenario: Adoption checklist
+
+- **WHEN** `tools/propagate.py --checklist` prints the validation commands of an adopted target
+- **THEN** they include the legacy-name check of that target
+
+### Requirement: Checklist commands for each changed component
 The checklist SHALL name the host unit tests of the reference copy, the alignment and the agent profile, which read the target's real profile. For the changed files it SHALL add what `tools/test-areas.json` selects, limited to the map's wrapper modes that the target's runner offers, including the modes of each changed shared test module and of the target's test modules that import it. It SHALL name each command once, and drop a `-k` selection of a mode it already names in full.
 
 #### Scenario: Launcher core changed
@@ -328,121 +472,17 @@ The checklist SHALL name the host unit tests of the reference copy, the alignmen
 - **WHEN** the range changes a shared file that no area of the map covers
 - **THEN** the checklist names every wrapper mode the target's runner offers, and the report names the file
 
-#### Scenario: Claude's adoption of sandbox-ref-36
-- **WHEN** the checklist is computed for `claude-container` from `sandbox-ref-35` to `sandbox-ref-36`
+#### Scenario: Claude's adoption of hull-ref-36
+- **WHEN** the checklist is computed for `hull-amber` from `hull-ref-35` to `hull-ref-36`
 - **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`, then `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full
 
-### Requirement: Checklist of an adopted target
-With `--checklist`, the tool SHALL print the checklist for a target whose manifest names the new tag and its commit. It SHALL print one line for each entry, with:
-- a short name, its kind and its command;
-- one line for each preparation, such as the engine image rebuild;
-- one line for each manual step.
+### Requirement: Adopted manifest names the reference
+An applied run SHALL make the target's `tests/test_reference_copy.py` name the repository the tool runs from: the sibling checkout path it compares against, its docstring and its skip message. The dry run SHALL report this manifest change. A manifest that already names the reference SHALL be left as it is.
 
-It SHALL write nothing and SHALL NOT require a clean tree. A target on another tag SHALL be refused.
+#### Scenario: Manifest written while hull-amber held the role
+- **WHEN** the tool applies a new tag from `hull-core` to a wrapper whose manifest names `hull-amber` as its sibling
+- **THEN** the manifest names `hull-core` in its sibling path, docstring and skip message, and its sibling check compares against the `hull-core` checkout
 
-#### Scenario: Runner input
-- **WHEN** the tool runs with `--checklist` against a wrapper that adopted `sandbox-ref-36` from `sandbox-ref-35`
-- **THEN** it prints one tab-separated line per entry, preparation and manual step, and the target is unchanged
-
-#### Scenario: Target not yet adopted
-- **WHEN** the tool runs with `--checklist` against a wrapper whose manifest names the old tag
-- **THEN** it exits nonzero naming the manifest's tag, and prints no entry
-
-### Requirement: Review warnings for listed shared files
-When the range adds or removes a shared file, the plan SHALL list each line of the target's own tracked files that names a shared file of the same directory, the added or removed one included, with path and line number. Shared files, the manifest, `docs/validation.md`, `CHANGELOG.md` and the target's `openspec/` directory SHALL be excluded. The warnings SHALL NOT block a dry or an applied run.
-
-#### Scenario: Hand-written list of engine inputs
-- **WHEN** the range adds `launcher/engine/start.sh`, and the target's own `tests/test_network_runtime.py` names `launcher/engine/entrypoint.sh` on line 90
-- **THEN** the dry run lists `tests/test_network_runtime.py:90` for review, and the run completes
-
-#### Scenario: Range without additions or removals
-- **WHEN** the range only modifies shared files
-- **THEN** the plan lists no review warning
-
-### Requirement: Reference changes of the range
-The plan SHALL list each OpenSpec change of this repository whose directory a commit between the tags touched. For each change it SHALL give:
-- its location at this checkout's `HEAD`, archived or active;
-- its delta spec files;
-- the capabilities among them that have no main spec in the target.
-
-#### Scenario: Changes archived after the tag
-- **WHEN** the range from `sandbox-ref-35` to `sandbox-ref-36` holds `support-nested-systemd-containers` and `declare-engine-image-capabilities`, and both were archived later
-- **THEN** the plan lists both with their archive directories and their `session-container-engine` deltas
-
-#### Scenario: Reference-only capability
-- **WHEN** a change of the range has a delta for `reference-propagation`, which the target has no main spec for
-- **THEN** the plan marks that delta as not in the target
-
-#### Scenario: Change still active
-- **WHEN** a change of the range is still active at `HEAD`
-- **THEN** the plan lists it as active
-
-### Requirement: Adoption validation perimeter
-The procedure SHALL state that a wrapper validates an adoption in its working session with the checklist's commands, which cover only its own image, profile and tests, and, for its own files changed in the adoption, the mode or cases that run them. Fixture-only shared tests SHALL NOT be rerun: the SHA-256 pin and the reference's record are their evidence. `tools/adoption-run.sh` on WSL or a native Linux host SHALL be follow-up after closure.
-
-#### Scenario: Maintainer reads the verification step
-- **WHEN** a maintainer reads the step of `docs/propagation.md` that verifies an adoption
-- **THEN** it names the working session, the narrow perimeter with the reference's record as evidence, and the runner as follow-up after closure
-
-#### Scenario: First adoption after the perimeter changed
-- **WHEN** a wrapper adopts the first release after this rule
-- **THEN** its adoption narrows its own `--wrapper` mode to `tests/test_wrapper.py`, removes `--shared`, and drops the network runtime cases that `docs/launcher-test-map.md` assigns to the reference
-
-#### Scenario: Wrapper test changed in the adoption
-- **WHEN** an adoption changes the fixture setup of the wrapper's own `tests/test_network_runtime.py`
-- **THEN** the validation runs at least one `--network` case that uses that setup in the session, or records it as unavailable there and lists it in the follow-up, and the record names it
-
-### Requirement: Native hosts verify a tag after it is created
-A release is the reference tag that the operator picks for the wrappers' next adoption. After a release tag, every mode of the full tier SHALL run without `-k` on WSL and on a native Linux host as follow-up, and the release's section SHALL record each result per host and name the tags it covers. Tags between releases SHALL NOT need their own host runs. A failure caused by shared code SHALL be fixed by a new change under a new tag.
-
-#### Scenario: Host results under the tag's section
-- **WHEN** `sandbox-ref-55` is a release after `sandbox-ref-50`
-- **THEN** the follow-up runs every mode in full on WSL and on the native Linux host once, its section records both, and the pending host follow-ups of `sandbox-ref-51` to `sandbox-ref-54` resolve to it
-
-#### Scenario: Tag that is not a release
-- **WHEN** a tag is created and the operator does not pick it for an adoption
-- **THEN** its section records the session's checks and names no host run of its own
-
-#### Scenario: Shared defect found after the tag
-- **WHEN** a follow-up run on the native Linux host fails because of shared code
-- **THEN** a new reference change fixes it under a new tag, and the wrappers adopt that tag
-
-#### Scenario: Adoption before the host runs
-- **WHEN** a wrapper adopts a release whose follow-up runs are still pending
-- **THEN** the adoption proceeds, and its record cites the release's pending follow-up
-
-### Requirement: Report separates the follow-up after closure
-The report SHALL list the follow-up after closure apart from the session commands: the `tools/adoption-run.sh` line for WSL or a native Linux host and every manual step. The record template SHALL have one table row per session command and list each follow-up entry as pending. The report SHALL also print the follow-up as plain bullets for `tasks.md`, without checkboxes.
-
-#### Scenario: Windows step is follow-up
-- **WHEN** the range changes a file under `launcher/windows/`
-- **THEN** the Windows validation step is listed under "Follow-up after closure" with the runner line, the template's table has no row for it, and the template lists it as pending
-
-#### Scenario: Follow-up block for the tasks
-- **WHEN** the report is printed
-- **THEN** it holds a "Follow-up after closure" block of plain bullets that names the runner line and each manual step, ready to paste into `tasks.md`
-
-#### Scenario: Checklist lines for the runner
-- **WHEN** the tool prints `--checklist` for an adopted target
-- **THEN** each line still gives the kind, the name and the command, and a manual step keeps the kind `manual`
-
-### Requirement: Templated user documentation rendering
-`sandbox-container` SHALL keep agent-neutral user documentation templates in `docs/templates/*.md.tmpl` and render `README.md` plus `docs/{linux,macos,windows,toolchains,mirrors,security}.md` from `<target>/agent/profile.json` and optional `agent/readme-notes.md`. Rendering SHALL fail on any unknown or unresolved placeholder. When `<new>` contains `docs/templates/`, `tools/propagate.py` SHALL plan and write rendered docs without copying raw templates.
-
-#### Scenario: Reference docs match templates without drift
-- **WHEN** `tools/render_docs.py --check` runs in `sandbox-container`
-- **THEN** it verifies that `README.md` and the six guides in `docs/` match the rendered output of `docs/templates/` byte for byte and exits zero
-- **AND** it exits nonzero naming any stale file when a template and its rendered file diverge
-
-#### Scenario: Propagation renders target-specific docs from templates
-- **WHEN** `tools/propagate.py` runs dry-run or `--apply` for a new tag containing `docs/templates/` against a wrapper checkout
-- **THEN** dry-run lists the rendered documentation files without writing anything and `--apply` renders each template with the target's `agent/profile.json` and optional `agent/readme-notes.md`, writing exact wrapper names, variables, and allowed hosts without copying `docs/templates/` into the target
-- **AND** raw templates contain no agent identifiers and rendered docs stay outside `CLOSED_DIRECTORIES` in `tests/test_reference_copy.py`
-
-#### Scenario: Unresolved or unknown placeholder rejected
-- **WHEN** a template contains an unknown or unexpanded `{{...}}` token
-- **THEN** rendering fails before writing any file and reports the offending placeholder and template
-
-#### Scenario: Legacy tags without templates keep prior behavior
-- **WHEN** `tools/propagate.py` runs for a new tag that has no `docs/templates/` directory
-- **THEN** it performs no template rendering and keeps its existing shared-file and document-rewriting behavior unchanged
+#### Scenario: Sibling check after adoption
+- **WHEN** the adopted wrapper's reference-copy test runs next to a `hull-core` checkout that has the new tag
+- **THEN** the sibling check runs against that tag instead of being skipped

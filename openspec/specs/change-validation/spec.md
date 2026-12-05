@@ -63,7 +63,7 @@ Runs on other environments SHALL come after the change closes. `tasks.md` SHALL 
 - **THEN** a new change fixes it, and the closed change's artifacts are unchanged
 
 ### Requirement: Guidelines reach every agent
-Each of the six repositories (`sandbox-container`, `claude-container`, `codex-container`, `opencode-container`, `pi-container`, `antigravity-container`) SHALL state this rule in `AGENTS.md`, in a section named "Change workflow and validation environments", whose text SHALL be the same in all six. Each SHALL have a `CLAUDE.md` that holds only the import `@AGENTS.md`.
+Each of the six repositories (`hull-core`, `hull-amber`, `hull-jade`, `hull-slate`, `hull-quartz`, `hull-cobalt`) SHALL state this rule in `AGENTS.md`, in a section named "Change workflow and validation environments", whose text SHALL be the same in all six. Each SHALL have a `CLAUDE.md` that holds only the import `@AGENTS.md`.
 
 #### Scenario: Claude session in a repository
 - **WHEN** a Claude session works in one of the six repositories

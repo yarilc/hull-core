@@ -1,7 +1,7 @@
 """Credential-free checks for tools/mirror-validate.sh and tools/mirror-validate.ps1.
 
 Reference-only, like tests/test_adoption_run.py. Stubs need executable storage:
-SANDBOX_TEST_TMPDIR overrides the temporary directory when /tmp is noexec.
+HULL_TEST_TMPDIR overrides the temporary directory when /tmp is noexec.
 """
 import json
 import os
@@ -23,7 +23,7 @@ mode="${!net_var:-}"
 tc_dir="${!tc_var:-}"
 printf 'mode=%s xdg=%s tc=%s args=%s\n' "$mode" "${XDG_DATA_HOME:-}" "$tc_dir" "$*" >> "$STUB_LOG"
 
-if [[ "${1:-}" == --container-mirror ]]; then
+if [[ "${1:-}" == --hull-mirror ]]; then
     sub="${2:-}"
     arg="${3:-}"
     case "$sub" in
@@ -37,14 +37,14 @@ if [[ "${1:-}" == --container-mirror ]]; then
             else
                 name=$arg
             fi
-            mkdir -p "$XDG_DATA_HOME/sandbox-mirrors"
-            printf '%s\n' "$name" > "$XDG_DATA_HOME/sandbox-mirrors/${name}.txt"
-            echo "Added mirror profile ${name} to $XDG_DATA_HOME/sandbox-mirrors"
+            mkdir -p "$XDG_DATA_HOME/hull-mirrors"
+            printf '%s\n' "$name" > "$XDG_DATA_HOME/hull-mirrors/${name}.txt"
+            echo "Added mirror profile ${name} to $XDG_DATA_HOME/hull-mirrors"
             exit 0
             ;;
         list)
-            echo "Mirror library: $XDG_DATA_HOME/sandbox-mirrors"
-            for f in "$XDG_DATA_HOME/sandbox-mirrors"/*.txt; do
+            echo "Mirror library: $XDG_DATA_HOME/hull-mirrors"
+            for f in "$XDG_DATA_HOME/hull-mirrors"/*.txt; do
                 [[ -f "$f" ]] || continue
                 name=$(basename "$f" .txt)
                 printf '%s\t1\tdefault=no\tinstalled\n' "$name"
@@ -65,16 +65,16 @@ if [[ "${1:-}" == --container-mirror ]]; then
             exit 0
             ;;
         remove)
-            rm -f -- "$XDG_DATA_HOME/sandbox-mirrors/${arg}.txt"
+            rm -f -- "$XDG_DATA_HOME/hull-mirrors/${arg}.txt"
             echo "Removed mirror profile ${arg}"
             exit 0
             ;;
     esac
 fi
 
-if [[ "${1:-}" == --container-qualify ]]; then
-    echo "SANDBOX_QUALIFICATION_STATUS=locally-qualified"
-    echo "SANDBOX_QUALIFICATION_OK"
+if [[ "${1:-}" == --hull-qualify ]]; then
+    echo "HULL_QUALIFICATION_STATUS=locally-qualified"
+    echo "HULL_QUALIFICATION_OK"
     exit 0
 fi
 
@@ -126,7 +126,7 @@ exit 1
 
 class MirrorValidateShellTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='mirror-validate-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='mirror-validate-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.home = self.base / 'home'
@@ -147,8 +147,8 @@ class MirrorValidateShellTests(unittest.TestCase):
             'auth': auth or {},
         }
         (checkout / 'agent/profile.json').write_text(json.dumps(profile), encoding='utf-8')
-        copy_line = 'COPY network/relay.py network/mux.py network/revisions.py /opt/sandbox-egress/\n' \
-            if include_revisions else 'COPY network/relay.py network/mux.py /opt/sandbox-egress/\n'
+        copy_line = 'COPY network/relay.py network/mux.py network/revisions.py /opt/hull-egress/\n' \
+            if include_revisions else 'COPY network/relay.py network/mux.py /opt/hull-egress/\n'
         (checkout / 'Containerfile').write_text('FROM scratch\n' + copy_line, encoding='utf-8')
         ignore = '**\n!network/relay.py\n!network/mux.py\n' + ('!network/revisions.py\n' if include_revisions else '')
         (checkout / '.containerignore').write_text(ignore, encoding='utf-8')
@@ -173,9 +173,9 @@ class MirrorValidateShellTests(unittest.TestCase):
         env = dict(os.environ)
         env.update({
             'HOME': str(self.home),
-            'SANDBOX_MIRROR_VALIDATE_NO_ENTER': '1',
-            'SANDBOX_MIRROR_VALIDATE_TMPDIR': str(self.base),
-            'SANDBOX_MIRROR_VALIDATE_SETUP_JSON': str(setup_json),
+            'HULL_MIRROR_VALIDATE_NO_ENTER': '1',
+            'HULL_MIRROR_VALIDATE_TMPDIR': str(self.base),
+            'HULL_MIRROR_VALIDATE_SETUP_JSON': str(setup_json),
             'STUB_LOG': str(self.stub_log),
             'STUB_PREFIX': prefix,
             'STUB_NESTED_PRESENT': '1' if nested_present else '0',
@@ -191,8 +191,8 @@ class MirrorValidateShellTests(unittest.TestCase):
         checkout = self.make_checkout()
         stub = self.make_stub()
         setup_json = self.make_setup_json('mirror')
-        real_library = self.home / '.local/share/sandbox-mirrors'
-        real_toolchains = self.home / '.local/share/sandbox-toolchains'
+        real_library = self.home / '.local/share/hull-mirrors'
+        real_toolchains = self.home / '.local/share/hull-toolchains'
         real_toolchains.mkdir(parents=True, mode=0o700)
         result = self.run_tool(checkout, stub, setup_json, 'SHELL_CONTAINER')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -205,7 +205,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertIn('RESULT PASS Offline session: no mirror listener:', result.stdout)
         self.assertNotIn('Provider coexistence:', result.stdout)
         calls = self.stub_log.read_text(encoding='utf-8')
-        self.assertNotIn('--container-shell', calls)
+        self.assertNotIn('--hull-shell', calls)
         self.assertTrue((self.logs / 'summary.txt').is_file())
         for line in calls.splitlines():
             self.assertIn(f'xdg={self.base}/sbx-mirror-validate-', line)
@@ -231,7 +231,7 @@ class MirrorValidateShellTests(unittest.TestCase):
         session_lines = [line for line in calls.splitlines() if ' -c ' in line]
         self.assertTrue(session_lines)
         for line in session_lines:
-            self.assertIn('--container-shell -c ', line)
+            self.assertIn('--hull-shell -c ', line)
 
     def test_build_context_failure_and_require_nested_failure_continue_remaining_checks(self):
         checkout = self.make_checkout(include_revisions=False)
@@ -272,9 +272,9 @@ class MirrorValidateShellTests(unittest.TestCase):
         self.assertIn('RESULT PASS Offline qualification:', result.stdout)
 
     def test_real_sandbox_container_checkout_passes_build_context_preflight(self):
-        stub = self.make_stub('sandbox-container')
+        stub = self.make_stub('hull-core')
         setup_json = self.make_setup_json('mirror')
-        result = self.run_tool(ROOT, stub, setup_json, 'SANDBOX_CONTAINER', extra_args=('--no-live',))
+        result = self.run_tool(ROOT, stub, setup_json, 'HULL_CORE', extra_args=('--no-live',))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('RESULT PASS Build context preflight:', result.stdout)
 
@@ -286,7 +286,7 @@ class MirrorValidatePowerShellStaticTests(unittest.TestCase):
         text = raw.decode('ascii')
         self.assertIn('Set-StrictMode -Version 3', text)
         for token in ('[switch]$RequireNested', '[switch]$NoLive', 'agent', 'profile.json',
-                      "Properties['auth']", '--container-shell', 'network/revisions.py',
+                      "Properties['auth']", '--hull-shell', 'network/revisions.py',
                       'validate-mirror-rocky9', 'validate-mirror-al2023',
                       'validate-mirror-langs', '"https://pypi.org/"', '"probe_path": "ms"',
                       '"sumdb": {"base_url": "https://sum.golang.org/"}', 'CHECK_LIVE_GO',

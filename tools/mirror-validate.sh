@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# End-to-end validation of the sandbox-ref-37 dependency mirror delta on
+# End-to-end validation of the hull-ref-37 dependency mirror delta on
 # native Linux (Rocky Linux 9), WSL, and inside a Windows Podman Machine.
 #
 # Usage:
 #   bash tools/mirror-validate.sh [--require-nested] [--no-live] \
 #       [--command <path>] [--log-dir <dir>] [--no-enter] [<checkout>]
 #
-# Reference-only: lives in sandbox-container and is never copied to wrappers.
+# Reference-only: lives in hull-core and is never copied to wrappers.
 # Reads <checkout>/agent/profile.json so the same script validates both
-# sandbox-container and the five sibling agent wrappers. Uses an isolated
+# hull-core and the five sibling agent wrappers. Uses an isolated
 # private 0700 XDG_DATA_HOME mirror library and temporary workspace so the
-# operator's real ~/.local/share/sandbox-mirrors is never modified.
+# operator's real ~/.local/share/hull-mirrors is never modified.
 set -Euo pipefail
 
 here=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
@@ -26,7 +26,7 @@ EOF
 
 require_nested=0
 no_live=0
-no_enter=${SANDBOX_MIRROR_VALIDATE_NO_ENTER:-0}
+no_enter=${HULL_MIRROR_VALIDATE_NO_ENTER:-0}
 command_override=''
 log_dir_override=''
 checkout_arg=''
@@ -98,7 +98,7 @@ fi
 al2023_path="al2023/core/guids/ef51fd8bd6ba12e6085fa3ed2bb754469dd5ad019a41a149a7cf0d7741718062/${rpm_arch}/"
 shell_args=()
 if [[ "$native_command" != bash ]]; then
-    shell_args=(--container-shell)
+    shell_args=(--hull-shell)
 fi
 
 managed_cmd=${command_override:-$HOME/.local/bin/$wrapper_name}
@@ -106,12 +106,12 @@ toolchains_var="${env_prefix}_TOOLCHAINS_DIR"
 real_toolchains=${!toolchains_var:-}
 if [[ -z "$real_toolchains" ]]; then
     if [[ "${XDG_DATA_HOME:-}" == /* ]]; then
-        real_toolchains="${XDG_DATA_HOME}/sandbox-toolchains"
+        real_toolchains="${XDG_DATA_HOME}/hull-toolchains"
     else
-        real_toolchains="$HOME/.local/share/sandbox-toolchains"
+        real_toolchains="$HOME/.local/share/hull-toolchains"
     fi
 fi
-setup_json=${SANDBOX_MIRROR_VALIDATE_SETUP_JSON:-$HOME/.local/lib/$wrapper_name/current/setup.json}
+setup_json=${HULL_MIRROR_VALIDATE_SETUP_JSON:-$HOME/.local/lib/$wrapper_name/current/setup.json}
 saved_mode='unknown'
 if [[ -f "$setup_json" ]]; then
     saved_mode=$(python3 - "$setup_json" <<'PY' 2>/dev/null || printf 'unknown'
@@ -137,7 +137,7 @@ else
 fi
 summary="$logs/summary.txt"
 
-tmp_parent=${SANDBOX_MIRROR_VALIDATE_TMPDIR:-$HOME/.cache}
+tmp_parent=${HULL_MIRROR_VALIDATE_TMPDIR:-$HOME/.cache}
 mkdir -p -- "$tmp_parent" || exit 1
 work_root=$(mktemp -d "$tmp_parent/sbx-mirror-validate-XXXXXX") || exit 1
 chmod 0700 "$work_root"
@@ -267,14 +267,14 @@ else
 fi
 
 if [[ ! -x "$managed_cmd" ]]; then
-    record_result FAIL "Managed command available" "not executable: $managed_cmd (run --container-setup or pass --command)"
+    record_result FAIL "Managed command available" "not executable: $managed_cmd (run --hull-setup or pass --command)"
     printf 'Summary: %d passed, %d failed, %d skipped\n' "$passed" "$failed" "$skipped" | tee -a "$summary"
     printf 'Logs: %s\n' "$logs" | tee -a "$summary"
     exit 1
 fi
 record_result PASS "Managed command available" "$managed_cmd (saved mode: $saved_mode)"
 
-# Group 2: Host CLI --container-mirror on real host Python with isolated XDG_DATA_HOME.
+# Group 2: Host CLI --hull-mirror on real host Python with isolated XDG_DATA_HOME.
 rocky9_profile="$profiles_dir/validate-mirror-rocky9.json"
 cat > "$rocky9_profile" <<EOF
 {
@@ -313,25 +313,25 @@ cat > "$al2023_profile" <<EOF
 EOF
 chmod 0600 "$al2023_profile"
 
-if run_wrapper "01-mirror-add-rocky9.log" "" "$workspace" --container-mirror add "$rocky9_profile" \
+if run_wrapper "01-mirror-add-rocky9.log" "" "$workspace" --hull-mirror add "$rocky9_profile" \
         && grep -q 'Added mirror profile validate-mirror-rocky9' "$logs/01-mirror-add-rocky9.log"; then
     record_result PASS "Mirror CLI: add Rocky 9 RPM profile" "validate-mirror-rocky9 added into isolated library"
 else
     record_result FAIL "Mirror CLI: add Rocky 9 RPM profile" "$(last_line "$logs/01-mirror-add-rocky9.log")"
 fi
 
-if run_wrapper "02-mirror-add-al2023.log" "" "$workspace" --container-mirror add "$al2023_profile" \
+if run_wrapper "02-mirror-add-al2023.log" "" "$workspace" --hull-mirror add "$al2023_profile" \
         && grep -q 'Added mirror profile validate-mirror-al2023' "$logs/02-mirror-add-al2023.log"; then
     record_result PASS "Mirror CLI: add AL2023 RPM profile" "validate-mirror-al2023 added into isolated library"
 else
     record_result FAIL "Mirror CLI: add AL2023 RPM profile" "$(last_line "$logs/02-mirror-add-al2023.log")"
 fi
 
-if run_wrapper "03-mirror-list.log" "" "$workspace" --container-mirror list \
-        && grep -q "$xdg_data/sandbox-mirrors" "$logs/03-mirror-list.log" \
+if run_wrapper "03-mirror-list.log" "" "$workspace" --hull-mirror list \
+        && grep -q "$xdg_data/hull-mirrors" "$logs/03-mirror-list.log" \
         && grep -q '^validate-mirror-rocky9[[:space:]]' "$logs/03-mirror-list.log" \
         && grep -q '^validate-mirror-al2023[[:space:]]' "$logs/03-mirror-list.log"; then
-    record_result PASS "Mirror CLI: list isolated library" "$xdg_data/sandbox-mirrors"
+    record_result PASS "Mirror CLI: list isolated library" "$xdg_data/hull-mirrors"
 else
     record_result FAIL "Mirror CLI: list isolated library" "$(last_line "$logs/03-mirror-list.log")"
 fi
@@ -339,7 +339,7 @@ fi
 if [[ "$no_live" == 1 ]]; then
     record_result SKIP "Mirror CLI: verify RPM profiles" "skipped (--no-live)"
 else
-    if run_wrapper "04-mirror-verify-rpm.log" "" "$workspace" --container-mirror verify \
+    if run_wrapper "04-mirror-verify-rpm.log" "" "$workspace" --hull-mirror verify \
             && grep -q 'validate-mirror-rocky9 baseos verified' "$logs/04-mirror-verify-rpm.log" \
             && grep -q 'validate-mirror-al2023 core verified' "$logs/04-mirror-verify-rpm.log"; then
         record_result PASS "Mirror CLI: verify RPM profiles" "validate-mirror-rocky9 and validate-mirror-al2023 verified on host Python"
@@ -351,7 +351,7 @@ fi
 cat > "$tmp_bad" <<'EOF'
 {"schema":1,"name":"bad-tmp","revision":"1","default":false,"upstreams":[{"id":"npm","ecosystem":"npm","base_url":"https://registry.npmjs.org/"}]}
 EOF
-if run_wrapper "05-mirror-refuse-tmp.log" "" "$workspace" --container-mirror add "$tmp_bad"; then
+if run_wrapper "05-mirror-refuse-tmp.log" "" "$workspace" --hull-mirror add "$tmp_bad"; then
     record_result FAIL "Mirror CLI: refuse world-writable /tmp profile" "unexpectedly accepted $tmp_bad"
 elif grep -qi 'Unsafe protected path' "$logs/05-mirror-refuse-tmp.log"; then
     record_result PASS "Mirror CLI: refuse world-writable /tmp profile" "rejected with Unsafe protected path"
@@ -378,7 +378,7 @@ cat > "$custom_profile" <<'EOF'
 EOF
 chmod 0600 "$custom_profile"
 
-if run_wrapper "06-mirror-add-custom.log" "" "$workspace" --container-mirror add "$custom_profile" \
+if run_wrapper "06-mirror-add-custom.log" "" "$workspace" --hull-mirror add "$custom_profile" \
         && grep -q 'Added mirror profile validate-mirror-langs' "$logs/06-mirror-add-custom.log"; then
     record_result PASS "Mirror CLI: add custom 5-ecosystem profile" "validate-mirror-langs added"
 else
@@ -388,7 +388,7 @@ fi
 if [[ "$no_live" == 1 ]]; then
     record_result SKIP "Mirror CLI: verify custom 5-ecosystem profile" "skipped (--no-live)"
 else
-    if run_wrapper "07-mirror-verify-custom.log" "" "$workspace" --container-mirror verify validate-mirror-langs \
+    if run_wrapper "07-mirror-verify-custom.log" "" "$workspace" --hull-mirror verify validate-mirror-langs \
             && grep -q 'validate-mirror-langs maven verified' "$logs/07-mirror-verify-custom.log" \
             && grep -q 'validate-mirror-langs pypi verified' "$logs/07-mirror-verify-custom.log" \
             && grep -q 'validate-mirror-langs npm verified' "$logs/07-mirror-verify-custom.log" \
@@ -400,9 +400,9 @@ else
     fi
 fi
 
-if run_wrapper "08-mirror-remove-custom.log" "" "$workspace" --container-mirror remove validate-mirror-langs \
+if run_wrapper "08-mirror-remove-custom.log" "" "$workspace" --hull-mirror remove validate-mirror-langs \
         && grep -q 'Removed mirror profile validate-mirror-langs' "$logs/08-mirror-remove-custom.log" \
-        && run_wrapper "08b-mirror-readd-custom.log" "" "$workspace" --container-mirror add "$custom_profile"; then
+        && run_wrapper "08b-mirror-readd-custom.log" "" "$workspace" --hull-mirror add "$custom_profile"; then
     record_result PASS "Mirror CLI: remove profile" "removed and re-added cleanly"
 else
     record_result FAIL "Mirror CLI: remove profile" "$(last_line "$logs/08-mirror-remove-custom.log")"
@@ -413,17 +413,17 @@ mirror_ready=1
 if [[ "$saved_mode" == offline || "$saved_mode" == unrestricted ]]; then
     mirror_ready=0
     record_result SKIP "Mirror session and nested checks" \
-        "saved mode is $saved_mode; rerun --container-setup with mirror or provider mode"
+        "saved mode is $saved_mode; rerun --hull-setup with mirror or provider mode"
 fi
 
 if [[ "$mirror_ready" == 1 ]]; then
-    cat > "$workspace/.sandbox-mirrors.json" <<'EOF'
+    cat > "$workspace/.hull-mirrors.json" <<'EOF'
 {"profiles": ["validate-mirror-rocky9", "validate-mirror-al2023", "validate-mirror-langs"]}
 EOF
 
-    if run_wrapper "09-mirror-qualify.log" "mirror" "$workspace" --container-qualify \
-            && grep -q 'SANDBOX_QUALIFICATION_OK' "$logs/09-mirror-qualify.log"; then
-        record_result PASS "Mirror qualification" "SANDBOX_QUALIFICATION_OK"
+    if run_wrapper "09-mirror-qualify.log" "mirror" "$workspace" --hull-qualify \
+            && grep -q 'HULL_QUALIFICATION_OK' "$logs/09-mirror-qualify.log"; then
+        record_result PASS "Mirror qualification" "HULL_QUALIFICATION_OK"
     else
         record_result FAIL "Mirror qualification" "$(last_line "$logs/09-mirror-qualify.log")"
     fi
@@ -448,7 +448,7 @@ for var in PIP_INDEX_URL npm_config_registry npm_config_audit GOPROXY GOSUMDB; d
     [[ -n "\${!var:-}" ]] || client_missing+=("\$var")
 done
 [[ "\${npm_config_audit:-}" == false ]] || client_missing+=("npm_config_audit!=false")
-for f in /opt/sandbox-egress/client/cargo.toml /opt/sandbox-egress/client/maven-settings.xml; do
+for f in /opt/hull-egress/client/cargo.toml /opt/hull-egress/client/maven-settings.xml; do
     [[ -f "\$f" ]] || client_missing+=("\$f")
 done
 if (( \${#client_missing[@]} == 0 )); then
@@ -730,9 +730,9 @@ fi
 if [[ "$saved_mode" == unrestricted ]]; then
     record_result SKIP "Offline regression" "saved mode is unrestricted; restricted guard not prepared"
 else
-    if run_wrapper "12-offline-qualify.log" "offline" "$workspace" --container-qualify \
-            && grep -q 'SANDBOX_QUALIFICATION_OK' "$logs/12-offline-qualify.log"; then
-        record_result PASS "Offline qualification" "SANDBOX_QUALIFICATION_OK"
+    if run_wrapper "12-offline-qualify.log" "offline" "$workspace" --hull-qualify \
+            && grep -q 'HULL_QUALIFICATION_OK' "$logs/12-offline-qualify.log"; then
+        record_result PASS "Offline qualification" "HULL_QUALIFICATION_OK"
     else
         record_result FAIL "Offline qualification" "$(last_line "$logs/12-offline-qualify.log")"
     fi
@@ -781,7 +781,7 @@ fi
 
 if [[ "$has_provider" == 1 ]]; then
     if [[ "$saved_mode" == provider ]]; then
-        run_wrapper "14a-provider-qualify.log" "provider" "$workspace" --container-qualify || true
+        run_wrapper "14a-provider-qualify.log" "provider" "$workspace" --hull-qualify || true
         cat > "$workspace/check-provider.sh" <<EOF
 #!/usr/bin/env bash
 set -uo pipefail

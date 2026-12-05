@@ -51,11 +51,11 @@ The wrapper SHALL support local Podman and an explicit same-host absolute Unix `
 - **THEN** startup fails before querying Podman with guidance to use an absolute socket pathname
 
 #### Scenario: Help ignores invalid launch configuration
-- **WHEN** `--container-help` is requested with a pathless Unix endpoint
+- **WHEN** `--hull-help` is requested with a pathless Unix endpoint
 - **THEN** help succeeds without contacting an engine or creating state
 
 ### Requirement: Transparent invocation and terminal handling
-The wrapper SHALL start Bash with the selected mounts and identity and forward its arguments to Bash, preserving their order, spaces and empty values, in every network mode. `--container-shell` SHALL be accepted and SHALL behave like an invocation without it. The wrapper SHALL preserve stdin and allocate a TTY only when stdin and stdout are terminals. The session SHALL receive `USER`, `EDITOR=nano` and `VISUAL=nano`, and `TERM`, `COLORTERM`, `LANG` and `LC_ALL` by name when set; unrestricted sessions SHALL also receive `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lowercase forms by name when set, and restricted sessions never. Offline and unrestricted sessions SHALL forward no credential variable unless `SANDBOX_CONTAINER_ENV_VARS` lists it in unrestricted mode. Restricted invocations SHALL enter through the protected Landlock/seccomp bootstrap before untrusted initialization; arguments, stdin, terminal allocation, signals and exit status SHALL retain the same contract.
+The wrapper SHALL start Bash with the selected mounts and identity and forward its arguments to Bash, preserving their order, spaces and empty values, in every network mode. `--hull-shell` SHALL be accepted and SHALL behave like an invocation without it. The wrapper SHALL preserve stdin and allocate a TTY only when stdin and stdout are terminals. The session SHALL receive `USER`, `EDITOR=nano` and `VISUAL=nano`, and `TERM`, `COLORTERM`, `LANG` and `LC_ALL` by name when set; unrestricted sessions SHALL also receive `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lowercase forms by name when set, and restricted sessions never. Offline and unrestricted sessions SHALL forward no credential variable unless `HULL_CORE_ENV_VARS` lists it in unrestricted mode. Restricted invocations SHALL enter through the protected Landlock/seccomp bootstrap before untrusted initialization; arguments, stdin, terminal allocation, signals and exit status SHALL retain the same contract.
 
 #### Scenario: Pipeline invocation
 - **WHEN** the wrapper is invoked with redirected stdin and Bash arguments containing spaces or empty values
@@ -66,7 +66,7 @@ The wrapper SHALL start Bash with the selected mounts and identity and forward i
 - **THEN** the wrapper allocates a TTY and forwards an existing `TERM` by name
 
 #### Scenario: Shell invocation
-- **WHEN** the same arguments and input are passed with and without `--container-shell`
+- **WHEN** the same arguments and input are passed with and without `--hull-shell`
 - **THEN** Bash receives the same arguments and input and the exit status is the same
 
 #### Scenario: Bootstrap rejects preparation
@@ -90,14 +90,14 @@ The wrapper SHALL start Bash with the selected mounts and identity and forward i
 - **AND** an offline session receives `LANG` but not `HTTPS_PROXY`
 
 ### Requirement: Side effect free wrapper help
-`--container-help` SHALL display wrapper options and environment controls successfully without requiring Podman, creating state, or performing engine or image operations.
+`--hull-help` SHALL display wrapper options and environment controls successfully without requiring Podman, creating state, or performing engine or image operations.
 
 #### Scenario: Help without prerequisites
 - **WHEN** wrapper help is requested with Podman unavailable and invalid runtime configuration
 - **THEN** help succeeds without creating directories or contacting an engine
 
 ### Requirement: Predictable image operations
-The wrapper SHALL build an absent image and refresh it on `--container-build` only with explicit `SANDBOX_CONTAINER_MAINTENANCE=1`, using the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop launch and preserve the failure status. A build SHALL first pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout and with stdin from `/dev/null`, passing a trusted host CA bundle only as the `build-ca` build secret. Every image SHALL carry a `build-inputs-hash` label over its build inputs; a launch SHALL refuse an image whose label does not match the current inputs, with rebuild guidance. `--container-build` with no application argument SHALL validate every launch setting, build, and exit without a session; `--container-git-worktree` and `--container-shell` do not count as application arguments. An image name with whitespace or control characters SHALL be refused before any engine operation.
+The wrapper SHALL build an absent image and refresh it on `--hull-build` only with explicit `HULL_CORE_MAINTENANCE=1`, using the Containerfile beside the resolved wrapper script. Without that exact authorization, a required build SHALL fail with maintenance guidance before image acquisition or build. Runtime network mode SHALL NOT grant maintenance authority or imply filtering of host image pulls or build RUN steps. An image-inspection error other than absence SHALL fail without starting a build or container. Build failures SHALL stop launch and preserve the failure status. A build SHALL first pull any missing exact `FROM` base, then run `podman build --pull=never --format docker` without a timeout and with stdin from `/dev/null`, passing a trusted host CA bundle only as the `build-ca` build secret. Every image SHALL carry a `build-inputs-hash` label over its build inputs; a launch SHALL refuse an image whose label does not match the current inputs, with rebuild guidance. `--hull-build` with no application argument SHALL validate every launch setting, build, and exit without a session; `--hull-git-worktree` and `--hull-shell` do not count as application arguments. An image name with whitespace or control characters SHALL be refused before any engine operation.
 
 #### Scenario: Image absent from an external workspace
 - **WHEN** the wrapper is invoked through a symlink outside its repository with explicit unrestricted mode, the image is absent, and maintenance is explicitly authorized
@@ -108,26 +108,26 @@ The wrapper SHALL build an absent image and refresh it on `--container-build` on
 - **THEN** the wrapper exits nonzero without attempting a build or launch
 
 #### Scenario: Explicit build fails
-- **WHEN** `--container-build` is requested with explicit maintenance authorization and the build fails
+- **WHEN** `--hull-build` is requested with explicit maintenance authorization and the build fails
 - **THEN** the wrapper returns the build failure status without creating a session container
 
 #### Scenario: Build requires separate authorization
-- **WHEN** an image is absent or `--container-build` is requested without exact maintenance authorization
+- **WHEN** an image is absent or `--hull-build` is requested without exact maintenance authorization
 - **THEN** the wrapper exits before any pull or build with guidance for an operator maintenance invocation
 - **AND** unrestricted runtime mode does not implicitly authorize that build
 
 #### Scenario: Restricted setup gates build
-- **WHEN** an offline invocation, including the default mode, lacks a protected installation or carries a leftover exact `SANDBOX_CONTAINER_PODMAN=1`
+- **WHEN** an offline invocation, including the default mode, lacks a protected installation or carries a leftover exact `HULL_CORE_PODMAN=1`
 - **THEN** startup fails before image build even with maintenance authorization
 
 #### Scenario: Build-only operation
-- **WHEN** `--container-build` is given with maintenance authorization and no application argument, also together with `--container-git-worktree`
+- **WHEN** `--hull-build` is given with maintenance authorization and no application argument, also together with `--hull-git-worktree`
 - **THEN** the wrapper validates its settings, builds the image and exits with the build status without creating a container
 - **AND** an invalid setting, such as a leftover delegation opt-in, stops it before the build
 
 #### Scenario: Stale image
 - **WHEN** the Containerfile or another build input changed after the image was built
-- **THEN** a launch without `--container-build` stops before creation and names the rebuild command
+- **THEN** a launch without `--hull-build` stops before creation and names the rebuild command
 
 ### Requirement: Owned container lifecycle
 Concurrent sessions SHALL reserve distinct workspace-index names without removing another session's container. The wrapper SHALL clean up only its own container, propagate its process exit code, and forward INT, TERM, and HUP. Naming collisions SHALL be retried within a bounded limit; unrelated creation failures SHALL retain their diagnostics and status. A failed create whose name holds this session's own container SHALL never count as a collision: that container SHALL be removed, or reported as unresolved. Interruption during creation SHALL retain recoverable evidence of session ownership. Each create attempt SHALL set `CONTAINER_NAME` to the reserved name and run with stdin from `/dev/null`; unrestricted sessions SHALL run with `--init`.
@@ -174,7 +174,7 @@ Automatic and explicit image builds SHALL exclude repository metadata, local cre
 - **AND** the Containerfile remains available
 
 #### Scenario: Both wrapper build paths use the filter
-- **WHEN** an absent image triggers an automatic build or `--container-build` requests a refresh from another working directory
+- **WHEN** an absent image triggers an automatic build or `--hull-build` requests a refresh from another working directory
 - **THEN** both builds use the filtered context beside the resolved wrapper script
 - **AND** build failures retain their existing status and prevent launch
 
@@ -281,7 +281,7 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **AND** setup additionally requires candidate qualification before activation while ordinary startup requires current qualification
 
 ### Requirement: First-user setup and migration guidance
-`README.md`, wrapper help, and linked platform guides (`docs/linux.md`, `docs/macos.md`, `docs/windows.md`) SHALL identify `--container-setup` (or `--container-install` on Windows) as the first step, explain adding `~/.local/bin` to `PATH` and using the managed command, state that `offline` is the default mode without `provider` in the reference, and document explicit `unrestricted` direct checkout invocations.
+`README.md`, wrapper help, and linked platform guides (`docs/linux.md`, `docs/macos.md`, `docs/windows.md`) SHALL identify `--hull-setup` (or `--hull-install` on Windows) as the first step, explain adding `~/.local/bin` to `PATH` and using the managed command, state that `offline` is the default mode without `provider` in the reference, and document explicit `unrestricted` direct checkout invocations.
 
 #### Scenario: User follows first-run guidance
 - **WHEN** a new user reads wrapper help or `README.md`
@@ -294,14 +294,14 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **AND** it does not imply that mode selection proves restricted readiness
 
 ### Requirement: Optional session lifetime limit
-`SANDBOX_CONTAINER_RUN_TIMEOUT` SHALL set the native engine lifetime of the shell container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget.
+`HULL_CORE_RUN_TIMEOUT` SHALL set the native engine lifetime of the shell container in whole seconds. When it is unset, empty or `0`, no lifetime limit SHALL apply. Any other value that is not a positive decimal integer SHALL fail with status 1 before engine queries. The limit SHALL be independent of the 20-second shutdown budget.
 
 #### Scenario: Lifetime disabled by default
-- **WHEN** `SANDBOX_CONTAINER_RUN_TIMEOUT` is unset
+- **WHEN** `HULL_CORE_RUN_TIMEOUT` is unset
 - **THEN** the shell container is created without a lifetime limit
 
 #### Scenario: Lifetime expires
-- **WHEN** `SANDBOX_CONTAINER_RUN_TIMEOUT=60` is set and Bash is still running after 60 seconds
+- **WHEN** `HULL_CORE_RUN_TIMEOUT=60` is set and Bash is still running after 60 seconds
 - **THEN** the engine stops the shell container
 - **AND** the wrapper prints a stderr notice that the session lifetime limit was reached
 - **AND** the wrapper exits with the engine client's status (255 on the measured Podman 4.9.3 server), then cleans up owned resources within the shutdown budget
@@ -311,7 +311,7 @@ Wrapper startup and interactive setup SHALL use the same protected platform elig
 - **THEN** the wrapper propagates its exit status unchanged and prints no lifetime notice
 
 #### Scenario: Invalid lifetime value
-- **WHEN** `SANDBOX_CONTAINER_RUN_TIMEOUT` is negative, fractional or non-numeric
+- **WHEN** `HULL_CORE_RUN_TIMEOUT` is negative, fractional or non-numeric
 - **THEN** the wrapper exits with status 1 and names the variable before any engine query or state creation
 
 ### Requirement: Qualification binds agent hardening settings
@@ -325,7 +325,7 @@ The qualification identity of a restricted installation SHALL include:
 Different effective settings SHALL require new qualification evidence before application execution.
 
 #### Scenario: Budget changed after qualification
-- **WHEN** a restricted installation was qualified with default budgets and the operator launches with `SANDBOX_CONTAINER_PIDS_LIMIT=1024`
+- **WHEN** a restricted installation was qualified with default budgets and the operator launches with `HULL_CORE_PIDS_LIMIT=1024`
 - **THEN** the managed bootstrap qualifies the effective 1024-process budget before the shell starts
 
 #### Scenario: Qualification with matching settings
@@ -351,8 +351,8 @@ Wrapper help and `docs/security.md` (linked from `README.md`) SHALL document:
 Help SHALL remain side effect free.
 
 #### Scenario: Operator reads wrapper help
-- **WHEN** the operator runs `--container-help`
-- **THEN** the output lists `SANDBOX_CONTAINER_MEMORY_LIMIT`, `SANDBOX_CONTAINER_CPU_LIMIT`, `SANDBOX_CONTAINER_PIDS_LIMIT`, `SANDBOX_CONTAINER_RUN_TIMEOUT` and `SANDBOX_CONTAINER_ALLOW_UNSAFE_WORKSPACE` with their defaults
+- **WHEN** the operator runs `--hull-help`
+- **THEN** the output lists `HULL_CORE_MEMORY_LIMIT`, `HULL_CORE_CPU_LIMIT`, `HULL_CORE_PIDS_LIMIT`, `HULL_CORE_RUN_TIMEOUT` and `HULL_CORE_ALLOW_UNSAFE_WORKSPACE` with their defaults
 - **AND** no engine query or state creation occurs
 
 #### Scenario: Operator reads about the process rlimit fallback
@@ -399,27 +399,27 @@ The attached engine client SHALL NOT proxy signals to the container. The wrapper
 - **THEN** the attach command disables signal proxying
 
 ### Requirement: Offline is the default runtime mode
-An ordinary launch with an unset or empty `SANDBOX_CONTAINER_NETWORK` SHALL run in `offline` mode. `mirror` and `unrestricted` SHALL apply only when selected explicitly or supplied by validated managed preferences. `provider` and any other value SHALL fail with status 1 before engine queries, state creation or image operations, naming the accepted values `offline`, `mirror` and `unrestricted`.
+An ordinary launch with an unset or empty `HULL_CORE_NETWORK` SHALL run in `offline` mode. `mirror` and `unrestricted` SHALL apply only when selected explicitly or supplied by validated managed preferences. `provider` and any other value SHALL fail with status 1 before engine queries, state creation or image operations, naming the accepted values `offline`, `mirror` and `unrestricted`.
 
 #### Scenario: No mode selected
-- **WHEN** the wrapper is invoked from a protected installation without `SANDBOX_CONTAINER_NETWORK`
+- **WHEN** the wrapper is invoked from a protected installation without `HULL_CORE_NETWORK`
 - **THEN** the session starts in offline mode and stderr reports `network mode=offline`
 
 #### Scenario: Explicit unrestricted mode
-- **WHEN** `SANDBOX_CONTAINER_NETWORK=unrestricted` is set
+- **WHEN** `HULL_CORE_NETWORK=unrestricted` is set
 - **THEN** the session starts with ordinary runtime networking and no guard or proxy
 
 #### Scenario: Provider mode requested
-- **WHEN** `SANDBOX_CONTAINER_NETWORK=provider` is set
+- **WHEN** `HULL_CORE_NETWORK=provider` is set
 - **THEN** the wrapper exits with status 1, states that the reference profile declares no authentication method, and performs no engine or image operation
 
 #### Scenario: Explicit mirror mode
-- **WHEN** `SANDBOX_CONTAINER_NETWORK=mirror` is selected for a qualified installation
+- **WHEN** `HULL_CORE_NETWORK=mirror` is selected for a qualified installation
 - **THEN** the session reports `network mode=mirror` and reaches approved dependency profiles through the confined mirror
 - **AND** the launch uses the restricted guard and no provider policy or authentication method
 
 ### Requirement: Missing offline installation directs to setup
-When an ordinary offline launch, including the default mode, runs from a location without a protected installation, the wrapper SHALL exit with status 1 and an English stderr message naming `--container-setup` and the explicit `unrestricted` alternative. This refusal SHALL precede engine queries, state creation and image/resource operations, and SHALL NOT prompt or run setup.
+When an ordinary offline launch, including the default mode, runs from a location without a protected installation, the wrapper SHALL exit with status 1 and an English stderr message naming `--hull-setup` and the explicit `unrestricted` alternative. This refusal SHALL precede engine queries, state creation and image/resource operations, and SHALL NOT prompt or run setup.
 
 #### Scenario: First invocation from a checkout
 - **WHEN** the wrapper is invoked from its repository checkout without a network mode, interactively or with redirected input
@@ -427,7 +427,7 @@ When an ordinary offline launch, including the default mode, runs from a locatio
 - **AND** it creates no state or runtime resources and performs no engine or image operation
 
 #### Scenario: Build and shell options cannot bypass setup
-- **WHEN** such an invocation uses shell, build or worktree options, including combinations with `SANDBOX_CONTAINER_MAINTENANCE=1`
+- **WHEN** such an invocation uses shell, build or worktree options, including combinations with `HULL_CORE_MAINTENANCE=1`
 - **THEN** it receives the same setup-required refusal before state creation or engine operations
 - **AND** maintenance consent does not select a runtime mode
 
@@ -437,10 +437,10 @@ When an ordinary offline launch, including the default mode, runs from a locatio
 - **AND** help still takes precedence and qualification still cannot execute a supplied command
 
 ### Requirement: Extra variables forwarded by name
-`SANDBOX_CONTAINER_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
+`HULL_CORE_ENV_VARS` SHALL list host variable names, separated by whitespace, to forward into the session by name, never by value. An invalid name SHALL stop the launch before any engine or state operation. Unset or empty variables SHALL NOT be forwarded. Reserved names SHALL be skipped with one notice each.
 
 #### Scenario: Listed variable reaches the session
-- **WHEN** `SANDBOX_CONTAINER_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
+- **WHEN** `HULL_CORE_ENV_VARS="GH_TOKEN"` is set and `GH_TOKEN` has a value
 - **THEN** the session receives `GH_TOKEN` by name and the value is absent from engine arguments
 
 #### Scenario: Names reserved by mode
@@ -453,18 +453,18 @@ When an ordinary offline launch, including the default mode, runs from a locatio
 - **AND** a name such as `1BAD` stops the launch before any engine query
 
 ### Requirement: Leftover delegation opt-in is refused
-An exact `SANDBOX_CONTAINER_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
+An exact `HULL_CORE_PODMAN=1` in the launch environment SHALL stop every session launch and build-only operation, in every network mode, before any engine query or image operation. The diagnostic SHALL state that host Podman delegation was removed. It SHALL direct the operator to add needed images as toolchains and to unset the variable. Other values of the variable, and the former socket override, SHALL be ignored.
 
 #### Scenario: Unrestricted launch with the old opt-in
-- **WHEN** an operator starts an unrestricted session with `SANDBOX_CONTAINER_PODMAN=1`
+- **WHEN** an operator starts an unrestricted session with `HULL_CORE_PODMAN=1`
 - **THEN** the wrapper exits nonzero before querying an engine, names the variable, and points to image toolchains and `docs/toolchains.md`
 
 #### Scenario: Other values
-- **WHEN** `SANDBOX_CONTAINER_PODMAN` is empty or `0`, or `SANDBOX_CONTAINER_PODMAN_SOCKET` is set
+- **WHEN** `HULL_CORE_PODMAN` is empty or `0`, or `HULL_CORE_PODMAN_SOCKET` is set
 - **THEN** the launch proceeds as if the variables were unset, and no Podman socket is mounted
 
 #### Scenario: Help and toolchain commands
-- **WHEN** `--container-help` or `--container-toolchain list` runs with `SANDBOX_CONTAINER_PODMAN=1`
+- **WHEN** `--hull-help` or `--hull-toolchain list` runs with `HULL_CORE_PODMAN=1`
 - **THEN** the command succeeds unchanged
 
 ### Requirement: A released name is created once more
@@ -489,3 +489,12 @@ When create fails without publishing a container ID and the engine then reports 
 #### Scenario: Name removed between the lookups
 - **WHEN** create fails, the existence lookup finds the name, its ownership lookup fails, and a second existence lookup reports the name absent
 - **THEN** the wrapper creates the same name once more
+
+### Requirement: Old option names have no special meaning
+
+The launcher SHALL treat only `--hull-` options as its own. An argument that starts with `--container-` SHALL reach the session command unchanged, like any other argument, and SHALL NOT start setup, help, build or another launcher action.
+
+#### Scenario: Old setup option
+
+- **WHEN** an operator runs `hull-core --container-setup`
+- **THEN** no setup runs, and the session's shell receives `--container-setup` as its argument

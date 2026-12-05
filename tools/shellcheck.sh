@@ -3,7 +3,7 @@
 #
 # Usage: bash tools/shellcheck.sh <checkout>
 #
-# Reference-only: this tool lives in sandbox-container and is never copied.
+# Reference-only: this tool lives in hull-core and is never copied.
 # It checks the reference or any wrapper checkout the same way, with a pinned
 # ShellCheck (0.11.0) in a container without network, and exits with
 # ShellCheck's status. The checkout is mounted read-only at its own path.

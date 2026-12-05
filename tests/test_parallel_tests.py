@@ -66,7 +66,7 @@ MODULES = {
         import atexit, os, shutil, tempfile, time, unittest
         LOG = os.environ['SYNTHETIC_LOG']
         # A private root created at import and removed at exit, like the fixture roots.
-        PRIVATE = tempfile.mkdtemp(dir=os.environ['SANDBOX_TEST_TMPDIR'])
+        PRIVATE = tempfile.mkdtemp(dir=os.environ['HULL_TEST_TMPDIR'])
         atexit.register(shutil.rmtree, PRIVATE, True)
 
         class Roots(unittest.TestCase):
@@ -105,7 +105,7 @@ MODULES = {
 
 class ParallelRunnerTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='parallel-tests-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='parallel-tests-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.tests = self.base / 'tests'
@@ -113,7 +113,7 @@ class ParallelRunnerTests(unittest.TestCase):
         for name, text in MODULES.items():
             (self.tests / name).write_text(textwrap.dedent(text))
         self.log = self.base / 'log'
-        self.env = os.environ | {'SYNTHETIC_LOG': str(self.log), 'SANDBOX_TEST_TMPDIR': str(self.base)}
+        self.env = os.environ | {'SYNTHETIC_LOG': str(self.log), 'HULL_TEST_TMPDIR': str(self.base)}
 
     def run_tool(self, *args):
         return subprocess.run([sys.executable, '-B', str(RUNNER), '-s', str(self.tests), *args], cwd=self.base,

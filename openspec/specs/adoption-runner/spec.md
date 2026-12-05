@@ -10,7 +10,7 @@ Run a wrapper adoption's follow-up verification on WSL or a native Linux host in
 `tools/adoption-run.sh` SHALL take a wrapper checkout, the old tag and the new tag. It SHALL run, from the checkout's root and in order, exactly the commands that `tools/propagate.py --checklist` prints for that checkout. A checkout whose manifest does not name the new tag and its commit SHALL be refused before anything runs.
 
 #### Scenario: Adopted checkout
-- **WHEN** the operator runs the runner on a wrapper checkout whose manifest names `sandbox-ref-36` and its commit, from `sandbox-ref-35`
+- **WHEN** the operator runs the runner on a wrapper checkout whose manifest names `hull-ref-36` and its commit, from `hull-ref-35`
 - **THEN** it runs each command of the checklist for that range, and only those
 
 #### Scenario: Checkout on another tag
@@ -49,7 +49,7 @@ When the tag changes an input of the engine image, the runner SHALL rebuild the 
 - **THEN** the runner builds no engine image
 
 ### Requirement: Host unit tests with private storage
-The runner SHALL run the checklist's host unit tests with `SANDBOX_TEST_TMPDIR` on a new private directory:
+The runner SHALL run the checklist's host unit tests with `HULL_TEST_TMPDIR` on a new private directory:
 - on the host's Python, when it is 3.11 or later;
 - otherwise in the wrapper's runtime image, without network and with a private tmpfs.
 
@@ -57,7 +57,7 @@ The summary SHALL say where they ran.
 
 #### Scenario: Host with Python 3.12
 - **WHEN** the runner runs on WSL with Python 3.12
-- **THEN** the host unit tests run on the host, with `SANDBOX_TEST_TMPDIR` on a directory of mode 0700 that the runner created
+- **THEN** the host unit tests run on the host, with `HULL_TEST_TMPDIR` on a directory of mode 0700 that the runner created
 
 #### Scenario: Host with Python 3.9
 - **WHEN** the runner runs on the Rocky 9 lab host with Python 3.9

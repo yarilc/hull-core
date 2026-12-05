@@ -72,15 +72,15 @@ Continue only if the socket exists and the command prints `true`. See the [Podma
 
 ## Protected Installation & Direct Launches
 
-Restricted launches require a protected native Linux installation outside every writable workspace, worktree parent, and state directory (caller- or root-owned, denying group/other writes; `/tmp` and Windows-mounted drvfs paths are unsuitable). Running `./{{WRAPPER_SH}} --container-setup` prepares this installation, compiles the static Landlock/seccomp guard, runs local qualification, and installs `~/.local/bin/{{NAME}}`. See [docs/setup.md](setup.md) for setup details and rollback behavior.
+Restricted launches require a protected native Linux installation outside every writable workspace, worktree parent, and state directory (caller- or root-owned, denying group/other writes; `/tmp` and Windows-mounted drvfs paths are unsuitable). Running `./{{WRAPPER_SH}} --hull-setup` prepares this installation, compiles the static Landlock/seccomp guard, runs local qualification, and installs `~/.local/bin/{{NAME}}`. See [docs/setup.md](setup.md) for setup details and rollback behavior.
 
-The managed command runs qualification when it needs a new report, for example after a reboot. Use `--container-qualify` to run the fixed checks for diagnostics or to prepare a report for a manual installation.
+The managed command runs qualification when it needs a new report, for example after a reboot. Use `--hull-qualify` to run the fixed checks for diagnostics or to prepare a report for a manual installation.
 
 {{DIRECT_LAUNCH_SECTION}}
 
 ## Arguments, Environment & Image Builds
 
-- **Arguments & I/O:** arguments that are not `--container-*` flags pass unchanged to `{{NATIVE_COMMAND}}`. Stdin is forwarded, a TTY is allocated only when stdin and stdout are terminals, and the wrapper returns the session's exit status. `--container-help` works without Podman.
+- **Arguments & I/O:** arguments that are not `--hull-*` flags pass unchanged to `{{NATIVE_COMMAND}}`. Stdin is forwarded, a TTY is allocated only when stdin and stdout are terminals, and the wrapper returns the session's exit status. `--hull-help` works without Podman.
 - **Forwarded variables:** sessions receive `USER`, `EDITOR=nano`, `VISUAL=nano`, and by name `TERM`, `COLORTERM`, `LANG`, and `LC_ALL` when set. Unrestricted sessions also receive `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` and `CONTAINER_NAME`.
 - **Extra variables:** set `{{ENV_PREFIX}}_ENV_VARS` to a whitespace-separated list of host variable names to forward by name (never by value). Invalid names stop launch; reserved launcher/proxy/CA names are skipped with a notice.
-- **Image builds:** `--container-build` builds from the `Containerfile` beside the physical wrapper script using only `.containerignore`-admitted inputs and requires `{{ENV_PREFIX}}_MAINTENANCE=1`. Each built image records a `build-inputs-hash` label; launches refuse stale images and print the rebuild command. Running `--container-build` alone validates settings, builds, and exits without starting a session.
+- **Image builds:** `--hull-build` builds from the `Containerfile` beside the physical wrapper script using only `.containerignore`-admitted inputs and requires `{{ENV_PREFIX}}_MAINTENANCE=1`. Each built image records a `build-inputs-hash` label; launches refuse stale images and print the rebuild command. Running `--hull-build` alone validates settings, builds, and exits without starting a session.

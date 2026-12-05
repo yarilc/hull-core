@@ -14,10 +14,10 @@ from test_setup import pty_run
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@unittest.skipUnless(os.environ.get('SANDBOX_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
+@unittest.skipUnless(os.environ.get('HULL_RUNTIME_TESTS') == '1', 'requires real rootless WSL engine')
 class SetupRuntime(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['SANDBOX_TEST_STATE_ROOT'])
+        self.tmp = tempfile.TemporaryDirectory(prefix='setup-acceptance-', dir=os.environ['HULL_TEST_STATE_ROOT'])
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.home = self.base / 'home'
@@ -25,14 +25,14 @@ class SetupRuntime(unittest.TestCase):
         self.workspace = self.base / 'workspace with spaces'
         self.workspace.mkdir()
         self.root = self.base / 'installation'
-        self.command = self.base / 'bin/sandbox-container'
+        self.command = self.base / 'bin/hull-core'
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.home),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST']}
         self.tags = set()
         self.addCleanup(self.clean_tags)
         self.real_podman = shutil.which('podman')
         prepared_runtime = subprocess.check_output([self.real_podman, 'image', 'inspect',
-            '--format', '{{.Id}}', os.environ.get('SANDBOX_CONTAINER_IMAGE', 'localhost/sandbox-container:latest')],
+            '--format', '{{.Id}}', os.environ.get('HULL_CORE_IMAGE', 'localhost/hull-core:latest')],
             env=self.env, text=True).strip()
         # Route prepared lookups to the requested runtime image.
         # Do not retag or replace any operator-owned image.
@@ -41,8 +41,8 @@ class SetupRuntime(unittest.TestCase):
         shim = shim_dir / 'podman'
         shim.write_text('#!/usr/bin/env python3\nimport os,sys\nfrom pathlib import Path\n'
             + 'args=sys.argv[1:]\n'
-            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/sandbox-container:latest', prepared_runtime)) + ": sys.exit(0)\n"
-            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/sandbox-container:latest', prepared_runtime)) + ":\n"
+            + "if args[:2] == ['image','exists'] and args[-1] in " + repr(('localhost/hull-core:latest', prepared_runtime)) + ": sys.exit(0)\n"
+            + "if args[:2] == ['image','inspect'] and '{{.Id}}' in args and args[-1] in " + repr(('localhost/hull-core:latest', prepared_runtime)) + ":\n"
             + ' print(' + repr(prepared_runtime) + '); sys.exit(0)\n'
             + 'os.execv(' + repr(self.real_podman) + ',[' + repr(self.real_podman) + ',*args])\n')
         shim.chmod(0o700)
@@ -79,7 +79,7 @@ class SetupRuntime(unittest.TestCase):
 
     def setup_run(self, mode, source=ROOT, ca=False):
         answers = self.answers(mode, ca=ca)
-        return pty_run(['bash', str(source / 'sandbox-container.sh'), '--container-advanced-setup'],
+        return pty_run(['bash', str(source / 'hull-core.sh'), '--hull-advanced-setup'],
                        self.env, self.workspace, answers, timeout=180)
 
     def test_fresh_offline_new_terminal_rerun_and_failed_update(self):
@@ -105,7 +105,7 @@ class SetupRuntime(unittest.TestCase):
         first = json.loads((release / 'setup.json').read_text())
         self.tags.add(first['image'])
         self.assertEqual((first['network'], first['auth']), ('offline', 'none'))
-        guard = (release / 'network/bin/sandbox-egress-guard').read_bytes()
+        guard = (release / 'network/bin/hull-egress-guard').read_bytes()
         # No exported wrapper/network settings: the managed launcher supplies offline,
         # and the Bash history persists in the isolated home.
         for marker in ('first', 'second'):
@@ -116,13 +116,13 @@ class SetupRuntime(unittest.TestCase):
             self.assertEqual(result.stdout.strip(), marker)
             self.assertIn('network mode=offline', result.stderr)
             self.assertIn('enforced revision=abi3-seccomp-mux-v2', result.stderr)
-        history = self.base / 'state/.config/sandbox-container/bash_history'
+        history = self.base / 'state/.config/hull-core/bash_history'
         self.assertEqual(history.read_text().split(), ['first', 'second'])
         code, output = self.setup_run('offline')
         self.assertEqual(code, 0, output)
         active = (self.root / 'current').resolve()
         self.assertNotEqual(release, active)
-        self.assertEqual((active / 'network/bin/sandbox-egress-guard').read_bytes(), guard)
+        self.assertEqual((active / 'network/bin/hull-egress-guard').read_bytes(), guard)
         self.assertNotIn('Packaged guard', output)
         self.assertTrue(release.exists())
         self.assertEqual(report.read_bytes(), original_report)
@@ -150,7 +150,7 @@ class SetupRuntime(unittest.TestCase):
         self.assertEqual(code, 0, output)
         release = (self.root / 'current').resolve()
         self.assertFalse((release / 'network/bin').exists())
-        result = subprocess.run([str(self.command), '--container-shell'], cwd=self.workspace,
+        result = subprocess.run([str(self.command), '--hull-shell'], cwd=self.workspace,
                                 env={'PATH': self.env['PATH'], 'HOME': self.env['HOME']},
                                 input='printf SETUP_SHELL_OK\n', capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -158,7 +158,7 @@ class SetupRuntime(unittest.TestCase):
         # Move the managed command through the actual wizard, then verify that
         # no obsolete host entry point is left behind in the former workspace.
         previous_command = self.command
-        self.command = self.base / 'relocated-bin/sandbox-container'
+        self.command = self.base / 'relocated-bin/hull-core'
         code, output = self.setup_run('unrestricted')
         self.assertEqual(code, 0, output)
         self.assertFalse(previous_command.exists())

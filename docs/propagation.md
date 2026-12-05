@@ -2,11 +2,11 @@
 
 `network/`, `setup/` and the shared tests listed in `tests/test_alignment.py`
 are written here and copied unchanged to Claude, Codex, OpenCode, Pi and
-Antigravity. `sandbox-container` is the only repository that edits them; it took
-over this role from `claude-container`, and the tags `sandbox-ref-1` to
-`sandbox-ref-18` keep their commits here, so adoptions continue from them.
+Antigravity. `hull-core` is the only repository that edits them; it took
+over this role from `hull-amber`, and the tags `hull-ref-1` to
+`hull-ref-18` keep their commits here, so adoptions continue from them.
 Each wrapper pins the copy with `tests/test_reference_copy.py`, which names a
-reference tag `sandbox-ref-N`, its commit and the SHA-256 of every copied file.
+reference tag `hull-ref-N`, its commit and the SHA-256 of every copied file.
 The durable contract is
 [reference-propagation](../openspec/specs/reference-propagation/spec.md).
 
@@ -43,7 +43,7 @@ file, limited to the wrapper modes the target's runner offers:
 
 - **Always:** `unit`, the host unit tests `tests.test_reference_copy` (the
   pin), `tests.test_alignment` and `tests.test_agent_profile` (the shared
-  modules that read the wrapper's real profile), with `SANDBOX_TEST_TMPDIR` on
+  modules that read the wrapper's real profile), with `HULL_TEST_TMPDIR` on
   private storage. `--shared` is never named.
 - **A changed shared test module:** the mode that runs it, when it is a
   wrapper mode, and the modes of the target's test modules that import it. A
@@ -66,7 +66,7 @@ The reference uses the same map for its own changes:
 
 ```bash
 python3 -I tools/select-tests.py                         # the working tree's changes
-python3 -I tools/select-tests.py --tag sandbox-ref-N     # since the previous tag, modes in full
+python3 -I tools/select-tests.py --tag hull-ref-N     # since the previous tag, modes in full
 python3 -I tools/select-tests.py --full                  # everything, for a release
 ```
 
@@ -89,13 +89,13 @@ When the change closes, merge it into `main`, then create an annotated tag on th
 merge commit:
 
 ```bash
-git tag -a sandbox-ref-N -m "Reference sandbox: <one-line summary>"
+git tag -a hull-ref-N -m "Reference hull: <one-line summary>"
 ```
 
 In the same merge, update this repository's own parity table in
 `docs/network-contract.md`: change the `Reference (...)` cell of the
-`sandbox-container` row to the new tag. Each wrapper row keeps the tag that
-wrapper has adopted (`Adopted sandbox-ref-N: ...`). In a wrapper, `--apply`
+`hull-core` row to the new tag. Each wrapper row keeps the tag that
+wrapper has adopted (`Adopted hull-ref-N: ...`). In a wrapper, `--apply`
 moves only two cells of the "Contract adoption" column: the wrapper's own and
 the reference row's. The "Real enforcement" cells name the tag each result ran
 at, and keep it.
@@ -107,7 +107,7 @@ tag the operator picks for the wrappers' next adoption; the tags since the
 previous release are batched into it. After the release tag, as follow-up, run
 every mode of `python3 -I tools/select-tests.py --full` in full, without `-k`,
 on WSL and on the native Linux host. Record them under a section
-``## Release `sandbox-ref-N` (date)`` in `docs/validation.md`, which names the
+``## Release `hull-ref-N` (date)`` in `docs/validation.md`, which names the
 tags it covers and lists each mode as pending until its result per host is
 added there.
 
@@ -123,7 +123,7 @@ under a new tag, which the wrappers adopt instead.
 Run the tool from this checkout, once per wrapper, starting with a dry run:
 
 ```bash
-python3 -I tools/propagate.py ../codex-container sandbox-ref-M sandbox-ref-N
+python3 -I tools/propagate.py ../hull-jade hull-ref-M hull-ref-N
 ```
 
 The tool refuses to change a target when:
@@ -132,7 +132,7 @@ The tool refuses to change a target when:
 - its manifest names another tag or commit;
 - a tag is missing here;
 - a copied file differs from the old tag (a fork);
-- the branch `adopt-sandbox-ref-N` already exists;
+- the branch `adopt-hull-ref-N` already exists;
 - its `docs/network-contract.md` has a parity table, but the tool cannot find
   the wrapper's row. It looks for one row labeled with the `display_name` of
   the wrapper's `agent/profile.json`, with the header's number of cells.
@@ -149,7 +149,7 @@ The dry run prints:
   `docs/templates/*.md.tmpl`, the plan also prints `rendered docs:` listing
   `README.md` and the six user guides rendered from the target's
   `agent/profile.json` and optional `agent/readme-notes.md` (templates stay
-  only in `sandbox-container`, and rendered docs stay outside
+  only in `hull-core`, and rendered docs stay outside
   `tests/test_reference_copy.py`);
 - `review: <path>:<line>` for each line of the wrapper's own files that names
   a shared file of a directory where the tag adds or removes files;
@@ -172,7 +172,7 @@ alone; the wrapper's own change that adopts them copies them later.
 
 A review line asks one question: is this line part of a hand-written list of
 that directory, which the added or removed file makes stale? For example, at
-`sandbox-ref-36` Claude's `tests/test_network_runtime.py` copied the engine's
+`hull-ref-36` Claude's `tests/test_network_runtime.py` copied the engine's
 build inputs from its own list, which lacked the two added files. Fix such a
 list on the adoption branch, preferably by reading the shared list (here
 `engine.INPUTS`); a line that only mentions a file, such as a comment, needs
@@ -201,16 +201,16 @@ deltas.
 When the plan is right, apply it:
 
 ```bash
-python3 -I tools/propagate.py ../codex-container sandbox-ref-M sandbox-ref-N --apply
+python3 -I tools/propagate.py ../hull-jade hull-ref-M hull-ref-N --apply
 ```
 
-This switches the wrapper to the new branch `adopt-sandbox-ref-N`, copies the
+This switches the wrapper to the new branch `adopt-hull-ref-N`, copies the
 files byte for byte, deletes removed files, and rewrites `REFERENCE_TAG`,
 `REFERENCE_COMMIT` and the manifest. When the manifest's
 `SIBLING = ROOT.parent / '<name>'` names another repository (manifests written
-while `claude-container` held the reference role), it also renames that
+while `hull-amber` held the reference role), it also renames that
 sibling, the docstring and the skip message to this checkout's directory name,
-so the sibling check compares against `sandbox-container`; the dry run reports
+so the sibling check compares against `hull-core`; the dry run reports
 it as `manifest: names ...`. A manifest without a `SIBLING` line is refused. It updates the tag and the full commit
 only in current-state documents:
 
@@ -218,7 +218,7 @@ only in current-state documents:
   (when the tag has no `docs/templates/README.md.tmpl`) `README.md`;
 - in `docs/network-contract.md`:
   - the old tag where the reference line names it with its commit,
-    `` `sandbox-ref-M` (commit `<full commit>`) ``;
+    `` `hull-ref-M` (commit `<full commit>`) ``;
   - the old commit wherever it appears;
   - in the parity table, the old tag in the "Contract adoption" cell of the
     wrapper's row and of the reference row.
@@ -252,18 +252,18 @@ already ran:
   [the launcher test map](launcher-test-map.md#network-runtime-cases) assigns
   to `reference:` go, and the installation copies every path of the qualified
   shared code (`SHARED_CODE`) instead of a hand-written list, as the
-  reference's runtime tests do since `sandbox-ref-53`. A hand-written list
+  reference's runtime tests do since `hull-ref-53`. A hand-written list
   misses files such as `launcher/macos/guest.py`.
 - `AGENTS.md` "Testing Guidelines": no rule that reruns the shared launcher
   tests on every change.
 - `tests/test_runtime.py` and `tests/test_network_runtime.py`: each run names
   its workspace with a random suffix, and the checks of remaining containers
   and engines match only that run's names, as the reference's suites do since
-  `sandbox-ref-54`. Runner modes can then run at the same time on one engine.
+  `hull-ref-54`. Runner modes can then run at the same time on one engine.
 - `tests/test_runtime.py`: every class that starts unrestricted sessions sets
   `TMPDIR` to its identical-path native volume, as the reference's do since
   `fix-runtime-ca-staging-path`. The launcher's session directory, with the
-  staged CA bundle since `sandbox-ref-48`, must exist at the same path for the
+  staged CA bundle since `hull-ref-48`, must exist at the same path for the
   engine; under the runner's private `/tmp` it does not, and
   `test_ca_mount_and_environment` fails with `statfs …/ca-bundle.pem`.
 
@@ -273,12 +273,36 @@ exercise them (step 3).
 Two files belong to the shared set but lie outside the copied directories.
 When a tag introduces or changes them, copy them by hand on the same branch:
 
-- `sandbox-container.ps1` becomes `<wrapper>-container.ps1`, byte for byte.
+- `hull-core.ps1` becomes `<wrapper>-container.ps1`, byte for byte.
   The thin Windows entry has the same text in every wrapper, and
   `tests/test_alignment.py` checks it.
 - `.gitattributes` is copied as is. In a clean wrapper checkout, rewrite the
   working files with LF afterwards: `git rm -r -q --cached . && git reset --hard`.
   The line-ending test in `tests/test_alignment.py` then passes.
+
+### First adoption of `hull-ref-1` (the family rename)
+
+`hull-ref-1` is the first release after the family rename. The wrappers adopt it
+from the release tag their manifest pins, which was created before the rename:
+pass that tag as `<old>`. The tool resolves it from this repository's history
+and moves the manifest to `hull-ref-1`. The same adoption change also renames
+the wrapper's own identity, as the workspace change `rename-to-hull` lists for
+each wrapper:
+
+- `agent/profile.json` and `agent/launcher.sh`: the hull name, entry script,
+  environment prefix, label namespace, images, state name, `/hull-home`,
+  wrapper-owned variables, and `identifiers` with the name and its underscore
+  form (`hull-amber` and `hull_amber`);
+- the profile's new `harness` object (`name` and `vendor`). Shared validation
+  requires it once the profile declares authentication methods. The rendered
+  README takes its title, tagline and non-affiliation notice from it;
+- the entry scripts, moved with `git mv` to `<name>.sh` and `<name>.ps1`;
+- `Containerfile`, `.containerignore`, `agent/readme-notes.md`, the per-wrapper
+  tests and the wrapper's docs and specs.
+
+The checklist's `legacy` entry runs `tools/legacy-names.py` on the target. It
+passes once the wrapper's current-state files name no pre-rename product,
+prefix, option, path or tag.
 
 ## 3. Verify and record
 
@@ -292,7 +316,7 @@ profile and tests; fixture-only shared tests are not rerun, because the
 SHA-256 pin and the reference's record are their evidence.
 In the session, run the commands the plan prints under `Run in the session:`,
 after the ones under `Prepare in the session:` when it prints them. Host unit
-tests use `SANDBOX_TEST_TMPDIR` on a new private directory; in a session where
+tests use `HULL_TEST_TMPDIR` on a new private directory; in a session where
 `$HOME` and `/tmp` are `noexec`, put it on the workspace mount. A command the
 session cannot run, or one that fails because of the session's environment, is
 recorded as unavailable in the session with its reason, and does not block the
@@ -311,8 +335,8 @@ If a session command fails because of shared code, stop: fix it here (step 1)
 under a new tag and adopt that tag instead. Discard the adoption branch first:
 
 ```bash
-git -C ../codex-container switch main
-git -C ../codex-container branch -D adopt-sandbox-ref-N
+git -C ../hull-jade switch main
+git -C ../hull-jade branch -D adopt-hull-ref-N
 ```
 
 A failure caused by the wrapper itself, such as a literal message that a shared
@@ -321,14 +345,14 @@ test checks, is fixed in the wrapper on the same branch.
 ## 4. Commit, merge and update parity
 
 Commit in each wrapper with the printed message and the co-author trailer, then
-merge `adopt-sandbox-ref-N` into `main`. The tool already moved the "Contract
+merge `adopt-hull-ref-N` into `main`. The tool already moved the "Contract
 adoption" cells of that wrapper's row and of the reference row. Before the
 merge, update the parity table in the wrapper's `docs/network-contract.md`:
 - add the adoption's results to the wrapper's "Real enforcement" cell, beside
   the earlier entries, which keep their tags;
-- copy the reference row from `sandbox-container`.
+- copy the reference row from `hull-core`.
 
-Then copy the wrapper's row into `sandbox-container` and the other wrappers,
+Then copy the wrapper's row into `hull-core` and the other wrappers,
 so that the reference row and the five wrapper rows are identical across the
 repositories. The user pushes the branches and the tag.
 
@@ -341,11 +365,11 @@ operator's native clone can take it. On that host, in the reference checkout
 beside the wrapper's native clone, run one line:
 
 ```bash
-bash tools/adoption-run.sh ../codex-container sandbox-ref-M sandbox-ref-N
+bash tools/adoption-run.sh ../hull-jade hull-ref-M hull-ref-N
 ```
 
 The runner takes the commands from `tools/propagate.py --checklist`, which
-refuses a checkout that has not adopted `sandbox-ref-N`. It:
+refuses a checkout that has not adopted `hull-ref-N`. It:
 
 - records the commit, the kernel, Podman, the cgroup manager and controllers,
   the OCI runtime and the free space;
@@ -353,7 +377,7 @@ refuses a checkout that has not adopted `sandbox-ref-N`. It:
   when less than 1 GiB is free in the home or temporary directory;
 - rebuilds the wrapper's engine image from the checkout when the tag changes
   its inputs, and records its ID and its `io.containers.capabilities` label;
-- runs the host unit tests with `SANDBOX_TEST_TMPDIR` on a new private
+- runs the host unit tests with `HULL_TEST_TMPDIR` on a new private
   directory: on the host's Python when it is 3.11 or later, otherwise in the
   wrapper's runtime image (the Rocky 9 lab host has Python 3.9);
 - runs every entry to its own full log, also after a failure, and records the
@@ -369,7 +393,7 @@ only some entries, for example after a failure caused by the host, write them
 into a new archive:
 
 ```bash
-bash tools/adoption-run.sh --only unit,network-engine ../codex-container sandbox-ref-M sandbox-ref-N
+bash tools/adoption-run.sh --only unit,network-engine ../hull-jade hull-ref-M hull-ref-N
 ```
 
 Manual steps, such as the Windows validation script, are follow-up too. Add
@@ -389,9 +413,9 @@ the effective image and guard identities with the results.
 
 ### Dependency mirror end-to-end validation
 
-To verify the `sandbox-ref-37` dependency mirror delta end to end against a
-prepared installation of `sandbox-container` or any sibling wrapper (including
-host Python 3.9 `--container-mirror verify`, live HTTP `403`/`200` and `npm`
+To verify the `hull-ref-37` dependency mirror delta end to end against a
+prepared installation of `hull-core` or any sibling wrapper (including
+host Python 3.9 `--hull-mirror verify`, live HTTP `403`/`200` and `npm`
 checks, optional nested `systemd` + DNF `gpgcheck=1`, `offline` regression, and
 `provider` + `/mirror/` coexistence), use the two reference-only validators:
 
@@ -400,8 +424,8 @@ checks, optional nested `systemd` + DNF `gpgcheck=1`, `offline` regression, and
   `0700` `XDG_DATA_HOME` mirror library):
 
 ```bash
-bash tools/mirror-validate.sh [../codex-container]
-bash tools/mirror-validate.sh --require-nested ../claude-container
+bash tools/mirror-validate.sh [../hull-jade]
+bash tools/mirror-validate.sh --require-nested ../hull-amber
 bash tools/mirror-validate.sh --no-live .
 ```
 
@@ -410,9 +434,9 @@ bash tools/mirror-validate.sh --no-live .
   cleaning up only profiles and folders it created):
 
 ```powershell
-.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\codex-container
-.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container -RequireNested
-.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\sandbox-container -NoLive
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\hull-jade
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\hull-core -RequireNested
+.\tools\mirror-validate.ps1 -Checkout D:\Workspace\sandboxes\hull-core -NoLive
 ```
 
 ## Keeping the tool in step

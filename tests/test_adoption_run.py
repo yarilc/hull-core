@@ -1,7 +1,7 @@
 """Credential-free checks for tools/adoption-run.sh, with stub podman, runner and Python.
 
 Reference-only, like tests/test_propagate.py, whose disposable repositories it
-reuses. The stubs need executable storage: SANDBOX_TEST_TMPDIR overrides the
+reuses. The stubs need executable storage: HULL_TEST_TMPDIR overrides the
 temporary directory when /tmp is mounted noexec.
 """
 import os
@@ -19,7 +19,7 @@ RUNNER_TOOL = ROOT / 'tools/adoption-run.sh'
 ALIGNMENT = """SHARED_DIRECTORIES = ('network', 'setup', 'launcher')
 SHARED_TESTS = ('tests/test_alignment.py', 'tests/test_shared.py')
 """
-PROFILE = ('{"name": "pi-container", "display_name": "Pi", '
+PROFILE = ('{"name": "hull-quartz", "display_name": "Pi", '
            '"images": {"agent": "localhost/pi", "toolchain": "localhost/pi-guard-toolchain"}}\n')
 # Every call is appended to $STUB_LOG. STUB_MISSING lists absent images.
 PODMAN = r"""#!/usr/bin/env bash
@@ -61,15 +61,15 @@ if [[ "$1" == --version ]]; then
     [[ "${STUB_OLD:-0}" == 1 ]] && echo 'Python 3.9.18' || echo 'Python 3.12.3'
     exit 0
 fi
-printf 'python %s tmpdir=%s\n' "$*" "$SANDBOX_TEST_TMPDIR" >> "$STUB_LOG"
-[[ -d "$SANDBOX_TEST_TMPDIR" ]] && echo 'private storage present' >> "$STUB_LOG"
+printf 'python %s tmpdir=%s\n' "$*" "$HULL_TEST_TMPDIR" >> "$STUB_LOG"
+[[ -d "$HULL_TEST_TMPDIR" ]] && echo 'private storage present' >> "$STUB_LOG"
 printf 'test_a (tests.test_shared.T.test_a) ... ok\n\nOK\n'
 """
 
 
 class AdoptionRun(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='adoption-run-', dir=os.environ.get('SANDBOX_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='adoption-run-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         base_dir = Path(self.tmp.name)
         self.reference, self.target = base_dir / 'reference', base_dir / 'target'
@@ -84,13 +84,13 @@ class AdoptionRun(unittest.TestCase):
         old = {'network/a.py': 'a = 1\n', 'setup/common.py': 'common = 1\n', 'launcher/core.sh': 'core\n',
                'launcher/engine/Containerfile': 'FROM scratch\n', 'tests/test_alignment.py': ALIGNMENT,
                'tests/test_shared.py': 'shared = 1\n'}
-        self.commit_tag(old, 'sandbox-ref-1')
+        self.commit_tag(old, 'hull-ref-1')
         # setup/ changed, an engine input added, a shared test module changed.
         new = dict(old, **{'setup/common.py': 'common = 2\n', 'launcher/engine/start.sh': 'start\n',
                            'tests/test_shared.py': 'shared = 2\n'})
-        self.commit_tag(new, 'sandbox-ref-2')
-        self.files = {'sandbox-ref-1': old, 'sandbox-ref-2': new}
-        self.adopt('sandbox-ref-2')
+        self.commit_tag(new, 'hull-ref-2')
+        self.files = {'hull-ref-1': old, 'hull-ref-2': new}
+        self.adopt('hull-ref-2')
         for name, text in (('podman', PODMAN), ('python', PYTHON)):
             (self.stubs / name).write_text(text)
             (self.stubs / name).chmod(0o755)
@@ -119,11 +119,11 @@ class AdoptionRun(unittest.TestCase):
         base.git(self.target, 'add', '-A')
         base.git(self.target, 'commit', '-q', '-m', 'adopt ' + tag)
 
-    def run_tool(self, *args, old='sandbox-ref-1', new='sandbox-ref-2', **env):
+    def run_tool(self, *args, old='hull-ref-1', new='hull-ref-2', **env):
         status = base.git(self.target, 'status', '--porcelain')
         values = dict(os.environ, HOME=str(self.home), PATH=f'{self.stubs}:{os.environ["PATH"]}',
-                      STUB_LOG=str(self.log), SANDBOX_ADOPTION_REFERENCE=str(self.reference),
-                      SANDBOX_ADOPTION_HOST_PYTHON=str(self.stubs / 'python'), SANDBOX_ADOPTION_MIN_FREE_KIB='0')
+                      STUB_LOG=str(self.log), HULL_ADOPTION_REFERENCE=str(self.reference),
+                      HULL_ADOPTION_HOST_PYTHON=str(self.stubs / 'python'), HULL_ADOPTION_MIN_FREE_KIB='0')
         values.update(env)
         result = subprocess.run(['bash', str(RUNNER_TOOL), *args, str(self.target), old, new],
                                 capture_output=True, text=True, env=values, timeout=120)
@@ -142,9 +142,9 @@ class AdoptionRun(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         (logs,) = self.runs()
         host = subprocess.run(['hostname', '-s'], capture_output=True, text=True).stdout.strip()
-        self.assertTrue(logs.name.startswith(f'sbx-logs-target-sandbox-ref-2-{host}-'), logs.name)
+        self.assertTrue(logs.name.startswith(f'sbx-logs-target-hull-ref-2-{host}-'), logs.name)
         self.assertTrue(Path(str(logs) + '.tar.gz').is_file())
-        for name in ('unit', 'setup-runtime', 'runtime-engine', 'network-engine', 'prepare-engine'):
+        for name in ('unit', 'legacy', 'setup-runtime', 'runtime-engine', 'network-engine', 'prepare-engine'):
             self.assertTrue((logs / (name + '.log')).is_file(), name)
         summary = (logs / 'summary.txt').read_text()
         self.assertIn('prepare engine exit=0\n', summary)
@@ -153,6 +153,7 @@ class AdoptionRun(unittest.TestCase):
         self.assertIn('setup-runtime exit=0 OK (skipped=1)\n', summary)
         self.assertIn('setup-runtime tags: equal before and after\n', summary)
         self.assertIn('  skipped: test_y (tests.m.C.test_y): opt-in check\n', summary)
+        self.assertIn('legacy exit=0 no result line (reference legacy-names.py)\n', summary)
         self.assertIn('result: passed\n', summary)
         calls = self.calls()
         build = next(i for i, call in enumerate(calls) if call.startswith('podman build '))
@@ -188,7 +189,7 @@ class AdoptionRun(unittest.TestCase):
     def test_preflight_failures_run_nothing(self):
         for env, message in (({'STUB_MISSING': 'localhost/pi-guard-toolchain:development'},
                                'preflight: missing toolchain image localhost/pi-guard-toolchain:development'),
-                              ({'SANDBOX_ADOPTION_MIN_FREE_KIB': str(10 ** 15)}, 'KiB free in')):
+                              ({'HULL_ADOPTION_MIN_FREE_KIB': str(10 ** 15)}, 'KiB free in')):
             with self.subTest(message=message):
                 self.log.unlink(missing_ok=True)
                 before = self.runs()
@@ -213,7 +214,7 @@ class AdoptionRun(unittest.TestCase):
         result = self.run_tool('--only', 'unit,bogus')
         self.assertEqual(result.returncode, 2)
         self.assertIn('no checklist entry bogus', result.stderr)
-        self.assertIn('unit setup-runtime runtime-engine network-engine', result.stderr)
+        self.assertIn('unit legacy setup-runtime runtime-engine network-engine', result.stderr)
         self.assertEqual(len(self.runs()), 2)
 
     def test_old_host_python_runs_the_unit_tests_in_the_runtime_image(self):
@@ -224,16 +225,16 @@ class AdoptionRun(unittest.TestCase):
                       summary)
         run = next(call for call in self.calls() if call.startswith('podman run '))
         self.assertIn('--network=none', run)
-        self.assertIn('--env SANDBOX_TEST_TMPDIR=/sandbox-test-tmp --entrypoint python3 localhost/pi:latest '
+        self.assertIn('--env HULL_TEST_TMPDIR=/hull-test-tmp --entrypoint python3 localhost/pi:latest '
                       '-m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile -v', run)
         self.assertIn(f'--volume {self.reference}:{self.reference}:ro', run)
         self.assertFalse([call for call in self.calls() if call.startswith('python ')])
 
     def test_no_engine_build_without_engine_inputs(self):
-        self.files['sandbox-ref-3'] = dict(self.files['sandbox-ref-2'], **{'setup/common.py': 'common = 3\n'})
-        self.commit_tag(self.files['sandbox-ref-3'], 'sandbox-ref-3')
-        self.adopt('sandbox-ref-3')
-        result = self.run_tool(old='sandbox-ref-2', new='sandbox-ref-3')
+        self.files['hull-ref-3'] = dict(self.files['hull-ref-2'], **{'setup/common.py': 'common = 3\n'})
+        self.commit_tag(self.files['hull-ref-3'], 'hull-ref-3')
+        self.adopt('hull-ref-3')
+        result = self.run_tool(old='hull-ref-2', new='hull-ref-3')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         summary = (self.runs()[0] / 'summary.txt').read_text()
         self.assertNotIn('prepare engine', summary)
@@ -241,11 +242,11 @@ class AdoptionRun(unittest.TestCase):
         self.assertIn('runner --setup-runtime', self.calls())
 
     def test_checkout_on_the_old_tag_is_refused(self):
-        self.adopt('sandbox-ref-1')
+        self.adopt('hull-ref-1')
         result = self.run_tool()
         self.assertEqual(result.returncode, 1)
-        self.assertIn('adopts sandbox-ref-1', result.stderr)
-        self.assertIn('not sandbox-ref-2', result.stderr)
+        self.assertIn('adopts hull-ref-1', result.stderr)
+        self.assertIn('not hull-ref-2', result.stderr)
         self.assertEqual(self.runs(), [])
         self.assertEqual(self.calls(), [])
 

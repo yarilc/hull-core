@@ -17,14 +17,14 @@ Run the reference's unit test modules in parallel worker processes, with the sam
 - **THEN** each worker uses its own private fixture root and removes it when it exits
 
 ### Requirement: Runner runs the same tests as a serial run
-For the same selection, the runner SHALL run exactly the tests that `python3 -m unittest` runs. Tests that skip SHALL skip with the same reasons, and the environment, including `SANDBOX_TEST_TMPDIR`, SHALL reach every worker unchanged.
+For the same selection, the runner SHALL run exactly the tests that `python3 -m unittest` runs. Tests that skip SHALL skip with the same reasons, and the environment, including `HULL_TEST_TMPDIR`, SHALL reach every worker unchanged.
 
 #### Scenario: Same count as unit discovery
 - **WHEN** the runner and `python3 -m unittest discover -s tests` run on the same checkout
 - **THEN** both report the same number of tests run and skipped
 
 #### Scenario: Runtime opt-ins
-- **WHEN** `SANDBOX_RUNTIME_TESTS` is unset
+- **WHEN** `HULL_RUNTIME_TESTS` is unset
 - **THEN** the opt-in runtime tests skip in the runner exactly as in a serial run
 
 ### Requirement: Runner schedules fixture classes and run-alone classes

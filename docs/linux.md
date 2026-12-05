@@ -1,11 +1,11 @@
 <!-- Generated from docs/templates/linux.md.tmpl via tools/render_docs.py. Edit the template or agent/readme-notes.md, then rerun tools/render_docs.py. -->
 # Linux & WSL Guide
 
-This guide covers Linux and WSL prerequisites, the rootless Podman launch service, direct checkout launches, and session options for `sandbox-container`. For a quick start, see [README.md](../README.md).
+This guide covers Linux and WSL prerequisites, the rootless Podman launch service, direct checkout launches, and session options for `hull-core`. For a quick start, see [README.md](../README.md).
 
 ## Prerequisites
 
-Run setup and sessions as the non-root Linux/WSL account that will use `sandbox-container`. Install:
+Run setup and sessions as the non-root Linux/WSL account that will use `hull-core`. Install:
 
 - **Rootless Podman** with subordinate UID/GID ranges (`/etc/subuid`, `/etc/subgid`), `newuidmap`/`newgidmap`, and a supported rootless networking backend — see the [Podman installation instructions](https://podman.io/docs/installation) and [rootless setup guide](https://github.com/containers/podman/blob/main/docs/tutorials/rootless_tutorial.md).
 - **Python 3.9+**, **Bash**, and **GNU coreutils** (including GNU `timeout` with kill-after support).
@@ -21,7 +21,7 @@ The first command must print `true` and the second must start a container (appea
 
 ## Add `~/.local/bin` to `PATH`
 
-Guided setup installs the managed command at `~/.local/bin/sandbox-container` and never edits shell startup files. Add `~/.local/bin` to your shell profile (`~/.bashrc`, `~/.zshrc`, or `~/.profile`) before running setup:
+Guided setup installs the managed command at `~/.local/bin/hull-core` and never edits shell startup files. Add `~/.local/bin` to your shell profile (`~/.bashrc`, `~/.zshrc`, or `~/.profile`) before running setup:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -57,7 +57,7 @@ install -d -m 0700 "$XDG_RUNTIME_DIR/podman"
 podman system service --time=0 "unix://$XDG_RUNTIME_DIR/podman/podman.sock"
 ```
 
-Leave that terminal open and export the same `XDG_RUNTIME_DIR` in terminals where you run `sandbox-container`. Repeat after reboot because `/run` is temporary.
+Leave that terminal open and export the same `XDG_RUNTIME_DIR` in terminals where you run `hull-core`. Repeat after reboot because `/run` is temporary.
 
 ### Verify the launch service
 
@@ -72,24 +72,24 @@ Continue only if the socket exists and the command prints `true`. See the [Podma
 
 ## Protected Installation & Direct Launches
 
-Restricted launches require a protected native Linux installation outside every writable workspace, worktree parent, and state directory (caller- or root-owned, denying group/other writes; `/tmp` and Windows-mounted drvfs paths are unsuitable). Running `./sandbox-container.sh --container-setup` prepares this installation, compiles the static Landlock/seccomp guard, runs local qualification, and installs `~/.local/bin/sandbox-container`. See [docs/setup.md](setup.md) for setup details and rollback behavior.
+Restricted launches require a protected native Linux installation outside every writable workspace, worktree parent, and state directory (caller- or root-owned, denying group/other writes; `/tmp` and Windows-mounted drvfs paths are unsuitable). Running `./hull-core.sh --hull-setup` prepares this installation, compiles the static Landlock/seccomp guard, runs local qualification, and installs `~/.local/bin/hull-core`. See [docs/setup.md](setup.md) for setup details and rollback behavior.
 
-The managed command runs qualification when it needs a new report, for example after a reboot. Use `--container-qualify` to run the fixed checks for diagnostics or to prepare a report for a manual installation.
+The managed command runs qualification when it needs a new report, for example after a reboot. Use `--hull-qualify` to run the fixed checks for diagnostics or to prepare a report for a manual installation.
 
-With `SANDBOX_CONTAINER_NETWORK` unset or empty, `sandbox-container.sh` selects `offline` mode, which requires a protected installation; invoking it directly from a repository checkout stops with setup guidance before querying Podman or creating state.
+With `HULL_CORE_NETWORK` unset or empty, `hull-core.sh` selects `offline` mode, which requires a protected installation; invoking it directly from a repository checkout stops with setup guidance before querying Podman or creating state.
 
-Operators who want an explicit direct launch from a checkout can select `unrestricted` networking (image builds still require separate maintenance consent with `SANDBOX_CONTAINER_MAINTENANCE=1`; mode selection alone does not establish restricted readiness):
+Operators who want an explicit direct launch from a checkout can select `unrestricted` networking (image builds still require separate maintenance consent with `HULL_CORE_MAINTENANCE=1`; mode selection alone does not establish restricted readiness):
 
 ```bash
-SANDBOX_CONTAINER_NETWORK=unrestricted SANDBOX_CONTAINER_MAINTENANCE=1 ./sandbox-container.sh --container-build
-SANDBOX_CONTAINER_NETWORK=unrestricted ./sandbox-container.sh
+HULL_CORE_NETWORK=unrestricted HULL_CORE_MAINTENANCE=1 ./hull-core.sh --hull-build
+HULL_CORE_NETWORK=unrestricted ./hull-core.sh
 ```
 
-Direct `offline`, `mirror`, or `provider` launches require a protected installation outside writable workspaces and a current local qualification report (`--container-qualify`).
+Direct `offline`, `mirror`, or `provider` launches require a protected installation outside writable workspaces and a current local qualification report (`--hull-qualify`).
 
 ## Arguments, Environment & Image Builds
 
-- **Arguments & I/O:** arguments that are not `--container-*` flags pass unchanged to `bash`. Stdin is forwarded, a TTY is allocated only when stdin and stdout are terminals, and the wrapper returns the session's exit status. `--container-help` works without Podman.
+- **Arguments & I/O:** arguments that are not `--hull-*` flags pass unchanged to `bash`. Stdin is forwarded, a TTY is allocated only when stdin and stdout are terminals, and the wrapper returns the session's exit status. `--hull-help` works without Podman.
 - **Forwarded variables:** sessions receive `USER`, `EDITOR=nano`, `VISUAL=nano`, and by name `TERM`, `COLORTERM`, `LANG`, and `LC_ALL` when set. Unrestricted sessions also receive `HTTP_PROXY`/`HTTPS_PROXY`/`ALL_PROXY`/`NO_PROXY` and `CONTAINER_NAME`.
-- **Extra variables:** set `SANDBOX_CONTAINER_ENV_VARS` to a whitespace-separated list of host variable names to forward by name (never by value). Invalid names stop launch; reserved launcher/proxy/CA names are skipped with a notice.
-- **Image builds:** `--container-build` builds from the `Containerfile` beside the physical wrapper script using only `.containerignore`-admitted inputs and requires `SANDBOX_CONTAINER_MAINTENANCE=1`. Each built image records a `build-inputs-hash` label; launches refuse stale images and print the rebuild command. Running `--container-build` alone validates settings, builds, and exits without starting a session.
+- **Extra variables:** set `HULL_CORE_ENV_VARS` to a whitespace-separated list of host variable names to forward by name (never by value). Invalid names stop launch; reserved launcher/proxy/CA names are skipped with a notice.
+- **Image builds:** `--hull-build` builds from the `Containerfile` beside the physical wrapper script using only `.containerignore`-admitted inputs and requires `HULL_CORE_MAINTENANCE=1`. Each built image records a `build-inputs-hash` label; launches refuse stale images and print the rebuild command. Running `--hull-build` alone validates settings, builds, and exits without starting a session.

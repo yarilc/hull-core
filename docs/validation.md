@@ -1,5 +1,55 @@
 # Validation record
 
+## Rename to hull (`rename-to-hull`, 2026-12-05)
+
+The change renames the reference to `hull-core` and moves the shared
+components to the hull namespace (see the change's design D1 to D8). It was
+validated in a Claude Code session on Linux aarch64 `7.2.11-300.fc45.aarch64`,
+Python 3.11.2 and Podman client 4.3.1 against the session's private rootless
+engine (Podman 6.2.0). Independent Haiku subagents ran the checks with private
+workspace scratch, and each report was checked against its log.
+
+`python3 -I tools/select-tests.py --full` reported 142 changed paths, tier
+full, with map SHA-256
+`85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`. It
+selected the unit suite, ShellCheck, PowerShell, Python 3.9 compilation, five
+checks, ten runner modes and two manual steps.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py` (first attempt) | Stalled with unfinished workers on both the change and `main`. The npm mirror fixture needs loopback port 18081, which the session's own mirror relay holds. Both runs were stopped and repeated with npm absent from `PATH`, as in earlier records. |
+| `env PATH=/usr/sbin:/usr/bin:/sbin:/bin python3 -B tools/parallel_tests.py` on the change | 849 tests in 109 s: 43 failures, 21 errors, 140 skips. 62 of the 64 failing IDs match `main` (below). The other two were checklist expectations that did not yet include the new `legacy` entry; they were fixed and rerun (next row). |
+| Same command on `main` (`bd67440`, exported with `git archive`, `SANDBOX_` test variables) | 837 tests in 134 s: 41 failures, 21 errors, 137 skips. The same 62 IDs fail for the session's reasons: restricted launches report an ineligible platform (no same-host Unix launch service), `mkfifo` is denied in the session's temporary directories, 15 `AF_UNIX` sockets get `EPERM`, aarch64 guard filter and architecture expectations, SELinux label expectations, and two `Bad file descriptor` setup cases. |
+| `python3 -B tools/parallel_tests.py test_propagate test_adoption_run test_legacy_names` after the fix | Passed: 53 tests in 23 s. |
+| Defects found by the suite and fixed in the change | The scripted rename had missed a name right after `\n` in source strings. This broke the setup smoke check's here-document terminator in `setup/setup.py`, which opened with `HULL_SETUP_SMOKE` and closed with the old name, and a qualification marker in `tests/test_setup.py`. It had also missed an anchor slug (`#host-persistence-confighull-vs-guest-storage`) in the macOS guide. The substitution map and `tools/legacy-names.py` now treat an escape sequence as a name boundary and cover the slug. |
+| `bash tools/shellcheck.sh .` | Unavailable (125): the pinned ShellCheck image is absent and `registry-1.docker.io` does not resolve in the session. |
+| `bash tools/powershell.sh .` | Unavailable (1): fetching PSScriptAnalyzer 1.24.0 returned HTTP 502 through the session proxy. |
+| Python 3.9 compilation (Rocky Linux 9.8 image `6e04b867`, offline) | Passed: the 59 selected modules compiled. |
+| `bash -n` on every tracked `*.sh`, `git diff --check`, `python3 -I tools/render_docs.py --check` | Passed. |
+| `python3 -I tools/legacy-names.py` | Before archiving, it reported only main specs under `openspec/specs/`, which this change's deltas rename at synchronization. After the sync, see the closing note below. |
+| `openspec validate rename-to-hull --strict`, `openspec validate mirror-validation --strict --type spec`, `openspec validate --specs` | Passed (21 specs). |
+| `bash tests/run-runtime.sh` modes `--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default, `--network-feasibility`, `--network-policy`, `--mux`, `--network` | Unavailable (125): `localhost/hull-core:latest` is absent, and building it needs pinned base images that the session cannot pull. |
+| `bash tests/run-runtime.sh --guard` | Unavailable (125): `localhost/hull-core-guard-toolchain:development` is absent. |
+
+After the deltas were synchronized into the main specs, `python3 -I
+tools/legacy-names.py` passed on the whole checkout (exit 0) and `openspec
+validate --specs` passed for all 21 specs.
+
+The Python 3.9 compilation container and the runner attempts used the same
+engine at the same time. The runner attempts stopped at their image
+preflight before any container started.
+
+### Follow-up after closure
+
+- On WSL and on the native Linux host, every runner mode of `hull-ref-1` in
+  full, with the images built under the new names: pending.
+- `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .` where the
+  pinned images or downloads are reachable: pending.
+- On Windows PowerShell 5.1, `tools/windows-validate.ps1` and a first
+  `hull-core.ps1 --hull-install`: pending.
+- On Apple Silicon, a first `--hull-setup` that creates the `hull` machine,
+  and a session: pending.
+
 ## Release `sandbox-ref-59` (2026-12-05)
 
 This release includes `choose-provider-in-basic-setup`, merged at

@@ -74,11 +74,11 @@ Before Debian `ca-certificates` is installed, the recipe SHALL verify HTTPS pack
 - **AND** the Debian `ca-certificates` package is installed
 
 #### Scenario: Host CA trust disabled
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust disabled
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust disabled
 - **THEN** the build receives no host CA bundle and verifies only against the base image's roots
 
 #### Scenario: TLS-intercepting network with host CA trust
-- **WHEN** setup or `--container-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
+- **WHEN** setup or `--hull-build` builds the runtime image with host CA trust enabled and a CA bundle that includes the network's interception CA
 - **THEN** the build receives that bundle only as a build secret, the HTTPS package fetches verify against it, and the build completes
 
 #### Scenario: Host CA bundle is not persisted
@@ -99,7 +99,7 @@ Every `WORKDIR` in the runtime image recipe SHALL name a directory that an earli
 ### Requirement: Pinned input updates follow explicit maintenance
 Documentation SHALL describe the update procedure:
 - change the recorded versions or base digest;
-- rebuild with exact `SANDBOX_CONTAINER_MAINTENANCE=1`;
+- rebuild with exact `HULL_CORE_MAINTENANCE=1`;
 - rerun setup or qualification;
 - record the outcome in the validation record.
 
@@ -110,11 +110,11 @@ Runtime sessions SHALL NOT update the pinned inputs.
 - **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
 
 ### Requirement: The runtime image starts Bash
-The runtime image SHALL use `bash` as its entrypoint and SHALL contain no agent CLI. Its home SHALL be `/sandbox-home`, created in a layer with the `/workspace` working directory.
+The runtime image SHALL use `bash` as its entrypoint and SHALL contain no agent CLI. Its home SHALL be `/hull-home`, created in a layer with the `/workspace` working directory.
 
 #### Scenario: Image entrypoint
 - **WHEN** a container is started from the runtime image without a command
-- **THEN** Bash runs with `HOME=/sandbox-home`
+- **THEN** Bash runs with `HOME=/hull-home`
 
 #### Scenario: No agent CLI
 - **WHEN** the unit suite inspects the image recipe

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Render user-facing Markdown documentation from sandbox-container templates.
+"""Render user-facing Markdown documentation from hull-core templates.
 
 Usage:
   python3 -I tools/render_docs.py [--target DIR] [--check] [--tag TAG] [--commit SHA]
 
-Reference-only: templates live in ``sandbox-container/docs/templates/*.md.tmpl``
-and are never copied into sibling wrappers. Both ``sandbox-container`` itself
+Reference-only: templates live in ``hull-core/docs/templates/*.md.tmpl``
+and are never copied into sibling wrappers. Both ``hull-core`` itself
 and ``tools/propagate.py`` render target-specific documentation from those
 templates using ``<target>/agent/profile.json`` and optional
 ``<target>/agent/readme-notes.md``.
@@ -78,6 +78,26 @@ def load_templates_from_dir(root):
     return templates
 
 
+def _harness_name(profile):
+    return profile.harness['name'] if profile.harness else profile.display_name
+
+
+def _harness_description(profile):
+    """The tagline under the title: what the product launches."""
+    if profile.harness:
+        return f'Hardened Unprivileged Landlock Launcher for {profile.harness["name"]}.'
+    return 'Hardened Unprivileged Landlock Launcher: the reference shell and source of the shared hull components.'
+
+
+def _affiliation_notice(profile):
+    """The non-affiliation notice of a wrapper that runs a third-party harness; empty for the reference."""
+    if not profile.harness:
+        return ''
+    return (f'> `{profile.name}` is an independent project and is not affiliated with or endorsed by '
+            f'{profile.harness["vendor"]}. {profile.harness["name"]} is named only to identify the software '
+            'this launcher runs.')
+
+
 def _hero_summary(profile):
     if profile.command == 'bash':
         return (
@@ -87,7 +107,7 @@ def _hero_summary(profile):
             'container engine for container-based tests.'
         )
     return (
-        f'`{profile.name}` runs `{profile.command}` ({profile.display_name}) inside a read-only, '
+        f'`{profile.name}` runs `{profile.command}` ({_harness_name(profile)}) inside a read-only, '
         'rootless Podman container with restricted networking (Landlock + seccomp), local '
         'qualification, resource budgets, a shared host toolchain library, optional dependency '
         'mirroring, and a private container engine for container-based tests.'
@@ -98,18 +118,18 @@ def _everyday_usage_table(profile):
     name = profile.name
     ps1 = name + '.ps1'
     is_shell = profile.command == 'bash'
-    shell_cmd = f"`{name} -c 'git status'`" if is_shell else f"`{name} --container-shell -c 'git status'`"
+    shell_cmd = f"`{name} -c 'git status'`" if is_shell else f"`{name} --hull-shell -c 'git status'`"
     rows = [
         '| Task | Command |',
         '| --- | --- |',
         f'| Start an interactive session in the current project | `{name}` |',
         f'| Run a command in the container shell | {shell_cmd} |',
-        f'| Work inside a Git worktree (mounts parent directory) | `{name} --container-git-worktree` |',
-        f'| Add or list host toolchains | `{name} --container-toolchain add <recipe.json>` / `list` |',
-        f'| Add or list dependency mirror profiles | `{name} --container-mirror add <profile.json>` / `list` |',
-        f'| Run basic setup or refresh after an update | `{name} --container-setup` (Windows: `.\\{ps1} --container-install`) |',
-        f'| Choose networking, paths and other setup options | `{name} --container-advanced-setup` |',
-        f'| Show all options and environment variables | `{name} --container-help` |',
+        f'| Work inside a Git worktree (mounts parent directory) | `{name} --hull-git-worktree` |',
+        f'| Add or list host toolchains | `{name} --hull-toolchain add <recipe.json>` / `list` |',
+        f'| Add or list dependency mirror profiles | `{name} --hull-mirror add <profile.json>` / `list` |',
+        f'| Run basic setup or refresh after an update | `{name} --hull-setup` (Windows: `.\\{ps1} --hull-install`) |',
+        f'| Choose networking, paths and other setup options | `{name} --hull-advanced-setup` |',
+        f'| Show all options and environment variables | `{name} --hull-help` |',
     ]
     return '\n'.join(rows)
 
@@ -186,7 +206,7 @@ def _direct_launch_section(profile):
         intro = (
             f'With `{prefix}_NETWORK` unset or empty, a direct invocation of `{wrapper}` exits with '
             'setup guidance before querying Podman or creating state; use the managed command '
-            f'`{profile.name}` created by `--container-setup` for everyday launches.'
+            f'`{profile.name}` created by `--hull-setup` for everyday launches.'
         )
     return '\n'.join([
         intro,
@@ -196,25 +216,25 @@ def _direct_launch_section(profile):
         f'`{prefix}_MAINTENANCE=1`; mode selection alone does not establish restricted readiness):',
         '',
         '```bash',
-        f'{prefix}_NETWORK=unrestricted {prefix}_MAINTENANCE=1 ./{wrapper} --container-build',
+        f'{prefix}_NETWORK=unrestricted {prefix}_MAINTENANCE=1 ./{wrapper} --hull-build',
         f'{prefix}_NETWORK=unrestricted ./{wrapper}',
         '```',
         '',
         'Direct `offline`, `mirror`, or `provider` launches require a protected installation '
-        'outside writable workspaces and a current local qualification report (`--container-qualify`).',
+        'outside writable workspaces and a current local qualification report (`--hull-qualify`).',
     ])
 
 
 def _worktree_shell_example(profile):
     name = profile.name
     if profile.command == 'bash':
-        second = f"{name} --container-git-worktree -c 'git status'"
+        second = f"{name} --hull-git-worktree -c 'git status'"
     else:
-        second = f'{name} --container-git-worktree --container-shell'
+        second = f'{name} --hull-git-worktree --hull-shell'
     return '\n'.join([
         '```bash',
         'cd /path/to/root/main',
-        f'{name} --container-git-worktree',
+        f'{name} --hull-git-worktree',
         second,
         '```',
     ])
@@ -275,7 +295,7 @@ def _contracts_footer(is_reference, reference_tag):
         ]
     line = '**Contracts & maintainers:** ' + ' · '.join(links)
     if not is_reference and reference_tag:
-        line += f'\n\nShared components and user guides adopted from `sandbox-container` `{reference_tag}`.'
+        line += f'\n\nShared components and user guides adopted from `hull-core` `{reference_tag}`.'
     return line
 
 
@@ -286,12 +306,15 @@ def _tokens(profile, template_name, *, notes='', reference_tag=None, is_referenc
         f'<!-- Generated from docs/templates/{template_name} via tools/render_docs.py. '
         'Edit the template or agent/readme-notes.md, then rerun tools/render_docs.py. -->'
         if is_reference
-        else f'<!-- Generated from sandbox-container docs/templates/{template_name}. '
+        else f'<!-- Generated from hull-core docs/templates/{template_name}. '
              'Put wrapper-specific notes in agent/readme-notes.md. -->'
     )
     return {
         'GENERATED_NOTICE': notice,
         'NAME': profile.name,
+        'TITLE': profile.name,
+        'HARNESS_DESCRIPTION': _harness_description(profile),
+        'AFFILIATION_NOTICE': _affiliation_notice(profile),
         'DISPLAY_NAME': profile.display_name,
         'WRAPPER_SH': profile.wrapper,
         'WRAPPER_PS1': ps1,
@@ -306,8 +329,8 @@ def _tokens(profile, template_name, *, notes='', reference_tag=None, is_referenc
         'CONFIG_DIR_ENV': profile.config_dir_env,
         'CONFIG_HOME': profile.config_home,
         'SESSION_NOUN': 'shell' if is_shell else profile.display_name,
-        'SHELL_CMD_EXAMPLE': f"{profile.name} -c 'git status'" if is_shell else f"{profile.name} --container-shell -c 'git status'",
-        'SHELL_PS1_EXAMPLE': f".\\{ps1} -c 'git status'" if is_shell else f".\\{ps1} --container-shell -c 'git status'",
+        'SHELL_CMD_EXAMPLE': f"{profile.name} -c 'git status'" if is_shell else f"{profile.name} --hull-shell -c 'git status'",
+        'SHELL_PS1_EXAMPLE': f".\\{ps1} -c 'git status'" if is_shell else f".\\{ps1} --hull-shell -c 'git status'",
         'HERO_SUMMARY': _hero_summary(profile),
         'EVERYDAY_USAGE_TABLE': _everyday_usage_table(profile),
         'NETWORK_AND_AUTH_SECTION': _network_and_auth_section(profile),
@@ -387,7 +410,7 @@ def write_atomic(path, data, mode=0o644):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--target', default=str(REFERENCE), help='repository to render docs for (default: sandbox-container)')
+    parser.add_argument('--target', default=str(REFERENCE), help='repository to render docs for (default: hull-core)')
     parser.add_argument('--templates', default=str(REFERENCE), help='reference checkout holding docs/templates/')
     parser.add_argument('--tag', default=None, help='reference tag recorded in non-reference footers')
     parser.add_argument('--check', action='store_true', help='fail if rendered docs differ from files on disk')

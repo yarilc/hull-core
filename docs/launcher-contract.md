@@ -8,11 +8,11 @@ This document is the inventory behind the shared launcher (capability
 difference between the six launchers and the behavior chosen for the shared
 core. A difference kept for one agent names the hook that carries it.
 
-Launchers read: `sandbox-container.sh` and the five agent wrappers'
-`<wrapper>-container.sh`, all on `sandbox-ref-21` (2026-11-16). Column
+Launchers read: `hull-core.sh` and the five agent wrappers'
+`<wrapper>-container.sh`, all on `hull-ref-21` (2026-11-16). Column
 abbreviations: **S** sandbox, **C** Claude, **X** Codex, **A** Antigravity,
 **O** OpenCode, **P** Pi. `<P>` stands for each wrapper's variable prefix
-(`SANDBOX_CONTAINER`, `CLAUDE_CONTAINER`, ...).
+(`HULL_CORE`, `HULL_AMBER`, ...).
 
 Decision types (design decision 2):
 
@@ -26,21 +26,21 @@ Decision types (design decision 2):
 
 ## Interface baseline
 
-Source: each launcher's `--container-help`, run with an empty `HOME` and no
+Source: each launcher's `--hull-help`, run with an empty `HOME` and no
 engine call, checked against the launcher source.
 
 ### Options
 
 | Option | S | C | X | A | O | P | Notes |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `--container-setup` | yes | yes | yes | yes | yes | yes | |
-| `--container-qualify` | yes | yes | yes | yes | yes | yes | |
-| `--container-build` | yes | yes | yes | yes | yes | yes | |
-| `--container-shell` | no-op | yes | yes | yes | yes | yes | Bash is the session in S |
-| `--container-git-worktree` | yes | yes | yes | yes | yes | yes | |
-| `--container-toolchain` | yes | yes | yes | yes | yes | yes | must be first |
-| `--container-help` | yes | yes | yes | yes | yes | yes | |
-| `--container-qualify-probe` | yes | yes | yes | yes | yes | yes | internal, not in help |
+| `--hull-setup` | yes | yes | yes | yes | yes | yes | |
+| `--hull-qualify` | yes | yes | yes | yes | yes | yes | |
+| `--hull-build` | yes | yes | yes | yes | yes | yes | |
+| `--hull-shell` | no-op | yes | yes | yes | yes | yes | Bash is the session in S |
+| `--hull-git-worktree` | yes | yes | yes | yes | yes | yes | |
+| `--hull-toolchain` | yes | yes | yes | yes | yes | yes | must be first |
+| `--hull-help` | yes | yes | yes | yes | yes | yes | |
+| `--hull-qualify-probe` | yes | yes | yes | yes | yes | yes | internal, not in help |
 
 ### Common variables
 
@@ -57,7 +57,7 @@ defaults. Only the wording differs ("shell", "agent" or "session").
 | `TRUST_HOST_CA` | disabled | `1`, `true` or `yes` trusts a host CA bundle |
 | `CA_BUNDLE` | first of the two system bundle paths | bundle to trust |
 | `TOOLCHAINS` | mounted | `0`, `false` or `no` omits `/toolchains` |
-| `TOOLCHAINS_DIR` | `${XDG_DATA_HOME:-~/.local/share}/sandbox-toolchains` | shared toolchain library |
+| `TOOLCHAINS_DIR` | `${XDG_DATA_HOME:-~/.local/share}/hull-toolchains` | shared toolchain library |
 | `IMAGE` | profile image | image name |
 | `MAINTENANCE` | unset | exact `1` authorizes image preparation |
 | `PODMAN` | ignored | exact `1` stops the launch: host Podman delegation was removed |
@@ -71,9 +71,9 @@ defaults. Only the wording differs ("shell", "agent" or "session").
 | `NETWORK_PROFILE`, `NETWORK_POLICY`, `NETWORK_RUNTIME_DIR`, `EGRESS_IMAGE` | absent (no provider mode) | yes | yes | yes | yes | yes |
 | `MAINTENANCE` scope | image preparation | image preparation and proxy pulls | image builds and proxy pulls, including a missing image | as X | as X | as X |
 | `PODMAN` | requires explicit unrestricted | rejected in offline (wording) | rejected in offline and provider | as X | as X | as X |
-| `IMAGE` default tag | `:latest` | `:latest` | `:latest` | `:latest` | `:latest` | no tag (`localhost/pi-container`) |
-| `STATE_DIR` | optional isolated home; unset keeps shared configuration | as S | isolated home at `/codex-home`; conflicts with a nonempty `CODEX_HOME` | unset: dedicated home under `~/.local/share/antigravity-container/home`; path: isolated home; empty: shared | persistent isolated home; unset or empty: shared OpenCode directories below an ephemeral home | holds `.pi` and `.agents` instead of `~/.pi` and `~/.agents` |
-| `CONFIG_DIR` | shell configuration directory with Bash history (default `~/.config/sandbox-container`) | absent | absent | private directory replacing `~/.gemini` | private directory replacing the shared configuration directory | private directory replacing `~/.pi` |
+| `IMAGE` default tag | `:latest` | `:latest` | `:latest` | `:latest` | `:latest` | no tag (`localhost/hull-quartz`) |
+| `STATE_DIR` | optional isolated home; unset keeps shared configuration | as S | isolated home at `/hull-home`; conflicts with a nonempty `CODEX_HOME` | unset: dedicated home under `~/.local/share/hull-cobalt/home`; path: isolated home; empty: shared | persistent isolated home; unset or empty: shared OpenCode directories below an ephemeral home | holds `.pi` and `.agents` instead of `~/.pi` and `~/.agents` |
+| `CONFIG_DIR` | shell configuration directory with Bash history (default `~/.config/hull-core`) | absent | absent | private directory replacing `~/.gemini` | private directory replacing the shared configuration directory | private directory replacing `~/.pi` |
 
 ### Agent-specific variables
 
@@ -84,7 +84,7 @@ defaults. Only the wording differs ("shell", "agent" or "session").
 | `ENV_VARS` | O | extra variable names to forward |
 | `AGENTS_DIR` | O | exact `1` mounts `~/.agents` read-only |
 | `SYSTEM_CONFIG` | O | exact `1` mounts `/etc/opencode` read-only |
-| `VERSION` | O | ignored with a notice (`OPENCODE_CONTAINER_VERSION`, `OPENCODE_VERSION`); the version is pinned in `Containerfile` |
+| `VERSION` | O | ignored with a notice (`HULL_SLATE_VERSION`, `OPENCODE_VERSION`); the version is pinned in `Containerfile` |
 | `GITCONFIG` | P | exact `1` mounts `~/.gitconfig` read-only |
 | `PI_ENV_VARS` | P | extra variable names to forward (no prefix; same role as O's `ENV_VARS`) |
 | `PI_READONLY_CONFIG` | P | nonempty mounts existing `.pi` and `.agents` read-only |
@@ -101,21 +101,21 @@ approval bypass variables, and fixed session settings such as
 ## Phase 1-2: arguments, help, modes, budgets, lifetime
 
 Profile data already describes several agent differences: `native.approval_bypass_env`
-(`CLAUDE_YOLO`, `CODEX_YOLO`, `ANTIGRAVITY_YOLO`, `OPENCODE_CONTAINER_YOLO`,
-`PI_CONTAINER_YOLO`; absent in S), `native.config_dir_env` (`SANDBOX_CONTAINER_CONFIG_DIR`,
+(`HULL_AMBER_YOLO`, `HULL_JADE_YOLO`, `HULL_COBALT_YOLO`, `HULL_SLATE_YOLO`,
+`HULL_QUARTZ_YOLO`; absent in S), `native.config_dir_env` (`HULL_CORE_CONFIG_DIR`,
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `<P>_CONFIG_DIR` in A, O, P) and the
 authentication methods (none in S). The core reads these values through
 `agent/launcher.sh` instead of hooks.
 
 | Behavior | S | C | X | A | O | P | Core decision | Hook |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `--container-help` anywhere wins, no engine call | yes | yes | yes | yes | yes | yes, also `--wrapper-help` | same; `--wrapper-help` removed (U2) | - |
-| `--container-toolchain` first, execs `setup/toolchains.py` | yes | yes | yes | yes | yes | yes | same | - |
-| `--container-qualify` alone, execs `network/qualify.py` | yes | yes | yes | sets the dedicated `STATE_DIR` first | yes | yes | same; A's dedicated home follows the `STATE_DIR` decision of phase 3 | - |
-| `--container-setup` alone, interactive, execs `setup/setup.py` | yes | yes | yes | yes | yes | yes | same | - |
-| `--container-qualify-probe` alone | yes | yes | yes | yes | yes | yes | same | - |
-| `--container-shell` | no-op (session is Bash) | shell mode | shell mode | shell mode | shell mode | shell mode | same; a profile whose command is the shell treats it as a no-op | - |
-| `--container-build` alone | builds, then starts | builds, then starts | builds, then starts | builds, then starts | builds, then starts | builds and exits (`build_only`, used by setup) | user (U3): builds and exits for every wrapper | - |
+| `--hull-help` anywhere wins, no engine call | yes | yes | yes | yes | yes | yes, also `--wrapper-help` | same; `--wrapper-help` removed (U2) | - |
+| `--hull-toolchain` first, execs `setup/toolchains.py` | yes | yes | yes | yes | yes | yes | same | - |
+| `--hull-qualify` alone, execs `network/qualify.py` | yes | yes | yes | sets the dedicated `STATE_DIR` first | yes | yes | same; A's dedicated home follows the `STATE_DIR` decision of phase 3 | - |
+| `--hull-setup` alone, interactive, execs `setup/setup.py` | yes | yes | yes | yes | yes | yes | same | - |
+| `--hull-qualify-probe` alone | yes | yes | yes | yes | yes | yes | same | - |
+| `--hull-shell` | no-op (session is Bash) | shell mode | shell mode | shell mode | shell mode | shell mode | same; a profile whose command is the shell treats it as a no-op | - |
+| `--hull-build` alone | builds, then starts | builds, then starts | builds, then starts | builds, then starts | builds, then starts | builds and exits (`build_only`, used by setup) | user (U3): builds and exits for every wrapper | - |
 | Remaining arguments | to Bash | to the agent | to the agent | to the agent | to the agent | to the agent | same | `agent_command_args` |
 | Missing `<P>_NETWORK` | offline | setup guidance, stop | as C | as C | as C | as C | user (U1): the profile's default mode; `provider` for every agent profile, `offline` for a profile without authentication methods; a default provider launch without its provider settings stops with setup guidance | - |
 | Offline without protected installation | setup guidance before engine | (mode required) | (mode required) | (mode required) | (mode required) | (mode required) | union: S's check for every wrapper | - |
@@ -124,7 +124,7 @@ authentication methods (none in S). The core reads these values through
 | `<P>_PODMAN=1` outside unrestricted | refused | refused | refused | refused | refused | refused | refused in every mode since delegation was removed (`replace-podman-delegation-with-session-engine`) | - |
 | Boolean parsing (`1/true/yes`, `''/0/false/no`) | `boolean()` | `boolean()` | `boolean()` | `boolean()` | `case` | `case` | same: `boolean()` | - |
 | Empty `<P>_TOOLCHAINS` | mounted | mounted | mounted | **not mounted** (`${...-1}`) | mounted | mounted | same: empty means default (mounted); visible change for A | - |
-| Approval bypass variable | n/a | `CLAUDE_YOLO` | `CODEX_YOLO` adds `--yolo` | `ANTIGRAVITY_YOLO` | `OPENCODE_CONTAINER_YOLO`, refused with `OPENCODE_PERMISSION`, applied in shell mode too | `PI_CONTAINER_YOLO`, notice only | union: the core validates the profile's `approval_bypass_env` and never applies it in shell mode (visible for O) | `agent_approval_bypass` |
+| Approval bypass variable | n/a | `HULL_AMBER_YOLO` | `HULL_JADE_YOLO` adds `--yolo` | `HULL_COBALT_YOLO` | `HULL_SLATE_YOLO`, refused with `OPENCODE_PERMISSION`, applied in shell mode too | `HULL_QUARTZ_YOLO`, notice only | union: the core validates the profile's `approval_bypass_env` and never applies it in shell mode (visible for O) | `agent_approval_bypass` |
 | `STATE_DIR` with the native config variable | conflict with `CONFIG_DIR` | conflict with `CLAUDE_CONFIG_DIR` | conflict with `CODEX_HOME` | checked later | conflict | conflict | same: conflict with the profile's `config_dir_env` | - |
 | Configuration override (`config_dir_env`) absolute, no colon, CR or LF | never | never (`CLAUDE_CONFIG_DIR`) | never (`CODEX_HOME`) | here | here | here | union, checked here for every profile's `config_dir_env` (M14) | - |
 | `<P>_IMAGE` without whitespace or control characters | no | no | no | no | yes | no | union | - |
@@ -151,7 +151,7 @@ and `test_gitconfig_deprecated_alias` (P).
   ("Bootstrap" under "Windows entry" below).
 - **U2.** Legacy names are removed without compatibility hooks: the project
   has no release yet, so backward compatibility is not a goal.
-- **U3.** `--container-build` alone builds the image and exits in every
+- **U3.** `--hull-build` alone builds the image and exits in every
   wrapper; setup relies on it.
 
 ## Phase 3-4: workspace, isolated state, engine and cgroup checks
@@ -174,10 +174,10 @@ differs.
 | `STATE_DIR` lexical check (absolute, no colon, CR or LF) before the engine | no | no | no | yes | yes | yes | union | - |
 | `STATE_DIR` must not overlap the workspace (physical paths) | `readlink -m` | as S | as S | parent-aware resolution | as A | as A | same: parent-aware resolution (A, O, P) | - |
 | Private directory rule (owner, `077` clear, created with `umask 077`, never repaired) | `private_directory` | as S | `private_state` with per-variable hints | `validate_private` | `check_private_dir` | `validate_state` | same: one function, X's messages | - |
-| Default state when `STATE_DIR` is unset | shared native directories | shared | shared (`CODEX_HOME` or `~/.codex`) | **dedicated isolated home** `~/.local/share/antigravity-container/home` | shared (four OpenCode directories) | shared (`~/.pi`, `~/.agents`) | user (U4): shared native directories from the profile for every wrapper; `STATE_DIR` selects an isolated home | - |
+| Default state when `STATE_DIR` is unset | shared native directories | shared | shared (`CODEX_HOME` or `~/.codex`) | **dedicated isolated home** `~/.local/share/hull-cobalt/home` | shared (four OpenCode directories) | shared (`~/.pi`, `~/.agents`) | user (U4): shared native directories from the profile for every wrapper; `STATE_DIR` selects an isolated home | - |
 | Empty `STATE_DIR` | same as unset | same | same | shared state | same as unset | same as unset | same as unset (U4) | - |
 | Shared state sources | profile `config_home` and `shared_dirs` | as S | as S | `.gemini` | as S, `private_shared_dirs` | as S, `private_shared_dirs` | same: from profile data | - |
-| `CONFIG_DIR` override of the configuration directory | `SANDBOX_CONTAINER_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR`, shared state only | `<P>_CONFIG_DIR` | `<P>_CONFIG_DIR` (`.pi` only) | same: the profile's `config_dir_env` | - |
+| `CONFIG_DIR` override of the configuration directory | `HULL_CORE_CONFIG_DIR` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR`, shared state only | `<P>_CONFIG_DIR` | `<P>_CONFIG_DIR` (`.pi` only) | same: the profile's `config_dir_env` | - |
 | Isolated home children and CA mount parent resolved before creation | children contained; `.config/openspec` privacy not checked; `ca` created without containment check | as S | contained, private | `.gemini`: only `! -L`, privacy not checked, existing 0755 kept | `mkdir -p`, no containment check | private, containment not checked | union (M4): every child contained and private | - |
 | Read-only state (`PI_READONLY_CONFIG`) | no | no | no | no | no | yes | user (U6): `<P>_READONLY_STATE` in the core for every wrapper | - |
 | `ENV_VARS` extra variables by name (`<P>_ENV_VARS`, `PI_ENV_VARS`) | no | no | no | no | yes | yes | user (U5): `<P>_ENV_VARS` in the core for every wrapper; reserved names are core and profile data | - |
@@ -213,7 +213,7 @@ Covering tests: `test_sensitive_workspaces_refused_before_engine`,
 | `/var/tmp` tmpfs | noexec 256m | as S | **exec** 512m | noexec 512m | noexec 512m | noexec 256M | user (U7): 512m, always `noexec` | - |
 | `/run` tmpfs | 16m | 16m | 32m | 32m | 32m | 32M | same: 32m, `noexec` | - |
 | Home in shared-state mode | image home (read-only root) | as S | tmpfs, exec, no size | tmpfs, exec, 64m | tmpfs, exec, 512m | tmpfs, **noexec**, 64M, plus `~/.npm` tmpfs (`PI_NPM_CACHE_SIZE`) | union and U7: always a 512m tmpfs home, `noexec` unless the profile declares executable temporary storage; extra agent tmpfs through a hook | `agent_mounts` |
-| Native configuration variable inside the session | `SANDBOX_CONTAINER_CONFIG_DIR`, `HISTFILE` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR` | XDG variables and `<P>_CONFIG_DIR` | `PI_CONTAINER_CONFIG_DIR=/pi-home/.pi` | same: the profile's `config_dir_env` points at `<home>/<config_home>`; other fixed variables through data | `agent_environment` |
+| Native configuration variable inside the session | `HULL_CORE_CONFIG_DIR`, `HISTFILE` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR` | XDG variables and `<P>_CONFIG_DIR` | `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi` | same: the profile's `config_dir_env` points at `<home>/<config_home>`; other fixed variables through data | `agent_environment` |
 | `TERM` forwarded | with a terminal | with a terminal | no | with a terminal | whenever set (base allowlist with `COLORTERM`, `LANG`, `LC_ALL`) | with a terminal | union (U11): `TERM`, `COLORTERM`, `LANG`, `LC_ALL` whenever set | - |
 | `EDITOR`, `VISUAL` | `nano` | `nano` | unset | `nano` | unset | host value or `nano` | user (U15): always `nano`, as the `runtime-image` spec requires | - |
 | `USER` | unset | unset | unset | unset | host user name | unset | union | - |
@@ -224,10 +224,10 @@ Covering tests: `test_sensitive_workspaces_refused_before_engine`,
 | Opt-in read-only host files (O `AGENTS_DIR`, `SYSTEM_CONFIG`; P `GITCONFIG`) | no | no | no | no | yes | yes | hook | `agent_mounts` |
 | OpenCode native-variable allowlist (`OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_PERMISSION`, `OPENCODE_SERVER_USERNAME`, `OPENCODE_SERVER_PASSWORD`, `OPENCODE_DISABLE_*` outside restricted modes) forwarded by name | no | no | no | no | yes | no | hook (H-g) | `agent_environment` (`NAME` entries) |
 | Bind validation (absolute, no colon, CR, LF; no shadowing of temporary mounts; destination conflicts) | partial | partial | partial | partial | `add_bind` | partial | union: every bind through one validated builder (O) | - |
-| OpenCode labels `io.opencode-container.*` (managed, workspace, workspace name) | no | no | no | no | yes | no | see phase 6 (ownership labels) | - |
-| Image build trigger | `--container-build` or missing image | as S | as S | as S, explicit build uses `--no-cache` | as S | as S, plus a stale image is refused (`build-inputs-hash` label) | user (U8): `--container-build` or missing image builds; a stale `build-inputs-hash` is refused with rebuild guidance; no `--no-cache` | - |
+| OpenCode labels `io.hull-slate.*` (managed, workspace, workspace name) | no | no | no | no | yes | no | see phase 6 (ownership labels) | - |
+| Image build trigger | `--hull-build` or missing image | as S | as S | as S, explicit build uses `--no-cache` | as S | as S, plus a stale image is refused (`build-inputs-hash` label) | user (U8): `--hull-build` or missing image builds; a stale `build-inputs-hash` is refused with rebuild guidance; no `--no-cache` | - |
 | Build arguments | none | none | none | none | none | `PI_VERSION` from `.version`, 300 s timeout | hook | `agent_build_args` |
-| Who builds during setup | setup (`recipe`) | setup | setup | setup | setup | wrapper (`runtime_build: wrapper`) | U3 and U8: setup always runs the wrapper's `--container-build`; `runtime_build` leaves the profile | - |
+| Who builds during setup | setup (`recipe`) | setup | setup | setup | setup | wrapper (`runtime_build: wrapper`) | U3 and U8: setup always runs the wrapper's `--hull-build`; `runtime_build` leaves the profile | - |
 | Build failure reporting | `set -e` | as S | as S | message with status | as S | `die` with timeout hint | same: message with status (A) | - |
 | Proxy image present, or pulled by digest only under maintenance | n/a | yes | yes | yes | yes | yes | same | - |
 | Restricted runtime image resolved to its ID | yes | yes | yes | yes | yes | yes | same | - |
@@ -244,7 +244,7 @@ Covering tests: `test_sensitive_workspaces_refused_before_engine`,
   OpenTUI shared libraries); Codex declares it only if its adoption shows a
   need.
 - **U8.** The core labels every image with `build-inputs-hash` over its build
-  inputs and refuses a stale image with rebuild guidance. `--container-build`
+  inputs and refuses a stale image with rebuild guidance. `--hull-build`
   never adds `--no-cache`. Agent build arguments come from `agent_build_args`.
   Setup always builds through the wrapper, so the profile's `runtime_build`
   field is removed.
@@ -258,7 +258,7 @@ deferred exit at checkpoints).
 | Behavior | S | C | X | A | O | P | Core decision | Hook |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Name prefix: sanitized workspace basename with a numeric suffix | fallback wrapper name | as S | as S, computed in phase 3 | as S | `sanitize_name` (also strips `_`), fallback `workspace` | as S, truncated to 64 characters with `LC_ALL=C` | same: S, fallback `AGENT_NAME`, truncated to 64 characters (P) | - |
-| Ownership label `io.<wrapper>.session=<token>` on create | yes | yes | yes | yes | yes, plus `io.opencode-container.*` labels | yes | same; O's extra labels dropped (unused by any check) | - |
+| Ownership label `io.<wrapper>.session=<token>` on create | yes | yes | yes | yes | yes, plus `io.hull-slate.*` labels | yes | same; O's extra labels dropped (unused by any check) | - |
 | Private session directory (provider mode: inside `NETWORK_RUNTIME_DIR`) | `mktemp -d` | as X | yes | yes | yes | yes | same; on SELinux engines labeled `container_file_t:s0` while empty (`support-selinux-egress-sessions`) | - |
 | Private release stage `.<name>-session.XXXXXXXXXXXX` beside the release, for restricted launches (`support-enforcing-selinux-sessions`) | - | - | - | - | - | - | added: `mktemp -d`, passed to `session.py agent-args --stage`, removed at shutdown | - |
 | Network mode notice on stderr | yes | yes | yes | yes | yes | yes | same | - |
@@ -406,7 +406,7 @@ when the profile declares authentication methods, that is when
 `AGENT_CREDENTIALS` is not empty, account methods included; otherwise
 `offline`; U1, M10), shell profiles (H-c: when `AGENT_COMMAND` is a shell,
 the session is always in shell mode, runs `/bin/<command>` with the arguments,
-and `--container-shell` is a no-op), and every `<P>_*` variable name.
+and `--hull-shell` is a no-op), and every `<P>_*` variable name.
 
 `native.exec` is an optional absolute path (default `/usr/local/bin/<command>`;
 unused for shell profiles); `native.exec_tmp` is an optional boolean (default
@@ -428,7 +428,7 @@ may read the core state listed below and must not change any other variable.
 
 | Hook | Called | Inputs | Output | Core refuses | Default |
 | --- | --- | --- | --- | --- | --- |
-| `agent_help` | by `--container-help`, after the common variables | - | text on stdout | - | nothing |
+| `agent_help` | by `--hull-help`, after the common variables | - | text on stdout | - | nothing |
 | `agent_validate` | after the common settings, before any engine or state operation (phase 2) | mode | none; may print notices or `die` | - | nothing |
 | `agent_approval_bypass` | when `AGENT_APPROVAL_BYPASS_ENV` is enabled, not in shell mode | mode | `agent_bypass_args`, `agent_bypass_env` | `NAME` reserved by the core | bypass ignored with a notice |
 | `agent_command_args` | when the application command is built, not in shell mode | mode | `agent_mode_args`, placed before the user's arguments | - | none |
@@ -476,18 +476,18 @@ size.
   excluded. A build first pulls any missing exact `FROM` base, then runs
   `podman build --pull=never --format docker` with `</dev/null`, as setup's
   recipe build does today; `create` also runs with `</dev/null` (L9).
-- **Build-only path (U3, M11, U16, U17).** `--container-build` with no
-  application argument (`--container-git-worktree` and `--container-shell` do
+- **Build-only path (U3, M11, U16, U17).** `--hull-build` with no
+  application argument (`--hull-git-worktree` and `--hull-shell` do
   not count) builds and exits. It first validates every launch setting: mode,
   maintenance, budgets, lifetime, image name, state and configuration paths
   (lexically), the leftover delegation opt-in, host tools, the launch engine
   and CA selection. It skips the workspace refusal, state creation, toolchains,
   cgroup checks, restricted preparation and the session. With an application
-  argument, `--container-build` builds and then starts the session.
+  argument, `--hull-build` builds and then starts the session.
 - **Build hash (M12).** `build-inputs-hash` is the SHA-256 of the lines
   `<relative path> <sha256 of content>` for each input, in the order above,
   each path once.
-- **Probe (M1).** `--container-qualify-probe` follows the restricted session
+- **Probe (M1).** `--hull-qualify-probe` follows the restricted session
   path without the toolchain library, the qualification check, the application
   command, `agent_command_args`, `agent_approval_bypass` and `<P>_ENV_VARS`;
   every other core step and hook applies.
@@ -510,7 +510,7 @@ size.
   warnings name the proxy ID when one exists (C); an unresolvable `HOME` falls
   back to its lexical path (S, not P's stop); `PI_DEBUG` output is dropped
   except what `agent_validate` prints.
-- **Reported delegation socket (`verify-delegated-socket-path`, `sandbox-ref-25`).**
+- **Reported delegation socket (`verify-delegated-socket-path`, `hull-ref-25`).**
   Removed with host Podman delegation (`replace-podman-delegation-with-session-engine`):
   no session receives a Podman socket, so no reported path is bound.
 - **Engine query timeouts (M8).** Every read-only engine query (`info`,
@@ -533,16 +533,16 @@ size.
   toolchains), phase 5 checks the engine image (`<P>_ENGINE_IMAGE`, set by
   setup, else `<agent image>-engine:latest`) and phase 6 starts the engine
   before the session: it reconciles engines whose launcher no longer runs
-  (`sandbox-engine.owner=<pid>-<start time>`), derives the seccomp profile when
+  (`hull-engine.owner=<pid>-<start time>`), derives the seccomp profile when
   the release has none, takes the session's `--network=` options, applies the
   session budgets and verifies them, and waits until the engine answers as a
   rootless engine. The engine's first process is its startup program
-  (`/usr/local/bin/sandbox-engine-start`, no `--init`), which sets the process
+  (`/usr/local/bin/hull-engine-start`, no `--init`), which sets the process
   rlimit, delegates the engine's cgroup subtree when eligible and hands over to
   the engine user; on the rlimit fallback the launcher reads that limit from
   PID 1. Every launcher command in the engine runs as `--user podman`. After
   readiness the launcher reads the delegation state
-  (`/usr/local/bin/sandbox-engine-cgroup`): `delegated` is silent,
+  (`/usr/local/bin/hull-engine-cgroup`): `delegated` is silent,
   `ineligible: <reason>` is announced, and any other state stops the launch
   (`support-nested-systemd-containers`). The session then joins with `--network container:<engine>`,
   a private read-only `/etc/hosts` filled after create, and
@@ -568,7 +568,7 @@ size.
     `<P>_TOOLCHAINS=0`. An isolated home is checked before its children are
     created. The launch never relabels an existing directory and never labels
     or checks the workspace.
-  - `--container-qualify-probe` skips both: the gate's fresh scratch state is
+  - `--hull-qualify-probe` skips both: the gate's fresh scratch state is
     not wrapper-owned, and the offline probe gives it private labels.
   - Every launch, probes included, gives the session directory it creates the
     same label right after `mktemp -d`, while it is still empty
@@ -577,7 +577,7 @@ size.
     host CA copy (`ca-bundle.pem`), and the session engine's `hosts` file and
     staged CA copy inherit it (`support-selinux-toolchains-and-ca`). A failing
     label stops the launch before any container exists.
-  - When host CA trust is enabled for `--container-build` or an on-demand
+  - When host CA trust is enabled for `--hull-build` or an on-demand
     runtime build, the wrapper stages a private `0400` copy (`build-ca.pem`)
     in a temporary directory labeled `container_file_t:s0` on SELinux engines,
     passes that copy as `--secret id=build-ca,src=...`, and removes the
@@ -625,7 +625,7 @@ core. Each entry has a row in "Spec deltas for the implementation change".
 | --- | --- | --- |
 | A missing `<P>_NETWORK` selects `provider`; without provider settings the launch stops with setup guidance | C, X, A, O, P | U1 |
 | Legacy names removed: Pi `PI_*` aliases, `PI_NETWORK`, `PI_PULL_ALWAYS`, `--wrapper-help`; OpenCode `opencode-wrapper` shim and version-variable notices | O, P | U2 |
-| `--container-build` alone builds and exits | S, C, X, A, O | U3 |
+| `--hull-build` alone builds and exits | S, C, X, A, O | U3 |
 | An empty `<P>_TOOLCHAINS` mounts the library (default) | A | phase 1-2 |
 | `<P>_IMAGE` with whitespace or control characters is refused | S, C, X, A, P | phase 1-2 |
 | `CONFIG_DIR` must be absolute without colon, CR or LF, checked before the engine | S | phase 1-2 |
@@ -647,9 +647,9 @@ core. Each entry has a row in "Spec deltas for the implementation change".
 | A missing `<P>_NETWORK` resolves to the same mode in the launcher and in every Python helper | C, X, A, O, P | H-a |
 | `STATE_DIR` and the configuration override are refused before the engine when not absolute or with colon, CR or LF | S, C, X (`CLAUDE_CONFIG_DIR`, `CODEX_HOME` included) | phase 3-4, M14 |
 | OpenCode's approval bypass no longer applies in shell mode | O | phase 1-2 |
-| OpenCode's `io.opencode-container.*` labels are dropped | O | phase 6 |
+| OpenCode's `io.hull-slate.*` labels are dropped | O | phase 6 |
 | `.config/openspec` and the CA parent in an isolated home must be private and contained | S, C | M4 |
-| `--container-build` without application arguments validates every setting, builds and exits, also through a worktree launcher | all | U16, U17 |
+| `--hull-build` without application arguments validates every setting, builds and exits, also through a worktree launcher | all | U16, U17 |
 | Invalid `<P>_ENV_VARS` names stop the launch; `<P>_READONLY_STATE` accepts `boolean()` values; `ALL_PROXY` is forwarded in unrestricted mode | O, P | U18 |
 | Missing `podman` exits 1 instead of 127; an unresolvable `HOME` no longer stops P; `PI_DEBUG` output is dropped | O, P | low findings |
 | Shutdown is bounded by one 20 s deadline | X, A, P | U9 |
@@ -668,7 +668,7 @@ adoption change; the reference rows are marked "reference: none".
 | contract | `reference-propagation` | Exact propagation within the adopted scope | MODIFIED: the copied scope includes `launcher/`, `tests/test_launcher.py` and `tests/fake_podman.py` |
 | U1 | `container-launcher` | Offline is the default runtime mode | reference: none (a profile without methods keeps `offline`); each agent adoption MODIFIES its required-mode requirement to "provider by default" |
 | U2 | wrapper specs | legacy names | reference: none; O and P adoptions REMOVE their alias, shim and notice requirements |
-| U3, U16, U17 | `container-launcher` | Predictable image operations | MODIFIED: `--container-build` with no application argument builds and exits without a session, after validating every launch setting |
+| U3, U16, U17 | `container-launcher` | Predictable image operations | MODIFIED: `--hull-build` with no application argument builds and exits without a session, after validating every launch setting |
 | U3, U8 | `container-setup` | Mode-specific image and guard preparation; Wrapper-built runtime receives host CA trust | MODIFIED: setup always builds through the wrapper's build-only operation; `runtime_build` removed from the profile |
 | U4 | `persistent-state` | Shared shell state by default | reference: none (already shared); the Antigravity adoption MODIFIES its default-state requirement |
 | U5 | `container-launcher` | Extra variables forwarded by name | ADDED: `<P>_ENV_VARS` forwards listed names, never values, and skips reserved names with a notice |
@@ -762,9 +762,9 @@ found 7 high, 14 medium and 13 low findings. The user decided:
 - **U16.** The build-only path validates every launch setting before building
   and skips only workspace refusal, state creation, toolchains, cgroups,
   restricted preparation and the session.
-- **U17.** `--container-build` builds and exits when no application argument
-  is given; `--container-git-worktree` (added by managed worktree launchers) and
-  `--container-shell` do not count.
+- **U17.** `--hull-build` builds and exits when no application argument
+  is given; `--hull-git-worktree` (added by managed worktree launchers) and
+  `--hull-shell` do not count.
 - **U18.** `<P>_ENV_VARS` is whitespace-separated, an invalid name stops the
   launch and empty variables are not forwarded; `<P>_READONLY_STATE` is a
   `boolean()`; the unrestricted proxy set includes `ALL_PROXY`.
@@ -818,9 +818,9 @@ the variable prefix and the configuration-directory and approval-bypass
 variables. Values come from the environment, and an empty value counts as
 unset. The shim then handles the call in this order:
 
-1. `--container-help`, anywhere in the arguments, takes precedence. The shim
+1. `--hull-help`, anywhere in the arguments, takes precedence. The shim
    prints the Windows part (including `<P>_WINDOWS_MACHINE`, default
-   `sandboxes`), then runs the checkout's wrapper help in the distribution only
+   `hull`), then runs the checkout's wrapper help in the distribution only
    when it is already running. Without `podman.exe`, `wsl.exe`, a registered
    and running distribution or an existing user it prints the machine guidance
    instead and exits 0 without initializing or starting any machine.
@@ -834,24 +834,24 @@ unset. The shim then handles the call in this order:
    - an invalid `<P>_WINDOWS_MACHINE`, `<P>_WSL_DISTRO`, `<P>_WSL_USER`
      (letters, digits, `.`, `_` and `-`) or `<P>_WSL_INSTALLATION` (an absolute
      path of the same characters and `/`);
-   - `--container-setup` or `--container-advanced-setup` with other arguments;
+   - `--hull-setup` or `--hull-advanced-setup` with other arguments;
    - `<P>_PODMAN=1`: refused with the launcher's migration message; delegation was removed.
-     `<P>_NETWORK` and `--container-qualify` reach the launcher, which checks
+     `<P>_NETWORK` and `--hull-qualify` reach the launcher, which checks
      them as on Linux.
 3. `launcher/windows/machine.ps1` manages the shared dedicated rootless Podman
-   Machine (`sandboxes` by default, overrideable with `<P>_WINDOWS_MACHINE` or
+   Machine (`hull` by default, overrideable with `<P>_WINDOWS_MACHINE` or
    `<P>_WSL_DISTRO`) using `podman.exe` (with `CONTAINER_HOST`,
    `CONTAINER_CONNECTION` and `DOCKER_HOST` stripped). All machine transitions
-   serialize on `%LOCALAPPDATA%\sandboxes\machines\<machine>\lifecycle.lock`
+   serialize on `%LOCALAPPDATA%\hull\machines\<machine>\lifecycle.lock`
    and track active sessions with kernel-released exclusive `FileStream` locks
    under `sessions\`: any other running Podman Machine (such as
    `podman-machine-default`) stops setup, install and launches with status 1;
    the first active wrapper starts the dedicated machine, concurrent wrappers
    share it, stale locks from crashed sessions are cleaned up, and the last
    exiting wrapper stops it. Shared host settings persist in
-   `%USERPROFILE%\.config\sandboxes\machine.json` (`schema_version: 1`); WSL
+   `%USERPROFILE%\.config\hull\machine.json` (`schema_version: 1`); WSL
    CPU, memory, drive mounts and `%USERPROFILE%\.wslconfig` are never modified.
-4. `--container-setup` and `--container-advanced-setup` check the LF line
+4. `--hull-setup` and `--hull-advanced-setup` check the LF line
    endings of the Bash entry, `launcher/core.sh`, `agent/launcher.sh` and
    `launcher/windows/enter.sh`, require `podman.exe` and `wsl.exe`, run host
    pre-setup (initializing the dedicated machine if absent and applying
@@ -864,9 +864,9 @@ unset. The shim then handles the call in this order:
    and stop the machine on exit if no other wrapper session is active.
    The entry directory must be a folder on a Windows drive.
 5. An ordinary launch refuses a location outside the FileSystem provider or
-   overlapping `%USERPROFILE%\.config\sandboxes` or `%LOCALAPPDATA%\sandboxes`,
+   overlapping `%USERPROFILE%\.config\hull` or `%LOCALAPPDATA%\hull`,
    encodes the arguments, requires `podman.exe` and `wsl.exe`, refuses a missing
-   dedicated machine with `--container-setup` guidance without initializing it,
+   dedicated machine with `--hull-setup` guidance without initializing it,
    acquires a session lock and starts a stopped machine, resolves its WSL
    distribution and user, checks that the distribution is registered and
    running, and runs
@@ -881,7 +881,7 @@ unset. The shim then handles the call in this order:
    from `wsl.exe` itself; a 255 from the session is returned. Exit code 127
    leads to an installation probe (`sh -c 'cd && test -f <bootstrap>'`). A
    missing installation stops with status 1 and asks to rerun
-   `<name>.ps1 --container-setup`; otherwise 127 is returned. Every other code
+   `<name>.ps1 --hull-setup`; otherwise 127 is returned. Every other code
    is returned unchanged.
 
 A launch forwards these names, each with `/u` in `WSLENV` and only with a
@@ -925,7 +925,7 @@ and `test_powershell_files_are_ascii` in `tests/test_alignment.py`.
 
 ### Installer
 
-`--container-install` and `--container-uninstall` must each be the only
+`--hull-install` and `--hull-uninstall` must each be the only
 argument. Uninstall works from the installed copy and from a checkout without
 querying, starting, modifying or stopping any Podman Machine. An install runs
 local checks first (drive path, LF line endings, target reparse-point and owner
@@ -1010,7 +1010,7 @@ then runs these steps, and stops with status 1, before running anything else,
 at the first one that fails:
 
 1. A release whose `setup.json` or profile cannot be read stops with
-   `the installation in <release> is incomplete; rerun setup from Windows with --container-setup`.
+   `the installation in <release> is incomplete; rerun setup from Windows with --hull-setup`.
 2. A release whose `setup.json` saved Podman delegation stops and asks to
    rerun setup from Windows. The shim refuses only the Windows variable, and
    saved preferences apply to every launch without one. Saved network modes
@@ -1047,12 +1047,12 @@ rule below and the core's sensitive-workspace rules.
 The core's setup guidance follows the entry. When `WRAPPER_WINDOWS_ENTRY` is
 not empty, both "setup required" refusals (a restricted mode without a
 protected installation, and a default provider launch without its saved
-settings) name `run <AGENT_NAME>.ps1 --container-setup from Windows`.
+settings) name `run <AGENT_NAME>.ps1 --hull-setup from Windows`.
 Otherwise, when `WRAPPER_MACOS_INSTALLATION` is not empty (the macOS guest
 sets it for every launch from the macOS entry), they name
-`run <AGENT_WRAPPER> --container-setup from its checkout on the Mac`
+`run <AGENT_WRAPPER> --hull-setup from its checkout on the Mac`
 (`fix-macos-setup-guidance`). Otherwise they name `run bash <invoked wrapper>
---container-setup and use the managed launcher`. The SELinux label refusal
+--hull-setup and use the managed launcher`. The SELinux label refusal
 uses the same step. The variables are internal to the Windows and macOS paths:
 a Linux launch that exports one gets that entry's step, and nothing else
 changes.
@@ -1131,21 +1131,21 @@ Covering tests: `test_writable_mounts_must_not_reach_the_windows_entry`,
 ## macOS dedicated Podman Machine lifecycle
 
 On Apple Silicon macOS, `launcher/macos/entry.py` and `launcher/macos/machine.py`
-manage one shared rootless Podman Machine named `sandboxes` by default
+manage one shared rootless Podman Machine named `hull` by default
 (`<P>_MACOS_MACHINE` overrides the machine name).
 
 - **Configuration persistence:** shared settings are stored atomically in
-  `~/.config/sandboxes/machine.json` (`schema_version: 1`, directory `0700`,
+  `~/.config/hull/machine.json` (`schema_version: 1`, directory `0700`,
   file `0600`) with `machine`, `import_native_ca`, `cpus` (default `4`),
   `memory_mib` (default `min(8192, max(2048, host_ram_mib // 2))`),
   `disk_size_gib` (default `100`), and `extra_volumes` (default `[]`).
 - **Baseline and extra volumes:** `podman machine init` always passes explicit
   `--volume /Users:/Users` and `--volume /Volumes:/Volumes` flags without
   editing `~/.config/containers/containers.conf`, adds
-  `~/.config/sandboxes` only when `$HOME` lies outside `/Users` and `/Volumes`,
-  and validates any extra directories configured in `--container-advanced-setup`.
+  `~/.config/hull` only when `$HOME` lies outside `/Users` and `/Volumes`,
+  and validates any extra directories configured in `--hull-advanced-setup`.
 - **Conflict refusal and multi-session locking:** all transitions serialize on
-  `~/.local/state/sandboxes/machines/<machine>/lifecycle.lock` (`fcntl.flock`).
+  `~/.local/state/hull/machines/<machine>/lifecycle.lock` (`fcntl.flock`).
   Any other running or starting Podman Machine (such as `podman-machine-default`)
   fails closed with `podman machine stop <name>` guidance before mutating or
   starting anything. Each active wrapper holds a kernel-released
@@ -1153,41 +1153,41 @@ manage one shared rootless Podman Machine named `sandboxes` by default
   wrapper starts the machine, concurrent sessions share it, stale locks from
   crashed sessions are cleaned automatically, and the last exiting wrapper stops
   it.
-- **Setup pre-flight and CA handoff:** `--container-setup` and
-  `--container-advanced-setup` capture host CA opt-in before machine boot so
+- **Setup pre-flight and CA handoff:** `--hull-setup` and
+  `--hull-advanced-setup` capture host CA opt-in before machine boot so
   `--import-native-ca` applies prior to guest setup, pass `WRAPPER_HOST_CA_TRUST`
   (`0` or `1`) to guest `setup/setup.py` so the operator is not prompted twice,
   refresh stale `known_hosts` aliases whenever a new machine is created, refuse
   machine mutations while another wrapper session holds a lock, and require
   explicit confirmation before recreating the machine for `libkrun` disk or
   volume changes. Ordinary launches never create a missing machine, and
-  `--container-help` never queries or mutates any machine.
-- **Protected host paths:** `~/.config/sandboxes` and `~/.local/state/sandboxes`
+  `--hull-help` never queries or mutates any machine.
+- **Protected host paths:** `~/.config/hull` and `~/.local/state/hull`
   are excluded from writable workspace and worktree-parent binds before machine
   startup.
 
 Covering tests: `tests/test_macos_launcher.py` (`MacOSMachineTests` and
 `MacOSLauncherTests`).
 
-## Host-backed sandbox data persistence (`${HOME}/.config/sandboxes/`)
+## Host-backed sandbox data persistence (`${HOME}/.config/hull/`)
 
 When a wrapper runs through the macOS (`launcher/macos/entry.py`) or Windows
 (`launcher/windows/core.ps1`) Podman Machine entry, persistent user-owned data
-defaults to `${HOME}/.config/sandboxes/` on the host (`~/.config/sandboxes/` on
-macOS, `%USERPROFILE%\.config\sandboxes\` on Windows), while native Linux hosts
+defaults to `${HOME}/.config/hull/` on the host (`~/.config/hull/` on
+macOS, `%USERPROFILE%\.config\hull\` on Windows), while native Linux hosts
 keep `~/.config/<wrapper>`, `~/.config/openspec`, and
-`~/.local/share/sandbox-mirrors` unchanged.
+`~/.local/share/hull-mirrors` unchanged.
 
 - **Internal handoff contract:**
   - `WRAPPER_HOST_SANDBOX_DIR`: canonical absolute Linux path of the host
-    `${HOME}/.config/sandboxes` root inside the guest, forwarded only by the
+    `${HOME}/.config/hull` root inside the guest, forwarded only by the
     host entry (`WRAPPER_*` names are stripped from caller environments).
   - `WRAPPER_HOST_SANDBOX_DRVFS`: set to `1` only by the Windows WSL transport
     (`bootstrap.sh` for launches, `enter.sh` for setup) after the Windows host
     verifies non-reparse-point safety and user-only NTFS ACLs (inheritance
     disabled; only current user SID, `SYSTEM`, and `Administrators`).
 - **Host vs. guest storage boundary:**
-  - **Host (`${HOME}/.config/sandboxes/`):** `machine.json`,
+  - **Host (`${HOME}/.config/hull/`):** `machine.json`,
     `<wrapper>/config/` (shared config/credentials/history),
     `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable
     non-secret `schema_version: 1` setup choices), `shared/<relative>` (profile
@@ -1196,7 +1196,7 @@ keep `~/.config/<wrapper>`, `~/.config/openspec`, and
     `shared/toolchains/` (normalized schema-2 toolchain recipe snapshots).
   - **Native guest Linux storage:** `~/.local/lib/<wrapper>/` (releases, guard,
     `setup.json`, qualification reports), `~/.local/bin/<wrapper>`, egress
-    runtime sockets, container images, and `~/.local/share/sandbox-toolchains/`
+    runtime sockets, container images, and `~/.local/share/hull-toolchains/`
     (extracted binaries, `env.sh`, `index.json`, `toolchains.md`, and `.images/`
     OCI store).
 - **Privacy and overlap isolation:**
@@ -1207,8 +1207,8 @@ keep `~/.config/<wrapper>`, `~/.config/openspec`, and
     `WRAPPER_HOST_SANDBOX_DRVFS=1` and kernel mount info (`mountinfo` /
     `findmnt`) confirms `drvfs` or `9p`.
   - Workspaces (and worktree parents) are refused on any overlap with
-    `${HOME}/.config/sandboxes/`. Wrapper state mounts overlapping
-    `${HOME}/.config/sandboxes/` must stay strictly inside
+    `${HOME}/.config/hull/`. Wrapper state mounts overlapping
+    `${HOME}/.config/hull/` must stay strictly inside
     `<host_root>/<wrapper>/` (excluding `preferences.json`) or strictly inside
     `<host_root>/shared/` (excluding `shared/mirrors` and `shared/toolchains`),
     isolating `machine.json`, `preferences.json`, shared libraries, and sibling

@@ -21,15 +21,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'network'))
 import agent_budgets  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-WRAPPER = ROOT / 'sandbox-container.sh'
-IMAGE = os.environ.get('SANDBOX_CONTAINER_IMAGE', 'localhost/sandbox-container:latest')
-ENGINE_IMAGE = os.environ.get('SANDBOX_CONTAINER_ENGINE_IMAGE', 'localhost/sandbox-container-engine:latest')
+WRAPPER = ROOT / 'hull-core.sh'
+IMAGE = os.environ.get('HULL_CORE_IMAGE', 'localhost/hull-core:latest')
+ENGINE_IMAGE = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
 # A small local image the library copies into its store (pinned, already in the engine).
-SAMPLE = os.environ.get('SANDBOX_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
+SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
                         'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
 # The systemd cases' image (support-nested-systemd-containers, design D6): an image that starts
 # /sbin/init, else the fixture built from its recipe on the pinned Rocky Linux 9 init image.
-SYSTEMD_SAMPLE = os.environ.get('SANDBOX_TEST_SYSTEMD_SAMPLE', '')
+SYSTEMD_SAMPLE = os.environ.get('HULL_TEST_SYSTEMD_SAMPLE', '')
 SYSTEMD_RECIPE = ROOT / 'tests/systemd-sample.Containerfile'
 # The launch notice of an ineligible engine.
 INELIGIBLE = 'systemd containers and explicit limits for nested containers are unavailable'
@@ -39,7 +39,7 @@ LIMIT_PROBE = ('for f in memory.max memory.high pids.max cpu.max cgroup.max.desc
                '[ -e /sys/fs/cgroup/$f ] || continue; v=$(cat /sys/fs/cgroup/$f); '
                'if { printf "%s\\n" "$v" > /sys/fs/cgroup/$f; } 2>/dev/null; then echo "limit=$f:writable"; '
                'else echo "limit=$f:denied"; fi; done')
-ENABLED = os.environ.get('SANDBOX_RUNTIME_TESTS') == '1'
+ENABLED = os.environ.get('HULL_RUNTIME_TESTS') == '1'
 
 
 def systemd_sample(test):
@@ -51,7 +51,7 @@ def systemd_sample(test):
             test.skipTest('prepare ' + SYSTEMD_SAMPLE + ' in the engine first')
         return SYSTEMD_SAMPLE
     recipe = SYSTEMD_RECIPE.read_bytes()
-    tag = 'localhost/sandbox-test-systemd-sample:' + hashlib.sha256(recipe).hexdigest()[:16]
+    tag = 'localhost/hull-test-systemd-sample:' + hashlib.sha256(recipe).hexdigest()[:16]
     if exists(tag):
         return tag
     base = next(line.split()[1] for line in recipe.decode().splitlines() if line.startswith('FROM '))
@@ -60,7 +60,7 @@ def systemd_sample(test):
     if not exists(base):
         test.skipTest('prepare ' + base + ' in the engine first (maintenance procedure in docs/validation.md)')
     # No build step: an empty context and no network.
-    with tempfile.TemporaryDirectory(dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')) as context:
+    with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_STATE_ROOT')) as context:
         subprocess.run(['podman', 'build', '--pull=never', '--network=none', '--quiet', '--file', str(SYSTEMD_RECIPE),
                         '--tag', tag, context], check=True, capture_output=True, text=True, timeout=300)
     return tag
@@ -77,7 +77,7 @@ def engine_budgets(env):
 
 def start_crowd(test, env, count):
     """A container of the caller holding count sleeping processes, removed at cleanup."""
-    name = 'sandbox-test-crowd-' + uuid.uuid4().hex[:12]
+    name = 'hull-test-crowd-' + uuid.uuid4().hex[:12]
     test.addCleanup(subprocess.run, ['podman', 'rm', '--force', '--time', '0', '--ignore', name],
                     env=env, capture_output=True, timeout=60)
     subprocess.run(['podman', 'run', '--detach', '--rm', '--name', name, '--userns=keep-id',
@@ -95,7 +95,7 @@ def start_crowd(test, env, count):
     return name
 
 
-@unittest.skipUnless(ENABLED, 'set SANDBOX_RUNTIME_TESTS=1 to use a real rootless engine')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 to use a real rootless engine')
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
         workspace_root = ROOT / '.test-state'
@@ -107,8 +107,8 @@ class RuntimeTests(unittest.TestCase):
         self.project.mkdir()
         # With a Unix launch service this directory must exist at the identical
         # host path. The disposable runner supplies a native Linux volume.
-        self.native = Path(tempfile.mkdtemp(prefix='sandbox-runtime-',
-                           dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.native = Path(tempfile.mkdtemp(prefix='hull-runtime-',
+                           dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.native)
         self.state = self.native / 'state'
         self.host_home = self.native / 'synthetic-host-home'
@@ -117,15 +117,15 @@ class RuntimeTests(unittest.TestCase):
         # holds bind sources such as the staged CA bundle: like the workspace, it
         # must exist at the same path for the engine service.
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
-                    'SANDBOX_CONTAINER_NETWORK': 'unrestricted',
-                    'SANDBOX_CONTAINER_MAINTENANCE': '1',
-                    'SANDBOX_CONTAINER_IMAGE': IMAGE,
-                    'SANDBOX_CONTAINER_STATE_DIR': str(self.state)}
+                    'HULL_CORE_NETWORK': 'unrestricted',
+                    'HULL_CORE_MAINTENANCE': '1',
+                    'HULL_CORE_IMAGE': IMAGE,
+                    'HULL_CORE_STATE_DIR': str(self.state)}
         if os.environ.get('CONTAINER_HOST'):
             self.env['CONTAINER_HOST'] = os.environ['CONTAINER_HOST']
 
     def shell(self, script, *options, caller_umask=-1, **env):
-        return subprocess.run([str(WRAPPER), '--container-shell', *options], cwd=self.project,
+        return subprocess.run([str(WRAPPER), '--hull-shell', *options], cwd=self.project,
                               env=self.env | env, input='set -Eeuo pipefail\n' + script,
                               text=True, capture_output=True, timeout=90, umask=caller_umask)
 
@@ -133,7 +133,7 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def build_fixture(self, context, recipe):
-        image = 'localhost/sandbox-test-' + uuid.uuid4().hex + ':latest'
+        image = 'localhost/hull-test-' + uuid.uuid4().hex + ':latest'
         (context / 'Containerfile').write_text(f'FROM {IMAGE}\n' + recipe)
         # Register before building so partially successful builds are cleaned up.
         self.addCleanup(subprocess.run, ['podman', 'image', 'rm', '--force', '--ignore', image],
@@ -151,12 +151,12 @@ class RuntimeTests(unittest.TestCase):
         for isolated in ('', str(self.state)):
             with self.subTest(isolated=isolated):
                 self.assert_success(self.shell('test "${CONTAINER_HOST+x}" != x\ntest ! -S /run/podman/podman.sock\n',
-                                               SANDBOX_CONTAINER_IMAGE=image, SANDBOX_CONTAINER_STATE_DIR=isolated))
+                                               HULL_CORE_IMAGE=image, HULL_CORE_STATE_DIR=isolated))
                 # Host Podman delegation was removed; the old opt-in stops the launch.
-                result = self.shell('true\n', SANDBOX_CONTAINER_IMAGE=image, SANDBOX_CONTAINER_STATE_DIR=isolated,
-                                    SANDBOX_CONTAINER_PODMAN='1')
+                result = self.shell('true\n', HULL_CORE_IMAGE=image, HULL_CORE_STATE_DIR=isolated,
+                                    HULL_CORE_PODMAN='1')
                 self.assertEqual(result.returncode, 1)
-                self.assertIn('SANDBOX_CONTAINER_PODMAN=1: host Podman delegation was removed', result.stderr)
+                self.assertIn('HULL_CORE_PODMAN=1: host Podman delegation was removed', result.stderr)
 
     def engine_budgets(self):
         return engine_budgets(self.env)
@@ -198,14 +198,14 @@ CHECK
 git --version >/dev/null && openspec --version >/dev/null && ! command -v claude >/dev/null
 '''
         cases = ((dict(), (6 << 30, 4 * 10**9, 1024)),
-                 (dict(SANDBOX_CONTAINER_MEMORY_LIMIT='1536m', SANDBOX_CONTAINER_CPU_LIMIT='1.5',
-                       SANDBOX_CONTAINER_PIDS_LIMIT='256'), (1536 << 20, 1500000000, 256)))
+                 (dict(HULL_CORE_MEMORY_LIMIT='1536m', HULL_CORE_CPU_LIMIT='1.5',
+                       HULL_CORE_PIDS_LIMIT='256'), (1536 << 20, 1500000000, 256)))
         for env, expected in cases:
             for isolated in ('', str(self.state)):
                 with self.subTest(env=env, isolated=isolated):
                     arguments = 'set -- ' + ' '.join(map(shlex.quote, [*map(str, expected),
                                                      ','.join(delegated) or 'none', mechanism])) + '\n'
-                    result = self.shell(arguments + script, SANDBOX_CONTAINER_STATE_DIR=isolated, **env)
+                    result = self.shell(arguments + script, HULL_CORE_STATE_DIR=isolated, **env)
                     self.assert_success(result)
                     self.assertIn('EFFECTIVE_HARDENING_OK', result.stdout)
                     for budget, controller in (('memory', 'memory'), ('CPU', 'cpu')):
@@ -225,7 +225,7 @@ git --version >/dev/null && openspec --version >/dev/null && ! command -v claude
                             '    for _ in range(200):\n        children.append(subprocess.Popen(["sleep", "30"]))\n'
                             'except (BlockingIOError, OSError):\n    print("PIDS_BUDGET_ENFORCED")\n'
                             'finally:\n    [child.kill() for child in children]\nCHECK\n',
-                            SANDBOX_CONTAINER_PIDS_LIMIT='128')
+                            HULL_CORE_PIDS_LIMIT='128')
         self.assert_success(result)
         self.assertIn('PIDS_BUDGET_ENFORCED', result.stdout)
 
@@ -242,7 +242,7 @@ git --version >/dev/null && openspec --version >/dev/null && ! command -v claude
                             '            children.append(subprocess.Popen(["sleep", "60"]))\n'
                             '    except (BlockingIOError, OSError):\n        pass\n    return len(children)\n'
                             'first, second = spawn(100), spawn(200)\n[child.kill() for child in children]\n'
-                            'print("PROCESSES", first, second)\nCHECK\n', SANDBOX_CONTAINER_PIDS_LIMIT='128')
+                            'print("PROCESSES", first, second)\nCHECK\n', HULL_CORE_PIDS_LIMIT='128')
         self.assert_success(result)
         counts = next(line.split()[1:] for line in result.stdout.splitlines() if line.startswith('PROCESSES'))
         first, second = map(int, counts)
@@ -252,7 +252,7 @@ git --version >/dev/null && openspec --version >/dev/null && ! command -v claude
 
     def test_session_lifetime_limit_and_early_exit(self):
         started = time.monotonic()
-        result = self.shell('sleep 60\n', SANDBOX_CONTAINER_RUN_TIMEOUT='3')
+        result = self.shell('sleep 60\n', HULL_CORE_RUN_TIMEOUT='3')
         self.assertLess(time.monotonic() - started, 45)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f'session lifetime limit reached (3 s); exit status {result.returncode}', result.stderr)
@@ -260,12 +260,12 @@ git --version >/dev/null && openspec --version >/dev/null && ! command -v claude
         self.assertNotIn(self.project.name.replace(' ', '-') + '-',
                          subprocess.run(['podman', 'ps', '--all', '--format', '{{.Names}}'],
                                         env=self.env, capture_output=True, text=True).stdout)
-        result = self.shell('exit 7\n', SANDBOX_CONTAINER_RUN_TIMEOUT='30')
+        result = self.shell('exit 7\n', HULL_CORE_RUN_TIMEOUT='30')
         self.assertEqual(result.returncode, 7)
         self.assertNotIn('lifetime limit', result.stderr)
 
     def test_sensitive_workspace_refused_before_engine(self):
-        result = subprocess.run([str(WRAPPER), '--container-shell'], cwd=self.host_home, env=self.env,
+        result = subprocess.run([str(WRAPPER), '--hull-shell'], cwd=self.host_home, env=self.env,
                                 input='true\n', text=True, capture_output=True, timeout=30)
         self.assertEqual(result.returncode, 1)
         self.assertIn('refusing sensitive workspace ' + str(self.host_home), result.stderr)
@@ -286,7 +286,7 @@ for path, size in (('/tmp', 512 << 20), ('/run', 32 << 20), ('/var/tmp', 512 << 
     directory = pathlib.Path(path)
     assert stat.S_IMODE(directory.stat().st_mode) == 0o1777
     (directory / 'ephemeral-sentinel').write_text('temporary')
-    executable = directory / 'sandbox-test-executable'
+    executable = directory / 'hull-test-executable'
     shutil.copy('/bin/true', executable)
     executable.chmod(0o755)
     try:
@@ -297,11 +297,11 @@ for path, size in (('/tmp', 512 << 20), ('/run', 32 << 20), ('/var/tmp', 512 << 
         raise AssertionError('execution allowed from ' + path)
 print('Explicit temporary mount checks passed.')
 CHECK
-! touch /var/log/sandbox-test-write 2>/dev/null
+! touch /var/log/hull-test-write 2>/dev/null
 '''
         for isolated in ('', str(self.state)):
             with self.subTest(isolated=isolated):
-                env = {'SANDBOX_CONTAINER_STATE_DIR': isolated}
+                env = {'HULL_CORE_STATE_DIR': isolated}
                 self.assert_success(self.shell(script, **env))
                 self.assert_success(self.shell(
                     'test ! -e /tmp/ephemeral-sentinel\n'
@@ -333,7 +333,7 @@ print('pty-and-masks-ok')
     # Toolchain library
 
     def toolchain(self, *args, **env):
-        return subprocess.run([str(WRAPPER), '--container-toolchain', *args], cwd=self.project,
+        return subprocess.run([str(WRAPPER), '--hull-toolchain', *args], cwd=self.project,
                               env=self.env | env, text=True, capture_output=True, timeout=300)
 
     def archive_recipe(self, name, commands, **values):
@@ -360,7 +360,7 @@ print('pty-and-masks-ok')
         return recipe_path
 
     def test_toolchain_library_sources_environment_and_read_only_mount(self):
-        library = self.host_home / '.local/share/sandbox-toolchains'
+        library = self.host_home / '.local/share/hull-toolchains'
         self.assert_success(self.toolchain('add', str(self.archive_recipe('hello', {'hello': 'hello'}))))
         # A default toolchain providing node and python3 never replaces the runtime's own.
         self.assert_success(self.toolchain('add', str(self.archive_recipe(
@@ -375,7 +375,7 @@ print('pty-and-masks-ok')
         (context / 'opt/imgtool/bin/imgtool').write_text('#!/bin/sh\necho image-tool\n')
         (context / 'opt/imgtool/bin/imgtool').chmod(0o755)
         (context / 'Containerfile').write_text('FROM scratch\nCOPY opt /opt\n')
-        image = 'localhost/sandbox-toolchain-test-' + uuid.uuid4().hex
+        image = 'localhost/hull-toolchain-test-' + uuid.uuid4().hex
         self.addCleanup(subprocess.run, ['podman', 'image', 'rm', '--force', '--ignore', image + ':latest'],
                         env=self.env, capture_output=True, timeout=60)
         self.assert_success(subprocess.run(['podman', 'build', '--tag', image + ':latest', str(context)],
@@ -411,7 +411,7 @@ echo toolchains-ok
         self.assertFalse((library / 'imgtool').exists())
 
     def test_toolchain_library_can_be_omitted(self):
-        result = self.shell('test ! -e /toolchains\necho omitted\n', SANDBOX_CONTAINER_TOOLCHAINS='0')
+        result = self.shell('test ! -e /toolchains\necho omitted\n', HULL_CORE_TOOLCHAINS='0')
         self.assert_success(result)
         self.assertIn('omitted', result.stdout)
 
@@ -420,7 +420,7 @@ echo toolchains-ok
 import json, os, pathlib, stat, tempfile
 mask = os.umask(0)
 os.umask(mask)
-config = pathlib.Path(os.environ['SANDBOX_CONTAINER_CONFIG_DIR'])
+config = pathlib.Path(os.environ['HULL_CORE_CONFIG_DIR'])
 assert stat.S_IMODE(config.stat().st_mode) == 0o700
 with tempfile.TemporaryDirectory(dir=config) as directory:
     root = pathlib.Path(directory)
@@ -441,9 +441,9 @@ CHECK
             for mask in (0o022, 0o002):
                 with self.subTest(isolated=isolated, host_umask=oct(mask)):
                     result = self.shell(script, caller_umask=mask,
-                                        SANDBOX_CONTAINER_STATE_DIR=isolated)
+                                        HULL_CORE_STATE_DIR=isolated)
                     self.assert_success(result)
-                    source = self.state if isolated else self.host_home / '.config/sandbox-container'
+                    source = self.state if isolated else self.host_home / '.config/hull-core'
                     self.assertEqual(source.stat().st_mode & 0o777, 0o700)
                     print(f'Runtime permissions (isolated={bool(isolated)}, '
                           f'host umask={oct(mask)}): {result.stdout.strip()}', flush=True)
@@ -452,8 +452,8 @@ CHECK
         context = self.base / 'synthetic-build-context'
         context.mkdir()
         shutil.copyfile(ROOT / '.containerignore', context / '.containerignore')
-        for relative in ('.git/config', '.config/sandbox-container/bash_history', '.test-state/token',
-                         'custom-private-home/.config/sandbox-container/token', '.env',
+        for relative in ('.git/config', '.config/hull-core/bash_history', '.test-state/token',
+                         'custom-private-home/.config/hull-core/token', '.env',
                          '__pycache__/module.pyc', '.agents/skills/private.md',
                          'nested/unrelated.txt', 'README.md', 'network/policies/secret.json',
                          'network/proxy.py'):
@@ -462,17 +462,17 @@ CHECK
             path.write_text('synthetic excluded sentinel')
         (context / 'network/relay.py').write_text('explicit runtime input')
         (context / 'network/mux.py').write_text('explicit transport input')
-        self.build_fixture(context, '''COPY . /sandbox-build-context/
-RUN test -f /sandbox-build-context/Containerfile \\
-    && test -f /sandbox-build-context/.containerignore \\
-    && test -f /sandbox-build-context/network/relay.py \\
-    && test -z "$(find /sandbox-build-context -mindepth 1 ! -path /sandbox-build-context/Containerfile ! -path /sandbox-build-context/.containerignore ! -path /sandbox-build-context/network ! -path /sandbox-build-context/network/relay.py ! -path /sandbox-build-context/network/mux.py -print -quit)"
+        self.build_fixture(context, '''COPY . /hull-build-context/
+RUN test -f /hull-build-context/Containerfile \\
+    && test -f /hull-build-context/.containerignore \\
+    && test -f /hull-build-context/network/relay.py \\
+    && test -z "$(find /hull-build-context -mindepth 1 ! -path /hull-build-context/Containerfile ! -path /hull-build-context/.containerignore ! -path /hull-build-context/network ! -path /hull-build-context/network/relay.py ! -path /hull-build-context/network/mux.py -print -quit)"
 ''')
 
     def test_image_smoke_both_state_modes(self):
         script = (ROOT / 'tests/image-smoke.sh').read_text()
         for isolated in ('', str(self.state)):
-            result = self.shell(script, SANDBOX_CONTAINER_STATE_DIR=isolated)
+            result = self.shell(script, HULL_CORE_STATE_DIR=isolated)
             self.assert_success(result)
             self.assertIn('Image smoke checks passed.', result.stdout)
 
@@ -483,30 +483,30 @@ RUN test -f /sandbox-build-context/Containerfile \\
             with self.subTest(isolated=isolated):
                 script = f'''test "$PWD" = {shlex.quote(str(self.project))}
                 test ! -e {shlex.quote(str(sentinel))}
-                ! touch /usr/sandbox-test-write 2>/dev/null
+                ! touch /usr/hull-test-write 2>/dev/null
                 printf owned > owned-file
-                printf persistent > "$SANDBOX_CONTAINER_CONFIG_DIR/persistent"
+                printf persistent > "$HULL_CORE_CONFIG_DIR/persistent"
                 printf temporary > /tmp/ephemeral-sentinel
                 test ! -S /run/podman/podman.sock
                 test -z "${{CONTAINER_HOST:-}}"
                 '''
-                self.assert_success(self.shell(script, SANDBOX_CONTAINER_STATE_DIR=isolated))
+                self.assert_success(self.shell(script, HULL_CORE_STATE_DIR=isolated))
                 self.assertEqual((self.project / 'owned-file').stat().st_uid, os.getuid())
-                source = (self.state if isolated else self.host_home) / '.config/sandbox-container'
+                source = (self.state if isolated else self.host_home) / '.config/hull-core'
                 self.assertEqual((source / 'persistent').read_text(), 'persistent')
-                self.assert_success(self.shell('test "$(cat "$SANDBOX_CONTAINER_CONFIG_DIR/persistent")" = persistent\n'
+                self.assert_success(self.shell('test "$(cat "$HULL_CORE_CONFIG_DIR/persistent")" = persistent\n'
                                                'test ! -e /tmp/ephemeral-sentinel\n',
-                                               SANDBOX_CONTAINER_STATE_DIR=isolated))
+                                               HULL_CORE_STATE_DIR=isolated))
                 self.assertEqual(source.stat().st_mode & 0o777, 0o700)
 
     def test_isolated_profiles_do_not_import_or_merge(self):
-        shared = self.host_home / '.config/sandbox-container'
+        shared = self.host_home / '.config/hull-core'
         shared.mkdir(mode=0o700, parents=True)
         (shared / 'host-sentinel').write_text('synthetic')
-        self.assert_success(self.shell('test ! -e "$SANDBOX_CONTAINER_CONFIG_DIR/host-sentinel"\n'
+        self.assert_success(self.shell('test ! -e "$HULL_CORE_CONFIG_DIR/host-sentinel"\n'
                                        'printf isolated > "$HOME/isolated-marker"\n'))
-        self.assert_success(self.shell('test -e "$SANDBOX_CONTAINER_CONFIG_DIR/host-sentinel"\n'
-                                       'test ! -e "$HOME/isolated-marker"\n', SANDBOX_CONTAINER_STATE_DIR=''))
+        self.assert_success(self.shell('test -e "$HULL_CORE_CONFIG_DIR/host-sentinel"\n'
+                                       'test ! -e "$HOME/isolated-marker"\n', HULL_CORE_STATE_DIR=''))
         self.assertEqual((self.state / 'isolated-marker').read_text(), 'isolated')
         self.assertEqual((shared / 'host-sentinel').read_text(), 'synthetic')
 
@@ -520,7 +520,7 @@ RUN test -f /sandbox-build-context/Containerfile \\
                        check=True, env=self.env)
         self.project = worktree
         self.assert_success(self.shell('git status --porcelain\ngit worktree list\n'
-                                       'printf sibling > ../sibling-file\n', '--container-git-worktree'))
+                                       'printf sibling > ../sibling-file\n', '--hull-git-worktree'))
         self.assertEqual((self.base / 'sibling-file').read_text(), 'sibling')
         self.assertNotEqual(self.shell('git status --porcelain\n').returncode, 0)
 
@@ -528,28 +528,28 @@ RUN test -f /sandbox-build-context/Containerfile \\
         bundle = self.native / 'synthetic-ca.pem'
         bundle.write_text('synthetic bundle, no TLS request')
         for isolated in ('', str(self.state)):
-            self.assert_success(self.shell('test ! -e /sandbox-home/ca/bundle.pem\n'
+            self.assert_success(self.shell('test ! -e /hull-home/ca/bundle.pem\n'
                                            'test -z "${SSL_CERT_FILE:-}${REQUESTS_CA_BUNDLE:-}${CURL_CA_BUNDLE:-}${NODE_EXTRA_CA_CERTS:-}"\n',
-                                           SANDBOX_CONTAINER_STATE_DIR=isolated))
+                                           HULL_CORE_STATE_DIR=isolated))
             if isolated:
                 # Keep the synthetic mount parent caller-owned for cleanup;
                 # an engine-created parent can belong to a mapped root UID.
                 (self.state / 'ca').mkdir(mode=0o700, exist_ok=True)
             script = '''for variable in SSL_CERT_FILE REQUESTS_CA_BUNDLE CURL_CA_BUNDLE NODE_EXTRA_CA_CERTS; do
-                test "${!variable}" = /sandbox-home/ca/bundle.pem
+                test "${!variable}" = /hull-home/ca/bundle.pem
             done
-            test "$(cat /sandbox-home/ca/bundle.pem)" = 'synthetic bundle, no TLS request'
-            ! printf denied >> /sandbox-home/ca/bundle.pem
+            test "$(cat /hull-home/ca/bundle.pem)" = 'synthetic bundle, no TLS request'
+            ! printf denied >> /hull-home/ca/bundle.pem
             '''
-            self.assert_success(self.shell(script, SANDBOX_CONTAINER_STATE_DIR=isolated,
-                                           SANDBOX_CONTAINER_TRUST_HOST_CA='1',
-                                           SANDBOX_CONTAINER_CA_BUNDLE=str(bundle)))
+            self.assert_success(self.shell(script, HULL_CORE_STATE_DIR=isolated,
+                                           HULL_CORE_TRUST_HOST_CA='1',
+                                           HULL_CORE_CA_BUNDLE=str(bundle)))
         self.assertEqual(bundle.read_text(), 'synthetic bundle, no TLS request')
 
     def test_exit_code_and_concurrent_sessions(self):
         for status in (23, 125):
             self.assertEqual(self.shell(f'exit {status}\n').returncode, status)
-        first = subprocess.Popen([str(WRAPPER), '--container-shell'], cwd=self.project,
+        first = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project,
                                  env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True)
         try:
@@ -571,8 +571,8 @@ RUN test -f /sandbox-build-context/Containerfile \\
                 first.stdin.close()
 
     def start_ready_shell(self, script, isolated):
-        proc = subprocess.Popen([str(WRAPPER), '--container-shell'], cwd=self.project,
-                                env=self.env | {'SANDBOX_CONTAINER_STATE_DIR': isolated},
+        proc = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project,
+                                env=self.env | {'HULL_CORE_STATE_DIR': isolated},
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                 stderr=subprocess.PIPE, text=True)
         identity = []
@@ -637,14 +637,14 @@ RUN test -f /sandbox-build-context/Containerfile \\
             with self.subTest(isolated=isolated):
                 result = subprocess.run([str(WRAPPER), '-c', 'printf "[%s][%s]" "$1" "$2"; exit 7', 'bash',
                                          'with space', ''], cwd=self.project,
-                                        env=self.env | {'SANDBOX_CONTAINER_STATE_DIR': isolated},
+                                        env=self.env | {'HULL_CORE_STATE_DIR': isolated},
                                         stdin=subprocess.DEVNULL, text=True,
                                         capture_output=True, timeout=60)
                 self.assertEqual(result.returncode, 7, result.stderr)
                 self.assertEqual(result.stdout, '[with space][]')
 
 
-@unittest.skipUnless(ENABLED, 'set SANDBOX_RUNTIME_TESTS=1 to use a real rootless engine')
+@unittest.skipUnless(ENABLED, 'set HULL_RUNTIME_TESTS=1 to use a real rootless engine')
 class SessionEngineTests(unittest.TestCase):
     """The session container engine on a real rootless engine (session-container-engine)."""
 
@@ -665,17 +665,17 @@ class SessionEngineTests(unittest.TestCase):
         self.project.mkdir()
         # Bind sources (the session's hosts file, the store) must exist at the same
         # path for the engine service: the disposable runner supplies a native volume.
-        self.native = Path(tempfile.mkdtemp(prefix='sandbox-engine-', dir=os.environ.get('SANDBOX_TEST_STATE_ROOT')))
+        self.native = Path(tempfile.mkdtemp(prefix='hull-engine-', dir=os.environ.get('HULL_TEST_STATE_ROOT')))
         self.addCleanup(shutil.rmtree, self.native, True)
         self.host_home = self.native / 'home'
         self.host_home.mkdir(mode=0o700)
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
-                    'SANDBOX_CONTAINER_NETWORK': 'unrestricted', 'SANDBOX_CONTAINER_MAINTENANCE': '1',
-                    'SANDBOX_CONTAINER_IMAGE': IMAGE, 'SANDBOX_CONTAINER_ENGINE_IMAGE': ENGINE_IMAGE,
-                    'SANDBOX_CONTAINER_STATE_DIR': str(self.native / 'state')}
+                    'HULL_CORE_NETWORK': 'unrestricted', 'HULL_CORE_MAINTENANCE': '1',
+                    'HULL_CORE_IMAGE': IMAGE, 'HULL_CORE_ENGINE_IMAGE': ENGINE_IMAGE,
+                    'HULL_CORE_STATE_DIR': str(self.native / 'state')}
         if os.environ.get('CONTAINER_HOST'):
             self.env['CONTAINER_HOST'] = os.environ['CONTAINER_HOST']
-        self.add_image('sample', 'localhost/sandbox-test-sample:1')
+        self.add_image('sample', 'localhost/hull-test-sample:1')
 
     def toolchain(self, *args):
         # Operator recipes stay outside the directory the command runs from.
@@ -696,14 +696,14 @@ class SessionEngineTests(unittest.TestCase):
                         env=self.env, cwd=self.project, capture_output=True, timeout=300)
 
     def shell(self, script, timeout=180, **overrides):
-        return subprocess.run([str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env | overrides,
+        return subprocess.run([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env | overrides,
                               input='set -Eeuo pipefail\n' + script, text=True, capture_output=True, timeout=timeout)
 
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def engines(self):
-        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=sandbox-engine.owner',
+        listing = subprocess.run(['podman', 'ps', '--all', '--filter', 'label=hull-engine.owner',
                                   '--format', '{{.Names}}'], capture_output=True, text=True, check=True).stdout
         return [name for name in listing.split() if name.startswith(self.project.name + '-engine-')]
 
@@ -715,24 +715,24 @@ class SessionEngineTests(unittest.TestCase):
 test "$CONTAINER_HOST" = tcp://127.0.0.1:2375
 test "$DOCKER_HOST" = tcp://127.0.0.1:2375
 test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
-view=$(podman run --rm --network=none localhost/sandbox-test-sample:1 sh -c \
+view=$(podman run --rm --network=none localhost/hull-test-sample:1 sh -c \
   'echo "$(cat /proc/1/comm) $(ls /proc | grep -c "^[0-9]") $(cat /proc/sys/kernel/hostname) $(ls -A /run/secrets 2>/dev/null | wc -l)"')
 set -- $view
 test "$1" = sh && test "$2" -le 4 && test "$3" != "$(cat /proc/sys/kernel/hostname)" && test "$4" = 0
 echo "NESTED_VIEW $view"
-podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/sandbox-test-sample:1 sh -c 'echo nested > nested-file'
+podman run --rm --network=none -v "$PWD:$PWD" -w "$PWD" localhost/hull-test-sample:1 sh -c 'echo nested > nested-file'
 test "$(stat -c %u nested-file)" = "$(id -u)"
-podman run --rm --network=none -v /etc:/outside:ro localhost/sandbox-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
-! podman rmi localhost/sandbox-test-sample:1
-podman image exists localhost/sandbox-test-sample:1
+podman run --rm --network=none -v /etc:/outside:ro localhost/hull-test-sample:1 grep -q k8s-file /outside/containers/containers.conf
+! podman rmi localhost/hull-test-sample:1
+podman image exists localhost/hull-test-sample:1
 # Builds and the extraction of new layers (pull, load) chroot (design D4).
-mkdir .build-context && printf 'FROM localhost/sandbox-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
-podman build --quiet --pull=never --tag localhost/sandbox-test-built:1 .build-context >/dev/null
-test "$(podman run --rm --network=none localhost/sandbox-test-built:1 cat /built)" = built
-podman save --quiet --output .built.tar localhost/sandbox-test-built:1
-podman rmi localhost/sandbox-test-built:1 >/dev/null
+mkdir .build-context && printf 'FROM localhost/hull-test-sample:1\nRUN echo built > /built\n' > .build-context/Containerfile
+podman build --quiet --pull=never --tag localhost/hull-test-built:1 .build-context >/dev/null
+test "$(podman run --rm --network=none localhost/hull-test-built:1 cat /built)" = built
+podman save --quiet --output .built.tar localhost/hull-test-built:1
+podman rmi localhost/hull-test-built:1 >/dev/null
 podman load --quiet --input .built.tar >/dev/null
-podman image exists localhost/sandbox-test-built:1
+podman image exists localhost/hull-test-built:1
 rm -rf .build-context .built.tar
 echo ENGINE_SESSION_OK
 """)
@@ -749,8 +749,8 @@ echo ENGINE_SESSION_OK
             self.skipTest('the engine does not use the process rlimit fallback')
         start_crowd(self, self.env, 520)
         result = self.shell('test "$(grep "^Max processes" /proc/self/limits | tr -s " " | cut -d" " -f3,4)" = "512 512"\n'
-                            'podman run --rm --network=none localhost/sandbox-test-sample:1 true\n'
-                            'echo NESTED_BESIDE_CROWD_OK\n', SANDBOX_CONTAINER_PIDS_LIMIT='512')
+                            'podman run --rm --network=none localhost/hull-test-sample:1 true\n'
+                            'echo NESTED_BESIDE_CROWD_OK\n', HULL_CORE_PIDS_LIMIT='512')
         self.assert_success(result)
         self.assertIn('NESTED_BESIDE_CROWD_OK', result.stdout)
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
@@ -779,9 +779,9 @@ echo ENGINE_SESSION_OK
             self.skipTest('the engine is ineligible: ' + reason)
         image_id = subprocess.run(['podman', 'image', 'inspect', '--format', '{{.Id}}', sample],
                                   capture_output=True, text=True, check=True).stdout.strip()
-        self.add_image('systemd', 'localhost/sandbox-test-systemd:1', image_id)
+        self.add_image('systemd', 'localhost/hull-test-systemd:1', image_id)
         result = self.shell(r"""
-podman run --detach --name target --systemd=always localhost/sandbox-test-systemd:1 >/dev/null
+podman run --detach --name target --systemd=always localhost/hull-test-systemd:1 >/dev/null
 # The README's wait: is-system-running --wait needs D-Bus, which an init image may lack.
 if ! podman exec target timeout 120 sh -c 'until systemctl is-system-running | grep -qE "^(running|degraded)$"; do sleep 1; done'; then
   echo "SYSTEM_STATE $(podman exec target systemctl is-system-running || true)"
@@ -808,7 +808,7 @@ echo SYSTEMD_OK
         reason = self.eligibility()
         if reason is not None:
             # An ineligible engine: the session starts, and nested limits fail.
-            result = self.shell('! podman run --rm --network=none --memory=64m localhost/sandbox-test-sample:1 true\n'
+            result = self.shell('! podman run --rm --network=none --memory=64m localhost/hull-test-sample:1 true\n'
                                 'echo INELIGIBLE_SESSION_OK\n')
             self.assert_success(result)
             self.assertIn('INELIGIBLE_SESSION_OK', result.stdout)
@@ -816,15 +816,15 @@ echo SYSTEMD_OK
         controllers = engine_budgets(self.env)[0]
         limited = 'memory' in controllers and 'pids' in controllers
         marker = self.project / '.inspected'
-        session = subprocess.Popen([str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+        session = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: session.poll() is None and session.kill())
         session.stdin.write(r"""set -Eeuo pipefail
-own=$(podman run --rm --network=none --cgroupns=host localhost/sandbox-test-sample:1 cat /proc/self/cgroup)
+own=$(podman run --rm --network=none --cgroupns=host localhost/hull-test-sample:1 cat /proc/self/cgroup)
 case $own in 0::/engine|0::/) echo "NESTED_AT $own"; exit 1 ;; 0::/?*) echo "NESTED_OWN_CGROUP $own" ;; *) exit 1 ;; esac
-podman run --rm --network=none --cgroupns=host --security-opt=unmask=ALL localhost/sandbox-test-sample:1 \
+podman run --rm --network=none --cgroupns=host --security-opt=unmask=ALL localhost/hull-test-sample:1 \
   sh -c '""" + LIMIT_PROBE.replace("'", "'\\''") + r"""' | sed 's/^/NESTED_/'
-if limits=$(podman run --rm --network=none --memory=64m --pids-limit=32 localhost/sandbox-test-sample:1 \
+if limits=$(podman run --rm --network=none --memory=64m --pids-limit=32 localhost/hull-test-sample:1 \
     sh -c 'echo "$(cat /sys/fs/cgroup/memory.max) $(cat /sys/fs/cgroup/pids.max)"' 2>&1); then
   echo "NESTED_LIMITS $limits"
 else
@@ -877,14 +877,14 @@ echo DELEGATION_SESSION_OK
     def test_live_image_and_isolated_concurrent_sessions(self):
         # session-container-engine: Image added during a session / Two sessions.
         marker = self.project / '.image-added'
-        first = subprocess.Popen([str(WRAPPER), '--container-shell'], cwd=self.project, env=self.env,
+        first = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         self.addCleanup(lambda: first.poll() is None and first.kill())
         first.stdin.write(r"""set -Eeuo pipefail
-podman run -d --name first-session-marker --network=none localhost/sandbox-test-sample:1 sleep 120 >/dev/null
+podman run -d --name first-session-marker --network=none localhost/hull-test-sample:1 sleep 120 >/dev/null
 echo FIRST_READY
 while [ ! -e .image-added ]; do sleep 0.2; done
-podman run --rm --network=none localhost/sandbox-test-live:1 true
+podman run --rm --network=none localhost/hull-test-live:1 true
 echo LIVE_IMAGE_OK
 podman rm -f -t 0 first-session-marker >/dev/null
 """)
@@ -894,7 +894,7 @@ podman rm -f -t 0 first-session-marker >/dev/null
         second = self.shell('! podman container exists first-session-marker\n'
                             'test -z "$(podman ps --all --quiet)"\necho SECOND_ISOLATED\n')
         self.assert_success(second)
-        self.add_image('live', 'localhost/sandbox-test-live:1')
+        self.add_image('live', 'localhost/hull-test-live:1')
         marker.touch()
         stdout, stderr = first.communicate(timeout=180)
         self.assertEqual(first.returncode, 0, stdout + stderr)

@@ -2,26 +2,26 @@
 
 ## Purpose
 
-Validate the end-to-end `sandbox-ref-37` dependency mirror delta across native Linux (Rocky Linux 9), WSL, and Windows Podman Machine for `sandbox-container` and the five sibling agent wrappers without disturbing operator state.
+Validate the end-to-end dependency mirror delta across native Linux (Rocky Linux 9), WSL, and Windows Podman Machine for `hull-core` and the five sibling agent wrappers without disturbing operator state.
 
 ## Requirements
 
 ### Requirement: Profile-driven delta validation across all wrappers
-`tools/mirror-validate.sh` and `tools/mirror-validate.ps1` SHALL read `<checkout>/agent/profile.json` and run the `sandbox-ref-37` delta matrix against `sandbox-container` or any sibling agent wrapper checkout. When `native.command` is not `bash`, session commands SHALL pass `--container-shell` before `-c`.
+`tools/mirror-validate.sh` and `tools/mirror-validate.ps1` SHALL read `<checkout>/agent/profile.json` and run the dependency mirror delta matrix against `hull-core` or any sibling agent wrapper checkout. When `native.command` is not `bash`, session commands SHALL pass `--hull-shell` before `-c`.
 
 #### Scenario: Reference shell checkout
-- **WHEN** the operator runs `tools/mirror-validate.sh` or `tools/mirror-validate.ps1` against `sandbox-container`
-- **THEN** the validator derives the wrapper name, environment prefix, and direct shell invocation without `--container-shell`
+- **WHEN** the operator runs `tools/mirror-validate.sh` or `tools/mirror-validate.ps1` against `hull-core`
+- **THEN** the validator derives the wrapper name, environment prefix, and direct shell invocation without `--hull-shell`
 
 #### Scenario: Agent wrapper checkout
-- **WHEN** the operator runs either validator against a sibling wrapper checkout such as `claude-container` or `codex-container`
-- **THEN** the validator uses that wrapper's name, environment prefix, and `--container-shell` before `-c`, and enables `provider` + `/mirror/` coexistence checks when the wrapper declares authentication methods
+- **WHEN** the operator runs either validator against a sibling wrapper checkout such as `hull-amber` or `hull-jade`
+- **THEN** the validator uses that wrapper's name, environment prefix, and `--hull-shell` before `-c`, and enables `provider` + `/mirror/` coexistence checks when the wrapper declares authentication methods
 
 ### Requirement: Static build-context preflight
 Before launching sessions, both validators SHALL inspect the target checkout and fail a dedicated preflight case if `Containerfile` or `.containerignore` omits `network/revisions.py`, or if `network/.containerignore` omits any `mirror*.py` module copied by `network/Containerfile`. Preflight SHALL NOT require bundled `setup/mirror-catalog/` files.
 
 #### Scenario: Missing revisions entry in a wrapper checkout
-- **WHEN** a wrapper checkout adopts `sandbox-ref-37` shared files without adding `network/revisions.py` to its `Containerfile` or `.containerignore`
+- **WHEN** a wrapper checkout adopts the shared mirror files without adding `network/revisions.py` to its `Containerfile` or `.containerignore`
 - **THEN** the build-context preflight case reports `RESULT FAIL` naming the missing entry
 
 #### Scenario: Checkout without bundled mirror catalog passes preflight
@@ -29,11 +29,11 @@ Before launching sessions, both validators SHALL inspect the target checkout and
 - **THEN** the build-context preflight case reports `RESULT PASS`
 
 ### Requirement: Host mirror library CLI validation without operator side effects
-`tools/mirror-validate.sh` SHALL run `--container-mirror add`, `list`, `verify`, and `remove` on host Python with an isolated private `0700` `XDG_DATA_HOME` library and temporary workspace, leaving `~/.local/share/sandbox-mirrors` unchanged. It SHALL generate temporary RPM and multi-ecosystem profile files outside writable mounts, verifying installation, live probing, and refusal of unsafe `/tmp` paths.
+`tools/mirror-validate.sh` SHALL run `--hull-mirror add`, `list`, `verify`, and `remove` on host Python with an isolated private `0700` `XDG_DATA_HOME` library and temporary workspace, leaving `~/.local/share/hull-mirrors` unchanged. It SHALL generate temporary RPM and multi-ecosystem profile files outside writable mounts, verifying installation, live probing, and refusal of unsafe `/tmp` paths.
 
 #### Scenario: Isolated library on Rocky Linux 9 host Python 3.9
 - **WHEN** `tools/mirror-validate.sh` runs on native Rocky Linux 9 with host Python 3.9
-- **THEN** `--container-mirror add` for generated temporary Rocky 9 and AL2023 profile files, `list`, `verify`, `/tmp` refusal, and custom multi-ecosystem profile `add`/`verify`/`remove` execute against the isolated `XDG_DATA_HOME` library and leave `~/.local/share/sandbox-mirrors` untouched
+- **THEN** `--hull-mirror add` for generated temporary Rocky 9 and AL2023 profile files, `list`, `verify`, `/tmp` refusal, and custom multi-ecosystem profile `add`/`verify`/`remove` execute against the isolated `XDG_DATA_HOME` library and leave `~/.local/share/hull-mirrors` untouched
 
 #### Scenario: Podman Machine automatic namespace entry
 - **WHEN** `tools/mirror-validate.sh` runs inside a Podman Machine WSL distribution outside the machine's `systemd` namespaces
@@ -47,7 +47,7 @@ Before launching sessions, both validators SHALL inspect the target checkout and
 - **THEN** adding generated temporary RPM and custom multi-ecosystem profiles from a Windows drive outside writable mounts succeeds and verifies live, overlapping paths inside the workspace, widened worktree, or entry directory are refused, and previously installed operator profiles (including any operator-installed `rocky9` or `al2023` profile) remain intact after cleanup
 
 ### Requirement: Live mirror session validation
-Both validators SHALL qualify and launch a `mirror` session verifying `CapEff=0`, `NoNewPrivs=1`, client settings (`PIP_INDEX_URL`, `npm_config_registry`, `GOPROXY`, `/opt/sandbox-egress/client/*`), direct egress denial, HTTP `403` controls, live `repomd.xml` HTTP `200` reads, clean-cache `npm install`, and adaptive live `go get` with `GOSUMDB=sum.golang.org` against `validate-mirror-langs` (`sumdb` `https://sum.golang.org/`). `--no-live`/`-NoLive` SHALL skip live fetches.
+Both validators SHALL qualify and launch a `mirror` session verifying `CapEff=0`, `NoNewPrivs=1`, client settings (`PIP_INDEX_URL`, `npm_config_registry`, `GOPROXY`, `/opt/hull-egress/client/*`), direct egress denial, HTTP `403` controls, live `repomd.xml` HTTP `200` reads, clean-cache `npm install`, and adaptive live `go get` with `GOSUMDB=sum.golang.org` against `validate-mirror-langs` (`sumdb` `https://sum.golang.org/`). `--no-live`/`-NoLive` SHALL skip live fetches.
 
 #### Scenario: Live mirror checks pass
 - **WHEN** a validator runs against a prepared installation in `mirror` or `provider` mode with network access
@@ -63,7 +63,7 @@ Both validators SHALL qualify and launch a `mirror` session verifying `CapEff=0`
 - **THEN** live upstream verification, `repomd.xml` fetch, `npm install`, live `go get`, and nested DNF downloads report `RESULT SKIP` with an explicit reason while local preflight, boundary, hardening, HTTP `403`, and `offline` checks still run
 
 ### Requirement: Offline regression and provider coexistence
-Both validators SHALL verify an `offline` regression (`--container-qualify` and a session with no listener on `127.0.0.1:18081`). When an agent wrapper's saved mode is `provider`, validators SHALL also verify that `provider` mode serves `/mirror/` and blocks unauthorized routes without credentials or live provider API requests.
+Both validators SHALL verify an `offline` regression (`--hull-qualify` and a session with no listener on `127.0.0.1:18081`). When an agent wrapper's saved mode is `provider`, validators SHALL also verify that `provider` mode serves `/mirror/` and blocks unauthorized routes without credentials or live provider API requests.
 
 #### Scenario: Offline regression and provider mirror coexistence
 - **WHEN** a validator runs against a wrapper installation with saved `provider` mode

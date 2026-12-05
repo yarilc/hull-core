@@ -5,7 +5,7 @@
 #
 # Usage: bash tools/powershell.sh <checkout>
 #
-# Reference-only: this tool lives in sandbox-container and is never copied. It
+# Reference-only: this tool lives in hull-core and is never copied. It
 # checks the reference or any wrapper checkout the same way, on PowerShell 7 in
 # the image built from tools/powershell.Containerfile. Building that image once
 # needs the network; the checks run with --network=none and the checkout
@@ -30,7 +30,7 @@ pssa_sha256=e86c97d44bb1bc8a1de35e753b85ea1d938f6f9f881639a181507e079bca4556
 pssa_url=https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$pssa_version
 # The image tag follows the recipe and the pin, so a change builds a new image.
 recipe=$here/powershell.Containerfile
-image=localhost/sandbox-tools-powershell:$( { cat "$recipe"; printf '%s %s\n' "$pssa_version" "$pssa_sha256"; } \
+image=localhost/hull-tools-powershell:$( { cat "$recipe"; printf '%s %s\n' "$pssa_version" "$pssa_sha256"; } \
     | sha256sum | cut -c1-12)
 if ! podman image exists "$image"; then
     command -v curl >/dev/null || { printf 'curl is required to fetch PSScriptAnalyzer once\n' >&2; exit 2; }

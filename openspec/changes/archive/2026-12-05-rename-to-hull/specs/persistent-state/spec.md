@@ -1,0 +1,138 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Explicit isolated application home
+A nonempty `HULL_CORE_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing shell state, OpenSpec configuration, caches, and other home data. The wrapper SHALL NOT add shared host shell or OpenSpec configuration mounts in this mode. A simultaneous nonempty host `HULL_CORE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
+
+#### Scenario: Fresh isolated profile
+- **WHEN** a dedicated state directory is selected and host `HULL_CORE_CONFIG_DIR` is unset or empty
+- **THEN** the container uses `HOME=/hull-home` and `HULL_CORE_CONFIG_DIR=/hull-home/.config/hull-core` with configuration persisted under the selected directory
+- **AND** the wrapper adds no shared host configuration mounts or automatic imports
+
+#### Scenario: Conflicting profile controls
+- **WHEN** dedicated state and a nonempty host `HULL_CORE_CONFIG_DIR` are both selected
+- **THEN** startup fails before image operations with instructions to select one state mode
+
+#### Scenario: Podman Machine isolated state persists on host
+- **WHEN** isolated state is selected during setup through the macOS or Windows entry
+- **THEN** the default isolated state directory is `<host_root>/<wrapper>/state` under the host's `~/.config/hull/`
+- **AND** its contents persist on the host if the Podman Machine is later recreated
+
+### Requirement: Private credential directories
+The wrapper SHALL create selected state directories with user-only permissions and verify caller ownership and read/write/search access. It SHALL reject group/other access on the shared configuration directory or isolated home and its existing `.config/hull-core` directory, except when the path lies strictly inside a Windows host-verified sandbox data directory on a confirmed `drvfs`/`9p` mount whose user-only Windows NTFS ACL and non-reparse-point safety were verified by the Windows entry before entering WSL. Errors SHALL carry the wrapper prefix, identify the path and suggest explicit repair or permission-enforcing storage; existing permissions SHALL NOT be repaired recursively. Access SHALL be checked before a path is resolved, so no raw shell error replaces the wrapper's diagnostic.
+
+#### Scenario: Private state created
+- **WHEN** a selected credential directory is absent on a filesystem supporting Unix permissions
+- **THEN** it is created privately and verified before container creation
+
+#### Scenario: Unsafe existing directory
+- **WHEN** a credential directory has the wrong owner, lacks required access, or grants group/other access
+- **THEN** startup fails with a path-specific error without launching a container or recursively changing existing permissions
+
+#### Scenario: Filesystem ignores permissions
+- **WHEN** the state filesystem cannot enforce user-only directory access and is not under a Windows host-NTFS-ACL-verified sandbox data root
+- **THEN** startup rejects that state and recommends native Linux storage rather than silently weakening privacy
+
+#### Scenario: Host-NTFS-ACL-verified Windows sandbox root admitted on drvfs
+- **WHEN** the Windows entry verified user-only NTFS ACLs and non-reparse-point safety on `%USERPROFILE%\.config\hull`, forwarded the trusted host sandbox root into WSL, and the selected state path resolves strictly inside that root on a confirmed `drvfs`/`9p` mount
+- **THEN** the wrapper accepts the accessible non-symlink directory without requiring POSIX mode bits on `drvfs`
+- **AND** native Linux paths, macOS `virtiofs` paths, and `drvfs` paths outside the verified sandbox root still require strict POSIX `0700` permissions
+
+#### Scenario: Directory the caller cannot enter
+- **WHEN** the shared configuration directory, a shared directory, the isolated home or one of its children exists with mode `000`
+- **THEN** startup fails before image operations with `hull-core: state directory is not accessible: <path>` and a hint to grant the caller access or choose another directory
+- **AND** stderr contains no shell error such as `cd: ... Permission denied`
+
+#### Scenario: Directory that cannot be created
+- **WHEN** a selected state directory is absent and its parent does not let the caller create it
+- **THEN** startup fails before image operations with a prefixed error naming the directory that could not be created
+
+### Requirement: Resolved state paths and isolation scope
+The wrapper SHALL resolve selected state sources to physical absolute paths. `HULL_CORE_STATE_DIR` and the configuration override SHALL be absolute and free of colon, CR and LF, checked before any engine operation. In isolated mode, every configuration child and the CA mount parent SHALL resolve within that home and be private; escaping configuration symlinks SHALL fail. Documentation SHALL distinguish application-state isolation from access granted independently by workspace mounts or socket delegation.
+
+#### Scenario: Top-level state alias
+- **WHEN** the selected state path is a symlink to an accessible private directory
+- **THEN** its resolved physical path is used as the bind source
+
+#### Scenario: Isolated configuration escapes home
+- **WHEN** `.config/hull-core` or `.config/openspec` resolves outside the selected isolated home through a symlink
+- **THEN** startup fails with a path-specific isolation error
+
+#### Scenario: Unusable state path
+- **WHEN** `HULL_CORE_STATE_DIR` is relative or contains a colon
+- **THEN** startup fails before any engine query
+
+#### Scenario: Shared isolated child
+- **WHEN** an existing `.config/openspec` inside the isolated home is readable by group or others
+- **THEN** startup fails naming the directory
+
+### Requirement: Explicit migration and reversible selection
+The wrapper SHALL neither copy nor merge credentials or settings automatically. Documentation SHALL describe a fresh isolated home, deliberate copying of selected state with sessions stopped, permission checks, and returning to shared mode by unsetting `HULL_CORE_STATE_DIR`. Changing modes SHALL NOT delete either profile.
+
+#### Scenario: Isolated state reused and deselected
+- **WHEN** a user restarts with the same dedicated home and later unsets the state override
+- **THEN** the dedicated profile persists across its restarts and shared mode resumes without merging or deleting profiles
+
+#### Scenario: Migration instructions reviewed
+- **WHEN** a user reads the state-mode documentation
+- **THEN** it identifies source and destination layouts, conflict handling, visibility of copied secrets to the shell, backup privacy, and the lack of automatic imports
+
+### Requirement: Isolated state does not overlap the workspace
+The wrapper SHALL refuse an isolated state directory that is the workspace mount, contains it, or lies inside it, comparing resolved physical paths. The check SHALL run before image or engine operations, on direct and managed launches, and in worktree mode SHALL use the parent directory that is mounted.
+
+#### Scenario: State directory inside the workspace
+- **WHEN** `HULL_CORE_STATE_DIR` names the workspace or a directory below it
+- **THEN** startup fails before engine operations, naming the state directory and the workspace
+
+#### Scenario: State directory containing the workspace
+- **WHEN** the workspace lies below the selected state directory
+- **THEN** startup fails with the same error
+
+#### Scenario: Symlinked state directory
+- **WHEN** the selected state path is a symlink that resolves inside the workspace
+- **THEN** startup fails with the same error
+
+#### Scenario: Managed launch
+- **WHEN** a managed launch selects an isolated state directory that overlaps the workspace
+- **THEN** the managed launcher refuses it before starting the wrapper
+
+### Requirement: Shared shell state by default
+With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.config/hull-core`, and host `$HOME/.config/openspec` (or `<host_root>/shared/.config/openspec` when a host sandbox data directory is active) read/write at `/hull-home/.config/openspec`, below an ephemeral tmpfs home. The shell SHALL keep its Bash history in the first. Other home content SHALL disappear with the session, and the wrapper SHALL NOT create unused host cache or share directories.
+
+#### Scenario: Existing default profile
+- **WHEN** no state or configuration-directory override is selected on native Linux
+- **THEN** host `~/.config/hull-core` and OpenSpec configuration are the shared persistent sources
+- **AND** Bash history written in one session is available in the next
+
+#### Scenario: Host-backed shared profile on Podman Machine
+- **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
+- **THEN** `<host_root>/<wrapper>/config` supplies the wrapper's persistent configuration and `<host_root>/shared/.config/openspec` supplies shared OpenSpec configuration across wrappers
+- **AND** Bash history and configuration survive recreation of the Podman Machine
+
+#### Scenario: Custom shared configuration directory
+- **WHEN** `HULL_CORE_CONFIG_DIR` names a custom directory and isolated state is not selected
+- **THEN** that directory supplies the shell state and the active host or Linux shared OpenSpec configuration remains mounted
+
+#### Scenario: Ephemeral home content
+- **WHEN** a shared-state session writes a file directly in `/hull-home`
+- **THEN** the write succeeds and the file is absent in the next session
+
+### Requirement: Read-only state
+`HULL_CORE_READONLY_STATE`, a boolean (`1`, `true`, `yes`; empty, `0`, `false`, `no`), SHALL mount the configuration directory and every shared directory read-only below the ephemeral home, taken from shared state (including host-backed `<host_root>/shared/<relative>` when active) or from the isolated home. Those directories SHALL already exist and be accessible to the caller; the launcher SHALL NOT create them, check their owner or privacy, or pass them to restricted preparation as writable. The isolated home itself SHALL NOT be mounted.
+
+#### Scenario: Read-only shared state
+- **WHEN** `HULL_CORE_READONLY_STATE=1` is set and the shared configuration directories exist
+- **THEN** the session sees them read-only and writes there fail
+
+#### Scenario: Read-only host-backed shared state on Podman Machine
+- **WHEN** `HULL_CORE_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config` and `<host_root>/shared/<relative>` exist
+- **THEN** the launcher mounts both host-backed directories read-only below `/hull-home` without creating missing directories or treating them as writable
+
+#### Scenario: Missing state
+- **WHEN** read-only state is selected and a configuration directory does not exist
+- **THEN** the launch stops before the engine names the missing directory
+
+#### Scenario: Inaccessible read-only state
+- **WHEN** read-only state is selected and a configuration directory exists but the caller cannot enter it
+- **THEN** the launch stops before image operations with a prefixed error naming that directory, without a shell error

@@ -88,7 +88,7 @@ defaults. Only the wording differs ("shell", "agent" or "session").
 | `GITCONFIG` | P | exact `1` mounts `~/.gitconfig` read-only |
 | `PI_ENV_VARS` | P | extra variable names to forward (no prefix; same role as O's `ENV_VARS`) |
 | `PI_READONLY_CONFIG` | P | nonempty mounts existing `.pi` and `.agents` read-only |
-| `PI_NPM_CACHE_SIZE` | P | size of the `~/.npm` tmpfs (default `256M`) |
+| `HULL_QUARTZ_NPM_CACHE_SIZE` | P | size of the `~/.npm` tmpfs (default `256M`) |
 | `PI_DEBUG` | P | debug output without secret values |
 | `EDITOR`, `VISUAL` | P | defaults `nano` inside the session |
 
@@ -212,7 +212,7 @@ Covering tests: `test_sensitive_workspaces_refused_before_engine`,
 | `/tmp` tmpfs | noexec 256m | as S | **exec** 512m | **exec** 512m | **exec** 512m | noexec 256M | user (U7): 512m, `noexec` unless the profile declares executable temporary storage | - |
 | `/var/tmp` tmpfs | noexec 256m | as S | **exec** 512m | noexec 512m | noexec 512m | noexec 256M | user (U7): 512m, always `noexec` | - |
 | `/run` tmpfs | 16m | 16m | 32m | 32m | 32m | 32M | same: 32m, `noexec` | - |
-| Home in shared-state mode | image home (read-only root) | as S | tmpfs, exec, no size | tmpfs, exec, 64m | tmpfs, exec, 512m | tmpfs, **noexec**, 64M, plus `~/.npm` tmpfs (`PI_NPM_CACHE_SIZE`) | union and U7: always a 512m tmpfs home, `noexec` unless the profile declares executable temporary storage; extra agent tmpfs through a hook | `agent_mounts` |
+| Home in shared-state mode | image home (read-only root) | as S | tmpfs, exec, no size | tmpfs, exec, 64m | tmpfs, exec, 512m | tmpfs, **noexec**, 64M, plus `~/.npm` tmpfs (`HULL_QUARTZ_NPM_CACHE_SIZE`) | union and U7: always a 512m tmpfs home, `noexec` unless the profile declares executable temporary storage; extra agent tmpfs through a hook | `agent_mounts` |
 | Native configuration variable inside the session | `HULL_CORE_CONFIG_DIR`, `HISTFILE` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR` | XDG variables and `<P>_CONFIG_DIR` | `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi` | same: the profile's `config_dir_env` points at `<home>/<config_home>`; other fixed variables through data | `agent_environment` |
 | `TERM` forwarded | with a terminal | with a terminal | no | with a terminal | whenever set (base allowlist with `COLORTERM`, `LANG`, `LC_ALL`) | with a terminal | union (U11): `TERM`, `COLORTERM`, `LANG`, `LC_ALL` whenever set | - |
 | `EDITOR`, `VISUAL` | `nano` | `nano` | unset | `nano` | unset | host value or `nano` | user (U15): always `nano`, as the `runtime-image` spec requires | - |
@@ -264,7 +264,7 @@ deferred exit at checkpoints).
 | Network mode notice on stderr | yes | yes | yes | yes | yes | yes | same | - |
 | Restricted launch requires a current qualification (`qualify.py check`) | yes | yes | yes | yes | yes | yes | same | - |
 | Provider proxy started by `session.py start` in its own process group | n/a | yes | yes | yes | yes | yes | same | - |
-| Application command | `/bin/bash` + args in every mode | shell: `/bin/bash`, args dropped in every mode; agent restricted: `/usr/local/bin/claude` + args; agent unrestricted: image `ENTRYPOINT` | shell as C; agent restricted: `codex --no-daemon -c sandbox_mode=...` plus provider-only `-c` overrides | shell as C; agent restricted: `/usr/local/bin/antigravity-entrypoint` (D-Bus, keyring, remote sign-in) | as C (`/usr/local/bin/opencode`) | as C (`/usr/local/bin/pi`) | U14: shell mode runs the shell with the arguments in every mode; H2: restricted agent sessions run `AGENT_EXEC`, unrestricted ones the image `ENTRYPOINT` | `agent_command_args` (mode-specific protected arguments, X) |
+| Application command | `/bin/bash` + args in every mode | shell: `/bin/bash`, args dropped in every mode; agent restricted: `/usr/local/bin/claude` + args; agent unrestricted: image `ENTRYPOINT` | shell as C; agent restricted: `codex --no-daemon -c sandbox_mode=...` plus provider-only `-c` overrides | shell as C; agent restricted: `/usr/local/bin/hull-cobalt-entrypoint` (D-Bus, keyring, remote sign-in) | as C (`/usr/local/bin/opencode`) | as C (`/usr/local/bin/pi`) | U14: shell mode runs the shell with the arguments in every mode; H2: restricted agent sessions run `AGENT_EXEC`, unrestricted ones the image `ENTRYPOINT` | `agent_command_args` (mode-specific protected arguments, X) |
 | Provider credential variable | n/a | `ANTHROPIC_API_KEY` | `OPENAI_API_KEY` for the API profiles | profile credential | profile credential | profile credential | U10: from `AGENT_CREDENTIALS`, keyed by policy profile | - |
 | Name reservation by `create`, up to 20 attempts; another session's name advances the index | yes | yes | yes | yes | yes | yes | same; a name the engine reports absent behind a failed create is created once more, and a second such failure is reported (`retry-released-container-names`) | - |
 | Create interruptible (background client, `wait`) | yes | yes | `wait_for_create` | yes | yes | `wait_for_create` | same | - |
@@ -384,7 +384,7 @@ ShellCheck cannot see when it checks the file alone
 | `AGENT_LABEL_NAMESPACE` | `label_namespace` |
 | `AGENT_IMAGE`, `AGENT_PROXY_IMAGE` | `images.agent`, `images.proxy` |
 | `AGENT_HOME`, `AGENT_COMMAND` | `native.home`, `native.command` |
-| `AGENT_EXEC` | `native.exec`: absolute in-container application path for restricted agent sessions (default `/usr/local/bin/<command>`; A: `/usr/local/bin/antigravity-entrypoint`) |
+| `AGENT_EXEC` | `native.exec`: absolute in-container application path for restricted agent sessions (default `/usr/local/bin/<command>`; A: `/usr/local/bin/hull-cobalt-entrypoint`) |
 | `AGENT_CONFIG_DIR_ENV`, `AGENT_CONFIG_HOME` | `native.config_dir_env`, `native.config_home` |
 | `AGENT_SHARED_DIRS` (array), `AGENT_PRIVATE_SHARED_DIRS` | `native.shared_dirs`, `native.private_shared_dirs` |
 | `AGENT_APPROVAL_BYPASS_ENV` | `native.approval_bypass_env` (empty when absent) |
@@ -438,7 +438,7 @@ may read the core state listed below and must not change any other variable.
 
 Core state a hook may read: `network_mode`, `network_profile` (selected policy profile, empty outside provider mode), `shell_mode`, `restricted`, `podman_access`, `qualification_probe`,
 `workspace`, `workspace_mount`, `state_dir` (empty in shared mode),
-`script_dir`, `caller_uid`, `caller_gid`, every `AGENT_*` value, and any host variable that is not a core `<P>_*` setting (for example `PI_NPM_CACHE_SIZE`, `OPENCODE_PERMISSION`).
+`script_dir`, `caller_uid`, `caller_gid`, every `AGENT_*` value, and any host variable that is not a core `<P>_*` setting (for example `HULL_QUARTZ_NPM_CACHE_SIZE`, `OPENCODE_PERMISSION`).
 
 Agent tmpfs mounts get `rw,noexec,nosuid,nodev,mode=0700,U` and the given
 size.
@@ -609,7 +609,7 @@ size.
 | O native-variable allowlist | `agent_environment` (H-g) |
 | O toolchain-environment filter | dropped: redundant with `setup/toolchains.py` protected names |
 | P `debug` (`PI_DEBUG`) | `agent_validate` |
-| P `~/.npm` tmpfs (`PI_NPM_CACHE_SIZE`), `GITCONFIG` | `agent_validate` and `agent_mounts` |
+| P `~/.npm` tmpfs (`HULL_QUARTZ_NPM_CACHE_SIZE`), `GITCONFIG` | `agent_validate` and `agent_mounts` |
 | X protected `-c` overrides, `--no-daemon` | `agent_command_args` |
 | C, A `--dangerously-skip-permissions`; X `--yolo`; O `OPENCODE_PERMISSION`; P notice | `agent_approval_bypass` |
 

@@ -1,5 +1,49 @@
 # Validation record
 
+## Release `sandbox-ref-59` (2026-12-05)
+
+This release includes `choose-provider-in-basic-setup`, merged at
+`26137fb38e8e99de41dfb42f42dbd65601340ac6` after `sandbox-ref-58`.
+`python3 -I tools/select-tests.py --tag sandbox-ref-58 26137fb` selected
+the full tag-tier checklist (14 changed paths). The map SHA-256 was
+`f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+
+The session ran Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2
+and Podman client 4.3.1 against a private rootless engine using
+`cgroupfs`. Three `gpt-6-luna` subagents ran independent host checks
+for the reference and the two wrappers using private workspace scratch.
+Container and runner commands used the same engine sequentially.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py -j 3` | Both complete runs used a canonical private scratch directory and a PATH without npm, because the session already uses mirror port 18081. The candidate ran 837 tests in 159.677s and `sandbox-ref-58` ran 831 tests in 182.806s. Both reported 40 failure events, 21 error events and 139 skips. The method-level outcomes for all 831 common tests matched exactly (27 failed, 11 errored and 98 skipped method IDs on each commit). All six new provider tests passed. The reference fixtures hit the same session limitations on both commits, including denied Unix socket creation and restricted-platform probes. |
+| Bash syntax, `git diff --check` and `python3 -I tools/render_docs.py --check` | Passed. |
+| `openspec validate container-setup --type spec` | Passed in standard mode. Strict mode reports the same five requirement-length warnings on the release candidate and `sandbox-ref-58`. The archived delta passes strict validation. |
+| Python 3.9 compilation | All four selected modules compiled on Rocky Linux 9 (Python 3.9.25, image `21dfb2320b56`). They also compiled with host Python 3.11.2. |
+| `bash tools/shellcheck.sh .` | Unavailable (125). The pinned ShellCheck image is absent and Docker Hub registry DNS lookup fails. |
+| `bash tools/powershell.sh .` | Unavailable (1). The PowerShell Gallery returned HTTP 502 for the pinned PSScriptAnalyzer 1.24.0 package. |
+| `podman build --pull=never --tag localhost/sandbox-container-engine:latest launcher/engine` | Unavailable (125). The pinned Podman 6.2.0 base is absent, so no engine image was built or inspected. |
+| `podman build --pull=never --tag localhost/sandbox-container:latest .` | Unavailable (125). The pinned Node base is absent, and pulling it hit a DNS error at `registry-1.docker.io`. |
+| `bash tests/run-runtime.sh --setup` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --network-feasibility` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --network-policy` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --mux` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+| `bash tests/run-runtime.sh --guard` | Unavailable (125). The guard toolchain image is absent. |
+| `bash tests/run-runtime.sh --network` | Unavailable (125). The runtime image is absent. Podman stopped before test discovery. |
+
+Follow-up after closure
+
+- Run the full release checklist on native Linux and WSL with the prepared
+  runtime, guard toolchain and session engine images.
+- Verify setup and launch on macOS with rootless libkrun and run
+  `tools/windows-validate.ps1` on Windows PowerShell 5.1.
+- Verify provider selection during live first setup, rerun and desktop
+  recovery in Pi and OpenCode using the adopted tag.
+
 ## Release `sandbox-ref-58` (2026-12-05)
 
 This release covers `scale-session-engine-resources`, merged at `6a2f4f1`

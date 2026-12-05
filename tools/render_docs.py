@@ -94,8 +94,8 @@ def _affiliation_notice(profile):
     if not profile.harness:
         return ''
     return (f'> `{profile.name}` is an independent project and is not affiliated with or endorsed by '
-            f'{profile.harness["vendor"]}. {profile.harness["name"]} is named only to identify the software '
-            'this launcher runs.')
+            f'{profile.harness["vendor"]} or its affiliates. {profile.harness["name"]} is named only to identify '
+            'the software this launcher runs.')
 
 
 def _hero_summary(profile):

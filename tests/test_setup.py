@@ -17,7 +17,7 @@ import sys
 import tempfile
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sandbox_profile import GUARD, PROFILE, ROOT, SHELL_FIXTURE, env as name, fixture_root, test_setting
@@ -302,6 +302,78 @@ class SetupTests(unittest.TestCase):
                     ('CA bundle file (inside the Linux Podman Machine)' if saved else 'CA bundle file')
                     + ' [/etc/ssl/certs/ca-certificates.crt]: ',
                 ])
+
+    def test_basic_provider_question_requires_a_choice_without_saved_preferences(self):
+        methods = tuple(PROFILE.auth)
+        selected = methods[-1]
+        with patch.dict(os.environ, self.env, clear=True), \
+                patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                patch.object(setup, 'verified_endpoint', return_value='default'), \
+                patch.object(setup, 'acknowledge_network', return_value=True) as acknowledge, \
+                patch.object(setup, 'resource_and_ca_questions'), \
+                patch('builtins.input', side_effect=['', 'unsupported', selected]) as answer, \
+                patch('builtins.print') as printed:
+            value, old = setup.questionnaire(advanced=False)
+        self.assertIsNone(old)
+        self.assertEqual(value['auth'], selected)
+        label = 'Provider (' + ', '.join(methods) + ') []: '
+        self.assertEqual([call.args[0] for call in answer.call_args_list], [label] * 3)
+        self.assertEqual(printed.call_args_list.count(call('Choose one of: ' + ', '.join(methods))), 2)
+        acknowledge.assert_called_once()
+
+    def test_basic_provider_question_uses_active_or_recovered_method_as_default(self):
+        root, release = self.release()
+        changed, saved = tuple(PROFILE.auth)[:2]
+        value = self.value | {'auth': saved}
+        common.save(release / 'override.json', value)
+        (release / 'override.json').replace(release / 'setup.json')
+        pointer = root / 'current'
+        pointer.symlink_to(release.relative_to(root))
+        host_root = self.base / 'sandboxes'
+        host_root.mkdir(mode=0o700)
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root),
+                          'WRAPPER_MACOS_INSTALLATION': str(root)}
+        common.save_host_preferences(value, env=env)
+        for restored, answer, expected in ((False, '', saved), (False, changed, changed), (True, '', saved)):
+            with self.subTest(restored=restored, answer=answer), \
+                    patch.dict(os.environ, env, clear=True), \
+                    patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                    patch.object(setup, 'verified_endpoint', return_value='default'), \
+                    patch.object(setup, 'acknowledge_network', return_value=True), \
+                    patch.object(setup, 'resource_and_ca_questions'), \
+                    patch('builtins.input', return_value=answer) as prompt, patch('builtins.print'):
+                if restored:
+                    pointer.unlink()
+                chosen, old = setup.questionnaire(advanced=False)
+                prompt.assert_called_once_with('Provider (' + ', '.join(PROFILE.auth) + f') [{saved}]: ')
+                self.assertEqual(old, None if restored else release)
+                self.assertEqual(chosen['auth'], expected)
+
+    def test_basic_provider_question_skips_profiles_with_zero_or_one_method(self):
+        for auth in ({}, {method: PROFILE.auth[method] for method in tuple(PROFILE.auth)[:1]}):
+            with self.subTest(auth=auth), patch.object(setup.PROFILE, 'auth', auth), \
+                    patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                    patch.object(setup, 'verified_endpoint', return_value='default'), \
+                    patch.object(setup, 'acknowledge_network', return_value=True), \
+                    patch.object(setup, 'resource_and_ca_questions'), patch('builtins.input') as prompt:
+                value = setup.basic_questionnaire(self.value.copy(), self.base, '')
+                prompt.assert_not_called()
+                self.assertEqual(value['auth'], next(iter(auth), 'none'))
+                self.assertEqual(value['network'], 'provider' if auth else 'mirror')
+
+    def test_cancelling_basic_provider_question_precedes_acknowledgement_and_preparation(self):
+        with patch.dict(os.environ, self.env, clear=True), \
+                patch.object(setup.PROFILE, 'prompt_for_provider', True), \
+                patch.object(setup, 'verified_endpoint', return_value='default'), \
+                patch.object(setup, 'acknowledge_network') as acknowledge, \
+                patch.object(setup, 'resource_and_ca_questions') as resources, \
+                patch('builtins.input', side_effect=EOFError), patch('builtins.print'), \
+                self.assertRaises(EOFError):
+            setup.questionnaire(advanced=False)
+        acknowledge.assert_not_called()
+        resources.assert_not_called()
+        self.assertFalse(self.calls())
+        self.assertFalse((self.home / '.local').exists())
 
     def test_basic_rejects_an_unreadable_bundle_before_preparation(self):
         value = self.value | {'trust_ca': True, 'ca_bundle': str(self.base / 'missing.pem')}
@@ -1404,6 +1476,67 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
                     # Toolchains are rechecked only with the selected new release.
                     self.assertEqual(order, ['activate', 'reverify'])
                     self.assertEqual(reverify.call_args.args[1].parent, root / 'releases')
+
+    def test_selected_basic_provider_is_activated_only_after_passing_smoke(self):
+        self.value['runtime_dir'] = str(self.base / 'runtime')
+        root, old = self.release()
+        command = Path(self.value['command'])
+        setup.activate(root, old, command)
+        old_settings = (old / 'setup.json').read_bytes()
+        host_root = self.base / 'sandboxes'
+        host_root.mkdir(mode=0o700)
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root),
+                          'WRAPPER_MACOS_INSTALLATION': str(root)}
+        preferences = common.save_host_preferences(self.value, env=env)
+        old_preferences = preferences.read_bytes()
+        profile = PROFILE.policy_profile(KEY_METHOD)
+
+        def prepare(value, *_args, **_kwargs):
+            value['proxy_image'] = 'a' * 64
+
+        def smoke(value, release, _selinux):
+            self.assertEqual(value['auth'], KEY_METHOD)
+            runtime = common.runtime_environment(value, release, overrides=False)
+            self.assertEqual(runtime[name('NETWORK_PROFILE')], profile)
+            self.assertNotIn(CREDENTIAL, runtime)
+            if smoke_fails:
+                raise common.SetupError('synthetic smoke failure')
+
+        patches = dict(check_prerequisites=None, verified_endpoint='unix:///synthetic/podman.sock',
+                       acknowledge_network=True, resource_and_ca_questions=None, planned_paths=root,
+                       prepare_service=env, image_identity='', engine_delegation=([], 'systemd', '6.6'),
+                       prepare_state=[], selinux_enabled=False, reverify_toolchains=None, offer_toolchain_restore=None)
+        for smoke_fails in (True, False):
+            with self.subTest(smoke_fails=smoke_fails), contextlib.ExitStack() as stack:
+                stack.enter_context(patch.dict(os.environ, env, clear=True))
+                stack.enter_context(patch.object(setup.PROFILE, 'prompt_for_provider', True))
+                stack.enter_context(patch.object(setup.sys.stdin, 'isatty', return_value=True))
+                stack.enter_context(patch.object(setup.sys.stdout, 'isatty', return_value=True))
+                for attribute, result in patches.items():
+                    stack.enter_context(patch.object(setup, attribute, return_value=result))
+                stack.enter_context(patch.object(setup, 'prepare_artifacts', side_effect=prepare))
+                stack.enter_context(patch.object(setup, 'smoke', side_effect=smoke))
+                prompt = stack.enter_context(patch('builtins.input', return_value=KEY_METHOD))
+                printed = stack.enter_context(patch('builtins.print'))
+                if smoke_fails:
+                    with self.assertRaisesRegex(common.SetupError, 'synthetic smoke failure'):
+                        setup.main(advanced=False)
+                    self.assertEqual((root / 'current').resolve(), old)
+                    self.assertEqual((old / 'setup.json').read_bytes(), old_settings)
+                    self.assertEqual(preferences.read_bytes(), old_preferences)
+                    self.assertEqual(list(old.parent.iterdir()), [old])
+                else:
+                    setup.main(advanced=False)
+                    active = (root / 'current').resolve()
+                    self.assertNotEqual(active, old)
+                    saved = common.load(active / 'setup.json')
+                    self.assertEqual(saved['auth'], KEY_METHOD)
+                    self.assertEqual(json.loads(preferences.read_bytes())['auth'], KEY_METHOD)
+                    managed = common.runtime_environment(saved, active)
+                    self.assertEqual(managed[name('NETWORK_PROFILE')], profile)
+                    self.assertTrue(any(f'Supply {CREDENTIAL}' in str(item.args)
+                                        for item in printed.call_args_list))
+                prompt.assert_called_once_with('Provider (' + ', '.join(PROFILE.auth) + f') [{PROVIDER_METHOD}]: ')
 
     # SELinux engines (support-enforcing-selinux-sessions, design D3 and D4) -----
 

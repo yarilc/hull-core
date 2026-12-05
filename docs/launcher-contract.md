@@ -414,6 +414,10 @@ unused for shell profiles); `native.exec_tmp` is an optional boolean (default
 `agent/policies/default.json`. An operator policy profile absent from the
 default policy forwards no credential, as today.
 
+`prompt_for_provider` is an optional profile Boolean and defaults to `false`.
+Basic setup uses it to ask which declared authentication method to use when
+multiple methods exist.
+
 ### Hooks
 
 Hooks are optional Bash functions in `agent/launcher.sh`. The core calls

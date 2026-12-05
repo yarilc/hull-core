@@ -1,5 +1,44 @@
 # Validation record
 
+## Release `sandbox-ref-58` (2026-12-05)
+
+This release covers `scale-session-engine-resources`, merged at `6a2f4f1`
+after `sandbox-ref-57`. The selection was
+`python3 -I tools/select-tests.py --tag sandbox-ref-57 6a2f4f1`,
+with map SHA-256 `f124dcd8048337ee3be59f9bd09a2c22206f56bb2c7fb809929868ab1091155b`.
+The release candidate and previous tag ran in isolated worktrees on Linux
+aarch64 with Bash 5.2.15, Python 3.11.2 and Podman client 4.3.1.
+The unit runs used separate private workspace directories. The runner, lint
+and container compilation attempts all stopped before starting an engine.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py -j 4` | Both runs reached the 125-second bound. The npm mirror fixture requires loopback port 18081, which was already in use in this session. |
+| `python3 -B tools/parallel_tests.py -j 3` with npm absent from the test PATH | At the 160-second bound, the candidate had reported 830 outcomes and the baseline 828. Both had the same 27 failing test IDs, 11 error IDs and 98 skips, including the npm fixture. The three added cases and the updated macOS lifecycle case passed. The launcher lifetime case was run separately below. |
+| `python3 -B tools/parallel_tests.py -j 1 test_launcher.LauncherCreationLifetimeTests` | The isolated lifetime test passed on both commits. |
+| `git diff --check sandbox-ref-57..6a2f4f1` and `git diff --check` | Passed. |
+| `python3 -IB tools/render_docs.py --check` | Passed. |
+| Bash syntax | All 17 tracked Bash files passed `bash -n`. |
+| `bash tools/shellcheck.sh .` | Unavailable. Podman exited 125 with `operation not permitted`. |
+| Rocky Linux 9 Python 3.9 compilation | Unavailable. Podman exited 125. Compilation with host Python 3.11 and parsing with 3.9 grammar passed for the nine selected Python files. |
+| OpenSpec validation of the five selected main specs | Passed in standard mode. Strict mode reported existing requirement length warnings on both commits plus a 509-character macOS provisioning requirement on the candidate. Strict validation of the archived change's deltas passed. |
+| `bash tests/run-runtime.sh --setup` | Unavailable. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh --setup-runtime` | Unavailable. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh --qualification` | Unavailable. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh --wrapper` | Unavailable in the containerized runner. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh` | Unavailable. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh --guard` | Unavailable. Podman exited 125 before discovery. |
+| `bash tests/run-runtime.sh --network` | Unavailable. Podman exited 125 before discovery. |
+
+The operator verified 2 CPUs, 4 GiB and 921 tasks for the private engine on
+Apple Silicon using a registered Alpine image toolchain. The [change record](#dynamic-session-engine-budgets-and-desktop-setup-2026-12-05)
+contains the cgroup readings.
+
+Follow-up after closure
+
+- WSL and native Linux release runs selected by `python3 -I tools/select-tests.py --full` are pending in both environments. Run each mode in full.
+- The full Apple Silicon sizing and replacement checklist, both Windows setup modes and live PID rlimit fallback are pending.
+
 ## Dynamic session engine budgets and desktop setup (2026-12-05)
 
 The session ran Linux aarch64 `7.2.11-300.fc45.aarch64`, Bash 5.2.15, Python

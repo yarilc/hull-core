@@ -1,5 +1,12 @@
 # Validation record
 
+## Release `hull-ref-1` (2026-12-05)
+
+`hull-ref-1` is the first release after the family rename. It tags the merge
+of this record onto the `rename-to-hull` merge (`458733fe67ef1edb04482509f8b4af7cfcaf9ebf`),
+whose evidence follows. The wrappers adopt it from the release tag their
+manifests pin (`docs/propagation.md`, "First adoption of `hull-ref-1`").
+
 ## Rename to hull (`rename-to-hull`, 2026-12-05)
 
 The change renames the reference to `hull-core` and moves the shared

@@ -24,7 +24,7 @@
   - kits that build the image join the machine lease.
 
   It links the two lease sections. Verify that `docs/toolchains.md` holds the paragraph and that both links resolve to headings of the rendered guides.
-- [ ] 1.4 Run `python3 -I tools/render_docs.py --check` and `python3 -B tools/parallel_tests.py test_render_docs test_propagate`. Both pass, except `test_render_preview_against_sibling_wrappers`, which still fails on the README length of `hull-amber`, `hull-jade` and `hull-cobalt` as before this change. Record it as pre-existing.
+- [x] 1.4 Run `python3 -I tools/render_docs.py --check` and `python3 -B tools/parallel_tests.py test_render_docs test_propagate`. Both pass, except `test_render_preview_against_sibling_wrappers`, which still fails on the README length of `hull-amber`, `hull-jade` and `hull-cobalt` as before this change. Record it as pre-existing.
 
 ## 2. Contract note
 
@@ -32,10 +32,10 @@
 
 ## 3. Validation
 
-- [ ] 3.1 Commit the work on a branch. Run `python3 -I tools/select-tests.py main HEAD` and every check it prints. Record the output, its map SHA-256 and the results in a new top section of `docs/validation.md`.
-- [ ] 3.2 Run `python3 -B tools/parallel_tests.py test_macos_launcher` as the evidence for the macOS scenarios: a foreign process holding a lock in `sessions/`, stale-lock cleanup after `SIGKILL`, and the setup refusal. Record the result in the same section.
-- [ ] 3.3 Run `bash tools/powershell.sh .`, which includes `tests/windows/shim_tests.ps1` with the foreign-lock and CA-toggle cases, when the pinned PowerShell image is available in the session. Otherwise record it as unavailable, with the reason.
-- [ ] 3.4 Run `openspec validate document-machine-lease-contract --strict`, `python3 -I tools/legacy-names.py .` and `git diff --check main`. All pass.
+- [x] 3.1 Commit the work on a branch. Run `python3 -I tools/select-tests.py main HEAD` and every check it prints. Record the output, its map SHA-256 and the results in a new top section of `docs/validation.md`.
+- [x] 3.2 Run `python3 -B tools/parallel_tests.py test_macos_launcher` as the evidence for the macOS scenarios: a foreign process holding a lock in `sessions/`, stale-lock cleanup after `SIGKILL`, and the setup refusal. Record the result in the same section.
+- [x] 3.3 Run `bash tools/powershell.sh .`, which includes `tests/windows/shim_tests.ps1` with the foreign-lock and CA-toggle cases, when the pinned PowerShell image is available in the session. Otherwise record it as unavailable, with the reason.
+- [x] 3.4 Run `openspec validate document-machine-lease-contract --strict`, `python3 -I tools/legacy-names.py .` and `git diff --check main`. All pass.
 
 ## Follow-up after closure
 

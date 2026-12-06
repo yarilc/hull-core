@@ -1,5 +1,35 @@
 # Validation record
 
+## Machine lease contract for host tools (`document-machine-lease-contract`, 2026-12-06)
+
+The change documents the macOS and Windows machine lease as a contract for host
+tools, in the platform guides, `docs/toolchains.md` and
+`docs/launcher-contract.md`, and adds the matching requirements. It changes no
+launcher, setup or test code and needs no reference tag. It was validated in a
+Claude Code session on Linux aarch64 `7.2.11-300.fc45.aarch64`, Python 3.11.2
+and Podman client 4.3.1. Independent Haiku subagents ran the unit and
+PowerShell checks with private workspace scratch and npm absent from `PATH`.
+Each report was checked against its log.
+
+`python3 -I tools/select-tests.py main HEAD` reported 14 changed paths, tier
+default, with map SHA-256
+`85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`. It
+selected the unit modules `test_propagate` and `test_render_docs`, and the checks
+`git diff --check`, `python3 -I tools/render_docs.py --check` and
+`openspec validate document-machine-lease-contract --strict`.
+
+| Check | Result |
+| --- | --- |
+| `python3 -I tools/render_docs.py --check` | Passed. |
+| `python3 -B tools/parallel_tests.py test_propagate test_render_docs` | 46 tests, 3 failures, all in `test_render_preview_against_sibling_wrappers`. The rendered sibling READMEs exceed 160 lines: `hull-amber` 171, `hull-jade` 240, `hull-cobalt` 323. This is the README-length failure recorded before this change, which touches no README. Every other test passed. |
+| `python3 -B tools/parallel_tests.py test_macos_launcher` | 30 tests passed. They include the evidence for the macOS lease scenarios: `test_multi_session_flock_starts_shares_stops_and_recovers_after_crash` (a lock held by another process keeps the machine running, and a lock left by a killed process is removed before the machine stops) and `test_setup_machine_sizing_ca_updates_and_confirmed_disk_recreation` (setup refuses a CA change while another session lock is held). |
+| `bash tools/powershell.sh .` (PSScriptAnalyzer and `tests/windows/shim_tests.ps1`) | Unavailable in the session: the script could not download PSScriptAnalyzer 1.24.0 from the PowerShell Gallery (`curl: (22) The requested URL returned error: 502`), so the pinned image was not built. The Windows shim is unchanged; its foreign-lock and CA-toggle cases passed at `hull-ref-1`. |
+| `openspec validate document-machine-lease-contract --strict`, `python3 -I tools/legacy-names.py .`, `git diff --check main` | Passed. |
+
+Follow-up after closure:
+- **Windows PowerShell 5.1:** run `tools/windows-validate.ps1` with the unchanged shim, as part of the next release's host follow-ups.
+- **Wrapper guides:** the wrappers receive the rendered guides at their next adoption.
+
 ## Release `hull-ref-1` (2026-12-05)
 
 `hull-ref-1` is the first release after the family rename. It tags the merge

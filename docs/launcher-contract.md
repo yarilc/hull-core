@@ -848,7 +848,11 @@ unset. The shim then handles the call in this order:
    `podman-machine-default`) stops setup, install and launches with status 1;
    the first active wrapper starts the dedicated machine, concurrent wrappers
    share it, stale locks from crashed sessions are cleaned up, and the last
-   exiting wrapper stops it. Shared host settings persist in
+   exiting wrapper stops it. This lease layout is a contract for host tools,
+   such as toolchain kits that build local images, and `docs/windows.md`
+   ("Machine lease for host tools") documents it for them: changing it breaks
+   those tools and needs a change to the `windows-launcher` requirements.
+   Shared host settings persist in
    `%USERPROFILE%\.config\hull\machine.json` (`schema_version: 1`); WSL
    CPU, memory, drive mounts and `%USERPROFILE%\.wslconfig` are never modified.
 4. `--hull-setup` and `--hull-advanced-setup` check the LF line
@@ -1152,7 +1156,10 @@ manage one shared rootless Podman Machine named `hull` by default
   `sessions/<pid>-<uuid>.lock` (`O_CLOEXEC`, `LOCK_EX | LOCK_NB`): the first
   wrapper starts the machine, concurrent sessions share it, stale locks from
   crashed sessions are cleaned automatically, and the last exiting wrapper stops
-  it.
+  it. This lease layout is a contract for host tools, such as toolchain kits
+  that build local images, and `docs/macos.md` ("Machine lease for host tools")
+  documents it for them: changing it breaks those tools and needs a change to
+  the `macos-launcher` requirements.
 - **Setup pre-flight and CA handoff:** `--hull-setup` and
   `--hull-advanced-setup` capture host CA opt-in before machine boot so
   `--import-native-ca` applies prior to guest setup, pass `WRAPPER_HOST_CA_TRUST`

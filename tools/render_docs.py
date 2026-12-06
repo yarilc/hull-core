@@ -160,7 +160,7 @@ def _network_and_auth_section(profile):
             '',
             'Sessions are **offline by default** and never fall back to `unrestricted` automatically. '
             '`provider` mode is not offered because this reference shell declares no authentication '
-            'method; each agent wrapper documents its own provider hosts and residual-exfiltration limit.',
+            'method. Each agent wrapper lists its own approved provider hosts.',
         ]
         return '\n'.join(lines)
 
@@ -184,11 +184,9 @@ def _network_and_auth_section(profile):
         lines.append(f'| `{method}` | {_auth_how(profile, item)} | {hosts} |')
     lines += [
         '',
-        '> **Provider mode limit (residual exfiltration):** destination and TLS SNI binding cannot '
-        'distinguish your credentials from attacker-supplied ones, so any allowed host listed above '
-        'can receive workspace data sent with a foreign API key or account. Neither this disclosure '
-        'nor reducing allowed hosts removes that channel; only `offline` mode starts without any '
-        'external channel.',
+        'Remote inference sends prompts and selected context to the configured provider. '
+        'Offline and mirror modes cannot reach a hosted model. '
+        'See the [network contract](docs/network-contract.md#remote-inference-and-data-confidentiality).',
     ]
     return '\n'.join(lines)
 

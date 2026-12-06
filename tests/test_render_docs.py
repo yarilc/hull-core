@@ -129,7 +129,7 @@ class RenderDocsTests(unittest.TestCase):
         self.assertLessEqual(len(readme.splitlines()), 160)
         self.assertIn('fixture-agent --hull-shell -c', readme)
         self.assertIn('`provider`', readme)
-        self.assertIn('residual exfiltration', readme.lower())
+        self.assertIn('Remote inference sends prompts', readme)
         self.assertIn('hull-ref-50', readme)
         self.assertIn('Custom tip for fixture agent.', readme)
         for item in profile.auth.values():

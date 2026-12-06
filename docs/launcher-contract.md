@@ -695,7 +695,7 @@ adoption change; the reference rows are marked "reference: none".
 | H-a | `container-launcher` | Restricted launches require current local qualification | MODIFIED: qualification checks use the mode the launcher resolved, including a profile's provider default |
 | H-e | `network-egress` | Profile-bound restricted identity | MODIFIED: preflight requires the core and agent launcher files to be protected |
 | H-e | `container-setup` | Protected complete installation | MODIFIED: managed launches verify the core and agent launcher files as protected (with H1) |
-| M8 | `network-egress` | Residual exfiltration disclosure | MODIFIED: the core prints each base policy profile's hosts from the default policy |
+| M8 | `network-egress` | Provider access for remote inference | MODIFIED: the core prints each base policy profile's hosts from the default policy |
 | U16, U17 | `container-launcher` | Predictable image operations | (see U3 row) |
 | U18 | `container-launcher` | Extra variables forwarded by name | (part of the U5 ADDED requirement: syntax and invalid names) |
 | H-c | `container-launcher` | Transparent invocation and terminal handling | reference: none (S stays a Bash session); shell profiles are always in shell mode |

@@ -30,12 +30,11 @@ and memory requires a unit. On Windows and macOS, the CA file must be readable
 inside the Linux Podman Machine.
 
 Basic setup selects `provider` for profiles with authentication methods and
-`mirror` for profiles without them, including this reference shell. On first
-use of each mode, setup asks you to acknowledge what that mode can expose.
-Provider mode allows traffic to approved hosts, including requests using
-foreign credentials. Mirror upstreams can see permitted request paths and
-timing. Both setup commands reuse the acknowledgement for that mode in the
-same protected installation.
+`mirror` for profiles without them, including this reference shell. The setup plan names the provider profile used for remote inference.
+For the destinations allowed by each profile, see the README. Scripts that drive
+the setup prompts should omit the former provider acknowledgement answer.
+Both setup commands reuse the first mirror acknowledgement in the protected
+installation. Approved dependency upstreams can observe request paths and timing.
 
 For wrappers that enable the basic provider question, setup lists the methods
 declared by the protected profile. Choose one explicitly on a fresh install.
@@ -133,10 +132,7 @@ re-verification and offers interactively to restore them via
 leaves the activated sandbox ready and prints the manual restore command.
 
 Setup and qualification refuse provider mode for this profile before any
-image, proxy or container operation. The provider CONNECT/SNI binding, its
-residual exfiltration notice and acknowledgement remain part of the shared
-setup code for profiles with authentication methods; see the
-[network contract](network-contract.md) and each agent wrapper's documentation.
+image, proxy or container operation. Each agent wrapper documents its provider profiles.
 
 Restricted modes admit native Linux and WSL2 x86_64, and Linux aarch64 on Apple
 Silicon Podman Machine, with a matching guard and usable Landlock ABI >= 3,

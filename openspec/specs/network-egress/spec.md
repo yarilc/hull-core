@@ -619,21 +619,20 @@ Host-side guard probes run by restricted-session preparation and qualification S
 - **WHEN** the guard probe exits with a nonzero status
 - **THEN** the caller stops with a message that names the guard probe, its status and the Landlock ABI or standard I/O requirement, instead of failing without output
 
-### Requirement: Residual exfiltration disclosure
-For every profile that declares authentication methods, provider help, setup guidance, the README and the network contract SHALL state that destination and SNI binding cannot distinguish the operator's credentials from attacker-supplied ones, so each allowed host can receive workspace data sent with a foreign key or account. They SHALL name the hosts of each base profile and SHALL NOT present the disclosure or a host reduction as preventing this channel. The launcher core SHALL print the provider help from the profile and the default policy, so every wrapper names the same hosts its policy allows.
+### Requirement: Provider access for remote inference
+For profiles with authentication methods the launcher help and README SHALL explain provider access for remote inference, list the approved hosts of each base profile and identify offline and mirror modes as lacking hosted model access. The network contract SHALL explain the scope of destination filtering within end-to-end TLS.
 
 #### Scenario: Operator reads the provider limits
-- **WHEN** an operator reads the provider help, README or network contract of a wrapper whose profile declares authentication methods
-- **THEN** the foreign-credential channel is described for every allowed host of the selected profile
-- **AND** the text identifies offline mode as starting without any external channel
-
-#### Scenario: Reference without provider mode
-- **WHEN** an operator reads the reference README or network contract
-- **THEN** it states that the reference offers no provider mode and that the channel is described by each agent wrapper
+- **WHEN** an operator reads the network contract
+- **THEN** it explains that the selected service receives prompts and selected context and that destination filtering does not enforce the account or request contents
 
 #### Scenario: Help follows the policy
-- **WHEN** the fixture agent's default policy lists two hosts for a base profile
-- **THEN** `--hull-help` names both hosts in the provider disclosure
+- **WHEN** the default policy lists multiple hosts for a profile
+- **THEN** help lists each of those hosts under that profile
+
+#### Scenario: Reference shell
+- **WHEN** the reference documentation describes supported modes
+- **THEN** it identifies provider access as a feature of wrappers with authentication methods
 
 ### Requirement: Credential-injecting interception remains unimplemented
 The network contract SHALL describe credential-injecting TLS interception as a separately evaluated option only. In that option the proxy holds the credentials and the agent never sees them. The contract SHALL state that it conflicts with the no-decryption guarantee, and that it requires an explicit operator decision and its own change before implementation. The proxy SHALL NOT decrypt, terminate or re-sign provider TLS.

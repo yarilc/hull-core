@@ -84,7 +84,7 @@ hull-core
 | `mirror` | Restricted read-only access to operator-approved dependency mirrors ([docs/mirrors.md](docs/mirrors.md)) |
 | `unrestricted` | Explicit ordinary runtime networking (same capability drop and resource budgets) |
 
-Sessions are **offline by default** and never fall back to `unrestricted` automatically. `provider` mode is not offered because this reference shell declares no authentication method; each agent wrapper documents its own provider hosts and residual-exfiltration limit.
+Sessions are **offline by default** and never fall back to `unrestricted` automatically. `provider` mode is not offered because this reference shell declares no authentication method. Each agent wrapper lists its own approved provider hosts.
 
 ## Reference Role
 

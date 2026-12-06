@@ -103,8 +103,6 @@ class SetupWrapperTests(unittest.TestCase):
         value = self.value | changes
         result = [('Protected native installation directory', value['installation']),
                   ('Network mode', value['network'])]
-        if value['network'] == 'provider':
-            result += [('Acknowledge that allowed provider hosts', 'yes')]
         if value['network'] != 'offline' and PROFILE.auth:
             result += [('Authentication method', value['auth'])]
         result += [('State mode', 'isolated'), ('Private isolated state directory', str(self.base / 'state'))]
@@ -179,14 +177,15 @@ class SetupWrapperTests(unittest.TestCase):
         request = {'op': 'basic-refresh-failure', 'source': str(release)}
         command = [sys.executable, '-I', '-c', HARNESS, str(ROOT), json.dumps(request)]
         mode = 'provider' if PROFILE.auth else 'mirror'
-        ack = ('Acknowledge that allowed provider hosts' if PROFILE.auth else 'Acknowledge that approved mirror')
+        ack = 'Acknowledge that approved mirror'
         questions = [('Agent memory limit', ''), ('Agent CPU limit', ''),
                      ('Agent process limit', ''), ('Trust a host CA bundle', '')]
         for first in (True, False):
-            answers = ([(ack, 'yes')] if first else []) + questions
+            answers = ([(ack, 'yes')] if first and not PROFILE.auth else []) + questions
             code, output = pty_run(command, self.env, self.workspace, answers)
             self.assertEqual(code, 19, output)
-            self.assertEqual(ack in output, first, output)
+            self.assertEqual(ack in output, first and not PROFILE.auth, output)
+            self.assertNotIn('Acknowledge that allowed provider hosts', output)
             self.assertIn('network: ' + mode, output)
             self.assertIn('Injected refresh failure after selecting a candidate', output)
             self.assertNotIn('Apply this installation and authorize', output)

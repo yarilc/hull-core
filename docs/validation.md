@@ -6757,3 +6757,41 @@ The session's `test.conf` was present on the Windows host at
   new WSL kernel boot and check report reuse on a boot that remains active.
 - Native rootless engine with prepared images and verified Unix service. Run
   the selected runtime modes, including protected launch with a new report.
+
+## Provider setup clarification: release session (2026-12-06)
+
+Validation for `clarify-provider-setup` on Linux aarch64, Python 3.11.2,
+Podman client 4.3.1 and rootless server 6.2.0. The selection below compares the
+working tree with `hull-ref-1`; it includes the other changes since that tag.
+
+```text
+31 changed paths since hull-ref-1 (working tree), tier tag
+Images: localhost/hull-core:latest, localhost/hull-core-guard-toolchain:development
+Unit tests: python3 -B tools/parallel_tests.py
+Lint: bash tools/shellcheck.sh .
+  Python 3.9: setup/setup.py tests/test_launcher.py tests/test_render_docs.py
+  tests/test_setup.py tests/test_setup_wrapper.py tools/render_docs.py
+Checks: git diff --check; python3 -I tools/render_docs.py --check
+  openspec validate --strict --type spec: container-setup, macos-launcher,
+  network-egress, toolchain-library, windows-installation, windows-launcher
+Runner modes: --setup, --setup-runtime, --qualification, --wrapper,
+  default, --network
+map sha256 85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857
+```
+
+| Check | Result |
+| --- | --- |
+| Targeted provider setup and acknowledgement | 8 passed; two PTY cases passed. |
+| Targeted launcher help and rendered documentation | Four launcher help cases and one render fixture passed. The full render test reproduced four sibling README line-limit failures on clean HEAD. |
+| Full unit discovery | Interrupted after approximately three minutes without progress: one worker remained waiting and three were idle. The run started while launcher files were being edited and used a temporary directory within the checkout, which also interfered with repository scans. It is not a complete release result. A retry is pending. |
+| Python 3.9 compatibility | The six selected Python files parsed under Python 3.9.25 in the locally cached Rocky 9 image, with networking disabled. |
+| Static checks | `git diff --check` and the reference `render_docs.py --check` passed. ShellCheck was unavailable: the pinned image was absent and registry DNS resolution failed. |
+| Strict spec validation | All six selected specs returned warnings for requirements over 500 characters under OpenSpec 2.3.0; strict mode returned failure. The same six validations also failed on `hull-ref-1` for existing length warnings. |
+| Runtime modes | All six exited 125 before test discovery because `localhost/hull-core:latest` was absent. |
+
+Targeted setup baseline checks also reproduced on clean HEAD the session's
+AF_UNIX permission denial, architecture mismatch in the fake engine,
+synthetic SELinux label assertion and two file descriptor errors. Runtime
+modes, full discovery and ShellCheck remain to be verified in an environment
+with their prerequisites. Host runner modes and wrapper adoption runs remain
+follow-up after closure.

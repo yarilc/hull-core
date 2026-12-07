@@ -1,5 +1,34 @@
 # Validation record
 
+## Session engine, qualification, and mirror/proxy hardening (`harden-session-engine-and-qualification`, 2026-12-07)
+
+Wave 3 sets a default `pids_limit = 512` in `launcher/engine/containers.conf`
+while preserving the rootless private namespace defaults and `--systemd=always`
+/ `--network=host` compatibility for `rocky9-systemd-toolchain` and
+`al2023-systemd-toolchain`, hardens `launcher/core.sh:engine_reconcile()` with
+`ps --all` and PID-namespace-bound owner labels, serializes concurrent
+`qualify.py check` runs via `bootstrap_lock`, adds `platform_check.lsm_mode()`,
+cancels `proxy.py:retry_gate()` relays promptly on failure/timeout, and hardens
+`mirror.py` (`MAX_CONCURRENT_REWRITES = 8` semaphore, combined `Cache-Control`
+headers, `go_route()` `.`/`..` rejection, `/-/*.tgz` npm tarball detection).
+
+`python3 -I tools/select-tests.py` selected the default tier for 15 changed
+paths (map SHA-256
+`85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`).
+
+| Check | Result |
+| --- | --- |
+| `PYTHONPATH=tests PATH=/usr/sbin:/usr/bin:/sbin:/bin python3 -B -m unittest tests.test_platform tests.test_dependency_mirror tests.test_tls_proxy tests.test_engine` (host Python 3.11.2) | Passed: 67 tests in 1.3 s (66 passed, 1 skipped, 0 failed, 0 errors). |
+| `python3 -B -m unittest tests.test_network_policy tests.test_mux tests.test_alignment tests.test_legacy_names` (host Python 3.11.2) | Passed: 71 tests (70 passed, 1 skipped, 0 failed, 0 errors). |
+| Rocky Linux 9.8 (`21dfb2320b56`, Python 3.9.25) `py_compile` on all 6 modified `.py` files | Passed. |
+| `bash -n hull-core.sh launcher/core.sh`, `python3 -I tools/legacy-names.py .`, `python3 -I tools/render_docs.py --check`, `git diff --check`, `openspec validate harden-session-engine-and-qualification --strict` | Passed. |
+| `bash tools/shellcheck.sh .`, containerized engine build & runtime runner modes | Unavailable in the offline sandbox (same session constraints recorded in Wave 1). |
+| Engine hygiene (`podman ps -a`, `podman volume ls`) | Passed: zero leftover containers and zero leftover volumes. |
+
+Follow-up after closure:
+- **Native host / WSL:** rebuild the session engine image with the updated `containers.conf` and run `bash tests/run-runtime.sh --qualification`, `--network`, and `--mux`.
+- **Systemd toolchains:** re-run `rocky9-systemd-toolchain` and `al2023-systemd-toolchain` `smoke-systemd.sh` and `smoke-dnf-mirror.sh` against the rebuilt engine image.
+
 ## Supply chain, agent profiles, and propagation hardening (`harden-supply-chain-profiles-and-propagation`, 2026-12-07)
 
 Wave 2 raises the symmetric `agent/profile.json` limits (`protected_env` 64,

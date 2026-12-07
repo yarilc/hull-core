@@ -52,6 +52,10 @@ CITATIONS = (
                                                          '`/opt/sandbox-egress`, `io.opencode`, or '
                                                          '`OPENCODE_RUNTIME_TESTS`'),
     ('tests/test_launcher.py', '--container-', "OLD_OPTION = '--container-setup'"),
+    ('AGENTS.md', 'io.opencode', 'earlier `io.opencode.*` prefix'),
+    ('openspec/specs/container-session/spec.md', 'io.opencode', 'earlier `io.opencode.` prefix'),
+    ('openspec/specs/container-session/spec.md', 'io.opencode', 'no `io.opencode.*` label'),
+    ('openspec/specs/container-session/spec.md', 'io.opencode', 'labeled `io.opencode.managed=true`'),
 )
 
 

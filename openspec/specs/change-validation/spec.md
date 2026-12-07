@@ -93,7 +93,7 @@ A reference change's verification task SHALL name `python3 -I tools/select-tests
 - **THEN** it holds the selector's output and `map sha256`, the result of each printed command, and references to other sections rather than copies of them
 
 ### Requirement: Independent checks run in parallel on faster models
-An agent that can start subagents SHALL run independent checks of a change in parallel on a faster model, such as Haiku, GPT Luna or Gemini Hydrogen. Independent checks include separate runner modes, unit runs in different images, and log summaries. The agent SHALL verify a subagent's report before recording it, and the record SHALL name the parallel load of checks that shared an engine.
+An agent that can start subagents SHALL run independent checks of a change in parallel on a faster model. Which model is the agent's own choice, named in its own instructions or memory; the guidelines and this spec name none. Independent checks include separate runner modes, unit runs in different images, and log summaries. The agent SHALL verify a subagent's report before recording it, and the record SHALL name the parallel load of checks that shared an engine.
 
 #### Scenario: Two runtime modes in one change
 - **WHEN** a change needs `--network` and `--qualification`
@@ -106,6 +106,10 @@ An agent that can start subagents SHALL run independent checks of a change in pa
 #### Scenario: Agent without subagents
 - **WHEN** an agent cannot start subagents
 - **THEN** it runs the checks itself, in parallel processes where the tools allow
+
+#### Scenario: Agent with several fast models
+- **WHEN** an agent can reach more than one faster model
+- **THEN** it picks the model its own instructions or memory name, and the rule in `AGENTS.md` names no model to prefer
 
 ### Requirement: Runtime suites run in parallel on one engine
 The reference's runtime suites SHALL name each run's workspace uniquely, so that the sessions they launch from it never share a name prefix with another run's. A check of remaining containers or engines SHALL match only the names derived from its own run's workspace. Sessions of a qualification gate keep the gate's own workspace name; the launcher resolves their name collisions.

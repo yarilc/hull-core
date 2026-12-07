@@ -1,5 +1,33 @@
 # Validation record
 
+## Generic model in the parallel-checks rule (`generalize-parallel-check-model`, 2026-12-07)
+
+The "Parallel checks" bullet of the section "Change workflow and validation
+environments" no longer names example models, in `AGENTS.md` of `hull-core`,
+`hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate`,
+each on a branch `generalize-parallel-check-model` with only `AGENTS.md`
+changed. The checks ran in the working session on Linux aarch64; no runner
+mode or image is involved.
+
+Selector (`python3 -I tools/select-tests.py main`), 6 changed paths, tier
+default, `map sha256 85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`:
+
+| Command | Result |
+|---|---|
+| `git diff --check` | passed |
+| `python3 -I tools/render_docs.py --check` | passed |
+| `openspec validate generalize-parallel-check-model --strict` | passed |
+
+Cross-repository script:
+- section body SHA-256 before: `79d70f15d428…` in all six; after:
+  `c1f599ad2bae5ad8…` in all six;
+- each `CLAUDE.md` is `@AGENTS.md`;
+- no `AGENTS.md` matches `Haiku|Luna|Hydrogen`;
+- each wrapper differs from `main` only in `AGENTS.md`;
+- `git diff --check` passed in each repository.
+
+Unavailable in the session: none. Follow-up after closure: none.
+
 ## Session engine, qualification, and mirror/proxy hardening (`harden-session-engine-and-qualification`, 2026-12-07)
 
 Wave 3 sets a default `pids_limit = 512` in `launcher/engine/containers.conf`

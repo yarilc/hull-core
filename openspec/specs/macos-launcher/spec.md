@@ -65,7 +65,7 @@ The macOS entry SHALL run both setup commands and every subsequent managed launc
 - **AND** a label refusal says to run its `chcon` command inside the machine
 
 ### Requirement: Workspace mapping and entry protection
-The macOS entry SHALL forward the canonical current project directory through an existing filesystem share at the same absolute path in the guest. The selected workspace scope SHALL apply in the guest, including its parent in worktree mode. Workspace binds SHALL exclude protected guest assets, macOS launch and machine control files, `~/.config/hull`, and the shared session-lock state directory. Wrapper state binds under `~/.config/hull` SHALL be restricted to that wrapper's own state subdirectories and declared shared directories, excluding `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and sibling wrapper directories.
+The macOS entry SHALL map the canonical project directory at the same absolute guest path, honoring worktree parent scope, and SHALL exclude protected guest assets, launch/machine control files, `~/.config/hull`, and session-lock state from workspace binds. State binds under `~/.config/hull` SHALL exclude `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and sibling wrappers. Temporary share-probe files written in the workspace SHALL be removed before the session starts.
 
 #### Scenario: Shared project and Git worktree
 - **WHEN** setup or launch runs from a shared project path containing spaces or Unicode and the required worktree parent is also shared
@@ -79,6 +79,11 @@ The macOS entry SHALL forward the canonical current project directory through an
 #### Scenario: Writable mount reaches the entry or control files
 - **WHEN** any workspace bind would expose the host entry, an entry alias or its writable ancestor, machine connection state, `~/.config/hull`, shared session-lock state, or protected guest assets, or when a state bind would expose `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's directory
 - **THEN** the entry or guest launcher refuses the launch, including when overlap is reached through a path alias or case-folded spelling
+
+#### Scenario: Share probe removed before agent starts
+- **WHEN** the macOS entry verifies a workspace share using a `.hull-macos-share-<token>` probe file
+- **THEN** the guest removes the probe file immediately after verifying the mount, before launching the agent container
+- **AND** the running session does not see an active `.hull-macos-share-*` file in the workspace root
 
 ### Requirement: Transparent terminal and argument transfer
 The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, stderr, terminal selection, signals and exit status across the guest transport.
@@ -97,12 +102,16 @@ The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, 
 - **THEN** owned launch resources are cleaned up under the shared lifecycle contract
 
 ### Requirement: Bounded environment forwarding
-The macOS entry SHALL forward only wrapper settings and environment names permitted by the launcher contract. Guest runtime and transport controls SHALL come from the selected machine and protected installation. Credentials SHALL travel through a private channel without appearing in remote command arguments, a workspace file or diagnostics.
+The macOS entry SHALL forward only wrapper settings and environment names permitted by the launcher contract, blocking guest shell, loader, temporary-directory, and Podman configuration variables (`SHELLOPTS`, `BASHOPTS`, `PS4`, `CDPATH`, `GLOBIGNORE`, `CONTAINERS_*`, `PODMAN_*`, `TMPDIR`, `LD_*`, `DYLD_*`) at both host and guest boundaries. Credentials SHALL travel through a private channel without appearing in remote command arguments, workspace files, or diagnostics.
 
 #### Scenario: Approved variables and reserved names
 - **WHEN** the operator configures a supported credential or explicitly lists a permitted variable alongside guest transport variables
 - **THEN** the guest wrapper receives only eligible overrides and continues to apply the selected mode's credential rules
 - **AND** the session receives no SSH agent forwarding, connection identity material or host Podman control socket
+
+#### Scenario: Shell and Podman hijack variables blocked
+- **WHEN** `<P>_ENV_VARS` lists `SHELLOPTS`, `PS4`, `CONTAINERS_CONF`, or `TMPDIR` on macOS
+- **THEN** neither the macOS entry nor the guest launcher forwards those variables into the guest shell or `podman` environment
 
 ### Requirement: macOS validation instructions
 `README.md` (Quick Start) and the linked `docs/macos.md` guide SHALL describe Apple Silicon rootless Podman Machine (`libkrun`) prerequisites, Homebrew installation, wrapper-managed provisioning and automatic start/stop of the dedicated `hull` machine (with default 4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounts, and CPU and memory choices in both setup modes), conflict handling when `podman-machine-default` is running, preliminary `~/.local/bin` PATH setup in `~/.zshrc`, protected guest installation, the `~/.config/hull/` host persistence layout and machine recovery workflow (including `--hull-toolchain restore`), the managed Mac command, network modes, and validation checks, stating that mount root directories must deny group write.

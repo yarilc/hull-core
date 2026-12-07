@@ -32,6 +32,8 @@ OLD_NAMES = re.compile('|'.join((
     r'--container-',
     r'localhost/(?:claude-code|codex-cli|antigravity-cli|opencode-cli)\b',
     r'/(?:claude|codex|antigravity|opencode|pi)-home\b',
+    r'\bio\.(?:opencode|claude|codex|antigravity|pi)\b',
+    START + r'(?:OPENCODE|CLAUDE|CODEX|ANTIGRAVITY|PI)_(?:RUNTIME_TESTS|TEST_TOOLS_IMAGE|TEST_STATE_ROOT)\b',
 )))
 # The workspace directory keeps its name, so example paths below it are not product names.
 WORKSPACE_PATH = re.compile(r'[Ww]orkspace[\\/]$')
@@ -44,8 +46,11 @@ CITATIONS = (
     ('openspec/specs/container-launcher/spec.md', '--container-', 'An argument that starts with `--container-`'),
     ('openspec/specs/container-launcher/spec.md', '--container-', 'runs `hull-core --container-setup`'),
     ('openspec/specs/container-launcher/spec.md', '--container-', 'receives `--container-setup` as its argument'),
-    ('openspec/specs/reference-propagation/spec.md', '', 'names `SANDBOX_CONTAINER_NETWORK`, `--container-setup` or '
-                                                         '`/opt/sandbox-egress`'),
+    ('openspec/specs/reference-propagation/spec.md', '', 'pre-rename label prefixes (`io.opencode`, `io.claude`, '
+                                                         '`io.codex`, `io.antigravity`, `io.pi`)'),
+    ('openspec/specs/reference-propagation/spec.md', '', 'names `SANDBOX_CONTAINER_NETWORK`, `--container-setup`, '
+                                                         '`/opt/sandbox-egress`, `io.opencode`, or '
+                                                         '`OPENCODE_RUNTIME_TESTS`'),
     ('tests/test_launcher.py', '--container-', "OLD_OPTION = '--container-setup'"),
 )
 

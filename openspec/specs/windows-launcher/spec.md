@@ -28,7 +28,7 @@ Restricted modes SHALL use the distribution's own Unix launch service.
 - **AND** the release contains the bootstrap and the helper as protected files
 
 ### Requirement: Machine distribution and user selection
-The entry SHALL target the shared dedicated `hull` Podman Machine by default (overrideable via `<P>_WINDOWS_MACHINE`), require both `podman.exe` and `wsl.exe`, and resolve the machine's WSL distribution name and non-root user via `podman machine inspect`. `<P>_WSL_DISTRO` MAY override the WSL distribution name and `<P>_WSL_USER` overrides the user account. It SHALL refuse any machine, distribution, or user name outside letters, digits, `.`, `_` and `-`. On an ordinary launch, a missing machine, distribution, or user SHALL stop with status 1 and guidance to run `--hull-setup` (or check `<P>_WSL_USER`).
+The entry SHALL target the dedicated `hull` Podman Machine by default (overrideable via `<P>_WINDOWS_MACHINE`), require `podman.exe` and `wsl.exe`, and resolve the WSL distribution and non-root user via `podman machine inspect`, with `<P>_WSL_DISTRO` and `<P>_WSL_USER` overrides. It SHALL refuse any machine, distro, or user name that does not start with an alphanumeric character, contains `..`, or uses characters outside ASCII letters, digits, `.`, `_`, and `-`.
 
 #### Scenario: Default machine
 - **WHEN** neither `<P>_WINDOWS_MACHINE` nor `<P>_WSL_DISTRO` nor `<P>_WSL_USER` is set
@@ -43,7 +43,7 @@ The entry SHALL target the shared dedicated `hull` Podman Machine by default (ov
 - **THEN** the entry exits with status 1 naming the user and the distribution
 
 #### Scenario: Invalid name
-- **WHEN** `<P>_WINDOWS_MACHINE`, `<P>_WSL_DISTRO`, or `<P>_WSL_USER` contains a space or a quote
+- **WHEN** `<P>_WINDOWS_MACHINE`, `<P>_WSL_DISTRO`, or `<P>_WSL_USER` contains a space, a quote, a leading `-`, or `..`
 - **THEN** the entry exits with status 1 before running `podman.exe` or `wsl.exe`
 
 #### Scenario: Missing podman executable
@@ -71,7 +71,7 @@ Setup, install, and ordinary launches SHALL run only in a WSL distribution start
 - **THEN** the entry prints the Windows part and the machine guidance, exits with status 0, and neither initializes nor starts the machine
 
 ### Requirement: Installation location and missing installation
-The entry SHALL look for the installation at `.local/lib/<name>` under the selected user's home, or at the absolute distribution path in `<P>_WSL_INSTALLATION`. When the installation or its current release is missing, the entry SHALL exit with status 1 and a message naming `<name>.ps1 --hull-setup`, without running setup.
+The entry SHALL locate the installation at `.local/lib/<name>` under the selected user's home or at a validated native Linux distribution path in `<P>_WSL_INSTALLATION` (refusing `..` segments, `/mnt/...` drive paths, and non-native or untrusted directories before executing `bootstrap.sh`). When the installation or its current release is missing, the entry SHALL exit with status 1 naming `<name>.ps1 --hull-setup`, without running setup.
 
 #### Scenario: Machine reset
 - **WHEN** the machine was recreated after setup and the user launches the entry
@@ -80,6 +80,10 @@ The entry SHALL look for the installation at `.local/lib/<name>` under the selec
 #### Scenario: Custom installation directory
 - **WHEN** setup installed into `/home/user/sandbox` and `<P>_WSL_INSTALLATION=/home/user/sandbox` is set
 - **THEN** the launch uses that installation
+
+#### Scenario: Untrusted or drive-backed installation path refused
+- **WHEN** `<P>_WSL_INSTALLATION` contains `..`, starts with `/mnt/`, or resolves to a non-native or group/other-writable directory in WSL
+- **THEN** the entry exits with status 1 without executing `bootstrap.sh`
 
 ### Requirement: Setup from the Windows checkout
 The Windows entry SHALL run basic or advanced setup in the selected dedicated machine's WSL distribution from the checkout or installed copy it was invoked from. Before starting the machine for setup, the entry SHALL prepare and verify `%USERPROFILE%\.config\hull` with strict user-only Windows NTFS ACLs, initialize the dedicated machine if absent, collect the host CA trust choice to configure `--import-native-ca` on the machine, persist shared machine settings in `%USERPROFILE%\.config\hull\machine.json`, forward the host-verified sandbox root into WSL setup, and leave WSL CPU, memory, volumes, and `.wslconfig` unchanged. Each setup option SHALL be used alone and SHALL run interactively. Invalid combinations SHALL fail before `podman.exe` or WSL runs. On success the entry SHALL show how to start sessions from a Windows project directory and stop the machine when no other wrapper session is active.
@@ -144,7 +148,7 @@ Each argument given to the entry SHALL reach Bash in the session as the same str
 - **THEN** the entry exits with status 1 asking to quote the argument
 
 ### Requirement: Environment forwarded by name to the distribution
-The entry SHALL forward to the launcher in the distribution, with unchanged values: validly named `<P>_*` variables except `<P>_WSL_*` and `<P>_WINDOWS_*`; the profile's configuration-directory variable holding a distribution path; its approval-bypass and credential variables; and the names in `<P>_ENV_VARS`. It SHALL forward no other Windows variable, ignore the user's `WSLENV`, never forward a name the distribution environment depends on, and leave the PowerShell session's environment as it was.
+The entry SHALL forward to the launcher in the distribution, with unchanged values: valid `<P>_*` variables except `<P>_WSL_*` and `<P>_WINDOWS_*`; the profile's configuration-directory variable holding a distribution path; its approval-bypass and credential variables; and `<P>_ENV_VARS`. It SHALL forward no other Windows variable, ignore `WSLENV`, block distribution/Podman control names (including `CONTAINERS_*` and `PODMAN_*`), and restore the PowerShell environment afterward.
 
 #### Scenario: Launch settings from PowerShell
 - **WHEN** `$env:<P>_MEMORY_LIMIT='2g'` is set in PowerShell
@@ -155,7 +159,7 @@ The entry SHALL forward to the launcher in the distribution, with unchanged valu
 - **THEN** the session receives `GH_TOKEN` by name under the launcher's forwarding rules
 
 #### Scenario: Name reserved by the distribution
-- **WHEN** `<P>_ENV_VARS` lists `PATH`
+- **WHEN** `<P>_ENV_VARS` lists `PATH`, `CONTAINERS_CONF`, or `PODMAN_CONNECTIONS_CONF`
 - **THEN** the entry does not forward it and prints one notice naming it
 
 #### Scenario: Credential variable of an authentication method

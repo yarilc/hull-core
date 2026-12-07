@@ -1,5 +1,40 @@
 # Validation record
 
+## Hardening launcher, egress, toolchains, and governance (`harden-launcher-egress-and-governance`, 2026-12-07)
+
+The change implements the Wave 1 security and architecture hardening across the
+macOS, Windows, and Linux launchers, egress guard/relay and IPv6 policy,
+toolchain recipe loader, setup migration, and alignment/legacy-name governance
+while preserving compatibility with `rocky9-systemd-toolchain` and
+`al2023-systemd-toolchain` (`0o644` recipes, loopback DNF mirror
+`127.0.0.1:18081`, and `al2023-systemd-toolchain/tools/machine_lease.py`). It
+was validated in a Linux aarch64 session (Python 3.11.2 on host; Rocky Linux
+9.8 `21dfb2320b56` with Python 3.9.25 for container-isolated unit checks) using
+parallel Gemini Hydrogen subagents.
+
+`python3 -I tools/select-tests.py` selected the full tier (including
+`network/agent_profile.py`), with map SHA-256
+`85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_alignment tests.test_agent_profile tests.test_network_policy tests.test_mux tests.test_legacy_names` (host Python 3.11.2) | Passed: 96 tests in 27.3 s (92 passed, 4 skipped, 0 failed, 0 errors). Includes updated `HULL_` alignment rules, expanded `NEUTRAL_ENV`, `fec0::/10` / `is_site_local` denial, double-forked relay mux tests, and expanded `legacy-names.py` checks. |
+| `python3 -B -m unittest tests.test_guard` (host Python 3.11.2, without `HULL_GUARD_TESTS=1`) | Passed: 2 source/revision checks passed, 24 runtime guard tests skipped. |
+| Rocky Linux 9.8 (`21dfb2320b56`, Python 3.9.25) `py_compile` on all 15 modified `.py` files | Passed. |
+| Rocky Linux 9.8 unit checks (`test_macos_launcher`, `test_toolchains`, `test_agent_profile`, plus targeted `test_setup` and `test_launcher` regressions with `--tmpfs /t:rw,size=256m,mode=0755`) | Passed: `test_macos_launcher` 31/31 (including unified env blocklist and immediate `.hull-macos-share-<token>` removal); `test_agent_profile` 25/25 (2 skip); `test_toolchains` 71/72 (including hardened `load_recipe` + `0o644` compatibility; 1 preexisting SELinux `container_file_t:s0` artifact on tmpfs); `test_removed_auth_method_migrates_for_setup_but_stays_strict_on_launch` and `test_tmpdir_with_delimiters_or_workspace_overlap_refused` 2/2 passed. |
+| Real recipe compatibility (`toolchains.load_recipe('/Volumes/SSD1/Workspace/sandboxes/rocky9-systemd-toolchain/recipes/rocky9-systemd.aarch64.json')`) | Passed (`0o644` regular file accepted under hardened `O_NOFOLLOW | O_NONBLOCK` + `!(mode & 0o022)` checks). |
+| `bash -n hull-core.sh launcher/core.sh`, `python3 -I tools/legacy-names.py .`, `python3 -I tools/render_docs.py --check`, `git diff --check`, `openspec validate harden-launcher-egress-and-governance --strict` | Passed. |
+| `bash tools/shellcheck.sh .` | Unavailable in the session: pinned ShellCheck image is absent and `registry-1.docker.io` DNS lookup fails in the offline sandbox. |
+| `bash tools/powershell.sh .` (PSScriptAnalyzer and `tests/windows/shim_tests.ps1`) | Unavailable in the session: fetching PSScriptAnalyzer 1.24.0 returned HTTP 502 through the session proxy, and `pwsh` is not installed locally. |
+| `bash tests/run-runtime.sh --guard` (`HULL_GUARD_TESTS=1`) and containerized runtime runner modes | Unavailable in the session: post-restart engine holds only `localhost/al2023-systemd:1.0.0` and Rocky 9 (`21dfb2320b56`); `localhost/hull-core:latest`, `localhost/hull-core-guard-toolchain:development`, `/run/user/1000/podman/podman.sock`, and a local C compiler are absent. |
+| Engine hygiene (`podman ps -a`, `podman volume ls`) | Passed: zero leftover containers and zero leftover volumes. |
+
+Follow-up after closure:
+- **Native Linux host / WSL:** run `bash tools/shellcheck.sh .`, `bash tests/run-runtime.sh --guard` (confirming `PR_SET_DUMPABLE=0` and `/proc/<relay_pid>/mem` denial), `--mux`, and full runtime suites once the guard toolchain and runtime images are available.
+- **Windows PowerShell 5.1:** run `bash tools/powershell.sh .` / `tools/windows-validate.ps1` covering the new `PODMAN_*`, machine/distro/user regex, and `WSL_INSTALLATION` checks in `tests/windows/shim_tests.ps1`.
+- **Apple Silicon macOS:** run a live macOS session confirming immediate `.hull-macos-share-<token>` removal and `al2023-systemd-toolchain/tools/machine_lease.py` interoperability.
+- **Wrapper propagation:** tag `hull-ref-3` and propagate to `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, and `hull-slate` via `tools/propagate.py`.
+
 ## Machine lease contract for host tools (`document-machine-lease-contract`, 2026-12-06)
 
 The change documents the macOS and Windows machine lease as a contract for host

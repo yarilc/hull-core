@@ -132,7 +132,7 @@ class ImagePinTests(unittest.TestCase):
                                                   '@fission-ai/openspec@latest'),
             'unversioned package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
                                                        '@fission-ai/openspec'),
-            'version range': self.recipe.replace('ARG OPENSPEC_VERSION=2.0.0', 'ARG OPENSPEC_VERSION=^2.0.0'),
+            'version range': re.sub(r'(?m)^ARG OPENSPEC_VERSION=\S+', 'ARG OPENSPEC_VERSION=^2.3.0', self.recipe, count=1),
             'agent cli': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
                                              '"@fission-ai/openspec@${OPENSPEC_VERSION}" @anthropic-ai/claude-code@2.1.316'),
         }

@@ -201,7 +201,7 @@ def plan(target, old, new):
     # A shared directory that the new tag introduces is adopted with the tag.
     complete_directories |= set(new_directories) - set(directories)
     complete_tests = old_tests <= set(adopted)
-    modified = sorted(p for p in adopted if p in new_files and new_files[p][1] != old_files[p][1])
+    modified = sorted(p for p in adopted if p in new_files and new_files[p] != old_files[p])
     removed = sorted(p for p in adopted if p not in new_files)
     added, not_adopted = [], []
     for path in sorted(new_shared - old_shared):
@@ -596,13 +596,18 @@ def write_atomic(path, data, mode):
 
 def apply(result):
     target, new = result['target'], result['new']
+    original_branch = git(target, 'rev-parse', '--abbrev-ref', 'HEAD').strip()
     git(target, 'switch', '-q', '-c', result['branch'])
     written = []
+    created = []
     try:
         for path in result['modified'] + result['added']:
+            existed = (target / path).exists()
             mode = 0o755 if result['new_files'][path][0] == '100755' else 0o644
             write_atomic(target / path, git(REFERENCE, 'show', f'{new}:{path}', data=True), mode)
             written.append(path)
+            if not existed:
+                created.append(path)
         for path in result['removed']:
             removed_path = target / path
             removed_path.unlink()
@@ -640,11 +645,23 @@ def apply(result):
             write_atomic(path, text.encode(), path.stat().st_mode & 0o7777)
             written.append(name)
         for name, content in sorted(result.get('rendered_docs', {}).items()):
+            existed = (target / name).exists()
             write_atomic(target / name, content.encode('utf-8'), 0o644)
             written.append(name)
+            if not existed:
+                created.append(name)
     except BaseException as error:
-        raise PropagationError(f'apply stopped after writing {written}: {error}; '
-                               f'reset with git -C {target} checkout -- . and switch back') from error
+        rollback_note = 'rolled back'
+        try:
+            for path in reversed(created):
+                (target / path).unlink(missing_ok=True)
+            git(target, 'checkout', '--', '.')
+            if original_branch and original_branch != 'HEAD':
+                git(target, 'switch', '-q', original_branch)
+                git(target, 'branch', '-D', result['branch'])
+        except BaseException as rb_error:
+            rollback_note = f'rollback incomplete ({rb_error})'
+        raise PropagationError(f'apply stopped after writing {written}: {error}; {rollback_note}') from error
 
 
 def report(result, applied):

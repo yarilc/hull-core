@@ -148,7 +148,7 @@ Each argument given to the entry SHALL reach Bash in the session as the same str
 - **THEN** the entry exits with status 1 asking to quote the argument
 
 ### Requirement: Environment forwarded by name to the distribution
-The entry SHALL forward to the launcher in the distribution, with unchanged values: valid `<P>_*` variables except `<P>_WSL_*` and `<P>_WINDOWS_*`; the profile's configuration-directory variable holding a distribution path; its approval-bypass and credential variables; and `<P>_ENV_VARS`. It SHALL forward no other Windows variable, ignore `WSLENV`, block distribution/Podman control names (including `CONTAINERS_*` and `PODMAN_*`), and restore the PowerShell environment afterward.
+The entry SHALL forward to the launcher in the distribution, with unchanged values: valid `<P>_*` variables except `<P>_WSL_*` and `<P>_WINDOWS_*`; the profile's configuration-directory variable holding a distribution path; its approval-bypass, credential, and `native.forwarded_env` variables; and `<P>_ENV_VARS`. It SHALL forward no other Windows variable, ignore `WSLENV`, block reserved/Podman control names (`CONTAINERS_*`, `PODMAN_*`), and restore the PowerShell environment afterward.
 
 #### Scenario: Launch settings from PowerShell
 - **WHEN** `$env:<P>_MEMORY_LIMIT='2g'` is set in PowerShell
@@ -157,6 +157,10 @@ The entry SHALL forward to the launcher in the distribution, with unchanged valu
 #### Scenario: Listed variable
 - **WHEN** `<P>_ENV_VARS` is `GH_TOKEN` and `GH_TOKEN` is set in PowerShell
 - **THEN** the session receives `GH_TOKEN` by name under the launcher's forwarding rules
+
+#### Scenario: Profile-declared forwarded variable
+- **WHEN** `agent/profile.json` declares `native.forwarded_env` containing `OPENCODE_` and `$env:OPENCODE_CONFIG_CONTENT` is set in PowerShell
+- **THEN** the launcher in the distribution receives `OPENCODE_CONFIG_CONTENT` with its value unchanged
 
 #### Scenario: Name reserved by the distribution
 - **WHEN** `<P>_ENV_VARS` lists `PATH`, `CONTAINERS_CONF`, or `PODMAN_CONNECTIONS_CONF`

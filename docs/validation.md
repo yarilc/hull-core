@@ -1,5 +1,30 @@
 # Validation record
 
+## Supply chain, agent profiles, and propagation hardening (`harden-supply-chain-profiles-and-propagation`, 2026-12-07)
+
+Wave 2 raises the symmetric `agent/profile.json` limits (`protected_env` 64,
+`auth` 16, `hosts` 128), adds optional `native.forwarded_env` honored by both
+`launcher/macos/entry.py` and `launcher/windows/core.ps1` under the unified
+blocklist, aligns `hull-core/Containerfile` to the wrapper base image digest
+(`sha256:4b150b48...`) and `OPENSPEC_VERSION=2.3.0` with `NODE_EXTRA_CA_CERTS`
+and `--ignore-scripts`, and adds rollback + mode-only diff propagation to
+`tools/propagate.py`.
+
+`python3 -I tools/select-tests.py` selected the full tier (map SHA-256
+`85139f0882425b96bd06d0f75f257ac9a3650d982489aaa0488e06d7f8a61857`).
+
+| Check | Result |
+| --- | --- |
+| `python3 -B -m unittest tests.test_agent_profile tests.test_propagate tests.test_alignment tests.test_legacy_names` (host Python 3.11.2) | Passed: 93 tests (`test_agent_profile` 26/26 with 3 skip, `test_propagate` 39/39, `test_alignment` 21/21, `test_legacy_names` 7/7). |
+| Rocky Linux 9.8 (`21dfb2320b56`, Python 3.9.25) `py_compile` + `tests.test_macos_launcher` (non-root `setpriv` uid 1000) | Passed: 6 modified `.py` files compiled; `test_macos_launcher` 32/32 passed (`0.903s`). |
+| `python3 -I tools/legacy-names.py .`, `python3 -I tools/render_docs.py --check`, `git diff --check`, `openspec validate harden-supply-chain-profiles-and-propagation --strict` | Passed. |
+| `bash tools/powershell.sh .`, `bash tools/shellcheck.sh .`, containerized image build & runtime runner modes | Unavailable in the offline sandbox (same session constraints recorded in Wave 1). |
+| Engine hygiene (`podman ps -a`, `podman volume ls`) | Passed: zero leftover containers and zero leftover volumes. |
+
+Follow-up after closure:
+- **Windows PowerShell 5.1 / 7:** run `tools/windows-validate.ps1` and `bash tools/powershell.sh .` covering `native.forwarded_env` forwarding.
+- **Native host build:** rebuild `localhost/hull-core:latest` with the aligned base digest and `build-ca` secret.
+
 ## Hardening launcher, egress, toolchains, and governance (`harden-launcher-egress-and-governance`, 2026-12-07)
 
 The change implements the Wave 1 security and architecture hardening across the

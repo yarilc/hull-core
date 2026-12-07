@@ -102,10 +102,10 @@ The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, 
 - **THEN** owned launch resources are cleaned up under the shared lifecycle contract
 
 ### Requirement: Bounded environment forwarding
-The macOS entry SHALL forward only wrapper settings and environment names permitted by the launcher contract, blocking guest shell, loader, temporary-directory, and Podman configuration variables (`SHELLOPTS`, `BASHOPTS`, `PS4`, `CDPATH`, `GLOBIGNORE`, `CONTAINERS_*`, `PODMAN_*`, `TMPDIR`, `LD_*`, `DYLD_*`) at both host and guest boundaries. Credentials SHALL travel through a private channel without appearing in remote command arguments, workspace files, or diagnostics.
+The macOS entry SHALL forward only wrapper settings, profile `native.forwarded_env` entries, and contract-permitted names, blocking shell, loader, temp-dir, and Podman control variables (`SHELLOPTS`, `BASHOPTS`, `PS4`, `CDPATH`, `GLOBIGNORE`, `CONTAINERS_*`, `PODMAN_*`, `TMPDIR`, `LD_*`, `DYLD_*`) on both host and guest sides. Credentials SHALL travel privately without appearing in command arguments, workspace files, or diagnostics.
 
 #### Scenario: Approved variables and reserved names
-- **WHEN** the operator configures a supported credential or explicitly lists a permitted variable alongside guest transport variables
+- **WHEN** the operator configures a supported credential, a variable matching `native.forwarded_env`, or an explicitly listed variable alongside guest transport variables
 - **THEN** the guest wrapper receives only eligible overrides and continues to apply the selected mode's credential rules
 - **AND** the session receives no SSH agent forwarding, connection identity material or host Podman control socket
 

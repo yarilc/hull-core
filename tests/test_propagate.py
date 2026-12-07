@@ -782,6 +782,42 @@ class Propagation(unittest.TestCase):
         self.assertEqual(self.snapshot(), before_broken)
         self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
 
+    def test_mode_only_change_propagated_and_apply_rolls_back_on_error(self):
+        # Mode-only change (100644 -> 100755) on an adopted shared file must be propagated.
+        (self.reference / 'network/a.py').chmod(0o755)
+        git(self.reference, 'add', 'network/a.py')
+        git(self.reference, 'commit', '-qm', 'chmod a.py')
+        git(self.reference, 'tag', '-a', 'hull-ref-mode', '-m', 'mode only')
+        applied = self.run_tool('--apply', new='hull-ref-mode')
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertIn('network/a.py', applied.stdout)
+        self.assertEqual((self.target / 'network/a.py').stat().st_mode & 0o777, 0o755)
+
+        # Reset target and verify apply() rolls back cleanly when an exception happens mid-apply.
+        git(self.target, 'reset', '-q', '--hard')
+        git(self.target, 'clean', '-fdq')
+        git(self.target, 'switch', '-q', 'main')
+        git(self.target, 'branch', '-qD', 'adopt-hull-ref-mode')
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('propagate_mod', ROOT / 'tools/propagate.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.REFERENCE = self.reference
+        planned = mod.plan(self.target, 'hull-ref-1', 'hull-ref-mode')
+        orig_write = mod.write_atomic
+        calls = [0]
+        def fail_second(path, data, mode):
+            calls[0] += 1
+            if calls[0] == 2:
+                raise OSError('simulated disk error')
+            return orig_write(path, data, mode)
+        mod.write_atomic = fail_second
+        with self.assertRaisesRegex(mod.PropagationError, 'rolled back'):
+            mod.apply(planned)
+        self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
+        self.assertEqual(git(self.target, 'branch', '--list', 'adopt-hull-ref-mode').strip(), '')
+        self.assertEqual(git(self.target, 'status', '--porcelain').strip(), '')
+
 
 if __name__ == '__main__':
     unittest.main()

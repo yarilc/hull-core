@@ -7,7 +7,7 @@ Preserve compatible shared Claude state while offering explicit application-home
 ## Requirements
 
 ### Requirement: Explicit isolated application home
-A nonempty `HULL_CORE_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing shell state, OpenSpec configuration, caches, and other home data. The wrapper SHALL NOT add shared host shell or OpenSpec configuration mounts in this mode. A simultaneous nonempty host `HULL_CORE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
+A nonempty `HULL_CORE_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing shell state, toolchain state, caches, and other home data. The wrapper SHALL NOT add shared host shell configuration or toolchain state mounts in this mode. A simultaneous nonempty host `HULL_CORE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
 
 #### Scenario: Fresh isolated profile
 - **WHEN** a dedicated state directory is selected and host `HULL_CORE_CONFIG_DIR` is unset or empty
@@ -60,7 +60,7 @@ The wrapper SHALL resolve selected state sources to physical absolute paths. `HU
 - **THEN** its resolved physical path is used as the bind source
 
 #### Scenario: Isolated configuration escapes home
-- **WHEN** `.config/hull-core` or `.config/openspec` resolves outside the selected isolated home through a symlink
+- **WHEN** `.config/hull-core` or a profile shared directory resolves outside the selected isolated home through a symlink
 - **THEN** startup fails with a path-specific isolation error
 
 #### Scenario: Unusable state path
@@ -68,7 +68,7 @@ The wrapper SHALL resolve selected state sources to physical absolute paths. `HU
 - **THEN** startup fails before any engine query
 
 #### Scenario: Shared isolated child
-- **WHEN** an existing `.config/openspec` inside the isolated home is readable by group or others
+- **WHEN** an existing profile shared directory inside the isolated home is readable by group or others
 - **THEN** startup fails naming the directory
 
 ### Requirement: Explicit migration and reversible selection
@@ -91,7 +91,7 @@ Private state-directory creation SHALL NOT change the umask inherited by subsequ
 - **AND** the created state directories deny group and other access
 
 #### Scenario: Private creation applies in both state modes
-- **WHEN** shared shell/OpenSpec configuration or an isolated application home and its configuration directories must be created
+- **WHEN** shared shell configuration, toolchain state, or an isolated application home and its configuration directories must be created
 - **THEN** each directory created by those state operations has user-only permissions
 - **AND** existing private-directory validation and isolated symlink-escape rejection still apply
 
@@ -125,21 +125,26 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **THEN** the managed launcher refuses it before starting the wrapper
 
 ### Requirement: Shared shell state by default
-With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.config/hull-core`, and host `$HOME/.config/openspec` (or `<host_root>/shared/.config/openspec` when a host sandbox data directory is active) read/write at `/hull-home/.config/openspec`, below an ephemeral tmpfs home. The shell SHALL keep its Bash history in the first. Other home content SHALL disappear with the session, and the wrapper SHALL NOT create unused host cache or share directories.
+With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.config/hull-core`, below an ephemeral tmpfs home. The shell SHALL keep its Bash history there. Other home content, except toolchain state, SHALL disappear with the session, and the wrapper SHALL NOT create unused host cache or share directories.
 
 #### Scenario: Existing default profile
 - **WHEN** no state or configuration-directory override is selected on native Linux
-- **THEN** host `~/.config/hull-core` and OpenSpec configuration are the shared persistent sources
+- **THEN** host `~/.config/hull-core` is the shared persistent source
 - **AND** Bash history written in one session is available in the next
 
 #### Scenario: Host-backed shared profile on Podman Machine
 - **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
-- **THEN** `<host_root>/<wrapper>/config` supplies the wrapper's persistent configuration and `<host_root>/shared/.config/openspec` supplies shared OpenSpec configuration across wrappers
+- **THEN** `<host_root>/<wrapper>/config` supplies the wrapper's persistent configuration
 - **AND** Bash history and configuration survive recreation of the Podman Machine
 
 #### Scenario: Custom shared configuration directory
 - **WHEN** `HULL_CORE_CONFIG_DIR` names a custom directory and isolated state is not selected
-- **THEN** that directory supplies the shell state and the active host or Linux shared OpenSpec configuration remains mounted
+- **THEN** that directory supplies the shell state
+
+#### Scenario: Host OpenSpec configuration is not shared
+- **WHEN** the host has `~/.config/openspec` and a shared-state session starts
+- **THEN** the session has no mount from that directory
+- **AND** `/hull-home/.config/openspec` persists only when an installed toolchain declares it as state
 
 #### Scenario: Ephemeral home content
 - **WHEN** a shared-state session writes a file directly in `/hull-home`

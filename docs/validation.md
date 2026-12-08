@@ -1,5 +1,103 @@
 # Validation record
 
+## OpenSpec as a toolchain with persistent state (`move-openspec-to-toolchain`, 2026-12-08)
+
+Scope:
+- OpenSpec is removed from the runtime image, and the host `~/.config/openspec` is no longer shared.
+- Recipe schema 3 adds a `state` field: paths mounted at native paths in the home, backed by `~/.config/hull-toolchain-state/<toolchain>/`.
+- Toolchain state conflicts are checked against `setup/family-paths.json`, the running profile and `agent_mounts`.
+- New subcommand: `--hull-toolchain check`.
+
+The checks ran in the working session:
+- Linux aarch64 (`7.2.11-300.fc45.aarch64`), Python 3.11.2;
+- `HULL_TEST_TMPDIR` on the workspace mount, outside the checkout (`/tmp` is `noexec` there);
+- offline, with a TCP session-container engine (`tcp://127.0.0.1:2375`).
+
+Selector (`python3 -I tools/select-tests.py`): every module and mode, because `tests/fixtures/` changed ("full").
+
+```text
+52 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): network/qualification_records.py setup/common.py setup/toolchains.py tests/test_alignment.py tests/test_image_pins.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_render_docs.py tests/test_runtime.py tests/test_setup.py tests/test_toolchains.py tests/test_wrapper.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate move-openspec-to-toolchain --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 d8784e0b45ef8942086ca0f10c682f9d5cc775892b2fd23a2140c0a7d2adf47e
+```
+
+| Check | Result |
+|---|---|
+| `git diff --check`, `bash -n launcher/core.sh hull-core.sh` | passed |
+| `python3 -I tools/legacy-names.py .` | passed |
+| `python3 -I tools/render_docs.py --check` | passed |
+| `openspec validate move-openspec-to-toolchain --strict` | passed |
+| Python 3.9 grammar of the 12 listed files (Python 3.9.25 in the local Rocky 9 image) | passed |
+| `python3 -B tools/parallel_tests.py` (all modules), on the change and on an unmodified worktree of `HEAD` | change: 974 tests, failures=50, errors=24, skipped=141, unfinished=1. `HEAD`: 951 tests, failures=50, errors=24, skipped=140, unfinished=1. Both runs fail the same 47 tests (74 FAIL/ERROR lines), so the change causes no failure. The 23 new tests pass |
+| New and changed cases: `test_toolchains` (schema 3 validation, conflicts, `check`, snapshots, `launch-env` state), `test_launcher` (state mounts per mode, conflicts, hook mount), `test_alignment` (`FamilyTableAlignment`), `test_image_pins`, `test_wrapper`, `test_setup`, `test_macos_launcher`, `test_render_docs` | passed, except the pre-existing failures listed below |
+
+The common failures come from the session itself and fail the same way on `HEAD`:
+- Restricted launches report an ineligible platform (cgroup `pids`, an engine reporting `amd64` on the aarch64 host).
+- The SELinux cases fail, including `test_toolchains...test_launch_env_labels_only_a_library_it_creates_on_selinux_engines`.
+- `mkfifo` is refused in the diagnostics directory.
+- `AF_UNIX` bind is unavailable for the qualification Unix fixtures.
+- In `test_render_docs.test_render_preview_against_sibling_wrappers`, the sibling README notes exceed 160 lines.
+
+The one unfinished test is `test_dependency_mirror...test_npm_install_uses_rewritten_tarball_in_a_fresh_cache`:
+- It needs `127.0.0.1:18081`, which this session's relay holds (see `add-project-egress-acls`).
+- It blocked one worker on both checkouts; the worker was stopped after 25 minutes.
+
+Compatibility with a wrapper on `hull-ref-12` (task 5.1). The checks used the tag's `setup/toolchains.py`, extracted with `git archive`, against a library holding a schema 3 toolchain with `state`.
+
+| Operation of the old code | Result |
+|---|---|
+| `launch-env`, `list`, `remove` | work; `state` is ignored |
+| `add` of a schema 3 recipe | refused (`schema must be 1 or 2`) |
+| re-rendering `index.json` | drops unknown keys from the index but keeps every manifest key |
+| `restore` from a snapshot directory holding a schema 3 recipe | the whole restore fails |
+
+Effects on the change:
+- `launch-env` reads state from each `toolchain.json` manifest, never from `index.json`, so state survives an index the old code wrote. `test_toolchains...test_state_survives_an_index_written_without_it` covers this layout.
+- The `restore` limit is documented in `docs/propagation.md` (mixed-version restore), with no code change.
+
+Unavailable in the session:
+- `HULL_CORE_MAINTENANCE=1 ./hull-core.sh --hull-build`: it stops with "remote TCP/SSH Podman contexts are not supported", because the session engine is `tcp://127.0.0.1:2375`. The pinned bases also cannot be pulled offline. For the same reasons these did not run:
+  - `bash tests/image-smoke.sh`, including the new check that neither `openspec` nor `claude` is in the image;
+  - every runner mode the selector lists, and the `podman build` of the engine image;
+  - task 5.2's two-session check, which `tests/test_runtime.py...test_toolchain_state_persists_between_shared_sessions` encodes: schema 3 state `.config/openspec` persists between sessions, and the host `~/.config/openspec` is never visible.
+- `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .`: the pinned ShellCheck image and PSScriptAnalyzer cannot be fetched offline (registry DNS failure).
+- The manual macOS (Apple Silicon) and Windows (`tools/windows-validate.ps1`, PowerShell 5.1) checks.
+
+Follow-up after closure (pending):
+- Build the image on a Linux host with a local Podman engine. Then run `bash tests/image-smoke.sh`, every runner mode, and `bash tests/run-runtime.sh` with the two-session state test.
+- ShellCheck and PSScriptAnalyzer with network access.
+- `--hull-toolchain check` and toolchain state on macOS and Windows, through the managed commands. On macOS and Windows the state area is `<host_root>/shared/.config/hull-toolchain-state/`.
+- When hull-amber adopts this release, remove `.config/openspec` from its `shared_dirs` and the matching `ADOPTION_PENDING` entry in `tests/test_alignment.py`.
+
 ## Expanded help (`expand-hull-help`, 2026-12-08)
 
 Rendered help files (`help/*.txt`) printed by the Linux, macOS and Windows

@@ -126,6 +126,7 @@ class WrapperTests(unittest.TestCase):
         return [create[i + 1] for i, a in enumerate(create) if a == '--env']
 
     def test_shell_state_and_history_location(self):
+        (Path(self.env['HOME']) / '.config/openspec').mkdir(mode=0o700, parents=True, exist_ok=True)
         for isolated in ('', str(self.state)):
             with self.subTest(isolated=isolated):
                 self.log.unlink(missing_ok=True)
@@ -142,7 +143,9 @@ class WrapperTests(unittest.TestCase):
                     home = Path(self.env['HOME'])
                     self.assertIn(f'{home}/.config/hull-core:/hull-home/.config/hull-core:rw',
                                   volumes)
-                    self.assertIn(f'{home}/.config/openspec:/hull-home/.config/openspec:rw', volumes)
+                    # The reference shares no host directory besides its configuration:
+                    # host OpenSpec configuration stays out of the session.
+                    self.assertFalse([volume for volume in volumes if '.config/openspec' in volume], volumes)
 
     def test_symlink_invocation_and_native_permissions(self):
         alias = self.base / 'claude'

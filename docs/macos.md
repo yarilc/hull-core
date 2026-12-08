@@ -34,9 +34,10 @@ User-owned configuration and state persist on the Mac under `~/.config/hull/` (c
 - `~/.config/hull/hull-core/config/` — wrapper shared configuration, credentials, and history (default shared state).
 - `~/.config/hull/hull-core/state/` — wrapper isolated application home (default when isolated state is selected).
 - `~/.config/hull/hull-core/preferences.json` — portable non-secret setup defaults (`schema_version: 1`).
-- `~/.config/hull/shared/<relative>` — cross-wrapper shared directories (such as `.config/openspec`).
+- `~/.config/hull/shared/<relative>` — cross-wrapper shared directories that a wrapper profile declares.
+- `~/.config/hull/shared/.config/hull-toolchain-state/` — persistent [toolchain state](toolchains.md#toolchain-state), kept when a toolchain is removed.
 - `~/.config/hull/shared/mirrors/` — operator dependency mirror profiles shared across wrappers.
-- `~/.config/hull/shared/toolchains/` — normalized schema-2 toolchain recipe snapshots for recovery (`--hull-toolchain restore`).
+- `~/.config/hull/shared/toolchains/` — normalized toolchain recipe snapshots (schema 2, or 3 with `state`) for recovery (`--hull-toolchain restore`).
 
 Guest-executed binaries and engine-internal storage stay on fast native Linux storage inside the machine: `~/.local/lib/hull-core` (releases, static guard, `setup.json`, qualification reports), `~/.local/bin/hull-core`, egress runtime sockets, container images, and `~/.local/share/hull-toolchains` (extracted binaries and `.images/` OCI store). Workspaces remain strictly excluded from `~/.config/hull/`, and each wrapper's state mounts stay isolated from `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, and other wrappers.
 

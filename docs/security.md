@@ -32,7 +32,7 @@ hull-core --hull-git-worktree -c 'git status'
 
 ## State, Identity & Mounts
 
-- **Shared state (default):** `~/.config/hull-core` (override with `HULL_CORE_CONFIG_DIR`) is mounted read/write at `/hull-home/.config/hull-core`. Additional shared directories: `~/.config/openspec` (`/hull-home/.config/openspec`).
+- **Shared state (default):** `~/.config/hull-core` (override with `HULL_CORE_CONFIG_DIR`) is mounted read/write at `/hull-home/.config/hull-core`. No additional host shared directories are mounted.
 - **Ephemeral home & tmpfs:** the rest of `/hull-home` is a 512 MiB ephemeral tmpfs; `/tmp` (512 MiB), `/run` (32 MiB), and `/var/tmp` (512 MiB) are bounded ephemeral tmpfs mounts. All four mounts use `nosuid,nodev,noexec`.
 - **No application approval bypass:** the shell profile has no approval-bypass variable.
 
@@ -53,7 +53,7 @@ The isolated home must be caller-owned, private (`0700` on native storage and ma
 
 ### Host persistence & explicit migration on Podman Machine hosts
 
-On macOS and Windows Podman Machine hosts, user-owned state defaults to `${HOME}/.config/hull/` on the host (`~/.config/hull/` on macOS, `%USERPROFILE%\.config\hull\` on Windows): `<wrapper>/config/` (shared state), `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable non-secret setup defaults), `shared/<relative>` (shared directories such as `.config/openspec`), `shared/mirrors/` (mirror profiles), and `shared/toolchains/` (saved recipe JSONs). Managed releases, egress runtime sockets, container images, and extracted toolchain binaries/OCI stores remain on native Linux guest storage inside the machine.
+On macOS and Windows Podman Machine hosts, user-owned state defaults to `${HOME}/.config/hull/` on the host (`~/.config/hull/` on macOS, `%USERPROFILE%\.config\hull\` on Windows): `<wrapper>/config/` (shared state), `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable non-secret setup defaults), `shared/<relative>` (profile shared directories), `shared/.config/hull-toolchain-state/` (toolchain state), `shared/mirrors/` (mirror profiles), and `shared/toolchains/` (saved recipe JSONs). Managed releases, egress runtime sockets, container images, and extracted toolchain binaries/OCI stores remain on native Linux guest storage inside the machine.
 
 The wrapper never copies or merges credentials automatically. To migrate legacy guest-local credentials into host storage, stop all sessions, copy only the desired files from inside the machine into `${HOME}/.config/hull/hull-core/config/` (verifying `chmod 700` on macOS or user-only NTFS ACLs on Windows), and rerun `--hull-setup`.
 
@@ -101,4 +101,4 @@ Standard OCI seccomp, SELinux, and AppArmor policies stay in force; workspaces a
 
 ## Included Tools & Image Pinning
 
-The runtime image bundles Bash, Node.js/npm with a pinned OpenSpec CLI, Python 3, Bubblewrap (`bwrap`), the Podman client, Git, `rg`, `nano` (`EDITOR`/`VISUAL`), `jq`, and archive utilities, installed from verified HTTPS sources over a digest-pinned base image. Change pinned inputs only with `HULL_CORE_MAINTENANCE=1` and rerun setup or qualification.
+The runtime image bundles Bash, the base image's Node.js/npm (no npm package is installed), Python 3, Bubblewrap (`bwrap`), the Podman client, Git, `rg`, `nano` (`EDITOR`/`VISUAL`), `jq`, and archive utilities, installed from verified HTTPS sources over a digest-pinned base image. Change pinned inputs only with `HULL_CORE_MAINTENANCE=1` and rerun setup or qualification.

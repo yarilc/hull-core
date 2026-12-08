@@ -605,6 +605,38 @@ size.
   `<P>_PODMAN=1` stops every launch and build-only operation in phase 1-2, and
   the former socket override is ignored.
 
+### Toolchain state
+
+Toolchain state (`toolchain-state`) replaces the reference profile's former
+`.config/openspec` shared directory. Phase 5 reads one `state` line per
+declared path of every installed toolchain, default or not, from
+`toolchains.py launch-env`: the toolchain, its version, its recipe (the host
+snapshot when there is one, else the library manifest) and the home-relative
+path. `launch-env` reads the paths from the manifests, never from the index,
+which wrappers without toolchain state regenerate without them; it validates
+the paths again and refuses two toolchains whose state overlaps.
+
+- **Conflicts first.** `core_toolchain_state` runs after `core_agent_mounts`.
+  It checks every path against `AGENT_CONFIG_HOME`, `AGENT_SHARED_DIRS` and
+  the `agent_mounts` destinations of this launch. Any conflict stops the
+  launch with one prefixed error that lists every conflict, its owner, the
+  host and container paths, the reason and the remedies, before any toolchain
+  state directory is created and before the engine starts.
+- **Shared state.** Each path is created privately at
+  `<base>/.config/hull-toolchain-state/<toolchain>/<path>`, where `<base>` is
+  `$HOME`, or `<host_root>/shared` when a host sandbox directory is active. No
+  component below `<base>` may be a symbolic link, the leaf and the area must
+  pass `private_directory` whatever `AGENT_PRIVATE_SHARED_DIRS` says, and a
+  directory the launch creates is labeled on SELinux engines. It is mounted
+  read/write at `<home>/<path>` and added to `writable_state`, so restricted
+  preparation declares it writable and the library avoids it.
+- **Isolated state.** No mount: the isolated home holds the paths. Each one
+  must resolve inside the home.
+- **Read-only state.** Existing directories are mounted `:ro`; missing ones
+  are skipped and never created.
+- **`<P>_TOOLCHAINS=0` and qualification probes.** No `launch-env`, so no
+  toolchain state.
+
 ### Agent-specific helpers
 
 | Helper today | Destination |
@@ -1196,8 +1228,8 @@ When a wrapper runs through the macOS (`launcher/macos/entry.py`) or Windows
 (`launcher/windows/core.ps1`) Podman Machine entry, persistent user-owned data
 defaults to `${HOME}/.config/hull/` on the host (`~/.config/hull/` on
 macOS, `%USERPROFILE%\.config\hull\` on Windows), while native Linux hosts
-keep `~/.config/<wrapper>`, `~/.config/openspec`, and
-`~/.local/share/hull-mirrors` unchanged.
+keep `~/.config/<wrapper>`, the profile's shared directories,
+`~/.config/hull-toolchain-state`, and `~/.local/share/hull-mirrors` unchanged.
 
 - **Internal handoff contract:**
   - `WRAPPER_HOST_SANDBOX_DIR`: canonical absolute Linux path of the host
@@ -1212,9 +1244,11 @@ keep `~/.config/<wrapper>`, `~/.config/openspec`, and
     `<wrapper>/config/` (shared config/credentials/history),
     `<wrapper>/state/` (isolated home), `<wrapper>/preferences.json` (portable
     non-secret `schema_version: 1` setup choices), `shared/<relative>` (profile
-    `shared_dirs` such as `.config/openspec`, mounted rw or ro under
-    `<P>_READONLY_STATE=1`), `shared/mirrors/` (operator mirror profiles), and
-    `shared/toolchains/` (normalized schema-2 toolchain recipe snapshots).
+    `shared_dirs`, mounted rw or ro under `<P>_READONLY_STATE=1`),
+    `shared/.config/hull-toolchain-state/` (toolchain state, see
+    [Toolchain state](#toolchain-state)), `shared/mirrors/` (operator mirror
+    profiles), and `shared/toolchains/` (normalized toolchain recipe
+    snapshots, schema 2 or schema 3 with `state`).
   - **Native guest Linux storage:** `~/.local/lib/<wrapper>/` (releases, guard,
     `setup.json`, qualification reports), `~/.local/bin/<wrapper>`, egress
     runtime sockets, container images, and `~/.local/share/hull-toolchains/`

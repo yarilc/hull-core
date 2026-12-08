@@ -319,6 +319,44 @@ The checklist's `legacy` entry runs `tools/legacy-names.py` on the target. It
 passes once the wrapper's current-state files name no pre-rename product,
 prefix, option, path or tag.
 
+### First adoption with toolchain state (`move-openspec-to-toolchain`)
+
+The release of `move-openspec-to-toolchain` moves OpenSpec out of every image
+and adds toolchain state with recipe schema 3, `--hull-toolchain check` and
+the family reserved-path table `setup/family-paths.json`. Its adoption edits
+the wrapper's own files on the same branch:
+
+- `Containerfile`: remove `ARG OPENSPEC_VERSION`, the `NODE_EXTRA_CA_CERTS`
+  export used only by the npm step, the `npm install` of
+  `@fission-ai/openspec`, and any `openspec --version` build check. Keep the
+  base digest, the Debian bootstrap and the package list. An agent CLI
+  installed with npm keeps its own step.
+- The image tests (`tests/test_image_pins.py`, `tests/image-smoke.sh`,
+  `tests/test_runtime.py`): assert that `openspec` is absent instead of
+  checking its version or pin.
+- hull-amber only, in this same adoption: remove `.config/openspec` from
+  `native.shared_dirs` in `agent/profile.json` and from `AGENT_SHARED_DIRS` in
+  `agent/launcher.sh`. Otherwise the OpenSpec toolchain's state conflicts
+  with amber's shared directory, and amber sessions stop with a toolchain
+  state conflict. After this adoption, the reference removes the matching
+  `ADOPTION_PENDING` entry in `tests/test_alignment.py`, whose family table
+  test fails in the reference until then.
+- Rebuild the wrapper's image under maintenance and run the image tests.
+
+Until every wrapper has adopted the release, a wrapper on an older tag shares
+the library and the host recipe snapshots with adopted ones. It ignores
+toolchain state and refuses schema 3 recipes at `add`. On macOS and Windows,
+its `--hull-toolchain restore`, including the restore that setup offers after
+the machine is recreated, refuses the whole snapshot directory while it holds
+a schema 3 snapshot (`schema must be 1 or 2`). Adopt the release in every
+wrapper before recreating a machine, or run `restore` from an adopted
+wrapper.
+
+A wrapper that changes its configuration directory, `shared_dirs` or
+`agent_mounts` destinations later updates `setup/family-paths.json` in the
+reference first: the family table test in `tests/test_alignment.py` compares
+the table with every sibling checkout present.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

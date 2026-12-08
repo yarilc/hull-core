@@ -39,23 +39,23 @@ The runtime image SHALL set the `EDITOR` and `VISUAL` environment variables to `
 - **THEN** the container still sets `EDITOR` and `VISUAL` to `nano`
 
 ### Requirement: Runtime image inputs are pinned
-The image recipe SHALL install the exact version of `@fission-ai/openspec` recorded in the repository and no agent CLI. It SHALL reference the base image by registry digest, using the same pinned base as the agent wrappers. No floating tag, `latest` specifier or version range SHALL select an image input.
+The image recipe SHALL install no npm package, no OpenSpec CLI and no agent CLI. It SHALL reference the base image by registry digest, using the same pinned base as the agent wrappers, so that default toolchains verified on that base stay shared across the family. No floating tag, `latest` specifier or version range SHALL select an image input.
 
 #### Scenario: Build uses recorded versions
 - **WHEN** the image is built under explicit maintenance authorization
-- **THEN** `openspec --version` in the resulting image reports exactly the recorded version
-- **AND** the base layer comes from the recorded digest
+- **THEN** the base layer comes from the recorded digest
+- **AND** `openspec` is not on the image's `PATH` and no global npm package besides the base image's own `npm` and `corepack` is installed
 
 #### Scenario: Unpinned input is rejected by tests
-- **WHEN** the recipe names a package without an exact version, uses `@latest`, or references the base image without a digest
+- **WHEN** the recipe references the base image without a digest, or installs an npm package
 - **THEN** the credential-free unit suite fails
 
 ### Requirement: Image package sources use verified HTTPS
 The runtime image recipe SHALL fetch Debian packages only from `https://` sources, with TLS peer verification enabled for every fetch. The build SHALL NOT require outbound port 80 and SHALL NOT fall back to plain HTTP. The built image SHALL keep HTTPS Debian sources.
 
 #### Scenario: Host blocks outbound port 80
-- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian, npm and container registries is reachable
-- **THEN** the build completes and the image reports the recorded OpenSpec version
+- **WHEN** the runtime image is built under maintenance authorization on a host where outbound TCP 80 is blocked and HTTPS to the Debian and container registries is reachable
+- **THEN** the build completes
 
 #### Scenario: Built image keeps HTTPS sources
 - **WHEN** a user inspects the Debian source configuration inside a container started from the runtime image
@@ -106,7 +106,7 @@ Documentation SHALL describe the update procedure:
 Runtime sessions SHALL NOT update the pinned inputs.
 
 #### Scenario: Maintainer updates a pinned input
-- **WHEN** a maintainer follows the documented procedure to move to a new OpenSpec version or base digest
+- **WHEN** a maintainer follows the documented procedure to move to a new base digest
 - **THEN** the procedure requires maintenance authorization for the build, a dated validation entry and requalification of restricted installations
 
 ### Requirement: The runtime image starts Bash
@@ -119,14 +119,3 @@ The runtime image SHALL use `bash` as its entrypoint and SHALL contain no agent 
 #### Scenario: No agent CLI
 - **WHEN** the unit suite inspects the image recipe
 - **THEN** it finds no agent CLI package such as `@anthropic-ai/claude-code`
-
-### Requirement: Build-time npm packages trust opt-in host CA and disable lifecycle scripts
-Global `npm install` steps in `Containerfile` SHALL honor the optional `build-ca` secret via `NODE_EXTRA_CA_CERTS` when non-empty, SHALL pass `--ignore-scripts` for pure-JS packages such as `@fission-ai/openspec`, and SHALL align the pinned base image digest with the wrapper family so default toolchains remain shared across `hull-core` and wrappers.
-
-#### Scenario: Build with host CA trust enabled
-- **WHEN** `Containerfile` builds with a non-empty `build-ca` secret
-- **THEN** both `apt-get` and `npm install` receive the host CA bundle without persisting it in image layers
-
-#### Scenario: OpenSpec installed without root postinstall scripts
-- **WHEN** `Containerfile` installs `@fission-ai/openspec`
-- **THEN** `npm install` runs with `--ignore-scripts`

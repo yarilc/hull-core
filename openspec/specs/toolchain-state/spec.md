@@ -1,0 +1,159 @@
+# toolchain-state Specification
+
+## Purpose
+
+Lets toolchains in the operator library keep their own configuration and data between sessions, at the home paths the tools already use, without letting a recipe reach wrapper state or another toolchain's data.
+
+## Requirements
+
+### Requirement: Recipes declare state paths
+A schema 3 recipe SHALL be able to declare `state`: a list of 1 to 16 distinct home-relative directory paths. Each path SHALL be normalized, SHALL lie strictly below `.config/`, `.local/share/`, `.local/state/` or `.cache/`, and SHALL contain no empty, `.` or `..` segment, no leading `/`, and no colon, CR, LF or NUL. Recipes with schema 1 or 2 SHALL NOT declare `state`, and image-only recipes SHALL NOT declare it.
+
+#### Scenario: Valid declaration
+- **WHEN** a schema 3 recipe declares `state` as `.config/openspec`, `.local/share/openspec` and `.local/state/openspec`
+- **THEN** validation accepts it
+
+#### Scenario: Path outside the allowed prefixes
+- **WHEN** a recipe declares `.ssh/keys`, `.gitconfig`, `.config` or `/hull-home/.config/x`
+- **THEN** validation fails naming the path and the allowed prefixes, before fetching anything
+
+#### Scenario: Unsafe path shape
+- **WHEN** a recipe declares `.config/a/../b`, `.config//b` or a path containing a colon
+- **THEN** validation fails naming the path
+
+#### Scenario: State in an older schema
+- **WHEN** a schema 2 recipe declares `state`
+- **THEN** validation fails, stating that `state` requires schema 3
+
+### Requirement: Declared state avoids reserved paths
+A declared state path SHALL NOT equal, contain or lie inside a reserved path:
+- any `.config/hull-*` path;
+- the running wrapper's configuration directory, shared directories and `agent_mounts` destinations below the home;
+- any path in the family reserved-path table;
+- a state path of another installed toolchain, whether default or not.
+
+#### Scenario: Wrapper configuration directory
+- **WHEN** a recipe declares `.config/hull-core/cache`
+- **THEN** validation fails naming `.config/hull-*` as the reserved owner
+
+#### Scenario: Another product's shared directory
+- **WHEN** a recipe declares `.local/share/opencode` and the family table lists it as a hull-slate shared directory
+- **THEN** validation fails naming hull-slate and that directory
+
+#### Scenario: Overlap with another toolchain
+- **WHEN** toolchain `a` is installed with state `.config/tool` and a recipe for `b` declares `.config/tool/sub`
+- **THEN** `add` fails naming `a`, its path and the declared path, and the library is unchanged
+
+#### Scenario: Replacing the same toolchain
+- **WHEN** a new version of toolchain `a` declares the same state paths as the installed `a`
+- **THEN** the paths are not treated as a conflict
+
+### Requirement: Private host state directories
+Each declared path SHALL be stored on the host at `<area>/<toolchain>/<path>`. `<area>` SHALL be `$HOME/.config/hull-toolchain-state`, or `<host_root>/shared/.config/hull-toolchain-state` when a host sandbox data directory is active. The launcher SHALL create missing directories privately and SHALL apply the ownership, access, privacy, symlink and SELinux label checks that apply to shared directories. Existing permissions SHALL NOT be repaired recursively.
+
+#### Scenario: First launch with a state-declaring toolchain
+- **WHEN** a shared-state session starts on native Linux and toolchain `openspec` declares `.config/openspec`
+- **THEN** `~/.config/hull-toolchain-state/openspec/.config/openspec` exists with user-only permissions before the container starts
+
+#### Scenario: Podman Machine host
+- **WHEN** the same session starts through the macOS or Windows entry with `<host_root>` active
+- **THEN** the directory is `<host_root>/shared/.config/hull-toolchain-state/openspec/.config/openspec`, and it survives recreation of the Podman machine
+
+#### Scenario: Unsafe existing state directory
+- **WHEN** an existing state directory is a symlink, belongs to another user or grants group or other access
+- **THEN** startup fails before image operations with a prefixed error naming the directory
+
+### Requirement: State mounted at native paths in shared mode
+In shared state mode, every session SHALL mount each state directory of every installed toolchain read/write at `/hull-home/<path>`, so tools find their data without environment overrides. The mounts SHALL be fixed at launch. With `HULL_CORE_TOOLCHAINS=0`, the session SHALL get no state mounts.
+
+#### Scenario: Data persists across sessions
+- **WHEN** a session writes `/hull-home/.config/openspec/config.json` through a toolchain that declares `.config/openspec`
+- **THEN** the next session reads the same file
+
+#### Scenario: Non-default toolchain
+- **WHEN** a non-default toolchain declares state and the session uses it through its `env.sh`
+- **THEN** its state directories are mounted as well
+
+#### Scenario: Toolchain added during a session
+- **WHEN** an operator adds a state-declaring toolchain while a session runs
+- **THEN** that session gets no new mounts, and the next session does
+
+#### Scenario: Library disabled
+- **WHEN** a session starts with `HULL_CORE_TOOLCHAINS=0`
+- **THEN** no toolchain state directory is created or mounted
+
+### Requirement: Isolated and read-only state modes
+In isolated state mode, the launcher SHALL add no state mounts, because the isolated home already persists the paths. Each declared path inside the isolated home SHALL pass the isolated containment check. In read-only state mode, the launcher SHALL mount existing state directories read-only, SHALL skip missing ones without creating them, and SHALL NOT pass them to restricted preparation as writable.
+
+#### Scenario: Isolated home
+- **WHEN** `HULL_CORE_STATE_DIR` is set and a toolchain declares `.config/openspec`
+- **THEN** no extra mount is added, and data written there persists in the isolated home
+
+#### Scenario: Escaping path in the isolated home
+- **WHEN** `.config/openspec` in the isolated home is a symlink that resolves outside it
+- **THEN** startup fails with a path-specific isolation error
+
+#### Scenario: Read-only state with a missing directory
+- **WHEN** `HULL_CORE_READONLY_STATE=1` is set, one declared directory exists and another does not
+- **THEN** the existing one is mounted read-only, the missing one is skipped, and the launch continues
+
+### Requirement: Launch-time conflicts stop the session
+Before the engine starts, the launcher SHALL check every declared state path against the running wrapper's configuration directory, shared directories and `agent_mounts` destinations, including optional mounts enabled for this launch. On any conflict, it SHALL stop the launch, create no state directory, and print one error listing every conflict.
+
+#### Scenario: Conflict with a wrapper shared directory
+- **WHEN** an installed toolchain declares `.config/openspec` and the running wrapper still lists `.config/openspec` in its shared directories
+- **THEN** the launch stops before the engine starts, and no container is created
+
+#### Scenario: Conflict with an optional hook mount
+- **WHEN** an installed toolchain declares a path that an `agent_mounts` destination enabled for this launch contains
+- **THEN** the launch stops with the same error
+
+#### Scenario: Several conflicts
+- **WHEN** two toolchains each conflict with a wrapper path
+- **THEN** the error lists both conflicts, not only the first
+
+### Requirement: Conflict errors are self-explanatory
+The launch-time conflict error SHALL carry the wrapper prefix and SHALL give, for every conflict:
+- the toolchain name, version and recipe snapshot path;
+- the declared path, the owner of the conflicting path, and the host and container paths;
+- why the conflict is refused;
+- the remedies: fix and re-add the recipe, `--hull-toolchain remove <name>`, or a launch with `HULL_CORE_TOOLCHAINS=0`;
+- the `check` command and the documentation section.
+
+#### Scenario: Operator reads the error
+- **WHEN** a launch stops because of a state conflict
+- **THEN** stderr names the toolchain and version, the declared path, the conflicting owner, both host and container paths, the reason, the three remedies, the `check` command and the `docs/toolchains.md` section
+- **AND** stderr contains no shell error or Python traceback
+
+### Requirement: Recipes can be checked before publication
+`--hull-toolchain check <recipe.json>` SHALL validate a recipe on the host without fetching sources, writing the library or starting a container. It SHALL apply the schema rules, the state path rules and the family reserved-path table, and when a library exists, it SHALL also check against the installed toolchains. It SHALL print every problem found and SHALL exit non-zero if there is any.
+
+#### Scenario: Clean recipe
+- **WHEN** a kit runs `check` on a valid schema 3 recipe whose state avoids every reserved path
+- **THEN** the command exits 0 and prints the declared state paths
+
+#### Scenario: Recipe that conflicts with one product
+- **WHEN** `check` runs on a recipe that declares `.cache/opencode`
+- **THEN** it exits non-zero, naming hull-slate as the owner, even when run from another wrapper
+
+#### Scenario: Nothing fetched
+- **WHEN** `check` runs on a recipe with an unreachable archive URL
+- **THEN** no network request is made, no library or lock is created, no container starts, and only the recipe content is judged
+
+### Requirement: Family reserved-path table
+The shared code SHALL include a table that lists, for each product of the family, its configuration directory, its shared directories and its possible `agent_mounts` destinations below the home. A reference test SHALL compare the table with the profile and launcher of every sibling checkout that is present. It SHALL fail on a difference and report each missing sibling as skipped.
+
+#### Scenario: Wrapper adds a shared directory
+- **WHEN** a sibling wrapper's profile gains a shared directory that the table does not list
+- **THEN** the reference test fails, naming the product and the path
+
+#### Scenario: Sibling checkout absent
+- **WHEN** the reference test runs without a sibling checkout
+- **THEN** it skips that product with a message and still checks the others
+
+### Requirement: Removing a toolchain keeps its state
+`--hull-toolchain remove` and an `add` that replaces a toolchain SHALL NOT delete or change its host state directories. Documentation SHALL state where the data lives and how to delete it by hand.
+
+#### Scenario: Remove and re-add
+- **WHEN** an operator removes toolchain `openspec` and later adds it again
+- **THEN** the next session finds the configuration it had before the removal

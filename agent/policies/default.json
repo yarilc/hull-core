@@ -5,7 +5,7 @@
   "sources": ["https://github.com/yarilc/hull-core"],
   "tested": {
     "cli": "none (Bash shell; no agent CLI)",
-    "node": "22 (base image runtime for OpenSpec)",
+    "node": "22 (base image runtime)",
     "authentication": "none; the reference profile declares no authentication method"
   },
   "profiles": {}

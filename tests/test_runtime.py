@@ -195,7 +195,7 @@ if mechanism == 'rlimit':
     assert line.split()[2:4] == [str(pids), str(pids)], line
 print('EFFECTIVE_HARDENING_OK')
 CHECK
-git --version >/dev/null && openspec --version >/dev/null && ! command -v claude >/dev/null
+git --version >/dev/null && ! command -v openspec >/dev/null && ! command -v claude >/dev/null
 '''
         cases = ((dict(), (6 << 30, 4 * 10**9, 1024)),
                  (dict(HULL_CORE_MEMORY_LIMIT='1536m', HULL_CORE_CPU_LIMIT='1.5',
@@ -509,6 +509,31 @@ RUN test -f /hull-build-context/Containerfile \\
                                        'test ! -e "$HOME/isolated-marker"\n', HULL_CORE_STATE_DIR=''))
         self.assertEqual((self.state / 'isolated-marker').read_text(), 'isolated')
         self.assertEqual((shared / 'host-sentinel').read_text(), 'synthetic')
+
+    def test_toolchain_state_persists_between_shared_sessions(self):
+        # toolchain-state: a declared path is mounted at its native home path and
+        # keeps its data; the host's own ~/.config/openspec is never mounted.
+        host_openspec = self.host_home / '.config/openspec'
+        host_openspec.mkdir(mode=0o700, parents=True)
+        (host_openspec / 'host-sentinel').write_text('synthetic')
+        # The first launch creates (and on SELinux labels) the library; the index then declares the state.
+        self.assert_success(self.shell('true\n', HULL_CORE_STATE_DIR=''))
+        library = self.host_home / '.local/share/hull-toolchains'
+        entry = {'name': 'spec', 'version': '1.0', 'default': False, 'commands': [], 'path': [], 'env': {},
+                 'requires': [], 'notes': [], 'check': ['true'], 'source': [],
+                 'verified': {'base': 'x', 'date': '2026-12-08'}}
+        (library / 'spec').mkdir()
+        (library / 'spec/toolchain.json').write_text(json.dumps({**entry, 'schema': 3, 'state': ['.config/openspec']}))
+        (library / 'index.json').write_text(json.dumps({'schema': 1, 'toolchains': [entry]}))
+        self.assert_success(self.shell('test ! -e "$HOME/.config/openspec/host-sentinel"\n'
+                                       'printf persisted > "$HOME/.config/openspec/config.json"\n',
+                                       HULL_CORE_STATE_DIR=''))
+        self.assert_success(self.shell('test "$(cat "$HOME/.config/openspec/config.json")" = persisted\n'
+                                       'test ! -e "$HOME/.config/openspec/host-sentinel"\n', HULL_CORE_STATE_DIR=''))
+        source = self.host_home / '.config/hull-toolchain-state/spec/.config/openspec'
+        self.assertEqual((source / 'config.json').read_text(), 'persisted')
+        self.assertEqual(source.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(sorted(path.name for path in host_openspec.iterdir()), ['host-sentinel'])
 
     def test_real_worktree_and_outside_metadata(self):
         repo = self.base / 'main'

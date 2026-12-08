@@ -17,9 +17,16 @@ Commands:
                       digest-pinned image or HTTPS archive before fetching it,
                       verifies SHA-256, runs the recipe check offline and
                       publishes atomically. The recipe file must lie outside
-                      the current project.
+                      the current project. Refuses a recipe that fails check
+                      before fetching anything, and prints the declared state
+                      paths after installing.
+  check <recipe.json> validate a recipe offline: schema, state paths and the
+                      paths every product of the family reserves. Fetches
+                      nothing, creates no library and starts no container;
+                      exits non-zero naming every problem
   list                show the installed toolchains
-  remove <name>       remove a toolchain, including its image layers
+  remove <name>       remove a toolchain, including its image layers; its
+                      state data stays on the host
   verify [<name>]     re-check one or all toolchains against the current image;
                       a failed toolchain loses its default PATH entries
   restore [<name>]    rebuild missing toolchains from the recipe snapshots saved
@@ -27,6 +34,7 @@ Commands:
   help                show this help
 
 Examples:
+  <wrapper> --hull-toolchain check ~/recipes/java21.json
   <wrapper> --hull-toolchain add ~/recipes/java21.json
   <wrapper> --hull-toolchain list
   <wrapper> --hull-toolchain verify java21
@@ -35,5 +43,10 @@ Examples:
 Inside a session, run a toolchain with: . /toolchains/<name>/env.sh && <command>
 The guide /toolchains/toolchains.md lists the installed toolchains.
 
-See docs/toolchains.md for recipe fields, image toolchains and the session
-container engine.
+Schema 3 recipes can declare state: home paths below .config/, .local/share/,
+.local/state/ or .cache/ that persist between sessions, kept on the host in
+~/.config/hull-toolchain-state/<name>/ (~/.config/hull/shared/... on macOS and
+Windows).
+
+See docs/toolchains.md for recipe fields, toolchain state, image toolchains
+and the session container engine.

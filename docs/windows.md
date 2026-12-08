@@ -28,9 +28,10 @@ User-owned data persists on the Windows host under `%USERPROFILE%\.config\hull\`
 - `%USERPROFILE%\.config\hull\hull-core\config\` — wrapper shared configuration, credentials, and history (default shared state).
 - `%USERPROFILE%\.config\hull\hull-core\state\` — wrapper isolated application home (default when isolated state is selected).
 - `%USERPROFILE%\.config\hull\hull-core\preferences.json` — portable non-secret setup defaults (`schema_version: 1`).
-- `%USERPROFILE%\.config\hull\shared\<relative>` — cross-wrapper shared directories (such as `.config\openspec`).
+- `%USERPROFILE%\.config\hull\shared\<relative>` — cross-wrapper shared directories that a wrapper profile declares.
+- `%USERPROFILE%\.config\hull\shared\.config\hull-toolchain-state\` — persistent [toolchain state](toolchains.md#toolchain-state), kept when a toolchain is removed.
 - `%USERPROFILE%\.config\hull\shared\mirrors\` — operator dependency mirror profiles shared across wrappers.
-- `%USERPROFILE%\.config\hull\shared\toolchains\` — normalized schema-2 toolchain recipe snapshots for recovery (`--hull-toolchain restore`).
+- `%USERPROFILE%\.config\hull\shared\toolchains\` — normalized toolchain recipe snapshots (schema 2, or 3 with `state`) for recovery (`--hull-toolchain restore`).
 
 Because WSL `drvfs` does not expose Linux POSIX mode bits by default, the Windows entry verifies strict user-only Windows NTFS permissions and non-reparse-point safety on `%USERPROFILE%\.config\hull` **before** entering WSL:
 - When setup creates `%USERPROFILE%\.config\hull`, it disables inheritance and grants `FullControl` only to your Windows user SID, `SYSTEM`, and `Administrators`.

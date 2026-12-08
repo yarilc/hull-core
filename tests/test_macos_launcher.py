@@ -243,11 +243,11 @@ class MacOSLauncherTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in installation.iterdir()), ['current', 'releases'])
 
     def test_host_data_commands_reach_the_guest_unchanged(self):
-        # --hull-acl and --hull-netlog run like --hull-mirror: the guest gets the
-        # exact arguments and the Mac directory, which selects the project.
+        # --hull-acl, --hull-netlog and --hull-toolchain run like --hull-mirror: the guest
+        # gets the exact arguments and the Mac directory, which selects the project.
         home, _, _ = self.mac_home()
         project = self.base / 'shared project' / 'repo'
-        for args in (('--hull-mirror', 'list'), ('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
+        for args in (('--hull-mirror', 'list'), ('--hull-toolchain', 'check', str(home / 'recipes/state.json')), ('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
                      ('--hull-acl', 'remove', '4985b2a3'), ('--hull-netlog', '--follow'),
                      ('--hull-netlog', '--session', '2', '--json')):
             with self.subTest(args=args):

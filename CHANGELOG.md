@@ -9,12 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Breaking:** the runtime image no longer installs the OpenSpec CLI (`@fission-ai/openspec`), and installs no npm package. Node.js stays, as part of the shared base image. Every image rebuilds, because its build inputs change. To keep using OpenSpec, register the OpenSpec toolchain from the `openspec-toolchain` kit with `--hull-toolchain add` (see `docs/toolchains.md`).
+- **Breaking:** sessions no longer mount the host's `~/.config/openspec`: the reference profile declares no shared directory. OpenSpec configuration in sessions starts empty and persists as toolchain state of the OpenSpec toolchain, in `~/.config/hull-toolchain-state/openspec/` (`~/.config/hull/shared/.config/hull-toolchain-state/openspec/` on macOS and Windows). There is no automatic migration: copy the configuration you want to keep by hand, for example `cp -a ~/.config/openspec/. ~/.config/hull-toolchain-state/openspec/.config/openspec/`.
+
 - `--hull-help` prints the same common help on Linux/WSL, macOS and Windows. The macOS and Windows entries print their platform part and then the common help of the checkout or installed copy, without contacting Podman, WSL or the machine, whether the machine runs, is stopped or is missing. The option list is grouped (session options, installation, management commands, information); the environment section, setup guidance and security notes are unchanged.
 - The macOS entry no longer treats a bare `--help` as wrapper help: it reaches the session command like on Linux and Windows. Use `--hull-help` for the wrapper help.
 - Help text has one source: `tools/render_docs.py` renders `docs/templates/help/<topic>.txt.tmpl` into the per-wrapper files `help/*.txt`, which every entry prints unchanged and which are part of the installation inputs. `render_docs.py --check` reports stale help files.
 
 ### Added
 
+- Toolchain state: a schema 3 recipe can declare `state`, home paths below `.config/`, `.local/share/`, `.local/state/` or `.cache/` that persist between sessions. In shared state mode each path is mounted at its native home path from a private host directory. Isolated state keeps the paths in the isolated home, and read-only state mounts the existing directories read-only. `--hull-toolchain remove` keeps the data. A state path that overlaps the wrapper's configuration, shared directories or mounts stops the launch with an error naming every conflict and its remedies.
+- `--hull-toolchain check <recipe.json>` validates a recipe offline, against the state rules and the family reserved-path table `setup/family-paths.json`, without fetching anything. `add` runs the same check before fetching, prints the declared state paths, and keeps the recipe's schema and `state` in host snapshots.
 - `--hull-toolchain help`, `--hull-mirror help`, `--hull-acl help` and `--hull-netlog help` (or `--help`) print the detailed help of each management command without Python, Podman, a machine or saved state. Their usage errors mention `help`.
 
 ### Removed

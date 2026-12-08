@@ -1,5 +1,31 @@
 # Validation record
 
+## Release `hull-ref-12` (2026-12-08)
+
+Covers the archived change `harden-ci-host-unit-tests` (`3ba52fd`): atomic
+bind-listen-rename publication of `late.sock` in `network/qualify.py` (and
+`tests/test_guard.py`), TOCTOU-safe `/proc/<pid>/stat` process-termination
+checks in `tests/test_session.py` and `tests/test_qualification.py`, and
+directory-descriptor (`AF_UNIX` `/proc/self/fd/<fd>`) socket binding in shared
+test fixtures (`tests/test_launcher.py`, `tests/test_session.py`,
+`tests/test_setup.py`) plus concise `'core-'` temporary prefix in
+`tests/test_wrapper.py`.
+
+Selector (`python3 -I tools/select-tests.py --tag hull-ref-11`), 45 changed
+paths since `hull-ref-11`, tier tag, `map sha256 98170a496ecc4c568f3e1e2a5c36f96191a4026201c12871f3e9c4d0c5cad569`:
+
+| Check | Result |
+| --- | --- |
+| `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py .` | Passed. |
+| `openspec validate --specs` | Passed (22/22 specs valid). |
+| `python3 -B -m unittest discover -s tests -p 'test_alignment.py'` (host Python 3.11) | Passed (21/21). |
+| Python 3.9 `py_compile` (`localhost/al2023-systemd:1.0.0`) on all 7 modified `.py` files | Passed. |
+| Targeted Podman unit suite (`localhost/al2023-systemd:1.0.0`, deep `HULL_TEST_TMPDIR`, `test_qualification`, `test_session`, `test_launcher`, `test_setup`, `test_wrapper`) | Passed (15/15 in 7.3 s). |
+| `bash tests/run-runtime.sh --setup`, `--setup-runtime`, `--qualification`, `--wrapper`, `--guard` | Unavailable in the restricted working session (pending host follow-up). |
+
+Follow-up after closure:
+- **Native Linux / WSL:** run `bash tests/run-runtime.sh --setup`, `--setup-runtime`, `--qualification`, `--wrapper`, and `--guard` on `hull-ref-12`.
+
 ## Generic model in the parallel-checks rule (`generalize-parallel-check-model`, 2026-12-07)
 
 The "Parallel checks" bullet of the section "Change workflow and validation

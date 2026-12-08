@@ -19,6 +19,7 @@ param(
 )
 Set-StrictMode -Version 3
 $ErrorActionPreference = 'Stop'
+$script:RequireNestedFlag = [bool]$RequireNested
 
 $Checkout = (Resolve-Path -LiteralPath $Checkout).ProviderPath
 $profileFile = [IO.Path]::Combine($Checkout, 'agent', 'profile.json')
@@ -223,7 +224,7 @@ function Test-NestedMarker([string]$LogText, [string]$Key, [string]$Scenario, [i
     $status = $parts[0]
     $detail = $(if ($parts.Count -gt 1) { $parts[1] } else { '' })
     if ($status -eq 'ABSENT') {
-        if ($RequireNested) {
+        if ($script:RequireNestedFlag) {
             Add-Result 'FAIL' $Scenario ($detail + ' (-RequireNested)')
         } else {
             Add-Result 'SKIP' $Scenario $detail

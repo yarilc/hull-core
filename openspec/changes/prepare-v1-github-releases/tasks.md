@@ -21,11 +21,11 @@
 
 ## 4. Propagate `hull-ref-6` and complete `1.0.0` hygiene across the 5 wrappers
 
-- [ ] 4.1 For each wrapper (`hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate`), run `python3 -I tools/propagate.py ../<wrapper> hull-ref-5 hull-ref-6` (dry run first, then `--apply`), add `'.github'` to `CLOSED_DIRECTORIES` in each `tests/test_reference_copy.py`, and verify `tests/test_reference_copy.py` and `tests/test_alignment.py` pass.
-- [ ] 4.2 Create root `VERSION` (`1.0.0` with LF) in all five wrapper repositories and verify `<wrapper>.sh --hull-version` prints `<wrapper> 1.0.0` in each checkout.
-- [ ] 4.3 Add Keep-a-Changelog `CHANGELOG.md` with `## [1.0.0]` in `hull-amber`, `hull-jade`, and `hull-slate`, and consolidate existing `Unreleased` notes under `## [1.0.0]` in `hull-cobalt/CHANGELOG.md` and `hull-quartz/CHANGELOG.md` (preserving `hull-quartz/.version` `1.8.0` as the Pi CLI version distinct from wrapper `1.0.0`); verify release-note extraction succeeds for every wrapper.
-- [ ] 4.4 Fix the MIT copyright line in `hull-quartz/LICENSE` to `Copyright (c) 2026 Yari Latini Corazzini` and verify all six `LICENSE` files share identical copyright attribution.
-- [ ] 4.5 Synchronize the six-row parity table in `docs/network-contract.md` across `hull-core` and all five wrapper repositories to reflect `hull-ref-6`, run each wrapper's adoption checklist and `python3 -I ../hull-core/tools/legacy-names.py .`, record validation results in each `docs/validation.md`, commit, and merge `adopt-hull-ref-6` into `main`.
+- [x] 4.1 For each wrapper (`hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate`), run `python3 -I tools/propagate.py ../<wrapper> hull-ref-5 hull-ref-6` (dry run first, then `--apply`), add `'.github'` to `CLOSED_DIRECTORIES` in each `tests/test_reference_copy.py`, and verify `tests/test_reference_copy.py` and `tests/test_alignment.py` pass.
+- [x] 4.2 Create root `VERSION` (`1.0.0` with LF) in all five wrapper repositories and verify `<wrapper>.sh --hull-version` prints `<wrapper> 1.0.0` in each checkout.
+- [x] 4.3 Add Keep-a-Changelog `CHANGELOG.md` with `## [1.0.0]` in `hull-amber`, `hull-jade`, and `hull-slate`, and consolidate existing `Unreleased` notes under `## [1.0.0]` in `hull-cobalt/CHANGELOG.md` and `hull-quartz/CHANGELOG.md` (preserving `hull-quartz/.version` `1.8.0` as the Pi CLI version distinct from wrapper `1.0.0`); verify release-note extraction succeeds for every wrapper.
+- [x] 4.4 Fix the MIT copyright line in `hull-quartz/LICENSE` to `Copyright (c) 2026 Yari Latini Corazzini` and verify all six `LICENSE` files share identical copyright attribution.
+- [x] 4.5 Synchronize the six-row parity table in `docs/network-contract.md` across `hull-core` and all five wrapper repositories to reflect `hull-ref-6`, run each wrapper's adoption checklist and `python3 -I ../hull-core/tools/legacy-names.py .`, record validation results in each `docs/validation.md`, commit, and merge `adopt-hull-ref-6` into `main`.
 
 ## Follow-up after closure
 

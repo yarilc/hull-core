@@ -6921,3 +6921,30 @@ follow-up after closure.
 - **Test fix:** updated `tests/test_image_pins.py` (`version range` mutation) to match any pinned `ARG OPENSPEC_VERSION=...` value instead of hardcoded `2.0.0`.
 - **Checks executed:** `python3 -B -m unittest tests.test_image_pins tests.test_alignment` — **30/30 OK** (0 skipped, 0 failures).
 - **Host build & runtime verification:** Operator rebuilt all Hull images on the host with the new base digest; active container runtime verified `node --version` = `v22.23.5` and `openspec --version` = `2.3.0`.
+
+## Release `hull-ref-6` (2026-12-07)
+
+Validation for `prepare-v1-github-releases` on Linux `aarch64`, Python 3.11.2, Podman client 4.3.1 (offline container session).
+
+```text
+41 changed paths since hull-ref-5 (working tree), tier tag
+Images: localhost/hull-core:latest, localhost/hull-core-guard-toolchain:development
+Prepare: podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests: python3 -B tools/parallel_tests.py
+Lint: bash tools/shellcheck.sh .; bash tools/powershell.sh .; Python 3.9 py_compile
+Checks: git diff --check; python3 -I tools/render_docs.py --check; python3 -I tools/legacy-names.py; openspec validate prepare-v1-github-releases --strict; openspec validate change-validation --strict --type spec
+Runner modes: --setup, --setup-runtime, --qualification, --wrapper, default, --network-feasibility, --network-policy, --mux, --guard, --network
+map sha256 98170a496ecc4c568f3e1e2a5c36f96191a4026201c12871f3e9c4d0c5cad569
+```
+
+| Check | Result |
+| --- | --- |
+| Targeted new/modified unit suites | Passed: `test_areas` (25 ok, 1 skipped), `test_alignment` (21/21 ok), `test_release_packaging` (3/3 ok), `test_macos_launcher` (34/34 ok), `test_windows_bootstrap` + `test_windows_enter` (20/20 ok), `test_propagate` (36/36 ok), `test_launcher.LauncherArgumentTests` (including `--hull-version` cases), `test_setup.SetupTests` manifest/CRLF cases, `test_image_pins`, `test_agent_profile`, `test_adoption_run`, `test_legacy_names`, `test_parallel_tests`, `test_mirror_validate`, `test_wrapper`, `test_setup_wrapper`. |
+| Remaining Unit Suite A (`test_launcher`, `test_setup`) | `489` tests ran (`36` failures, `9` errors, `37` skipped): reproduced only known session limitations (`amd64` vs `aarch64` fake engine mismatch, `mkfifo`/FD permission errors on shared filesystem, ineligible restricted platform without Landlock ABI 3). |
+| Unit Suite B (`test_engine`, `test_toolchains`, `test_mirror_profiles`, `test_network_policy`, `test_mux`, `test_tls_client_hello`, `test_tls_proxy`, `test_session`, `test_platform`, `test_qualification`, `test_guard`, `test_network_feasibility`, `test_dependency_mirror`, `test_render_docs`) | `372` tests completed (reproducing only known session AF_UNIX/SELinux failures and the 4 pre-existing `>160`-line sibling README preview failures in `test_render_docs.py`), then hung on one worker and was interrupted. |
+| Static & OpenSpec checks | Passed: `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py .`, `openspec validate prepare-v1-github-releases --strict`, `openspec validate change-validation --strict --type spec`, `bash -n hull-core.sh launcher/core.sh`, `./hull-core.sh --hull-version` (`hull-core 1.0.0`), deterministic release packaging dry-run + `sha256sum -c SHA256SUMS`. |
+| Python 3.9 compatibility | Passed (`Python 3.9.25` in cached Rocky Linux 9 image `21dfb2320b56` with `--network=none`). |
+| `tools/shellcheck.sh .`, `tools/powershell.sh .`, `tests/run-runtime.sh` | Unavailable offline in session (no network access to pull `koalaman/shellcheck`, fetch PSScriptAnalyzer `1.24.0`, or pull `localhost/hull-core:latest`). |
+
+Follow-up after closure:
+- Run `python3 -I tools/select-tests.py --full` modes, `tools/shellcheck.sh .`, and `tools/powershell.sh .` on native Linux/WSL, `tools/windows-validate.ps1` on Windows PowerShell 5.1, and the Apple Silicon checklist.

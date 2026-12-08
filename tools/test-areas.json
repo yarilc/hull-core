@@ -140,6 +140,9 @@
     {"name": "line-endings",
      "paths": [".gitattributes"],
      "unit": ["test_alignment"]},
+    {"name": "github-releases",
+     "paths": [".github/", "VERSION", "CHANGELOG.md"],
+     "unit": ["test_release_packaging", "test_alignment", "test_launcher", "test_macos_launcher", "test_setup"]},
     {"name": "openspec",
      "paths": ["openspec/"]}
   ]

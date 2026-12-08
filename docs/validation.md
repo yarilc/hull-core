@@ -1,5 +1,33 @@
 # Validation record
 
+## Expanded help (`expand-hull-help`, 2026-12-08)
+
+Rendered help files (`help/*.txt`) printed by the Linux, macOS and Windows
+entries, per-command help (`--hull-toolchain|mirror|acl|netlog help`), removal
+of the `agent_help` hook and removal of the bare `--help` shortcut on macOS.
+Run in the working session: Linux aarch64, Python 3.11.2, `HULL_TEST_TMPDIR` on
+the workspace mount (`/tmp` is `noexec` there).
+
+Selector (`python3 -I tools/select-tests.py`): every module and mode, because
+`tests/fixtures/` changed ("full"); `map sha256 96d8c5e3127240d1c5fbfcd0e5f8079e43001cb76fff3ca969475878cdb73403`.
+
+| Check | Result |
+|---|---|
+| New and changed tests: `test_render_docs`, `test_macos_launcher`, `test_alignment`, `test_propagate`, `test_areas`, `test_setup_wrapper`, `test_wrapper`, `test_release_packaging`, `test_launcher.LauncherArgumentTests` | passed |
+| `test_launcher`, `test_setup`, `test_toolchains` and 18 other modules, compared with an unmodified worktree of `HEAD` | same failing set before and after (50 and 24 lines): cgroup `pids`, SELinux, `linux amd64` engine on an aarch64 host, `mkfifo` denied. No new failure; 5 + 8 new tests pass |
+| `test_render_docs.test_render_preview_against_sibling_wrappers` | fails before and after: sibling README notes exceed 160 lines |
+| `bash -n launcher/core.sh hull-core.sh`, `git diff --check`, `python3 -I tools/legacy-names.py`, `python3 -I tools/render_docs.py --check`, `openspec validate expand-hull-help --strict` | passed |
+| Python 3.9 grammar of the changed Python files (Rocky 9 image) | passed |
+| Common help and the four topic helps from `hull-core.sh` and from the macOS entry on this host | byte-identical |
+
+Unavailable here:
+
+- `bash tools/powershell.sh .`: PSScriptAnalyzer cannot be downloaded (HTTP 502), so
+  `launcher/windows/core.ps1` and the new cases of `tests/windows/shim_tests.ps1`
+  were not run, and the Windows output was not compared with the others.
+- `bash tools/shellcheck.sh .`: the pinned ShellCheck image is not present.
+- `tools/windows-validate.ps1` on Windows PowerShell 5.1, and macOS on Apple Silicon.
+
 ## Project egress ACLs and session traffic log (`add-project-egress-acls`, 2026-12-08)
 
 Host-stored, per-project, read-only HTTPS grants (`--hull-acl`, the GitHub

@@ -78,6 +78,7 @@ hull-core
 | Choose networking, paths and other setup options | `hull-core --hull-advanced-setup` |
 | Show the installed product version | `hull-core --hull-version` |
 | Show all options and environment variables | `hull-core --hull-help` |
+| Show the subcommands of a management command | `hull-core --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`) |
 
 ## Network Modes
 

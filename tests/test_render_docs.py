@@ -55,6 +55,7 @@ class RenderDocsTests(unittest.TestCase):
         self.tool = load_tool()
         self.ap = self.tool._agent_profile()
         self.templates = self.tool.load_templates_from_dir(ROOT)
+        self.help_templates = self.tool.load_help_templates(ROOT)
 
     def test_templates_contain_no_agent_identifiers(self):
         identifiers = set(self.ap.load(ROOT / self.ap.PROFILE).identifiers)
@@ -63,7 +64,7 @@ class RenderDocsTests(unittest.TestCase):
             identifiers.update(json.loads(path.read_text(encoding='utf-8'))['identifiers'])
         pattern = re.compile('|'.join(map(re.escape, sorted(identifiers))), re.IGNORECASE)
         hits = []
-        for name, text in self.templates.items():
+        for name, text in (*self.templates.items(), *self.help_templates.items()):
             for lineno, line in enumerate(text.splitlines(), 1):
                 if pattern.search(line):
                     hits.append(f'{name}:{lineno}: {line}')
@@ -78,6 +79,7 @@ class RenderDocsTests(unittest.TestCase):
             shutil.copy2(ROOT / 'agent/profile.json', copy / 'agent/profile.json')
             if (ROOT / 'agent/readme-notes.md').is_file():
                 shutil.copy2(ROOT / 'agent/readme-notes.md', copy / 'agent/readme-notes.md')
+            shutil.copy2(ROOT / 'agent/help.txt', copy / 'agent/help.txt')
             shutil.copytree(ROOT / 'docs/templates', copy / 'docs/templates')
             code, _, err = run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])
             self.assertEqual(0, code, err)
@@ -87,6 +89,123 @@ class RenderDocsTests(unittest.TestCase):
             code, _, err = run_quiet(self.tool, ['--check', '--target', str(copy), '--templates', str(copy)])
             self.assertEqual(1, code)
             self.assertIn('docs/macos.md', err)
+
+    def reference_copy(self, tmp):
+        copy = Path(tmp) / 'ref'
+        (copy / 'agent').mkdir(parents=True)
+        for name in ('agent/profile.json', 'agent/help.txt'):
+            shutil.copy2(ROOT / name, copy / name)
+        shutil.copytree(ROOT / 'docs/templates', copy / 'docs/templates')
+        return copy
+
+    def check(self, copy):
+        return run_quiet(self.tool, ['--check', '--target', str(copy), '--templates', str(copy)])
+
+    def test_help_files_are_rendered_and_checked(self):
+        with tempfile.TemporaryDirectory(prefix='render-help-') as tmp:
+            copy = self.reference_copy(tmp)
+            code, _, err = run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])
+            self.assertEqual(0, code, err)
+            topics = sorted(path.name for path in (copy / 'help').iterdir())
+            self.assertEqual(['acl.txt', 'main.txt', 'mirror.txt', 'netlog.txt', 'toolchain.txt'], topics)
+            for name in topics:
+                text = (copy / 'help' / name).read_text(encoding='ascii')
+                self.assertNotIn('Generated', text)
+                self.assertTrue(text.endswith('\n') and not text.endswith('\n\n'), name)
+                self.assertEqual((ROOT / 'help' / name).read_text(encoding='ascii'), text)
+            self.assertEqual(0, self.check(copy)[0])
+            (copy / 'help/toolchain.txt').write_text('stale\n', encoding='ascii')
+            code, _, err = self.check(copy)
+            self.assertEqual(1, code)
+            self.assertIn('help/toolchain.txt', err)
+            self.assertNotIn('help/main.txt', err)
+            (copy / 'help/toolchain.txt').unlink()
+            code, _, err = self.check(copy)
+            self.assertEqual(1, code)
+            self.assertIn('help/toolchain.txt', err)
+
+    def test_agent_help_is_inserted_after_the_common_variables(self):
+        with tempfile.TemporaryDirectory(prefix='render-help-agent-') as tmp:
+            copy = self.reference_copy(tmp)
+            (copy / 'agent/help.txt').write_text('  SYNTHETIC_VARIABLE  synthetic text\n', encoding='ascii')
+            self.assertEqual(0, run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])[0])
+            text = (copy / 'help/main.txt').read_text(encoding='ascii')
+            self.assertLess(text.index('_READONLY_STATE'), text.index('SYNTHETIC_VARIABLE'))
+            self.assertLess(text.index('SYNTHETIC_VARIABLE'), text.index('Restricted use needs'))
+            code, _, err = self.check(copy)
+            self.assertEqual(0, code, err)
+            (copy / 'agent/help.txt').write_text('  CHANGED  other text\n', encoding='ascii')
+            code, _, err = self.check(copy)
+            self.assertEqual(1, code)
+            self.assertIn('help/main.txt', err)
+
+    def test_agent_help_rejects_carriage_returns_and_non_ascii(self):
+        with tempfile.TemporaryDirectory(prefix='render-help-bad-') as tmp:
+            copy = self.reference_copy(tmp)
+            for data, reason in ((b'line\r\n', 'carriage return'), ('caf\u00e9\n'.encode(), 'non-ASCII')):
+                with self.subTest(reason=reason):
+                    (copy / 'agent/help.txt').write_bytes(data)
+                    code, _, err = run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])
+                    self.assertEqual(1, code)
+                    self.assertIn('agent/help.txt', err)
+                    self.assertIn(reason, err)
+            (copy / 'agent/help.txt').unlink()
+            code, _, err = run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])
+            self.assertEqual(1, code)
+            self.assertIn('agent/help.txt', err)
+
+    def test_provider_wrapper_help_lists_hosts_and_mode(self):
+        for name, provider in (('agent', True), ('shell-agent', False)):
+            with self.subTest(fixture=name):
+                profile = self.ap.load(ROOT / 'tests/fixtures' / name / 'profile.json')
+                agent_help = (ROOT / 'tests/fixtures' / name / 'help.txt').read_text(encoding='ascii')
+                rendered = self.tool.render_help(self.help_templates, profile, agent_help=agent_help)
+                text = rendered['help/main.txt']
+                self.assertEqual(provider, 'Allowed hosts:' in text)
+                self.assertEqual(provider, f'to {profile.default_mode} mode' in text and provider)
+                self.assertIn('Sessions default\nto ' + profile.default_mode + ' mode.', text)
+                self.assertNotIn('{{', text)
+                self.assertNotIn('@', text)
+
+    def test_fixture_help_files_match_the_renderer(self):
+        # The shared tests print these committed copies; they have no renderer in a sibling wrapper.
+        for name in ('agent', 'shell-agent'):
+            with self.subTest(fixture=name):
+                fixture = ROOT / 'tests/fixtures' / name
+                profile = self.ap.load(fixture / 'profile.json')
+                rendered = self.tool.render_help(self.help_templates, profile,
+                                                 agent_help=(fixture / 'help.txt').read_text(encoding='ascii'))
+                for rel, text in rendered.items():
+                    self.assertEqual(text, (fixture / rel).read_text(encoding='ascii'), rel)
+                self.assertEqual(sorted(rendered), sorted(f'help/{p.name}' for p in (fixture / 'help').iterdir()))
+
+    def test_topic_help_names_every_subcommand_and_its_guide(self):
+        expected = {
+            'toolchain': (('add <recipe.json>', 'list', 'remove <name>', 'verify [<name>]', 'restore [<name>]', 'help'),
+                          'docs/toolchains.md', 'TOOLCHAINS_DIR'),
+            'mirror': (('add <profile.json>', 'list', 'remove <name>', 'verify [<name>]', 'help'),
+                       'docs/mirrors.md', '.hull-mirrors.json'),
+            'acl': (('add <rule>', 'list', 'remove <id>', 'help', 'https://<host>[:<port>]/<prefix>',
+                     'github.com/<owner>/<repo>', 'hull-fetch'), 'docs/mirrors.md', 'hull-acl'),
+            'netlog': (('--follow', '--session <n>', '--json', 'help'), 'docs/mirrors.md', 'Examples:'),
+        }
+        main = (ROOT / 'help/main.txt').read_text(encoding='ascii')
+        for topic, (items, guide, marker) in expected.items():
+            with self.subTest(topic=topic):
+                text = (ROOT / f'help/{topic}.txt').read_text(encoding='ascii')
+                self.assertTrue(text.startswith(f'Usage: <wrapper> --hull-{topic} '), text[:60])
+                for item in items:
+                    self.assertIn(item, text)
+                self.assertIn(guide, text)
+                self.assertIn(marker, text)
+                self.assertIn('Examples:', text)
+                self.assertIn(f'details: --hull-{topic} help', main)
+        # Subcommands and options named in the module usage lines are documented.
+        for module, topic in (('toolchains', 'toolchain'), ('mirrors', 'mirror'), ('acl', 'acl'), ('netlog', 'netlog')):
+            usage = re.search(r"^USAGE = '([^']*)'", (ROOT / f'setup/{module}.py').read_text(), re.M).group(1)
+            text = (ROOT / f'help/{topic}.txt').read_text(encoding='ascii')
+            for word in re.findall(r'(?<![<\w-])(?:--)?[a-z][a-z-]*(?![\w>-])', usage.split('--hull-' + topic, 1)[1]):
+                self.assertIn(word, text, f'{module}: {word}')
 
     def test_reference_readme_is_concise_and_complete(self):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')

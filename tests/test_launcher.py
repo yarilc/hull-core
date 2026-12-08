@@ -170,6 +170,7 @@ def synthetic_install(base, root, wrapper_name):
                  'network/resolv.conf', 'network/hull-fetch', 'launcher/core.sh', 'agent/launcher.sh'):
         (install / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / name, install / name)
+    shutil.copytree(root / 'help', install / 'help')
     (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
     (install / 'network/control.py').write_text('''import pathlib,socket,sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -452,6 +453,74 @@ class LauncherArgumentTests(LauncherCase):
         self.assertIn('--hull-version', result.stdout)
         self.assertFalse(self.calls())
         self.assertFalse(self.state.exists())
+
+    def run_bare(self, *args, wrapper=None, **env):
+        """Run the wrapper with no tool on PATH at all: only Bash itself is available."""
+        bare = self.base / 'bare-bin'
+        bare.mkdir(exist_ok=True)
+        return subprocess.run(['/bin/bash', str(wrapper or WRAPPER), *args], env=self.env | {'PATH': str(bare)} | env,
+                              text=True, capture_output=True)
+
+    def test_help_prints_the_rendered_file_with_builtins_only(self):
+        expected = (ROOT / 'help/main.txt').read_text(encoding='ascii')
+        for env in ({}, {'FIXTURE_SHELL_PODMAN': '1'}):
+            with self.subTest(env=env):
+                result = self.run_bare('--hull-help', **env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout, expected)
+                self.assertEqual(result.stderr, '')
+        self.assertFalse(self.calls())
+        self.assertFalse(self.state.exists())
+
+    def test_help_stops_when_its_file_is_missing(self):
+        wrapper = synthetic_install(self.base, ROOT, WRAPPER.name)
+        install = wrapper.parent
+        (install / 'help/main.txt').unlink()
+        for args in (('--hull-help',), ('--hull-build', '--hull-help')):
+            with self.subTest(args=args):
+                result = self.run_bare(*args, wrapper=wrapper)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn(f'help file missing: {install}/help/main.txt; reinstall or run setup', result.stderr)
+        (install / 'help/main.txt').write_text('x\n')
+        (install / 'help/main.txt').chmod(0)
+        if os.access(install / 'help/main.txt', os.R_OK):
+            return  # running as a user that ignores file modes
+        result = self.run_bare('--hull-help', wrapper=wrapper)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('help file missing', result.stderr)
+
+    def test_management_command_help_needs_no_python_engine_or_state(self):
+        for topic in ('toolchain', 'mirror', 'acl', 'netlog'):
+            expected = (ROOT / f'help/{topic}.txt').read_text(encoding='ascii')
+            for form in ('help', '--help'):
+                for env in ({}, {'FIXTURE_SHELL_PODMAN': '1'}):
+                    with self.subTest(topic=topic, form=form, env=env):
+                        result = self.run_bare(f'--hull-{topic}', form, **env)
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stdout, expected)
+                        self.assertEqual(result.stderr, '')
+        self.assertFalse(self.calls())
+        self.assertFalse(self.state.exists())
+
+    def test_help_forms_with_other_arguments_reach_the_module(self):
+        self.wrapper = synthetic_install(self.base, ROOT, 'fixture-shell.sh')
+        for args, usage in ((('--hull-acl', 'help', 'list'), 'usage: --hull-acl'),
+                            (('--hull-mirror', 'help', 'npm'), 'usage: --hull-mirror'),
+                            (('--hull-toolchain', 'help', 'list'), 'usage: --hull-toolchain'),
+                            (('--hull-netlog', 'help', 'extra'), 'usage: --hull-netlog')):
+            with self.subTest(args=args):
+                result = self.run_wrapper(*args)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(result.stdout, '')
+                self.assertIn(usage, result.stderr)
+                self.assertIn('| help', result.stderr)
+        self.assertEqual(self.calls(), [])
+
+    def test_help_anywhere_wins_over_a_management_command(self):
+        result = self.run_bare('--hull-toolchain', '--hull-help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, (ROOT / 'help/main.txt').read_text(encoding='ascii'))
 
     def test_version_without_podman_or_side_effects(self):
         version_bin = self.base / 'version-bin'
@@ -1671,7 +1740,7 @@ class LauncherMountImageTests(LauncherCase):
         self.assertIn('Toolchain library: ' + str(self.library), result.stdout)
         self.assertIn('No toolchains are installed.', result.stdout)
         self.assertEqual(self.calls(), [])
-        usage = 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>]'
+        usage = 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>] | help'
         for args, message in ((('--version', '--hull-toolchain', 'list'), 'must be the first argument'),
                               (('--hull-toolchain', 'launch-env'), usage),
                               (('--hull-toolchain',), usage)):
@@ -1680,12 +1749,15 @@ class LauncherMountImageTests(LauncherCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(message, result.stderr)
                 self.assertFalse(any(c[0] in ('create', 'build') for c in self.calls()))
-        # Help describes recipe file arguments and says that add fetches without maintenance consent.
+        # The common help points to the detailed help, which describes the recipe arguments.
         result = self.run_wrapper('--hull-help')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('add <recipe.json> | list | remove <name> | verify [<name>]', result.stdout)
-        self.assertIn('add pulls pinned images and downloads pinned archives itself', result.stdout)
-        self.assertIn('add <profile.json> | list | remove <name> | verify [<name>]', result.stdout)
+        self.assertIn('details: --hull-toolchain help', result.stdout)
+        self.assertIn('details: --hull-mirror help', result.stdout)
+        result = self.run_wrapper('--hull-toolchain', 'help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('add <recipe.json>', result.stdout)
+        self.assertIn('Prints each\n                      digest-pinned image or HTTPS archive before fetching it', result.stdout)
         self.assertFalse(any(c[0] in ('create', 'build', 'pull') for c in self.calls()))
 
     def test_mirror_command_dispatch(self):
@@ -1722,10 +1794,13 @@ class LauncherMountImageTests(LauncherCase):
                 self.assertIn(message, result.stderr)
         self.assertEqual(self.calls(), [])
         result = self.run_wrapper('--hull-help')
-        self.assertIn('--hull-acl        manage read-only web ACLs of the current project; must be first:',
-                      result.stdout)
-        self.assertIn('add <rule> | list | remove <id>', result.stdout)
+        self.assertIn('--hull-acl        manage read-only web ACLs of the current project', result.stdout)
+        self.assertIn('details: --hull-acl help', result.stdout)
         self.assertIn('a path itself can carry data to them', result.stdout)
+        result = self.run_wrapper('--hull-acl', 'help')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('add <rule>', result.stdout)
+        self.assertIn('https://<host>[:<port>]/<prefix>', result.stdout)
 
     def test_unsafe_toolchain_library_stops_before_engine_operations(self):
         self.library.mkdir(parents=True, mode=0o700)
@@ -2539,7 +2614,7 @@ class LauncherCreationTests(LauncherCase):
                                              cwd=self.project, env=env, capture_output=True,
                                              text=True, timeout=5)
                 self.assertEqual(help_result.returncode, 0, help_result.stderr)
-                self.assertIn('Container options:', help_result.stdout)
+                self.assertIn('Session options:', help_result.stdout)
                 if wrapper != str(WRAPPER):
                     self.assertIn('wrapper', command)
                     self.assertNotIn(str(WRAPPER), command)
@@ -3011,8 +3086,9 @@ pathlib.Path({str(self.base / 'pointers')!r}).write_text(json.dumps([str(session
         self.assertEqual(self.calls(), [])
         self.assertIn('usage: --hull-netlog', self.run_wrapper('--hull-netlog', '--bogus', **values).stderr)
         help_text = self.run_wrapper('--hull-help').stdout
-        self.assertIn('--hull-netlog     show the traffic log of the current project; must be first:', help_text)
-        self.assertIn('[--follow] [--session <n>] [--json]', help_text)
+        self.assertIn('--hull-netlog     show the traffic log of the current project', help_text)
+        self.assertIn('details: --hull-netlog help', help_text)
+        self.assertIn('[--follow] [--session <n>] [--json]', self.run_wrapper('--hull-netlog', 'help').stdout)
         first = json.dumps({'time': 1, 'kind': 'mirror', 'id': 'rocky/os', 'method': 'GET', 'host': 'packages.test',
                             'port': 443, 'path': '/first', 'outcome': 'allowed', 'status': 200, 'bytes_out': 1,
                             'bytes_in': 2, 'duration_ms': 3, 'reason': ''}) + '\n'

@@ -151,18 +151,33 @@ def read_manifest(target):
 def render_target_docs(target, new, new_files):
     """Render docs/templates/*.md.tmpl from <new> using <target>/agent/profile.json, or ({}, set())."""
     prefix = render_docs.TEMPLATE_DIR + '/'
-    template_paths = sorted(path for path in new_files if path.startswith(prefix) and path.endswith('.md.tmpl'))
-    if not template_paths:
+    template_paths = sorted(path for path in new_files
+                            if path.startswith(prefix) and '/' not in path[len(prefix):] and path.endswith('.md.tmpl'))
+    help_prefix = render_docs.HELP_TEMPLATE_DIR + '/'
+    help_paths = sorted(path for path in new_files if path.startswith(help_prefix) and path.endswith('.txt.tmpl'))
+    if not template_paths and not help_paths:
         return {}, set()
-    templates = {}
-    for path in template_paths:
-        raw = git(REFERENCE, 'show', f'{new}:{path}', data=True)
-        if b'\r' in raw:
-            raise PropagationError(f'{new}:{path} contains a carriage return byte')
-        templates[Path(path).name] = raw.decode('utf-8')
+
+    def read_templates(paths):
+        templates = {}
+        for path in paths:
+            raw = git(REFERENCE, 'show', f'{new}:{path}', data=True)
+            if b'\r' in raw:
+                raise PropagationError(f'{new}:{path} contains a carriage return byte')
+            templates[Path(path).name] = raw.decode('utf-8')
+        return templates
+
+    templates, help_templates = read_templates(template_paths), read_templates(help_paths)
     try:
         _, profile, notes = render_docs.load_target_inputs(target)
-        rendered = render_docs.render_all(templates, profile, notes=notes, reference_tag=new, is_reference=False)
+        rendered = {}
+        if templates:
+            rendered = render_docs.render_all(templates, profile, notes=notes, reference_tag=new, is_reference=False)
+        if help_templates:
+            # A wrapper that has not moved its agent_help text yet renders without an agent part;
+            # migration_notes() names the step, and the help is rendered again after the move.
+            agent_help = render_docs.load_agent_help(target) if (target / render_docs.HELP_TEXT_FILE).is_file() else ''
+            rendered.update(render_docs.render_help(help_templates, profile, agent_help=agent_help))
     except render_docs.RenderError as error:
         raise PropagationError(f'rendering docs from {new}: {error}') from None
     changed = {}
@@ -472,11 +487,15 @@ def map_digest():
 
 def migration_notes(target):
     """What the wrapper's own runner still does that the narrow perimeter dropped (docs/propagation.md, step 2)."""
+    notes = []
+    part = target / 'agent/launcher.sh'
+    if part.is_file() and re.search(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', part.read_text(errors='replace'), re.M):
+        notes.append('agent/launcher.sh still defines agent_help: move the agent_help text verbatim to '
+                     'agent/help.txt (LF, ASCII), remove the hook, and render help/ again with tools/render_docs.py')
     runner = target / RUNNER
     if not runner.is_file():
-        return []
+        return notes
     text = runner.read_text(errors='replace')
-    notes = []
     if '--shared' in runner_modes(target):
         notes.append(f'{RUNNER} still offers --shared: remove it, the checklist no longer names it')
     # The first pattern= of the --wrapper branch: on its line (case) or within the next three (if).

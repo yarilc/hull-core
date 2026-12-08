@@ -58,7 +58,8 @@ HOST_PREFS_MAX_BYTES = 16384
 MANIFEST = (
     PROFILE.wrapper, 'VERSION', 'launcher/core.sh', 'launcher/windows/bootstrap.sh', 'launcher/windows/enter.sh',
     'launcher/macos/entry.py', 'launcher/macos/guest.py', 'launcher/macos/machine.py',
-    'agent/launcher.sh', 'Containerfile', '.containerignore', agent_profile.PROFILE, agent_profile.POLICY,
+    'agent/launcher.sh', 'agent/help.txt', 'help/main.txt', 'help/toolchain.txt', 'help/mirror.txt',
+    'help/acl.txt', 'help/netlog.txt', 'Containerfile', '.containerignore', agent_profile.PROFILE, agent_profile.POLICY,
     'setup/common.py', 'setup/setup.py', 'setup/launch.py', 'setup/smoke.py', 'setup/diagnostics.py',
     'setup/toolchains.py', 'setup/mirrors.py', 'setup/acl.py', 'setup/netlog.py', 'setup/engine.py',
     'network/Containerfile', 'network/.containerignore',

@@ -39,7 +39,7 @@ INSTALLATION = Path(__file__).resolve().parents[1]
 LIBRARY_NAME = 'hull-toolchains'
 MOUNT = '/toolchains'
 RECIPE_MAX_BYTES = 131072
-USAGE = 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>]'
+USAGE = 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>] | help'
 # The index schema stays 1: wrappers on older reference tags read the shared
 # library. Only the recipe format, an input, gains schema 2 (several sources).
 SCHEMA = 1

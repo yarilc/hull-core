@@ -34,6 +34,9 @@ SHARED_TESTS = (
     'tests/fixtures/agent/profile.json', 'tests/fixtures/agent/policies/default.json',
     'tests/fixtures/shell-agent/profile.json', 'tests/fixtures/shell-agent/policies/default.json',
     'tests/fixtures/agent/launcher.sh', 'tests/fixtures/shell-agent/launcher.sh', 'tests/fake_podman.py',
+    # The fixtures' agent help and its rendered files: a wrapper has no renderer to produce them.
+    *(f'tests/fixtures/{fixture}/{name}' for fixture in ('agent', 'shell-agent')
+      for name in ('help.txt', *(f'help/{topic}.txt' for topic in ('main', 'toolchain', 'mirror', 'acl', 'netlog')))),
     'tests/test_launcher.py', 'tests/test_windows_bootstrap.py', 'tests/test_windows_enter.py',
     'tests/test_macos_launcher.py', 'tests/test_release_packaging.py',
     'tests/windows/shim_tests.ps1',
@@ -267,8 +270,24 @@ def agent_part_mismatches(root):
 
 
 def core_code(core):
-    """The core without its help text, which documents names but proves no use."""
-    return re.sub(r"(?ms)^usage\(\) \{.*?^EOF\n", '', core, count=1)
+    """The core's code; its help text is rendered into the per-wrapper `help/` files, not kept here."""
+    return core
+
+
+HELP_TOPICS = ('main', 'toolchain', 'mirror', 'acl', 'netlog')
+AGENT_HELP_HOOK = re.compile(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', re.M)
+
+
+def leftover_help_hooks(root):
+    """The agent part still defines the removed `agent_help` hook: its text belongs in `agent/help.txt`."""
+    return [f'{root / "agent/launcher.sh"}: agent_help is removed; move its text to agent/help.txt'
+            for _ in AGENT_HELP_HOOK.findall((root / 'agent/launcher.sh').read_text())][:1]
+
+
+def missing_help_files(root):
+    """Per-wrapper help files that a checkout, a fixture root or an installation must hold."""
+    names = ['agent/help.txt', *(f'help/{topic}.txt' for topic in HELP_TOPICS)]
+    return [name for name in names if not (root / name).is_file()]
 
 
 def unread_settings(core):
@@ -312,6 +331,52 @@ class LauncherConsistency(unittest.TestCase):
             with self.subTest(fixture=fixture.name), tempfile.TemporaryDirectory() as directory:
                 shutil.copytree(fixture, Path(directory) / 'agent')
                 self.assertEqual(agent_part_mismatches(Path(directory)), [])
+
+    def test_help_files_are_per_wrapper_files(self):
+        from sandbox_profile import AGENT_FIXTURE, SHELL_FIXTURE
+        self.assertEqual(missing_help_files(ROOT), [])
+        for fixture in (AGENT_FIXTURE, SHELL_FIXTURE):
+            with self.subTest(fixture=fixture.name):
+                self.assertTrue((fixture / 'help.txt').is_file())
+                self.assertEqual(sorted(path.name for path in (fixture / 'help').iterdir()),
+                                 sorted(topic + '.txt' for topic in HELP_TOPICS))
+        # They are rendered per wrapper, so they are never part of the shared directories.
+        self.assertNotIn('help', SHARED_DIRECTORIES)
+        self.assertFalse([path for path in shared_files(ROOT) if path.relative_to(ROOT).parts[0] == 'help'])
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            (copy / 'agent').mkdir()
+            self.assertEqual(missing_help_files(copy), ['agent/help.txt', *(f'help/{t}.txt' for t in HELP_TOPICS)])
+
+    def test_agent_parts_define_no_help_hook(self):
+        from sandbox_profile import AGENT_FIXTURE, SHELL_FIXTURE
+        self.assertEqual(leftover_help_hooks(ROOT), [])
+        for fixture in (AGENT_FIXTURE, SHELL_FIXTURE):
+            with self.subTest(fixture=fixture.name), tempfile.TemporaryDirectory() as directory:
+                copy = Path(directory)
+                shutil.copytree(fixture, copy / 'agent')
+                self.assertEqual(leftover_help_hooks(copy), [])
+        # A leftover hook is reported and names the file that replaces it, whatever its spelling.
+        for definition in ('agent_help() {\n    printf x\n}\n', 'function agent_help {\n    printf x\n}\n',
+                           'agent_help () { printf x; }\n'):
+            with self.subTest(definition=definition), tempfile.TemporaryDirectory() as directory:
+                copy = Path(directory)
+                shutil.copytree(ROOT / 'agent', copy / 'agent')
+                with (copy / 'agent/launcher.sh').open('a') as part:
+                    part.write(definition)
+                problems = leftover_help_hooks(copy)
+                self.assertEqual(len(problems), 1)
+                self.assertIn('agent/help.txt', problems[0])
+        # A comment or a longer function name is not the hook.
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            shutil.copytree(ROOT / 'agent', copy / 'agent')
+            with (copy / 'agent/launcher.sh').open('a') as part:
+                part.write('# agent_help moved to agent/help.txt\nagent_help_text() { :; }\n')
+            self.assertEqual(leftover_help_hooks(copy), [])
+
+    def test_core_calls_no_help_hook(self):
+        self.assertNotIn('agent_help', self.core)
 
     def test_agent_part_mismatch_is_detected(self):
         with tempfile.TemporaryDirectory() as directory:

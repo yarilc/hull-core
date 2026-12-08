@@ -353,6 +353,7 @@ harness can import it; it rejects unknown commands (Pi's
 | `<wrapper>-container.sh` | wrapper (identical in every wrapper up to its name) | sets `set -Eeuo pipefail`, keeps the invoked path in `WRAPPER_INVOKED=${BASH_SOURCE[0]}`, resolves its own directory with GNU `readlink -f` or, when readlink is missing, with `${BASH_SOURCE[0]%/*}` (the core reports the missing tool later, in S's order; H-b), and runs `source "$dir/launcher/core.sh" "$dir/agent/launcher.sh" "$@"`; nothing else |
 | `launcher/core.sh` | shared, reference copy | the whole launcher: phases 1-7 of this document |
 | `agent/launcher.sh` | wrapper | the profile data the core needs and the agent hooks |
+| `agent/help.txt`, `help/*.txt` | wrapper | the static agent part of the help (replaces the removed `agent_help` hook) and the rendered help files that every entry prints; rendered by the reference's `tools/render_docs.py` from `docs/templates/help/`; both are in `MANIFEST` |
 | `agent/profile.json` | wrapper | unchanged role; new fields `native.exec_tmp` (U7) and `native.exec` (H2); `install.runtime_build` removed (U8); validated by `network/agent_profile.py` |
 | `setup/common.py` `MANIFEST` | shared | adds `launcher/core.sh` and `agent/launcher.sh`, so installations contain the core (H1) |
 | `network/qualification_records.py` `code_files` | shared | binds `launcher/core.sh` (in `SHARED_CODE`) and `agent/launcher.sh`, so a core or agent-part change invalidates qualification (H1) |
@@ -428,7 +429,6 @@ may read the core state listed below and must not change any other variable.
 
 | Hook | Called | Inputs | Output | Core refuses | Default |
 | --- | --- | --- | --- | --- | --- |
-| `agent_help` | by `--hull-help`, after the common variables | - | text on stdout | - | nothing |
 | `agent_validate` | after the common settings, before any engine or state operation (phase 2) | mode | none; may print notices or `die` | - | nothing |
 | `agent_approval_bypass` | when `AGENT_APPROVAL_BYPASS_ENV` is enabled, not in shell mode | mode | `agent_bypass_args`, `agent_bypass_env` | `NAME` reserved by the core | bypass ignored with a notice |
 | `agent_command_args` | when the application command is built, not in shell mode | mode | `agent_mode_args`, placed before the user's arguments | - | none |
@@ -496,11 +496,22 @@ size.
   not forwarded. `<P>_READONLY_STATE` is a `boolean()`. U11's proxy set is
   `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY` and their lowercase
   forms.
-- **Help (M8).** The core prints the usage line from `AGENT_WRAPPER`, a
-  description from `AGENT_DISPLAY_NAME`, the common options and variables, and
-  the provider disclosure with each base policy profile's hosts from
-  `agent/policies/default.json`; `agent_help` adds the agent part after the
-  common variables.
+- **Help (M8).** Help is rendered text, never composed at run time. The
+  reference's `tools/render_docs.py` renders `docs/templates/help/<topic>.txt.tmpl`
+  for each wrapper into the committed files `help/main.txt` and
+  `help/<topic>.txt` (topics `toolchain`, `mirror`, `acl`, `netlog`). The main
+  help holds the usage line from `AGENT_WRAPPER`, a description from
+  `AGENT_DISPLAY_NAME`, the grouped options, the common variables, the
+  provider disclosure with each base policy profile's hosts, and the agent part
+  from the static file `agent/help.txt`, inserted after the common variables
+  (an empty file when the wrapper has none). The core prints `help/main.txt`
+  for `--hull-help` and `help/<topic>.txt` when `--hull-<command>` is followed
+  by exactly `help` or `--help`, with shell builtins only, before any Python,
+  engine or state access. A missing file stops with `help file missing: <path>;
+  reinstall or run setup` (status 1). `help/` and `agent/help.txt` are part of
+  the installation inputs (`MANIFEST`), so installed copies print their own
+  release's help. `agent_help` was removed: the alignment check fails when an
+  agent part still defines it.
 - **Shutdown slicing (U9).** As S's `control()`: a call is skipped when less
   than 2 s remain before the deadline minus a 2 s reserve; otherwise its
   duration is min(2 s, remaining minus 1 s).
@@ -820,10 +831,13 @@ unset. The shim then handles the call in this order:
 
 1. `--hull-help`, anywhere in the arguments, takes precedence. The shim
    prints the Windows part (including `<P>_WINDOWS_MACHINE`, default
-   `hull`), then runs the checkout's wrapper help in the distribution only
-   when it is already running. Without `podman.exe`, `wsl.exe`, a registered
-   and running distribution or an existing user it prints the machine guidance
-   instead and exits 0 without initializing or starting any machine.
+   `hull`), then `help\main.txt` of the checkout or installed copy. It
+   runs no `podman.exe` or `wsl.exe`, reports no machine state and exits 0
+   without initializing or starting any machine, whatever the machine state.
+   When the only arguments are `--hull-toolchain`, `--hull-mirror`,
+   `--hull-acl` or `--hull-netlog` followed by exactly `help` or `--help`, it
+   prints that command's `help\<topic>.txt` the same way. Any other argument
+   list takes the following steps.
 2. It refuses with status 1, before running `podman.exe` or `wsl.exe`:
    - pipeline input. Windows PowerShell 5.1 also reports standard input that
      `cmd.exe` redirects to `powershell -File <name>.ps1` as pipeline input;

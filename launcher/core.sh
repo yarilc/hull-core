@@ -55,190 +55,18 @@ capture_response() {
     fi
 }
 
-usage() {
-    # Builtins only: help works without sed or any other host tool.
-    local text
-    IFS= read -r -d '' text <<'EOF' || true
-Usage: @WRAPPER@ [container option] [arguments...]
-
-Runs @DISPLAY@ (@COMMAND@) in a read-only Podman container. The current
-directory (or its parent with --hull-git-worktree) and the @DISPLAY@
-configuration and shared directories are mounted read/write. Sessions default
-to @DEFAULT_MODE@ mode.
-
-Container options:
-  --hull-setup      prepare a user installation with a short questionnaire
-  --hull-advanced-setup
-                         configure networking, paths and other installation options
-  --hull-qualify    run fixed qualification controls for diagnostics or manual preparation
-  --hull-build      build or refresh the container image; without other
-                         arguments it builds and exits
-  --hull-shell      start a Bash shell instead of @COMMAND@ (always Bash
-                         when @COMMAND@ is the shell)
-  --hull-git-worktree mount the parent of the current directory read/write
-                         for Git worktrees; the container starts in the current directory
-  --hull-toolchain  manage the shared read-only toolchain library; must be first:
-                         add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>];
-                         add pulls pinned images and downloads pinned archives itself
-  --hull-mirror     manage dependency mirror profiles; must be first:
-                         add <profile.json> | list | remove <name> | verify [<name>]
-  --hull-acl        manage read-only web ACLs of the current project; must be first:
-                         add <rule> | list | remove <id>; a rule is
-                         https://<host>[:<port>]/<prefix> or github.com/<owner>/<repo>;
-                         ACLs apply in mirror-enabled sessions through hull-fetch <https-url>
-  --hull-netlog     show the traffic log of the current project; must be first:
-                         [--follow] [--session <n>] [--json]; the running mirror or
-                         provider session, else the latest of 10 retained logs
-  --hull-version    show the product version and exit
-  --hull-help       show this wrapper help
-
-All other arguments are passed to @COMMAND@ (or to Bash in shell mode) unchanged.
-
-Environment:
-@NETWORK_HELP@  @P@_MAINTENANCE authorize image preparation only with exact value 1
-  @P@_IMAGE  image name (default: @IMAGE@:latest)
-  @CONFIG_ENV@ configuration directory (default: ~/@CONFIG_HOME@)
-  @P@_STATE_DIR optional isolated home; unset keeps shared configuration
-                           (must not be, contain or lie inside the workspace)
-  @P@_TRUST_HOST_CA  trust a host CA bundle: 1, true, or yes (default: disabled)
-  @P@_CA_BUNDLE      CA bundle file to trust (default: first of
-                                   /etc/ssl/certs/ca-certificates.crt and
-                                   /etc/pki/tls/certs/ca-bundle.crt)
-  @P@_MEMORY_LIMIT   shell memory, integer with k/m/g unit (default: 6g)
-  @P@_CPU_LIMIT      shell CPUs, up to 3 decimals (default: 4)
-  @P@_PIDS_LIMIT     shell process limit (default: 1024)
-                                   Budgets cannot be disabled; managed launches use
-                                   the values saved by setup unless exported
-  @P@_RUN_TIMEOUT    container lifetime in whole seconds
-                                   (default: 0, disabled by default)
-  @P@_ALLOW_UNSAFE_WORKSPACE  exact 1 permits a refused sensitive
-                                   workspace with a warning (default: disabled)
-  @P@_TOOLCHAINS     0, false, or no omits the read-only /toolchains
-                                   library mount (default: mounted)
-  @P@_TOOLCHAINS_DIR toolchain library shared by the wrappers (default:
-                                   ${XDG_DATA_HOME:-~/.local/share}/hull-toolchains)
-  @P@_ENV_VARS       whitespace-separated host variable names to forward by
-                                   name, never by value; an invalid name stops
-                                   the launch and reserved names are skipped
-  @P@_READONLY_STATE 1, true, or yes mounts the existing configuration and
-                                   shared directories read-only (default: disabled)
-@PROVIDER_HELP@@AGENT_HELP@
-Restricted use needs a protected installation: new users first run
-  bash ./@WRAPPER@ --hull-setup
-and then use the managed launch command printed by setup from a workspace. A
-restricted launch, including the default mode, from a location without a
-protected installation stops with this guidance before engine queries or state
-creation.
-Direct use from a checkout needs explicit unrestricted networking, for example:
-  @P@_NETWORK=unrestricted bash ./@WRAPPER@
-  @P@_NETWORK=unrestricted @P@_MAINTENANCE=1 bash ./@WRAPPER@ --hull-build
-Offline sessions have no external network. Restricted failures never retry
-unrestricted.
-
-Configured launch requires a verified Linux rootless engine, locally or via an explicit
-same-host Unix CONTAINER_HOST with an absolute socket pathname beyond /.
-Named connections and TCP/SSH are unsupported.
-Host Podman delegation was removed: @P@_PODMAN=1 stops startup. Worktree mode
-exposes the entire parent read/write.
-State directories must belong to the caller and deny group/other access.
-Unset @CONFIG_ENV@ when selecting an isolated home; no state is imported.
-Temporary /tmp, /run and /var/tmp mounts, and the ephemeral home of sessions
-without a writable isolated home, are limited to 512/32/512/512 MiB and noexec;
-a profile may allow execution in /tmp and the home for native runtime parts.
-Host GNU timeout is required. Shutdown is bounded to 20 seconds, with at most
-5 seconds for graceful exit before forced owned-container removal. Cleanup
-failures are reported without changing the session or first signal status.
-Engine verification replies must contain one record, with no terminator or a
-single final LF; extra blank or nonblank records stop startup before builds.
-The macOS entry reads @P@_MACOS_MACHINE for the local machine name (default:
-hull) and @P@_MACOS_INSTALL_DIR for the absolute guest installation directory.
-Network restriction requires a protected
-installation outside writable workspace/state trees and host Python 3. Eligible
-Linux/WSL2 x86_64 and Apple Silicon Podman Machine Linux aarch64 installations
-require a same-host Unix rootless Netavark service, Podman >= 4.9, standard OCI
-seccomp, a matching native guard and usable Landlock ABI >= 3.
-Unsupported setups fail closed. Image pulls/build RUN steps remain outside
-runtime filtering and require separate maintenance authorization.
-Restricted startup requires a protected static guard and SHA-256 manifest in
-network/bin plus a current protected local qualification report. Managed launches
-qualify automatically when needed, including after a reboot. Direct use of a
-manually prepared installation requires --hull-qualify. Kernel/server
-exact pins and upper bounds do not determine support. SELinux/AppArmor remains
-active when enabled; compatibility is not guaranteed and denials stop startup.
-The guard adds
-unprivileged Landlock and restrictive seccomp, preserving the OCI profile.
-New Unix services are unavailable; fixed-peer pairs may have private inert names.
-See network/README.md for packaging and docs/validation.md for measured evidence.
-Every session container, in all network modes, drops all
-capabilities, enables no-new-privileges and receives the memory, CPU and process
-budgets whose cgroup v2 controller the rootless engine delegates (only with the
-systemd cgroup manager; cgroupfs delegates none); a budget whose controller is
-not delegated is not enforced and a notice names why. Without pids, the
-process budget falls back to a per-session process rlimit, set by the session's
-first process, when the engine kernel is Linux 5.14 or later. Memory and
-CPU have no fallback. The created configuration is checked before the session
-starts; a delegated limit or fallback that is ignored stops startup. Without
-memory or process budgets a session can exhaust host memory or processes for
-your user.
-Budgets and tmpfs sizes do not limit workspace or state storage growth.
-The workspace mount (the parent in worktree mode) must not be /, your home,
-/home, /root, /etc, /usr, /var, /bin, /sbin, /lib, /lib64, /boot, /opt, /srv,
-/mnt, /media, /proc, /sys, /dev, /run, /tmp or a WSL drive root such as /mnt/c.
-On a drive mount it must not be Users, a profile Users/<name>, its Documents,
-OneDrive or OneDrive/Documents, anything in its AppData, Windows, Program Files,
-Program Files (x86) or ProgramData, in any letter case.
-A reached lifetime limit is reported; the exit status is preserved.
-Qualification is credential-free, uses disposable fixed controls and never grants
-image maintenance or forwards a command. ABI queries alone do not qualify an
-installation. Changed boot, engine/backend/security, code/images, policy/profile,
-CA trust or hardening, including budgets and lifetime, invalidates evidence.
-Unknown active LSM policy identity requires the gate each launch.
-Locally-qualified installations are visibly distinguished from exact
-release-measured acceptance records.
-EOF
-    local network provider='' item hosts agent_text=''
-    if ((${#AGENT_CREDENTIALS[@]})); then
-        network="  @P@_NETWORK offline, mirror, provider (default when unset or empty), or
-                           unrestricted
-"
-        provider="  @P@_NETWORK_PROFILE protected provider policy profile name
-  @P@_NETWORK_POLICY  absolute operator policy JSON path
-  @P@_NETWORK_RUNTIME_DIR private native directory at its host path
-  @P@_EGRESS_IMAGE    immutable proxy image ID or registry digest
-
-Provider mode connects the harness to approved hosts for remote inference.
-Offline and mirror modes cannot reach a hosted model. Allowed hosts:
-"
-        for item in "${AGENT_POLICY_HOSTS[@]}"; do
-            hosts=${item#*=}
-            provider+="  ${item%%=*}: ${hosts// /, }
-"
-        done
-    else
-        network="  @P@_NETWORK offline (default when unset or empty), mirror or unrestricted;
-                           provider is unavailable: the profile declares no
-                           authentication method
-"
-    fi
-    if declare -F agent_help >/dev/null; then
-        agent_text=$(agent_help) || die 'hook agent_help failed'
-        agent_text+=$'\n'
-    fi
-    text=${text//@NETWORK_HELP@/$network}
-    text=${text//@PROVIDER_HELP@/$provider}
-    text=${text//@AGENT_HELP@/$agent_text}
-    text=${text//@P@/$P}
-    text=${text//@WRAPPER@/$AGENT_WRAPPER}
-    text=${text//@IMAGE@/$AGENT_IMAGE}
-    text=${text//@CONFIG_HOME@/$AGENT_CONFIG_HOME}
-    text=${text//@CONFIG_ENV@/$AGENT_CONFIG_DIR_ENV}
-    text=${text//@DISPLAY@/$AGENT_DISPLAY_NAME}
-    text=${text//@COMMAND@/$AGENT_COMMAND}
-    text=${text//@DEFAULT_MODE@/$(default_mode)}
+# Print a rendered help file of the checkout or installed copy with shell
+# builtins only: help works without sed, readlink, Python, Podman or timeout.
+print_help() {
+    local file text
+    # shellcheck disable=SC2154 # wrapper_dir is set by the entry script.
+    file=$wrapper_dir/help/$1.txt
+    [[ -f "$file" && -r "$file" ]] || die "help file missing: $file; reinstall or run setup"
+    IFS= read -r -d '' text < "$file" || true
     printf '%s' "$text"
-    printf '\nMirror access uses confined HTTP and verified upstream HTTPS. Approved upstreams see allowed request paths and timing.\n'
-    printf 'Project ACL reads work the same way: the approved hosts see the paths read and their timing,\nand a path itself can carry data to them.\n'
 }
+
+usage() { print_help main; }
 
 # A profile with authentication methods defaults to provider mode (U1); the
 # shell reference, without methods, to offline.
@@ -271,6 +99,16 @@ core_arguments() {
     for arg in "$@"; do
         [[ "$arg" != --hull-version ]] || { show_version; exit 0; }
     done
+    # Detailed help of a management command: exactly `help` or `--help` after it,
+    # served from the rendered file before any prerequisite (Python included).
+    if [[ $# == 2 && ( "$2" == help || "$2" == --help ) ]]; then
+        case "$1" in
+            --hull-toolchain) print_help toolchain; exit 0 ;;
+            --hull-mirror) print_help mirror; exit 0 ;;
+            --hull-acl) print_help acl; exit 0 ;;
+            --hull-netlog) print_help netlog; exit 0 ;;
+        esac
+    fi
     for arg in "$@"; do
         if [[ "$arg" == --hull-setup || "$arg" == --hull-advanced-setup ]]; then
             [[ $# == 1 ]] || die "$arg must be used alone"
@@ -282,7 +120,7 @@ core_arguments() {
     done
     # Toolchain management runs on the host and never starts a session.
     if [[ "${1:-}" == --hull-toolchain ]]; then
-        [[ "${2:-}" != launch-env ]] || die 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>]'
+        [[ "${2:-}" != launch-env ]] || die 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>] | help'
         command -v python3 >/dev/null || die 'host Python 3 is required for the toolchain library'
         exec python3 -I "$wrapper_dir/setup/toolchains.py" "${@:2}"
     fi

@@ -718,6 +718,51 @@ class Propagation(unittest.TestCase):
                       '  gamma: active; specs: none\n', result.stdout)
 
 
+    def test_help_files_render_on_dry_run_and_apply_and_the_move_is_a_migration_step(self):
+        full_profile = (ROOT / 'tests/fixtures/agent/profile.json').read_text()
+        contract = CONTRACT.replace('| Pi |', '| Fixture |').format(tag='hull-ref-1', commit=self.old_commit)
+        write(self.target, {
+            'agent/profile.json': full_profile,
+            'docs/network-contract.md': contract,
+            'agent/launcher.sh': 'agent_help() {\n    printf "  FIXTURE_AGENT_EXTRA  text\\n"\n}\n',
+        })
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'fixture profile with a leftover agent_help hook')
+        templated = dict(self.old_files, **{
+            'network/a.py': 'a = 4\n',
+            'docs/templates/help/main.txt.tmpl': 'Usage: {{WRAPPER_SH}} [{{DEFAULT_MODE}}]\n{{HELP_AGENT}}end\n',
+            'docs/templates/help/acl.txt.tmpl': 'ACL help of {{ENV_PREFIX}}\n',
+        })
+        self.commit_tag(templated, 'hull-ref-3')
+        before = self.snapshot()
+        dry = self.run_tool(new='hull-ref-3')
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('rendered docs: help/acl.txt, help/main.txt\n', dry.stdout)
+        self.assertIn('migration: agent/launcher.sh still defines agent_help: move the agent_help text verbatim to '
+                      'agent/help.txt', dry.stdout)
+        self.assertEqual(self.snapshot(), before)
+
+        applied = self.run_tool('--apply', new='hull-ref-3')
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        self.assertEqual((self.target / 'help/main.txt').read_text(), 'Usage: fixture-agent.sh [provider]\nend\n')
+        self.assertEqual((self.target / 'help/acl.txt').read_text(), 'ACL help of FIXTURE_AGENT\n')
+        self.assertFalse((self.target / 'docs/templates').exists())
+        self.assertNotIn('help/', (self.target / 'tests/test_reference_copy.py').read_text())
+
+        # With the text moved, the same tool renders it into the main help, and the step disappears.
+        git(self.target, 'reset', '-q', '--hard')
+        git(self.target, 'clean', '-fdq')
+        git(self.target, 'switch', '-q', 'main')
+        git(self.target, 'branch', '-qD', 'adopt-hull-ref-3')
+        write(self.target, {'agent/help.txt': '  FIXTURE_AGENT_EXTRA  text\n', 'agent/launcher.sh': '# no hooks\n'})
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'agent help moved')
+        moved = self.run_tool('--apply', new='hull-ref-3')
+        self.assertEqual(moved.returncode, 0, moved.stderr)
+        self.assertNotIn('agent_help', moved.stdout)
+        self.assertEqual((self.target / 'help/main.txt').read_text(),
+                         'Usage: fixture-agent.sh [provider]\n  FIXTURE_AGENT_EXTRA  text\nend\n')
+
     def test_templated_docs_render_on_dry_run_and_apply(self):
         # Full valid profile matching network/agent_profile.py so tools/render_docs.py renders all fields.
         full_profile = (ROOT / 'tests/fixtures/agent/profile.json').read_text()

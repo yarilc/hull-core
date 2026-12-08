@@ -27,7 +27,7 @@ KEEP = 10
 POLL = 0.5
 RETAINED = re.compile(r'\d{8}T\d{6}Z-session\.[A-Za-z0-9]+\.jsonl')
 TOKEN = re.compile(r'session\.[A-Za-z0-9]+')
-USAGE = 'usage: --hull-netlog [--follow] [--session <n>] [--json]'
+USAGE = 'usage: --hull-netlog [--follow] [--session <n>] [--json] | help'
 NONE = ('no traffic log exists for this project; only mirror and provider sessions record traffic, '
         'offline and unrestricted sessions produce none')
 

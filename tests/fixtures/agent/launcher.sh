@@ -36,10 +36,6 @@ fixture_record() {
 }
 fixture_fail() { [[ " ${FIXTURE_HOOK_FAIL:-} " != *" $1 "* ]]; }
 
-agent_help() {
-    fixture_record agent_help
-    printf '  FIXTURE_AGENT_EXTRA  fixture agent variable read only by its hooks\n'
-}
 agent_validate() {
     fixture_record agent_validate "$@"
     fixture_fail agent_validate

@@ -4,7 +4,7 @@
 
 - [x] 1.1 Create root `VERSION` containing `1.0.0` (single-line SemVer with LF) and add `VERSION` to `MANIFEST` in `setup/common.py`; verify `python3 -I -B setup/common.py --manifest` emits `VERSION`.
 - [x] 1.2 Implement `--hull-version` in `launcher/core.sh` (handled before host engine, Python, or setup checks, printing `<name> <version>`, failing closed on missing/malformed `VERSION`) and document `--hull-version` in `--hull-help`; verify with `tests/test_launcher.py` and `tests/test_setup.py`.
-- [ ] 1.3 Implement native `--hull-version` in `launcher/macos/entry.py` without invoking `podman` or starting the Podman Machine, and verify with `tests/test_macos_launcher.py`.
+- [x] 1.3 Implement native `--hull-version` in `launcher/macos/entry.py` without invoking `podman` or starting the Podman Machine, and verify with `tests/test_macos_launcher.py`.
 - [x] 1.4 Implement native `--hull-version` in `launcher/windows/core.ps1` without invoking `wsl.exe` or `podman.exe`, and verify with `tests/windows/shim_tests.ps1` (via `bash tools/powershell.sh .` or PowerShell unit run).
 
 ## 2. Deterministic release packager and shared GitHub Actions (`hull-core`)

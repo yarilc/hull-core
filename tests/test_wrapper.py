@@ -22,7 +22,7 @@ from test_launcher import build_inputs_hash  # noqa: E402
 
 class WrapperTests(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix='hull-wrapper-', dir=os.environ.get('HULL_TEST_TMPDIR'))
+        self.tmp = tempfile.TemporaryDirectory(prefix='core-', dir=os.environ.get('HULL_TEST_TMPDIR'))
         self.addCleanup(self.tmp.cleanup)
         self.base = Path(self.tmp.name)
         self.bin = self.base / 'bin'

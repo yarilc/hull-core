@@ -234,6 +234,21 @@ optional `agent/readme-notes.md`. Put wrapper-specific README notes in
 `agent/readme-notes.md` rather than hand-editing rendered files, because the
 next propagation re-renders them from the templates.
 
+When the new tag carries `docs/templates/help/*.txt.tmpl`, the plan also lists
+the rendered help files (`help/main.txt` and one file per management command)
+under `rendered docs:`, and `--apply` writes them from the target's profile and
+its static `agent/help.txt`. Every launcher entry prints these files
+unchanged, so the wrapper commits them; `python3 -I tools/render_docs.py
+--check --target <wrapper>` reports a stale one.
+
+Adoption step for the help (first adoption of the tag that removes
+`agent_help`): move the text that the wrapper's `agent_help` hook printed,
+verbatim, to `agent/help.txt` (LF, ASCII, empty when the hook printed nothing),
+delete the hook from `agent/launcher.sh`, and render `help/` again with
+`tools/render_docs.py --target <wrapper>`. The plan prints this step as a
+`migration:` line while the hook is still defined, and `tests/test_alignment.py`
+fails on a leftover hook, naming `agent/help.txt`.
+
 History stays as written: `docs/validation.md`, `CHANGELOG.md`, `todo.md` and
 archived OpenSpec changes are never rewritten. The tool does not commit, merge,
 tag, push or run suites.

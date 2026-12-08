@@ -351,6 +351,16 @@ class Scenarios(unittest.TestCase):
         self.assertEqual((selection['modes'], selection['selections']), ([], []))
         self.assertIn('render', selection['checks'])
 
+    def test_help_files_select_the_help_tests(self):
+        for path in ('help/main.txt', 'help/netlog.txt', 'agent/help.txt', 'docs/templates/help/acl.txt.tmpl'):
+            with self.subTest(path=path):
+                selection = self.select([path])
+                self.assertLessEqual({'test_render_docs', 'test_launcher', 'test_macos_launcher', 'test_alignment'},
+                                     set(selection['unit']))
+                self.assertIn('--wrapper', selection['modes'])
+                self.assertIn('render', selection['checks'])
+                self.assertEqual(self.select([path]).get('unmapped', []), [])
+
     def test_launcher_core_change(self):
         selection = self.select(['launcher/core.sh'])
         self.assertLessEqual({'test_launcher', 'test_wrapper'}, set(selection['unit']))

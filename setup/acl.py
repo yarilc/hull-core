@@ -24,7 +24,7 @@ from policy import PolicyError, fields  # noqa: E402
 STORE = 'hull-acl'
 SCHEMA = 1
 MAX_FILE = 262144
-USAGE = 'usage: --hull-acl add <rule> | list | remove <id>'
+USAGE = 'usage: --hull-acl add <rule> | list | remove <id> | help'
 
 
 def store_path(env):

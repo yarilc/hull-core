@@ -70,6 +70,11 @@ These files are per wrapper:
 - `agent/`, `hull-core.sh`, `hull-core.ps1` (the same text in
   every wrapper, under the wrapper's name), `Containerfile` and
   `.containerignore`;
+- `help/`, the rendered help files that every entry prints (`main.txt` for
+  `--hull-help`, and one file per management command). Never edit them: edit
+  `docs/templates/help/<topic>.txt.tmpl` or the static agent text
+  `agent/help.txt`, then run `python3 -I tools/render_docs.py`. The renderer's
+  `--check` fails on a stale file. There is no `agent_help` hook;
 - the end-to-end tests: `test_wrapper.py` (reference shell checks only; the
   launcher is tested by the shared `test_launcher.py`), `test_setup_wrapper.py` (setup
   checks that launch this wrapper), `test_runtime.py`,

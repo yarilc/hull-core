@@ -113,6 +113,10 @@ hull-core -c 'git status'
 - **Updating:** pull a newer checkout and run `./hull-core.sh --hull-setup` from it to update both the guest release and the Mac copy.
 - **Removing the Mac command:** delete `~/.local/bin/hull-core` and `~/.local/lib/hull-core`. The shared `hull` machine and its guest installation stay until removed manually (`podman machine rm hull`).
 
+## Help on the Mac
+
+`hull-core --hull-help` prints the macOS part (the dedicated machine, `HULL_CORE_MACOS_MACHINE`, `HULL_CORE_MACOS_INSTALL_DIR` and both setup commands) followed by the common wrapper help, and `hull-core --hull-toolchain help` (likewise `--hull-mirror`, `--hull-acl` and `--hull-netlog`, with `help` or `--help`) prints that command's detailed help. Help comes from the checkout or the installed Mac copy, needs no Podman, running machine or installed release, and creates no state. A bare `--help` is not wrapper help: like any other argument it reaches the session command, so `hull-core --help` shows the application's own help (and needs the machine like any session).
+
 ## Machine Selection & Host Keys
 
 | Variable | Meaning |

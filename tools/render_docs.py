@@ -9,6 +9,11 @@ and are never copied into sibling wrappers. Both ``hull-core`` itself
 and ``tools/propagate.py`` render target-specific documentation from those
 templates using ``<target>/agent/profile.json`` and optional
 ``<target>/agent/readme-notes.md``.
+
+The help templates ``docs/templates/help/<topic>.txt.tmpl`` render into the
+per-wrapper files ``<target>/help/<topic>.txt``, which every launcher entry
+prints unchanged. They carry no generated-file notice and use the static
+agent text ``<target>/agent/help.txt`` (LF, ASCII).
 """
 import argparse
 import importlib.util
@@ -21,6 +26,10 @@ import tempfile
 REFERENCE = Path(__file__).resolve().parents[1]
 TEMPLATE_DIR = 'docs/templates'
 NOTES_FILE = 'agent/readme-notes.md'
+HELP_TEMPLATE_DIR = 'docs/templates/help'
+HELP_DIR = 'help'
+HELP_TEXT_FILE = 'agent/help.txt'
+HELP_TEMPLATE_RE = re.compile(r'^[a-z][a-z0-9-]*\.txt\.tmpl$')
 TEMPLATE_NAME_RE = re.compile(r'^(?:README|[a-z0-9][a-z0-9-]*)\.md\.tmpl$')
 # Matches {{TOKEN}} placeholders while ignoring Podman Go templates such as {{.Id}}.
 PLACEHOLDER_RE = re.compile(r'\{\{(?!\.)([^}\r\n]+)\}\}')
@@ -78,6 +87,86 @@ def load_templates_from_dir(root):
     return templates
 
 
+def load_help_templates(root):
+    directory = Path(root) / HELP_TEMPLATE_DIR
+    if not directory.is_dir():
+        raise RenderError(f'missing help template directory: {directory}')
+    templates = {}
+    for path in sorted(directory.iterdir()):
+        if not path.is_file() or not path.name.endswith('.txt.tmpl'):
+            continue
+        if not HELP_TEMPLATE_RE.fullmatch(path.name):
+            raise RenderError(f'unsupported help template name: {path.name}')
+        raw = path.read_bytes()
+        if b'\r' in raw:
+            raise RenderError(f'{HELP_TEMPLATE_DIR}/{path.name}: carriage return byte found; use LF line endings')
+        if not raw.isascii():
+            raise RenderError(f'{HELP_TEMPLATE_DIR}/{path.name}: non-ASCII byte found; help text is ASCII')
+        templates[path.name] = raw.decode('ascii')
+    if not templates:
+        raise RenderError(f'no *.txt.tmpl files found in {directory}')
+    return templates
+
+
+def help_output_path(template_name):
+    return f'{HELP_DIR}/{template_name[:-len(".txt.tmpl")]}.txt'
+
+
+def _help_network(profile):
+    prefix = profile.env_prefix
+    if profile.auth:
+        return (f'  {prefix}_NETWORK offline, mirror, provider (default when unset or empty), or\n'
+                '                           unrestricted\n')
+    return (f'  {prefix}_NETWORK offline (default when unset or empty), mirror or unrestricted;\n'
+            '                           provider is unavailable: the profile declares no\n'
+            '                           authentication method\n')
+
+
+def _help_provider(profile):
+    if not profile.auth:
+        return ''
+    prefix = profile.env_prefix
+    lines = [
+        f'  {prefix}_NETWORK_PROFILE protected provider policy profile name',
+        f'  {prefix}_NETWORK_POLICY  absolute operator policy JSON path',
+        f'  {prefix}_NETWORK_RUNTIME_DIR private native directory at its host path',
+        f'  {prefix}_EGRESS_IMAGE    immutable proxy image ID or registry digest',
+        '',
+        'Provider mode connects the harness to approved hosts for remote inference.',
+        'Offline and mirror modes cannot reach a hosted model. Allowed hosts:',
+    ]
+    for item in sorted(profile.auth.values(), key=lambda value: value['policy_profile']):
+        lines.append(f'  {item["policy_profile"]}: ' + ', '.join(item['hosts']))
+    return '\n'.join(lines) + '\n'
+
+
+def _help_tokens(profile, agent_help):
+    tokens = _tokens(profile, 'help', is_reference=False)
+    agent_text = agent_help.rstrip('\n')
+    tokens.update({
+        'DEFAULT_MODE': profile.default_mode,
+        'HELP_NETWORK': _help_network(profile),
+        'HELP_PROVIDER': _help_provider(profile),
+        'HELP_AGENT': agent_text + '\n' if agent_text else '',
+    })
+    return tokens
+
+
+def render_help(help_templates, profile, *, agent_help=''):
+    """Render {template_name: text} -> {relative_output_path: rendered_text} for the help files."""
+    check_agent_help(agent_help)
+    tokens = _help_tokens(profile, agent_help)
+    return {help_output_path(name): render_template(name, text, tokens)
+            for name, text in sorted(help_templates.items())}
+
+
+def check_agent_help(text):
+    if '\r' in text:
+        raise RenderError(f'{HELP_TEXT_FILE}: carriage return found; use LF line endings')
+    if not text.isascii():
+        raise RenderError(f'{HELP_TEXT_FILE}: non-ASCII character found; help text is ASCII')
+
+
 def _harness_name(profile):
     return profile.harness['name'] if profile.harness else profile.display_name
 
@@ -133,6 +222,7 @@ def _everyday_usage_table(profile):
         f'| Choose networking, paths and other setup options | `{name} --hull-advanced-setup` |',
         f'| Show the installed product version | `{name} --hull-version` |',
         f'| Show all options and environment variables | `{name} --hull-help` |',
+        f'| Show the subcommands of a management command | `{name} --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`) |',
     ]
     return '\n'.join(rows)
 
@@ -379,7 +469,7 @@ def render_all(templates, profile, *, notes='', reference_tag=None, is_reference
     return outputs
 
 
-def load_target_inputs(target):
+def load_target_inputs(target, with_notes=True):
     target = Path(target).resolve()
     ap = _agent_profile()
     try:
@@ -388,12 +478,24 @@ def load_target_inputs(target):
         raise RenderError(f'{target}: {error}') from None
     notes_path = target / NOTES_FILE
     notes = ''
-    if notes_path.is_file():
+    if with_notes and notes_path.is_file():
         raw = notes_path.read_bytes()
         if b'\r' in raw:
             raise RenderError(f'{notes_path}: carriage return byte found; use LF line endings')
         notes = raw.decode('utf-8')
     return target, profile, notes
+
+
+def load_agent_help(target):
+    path = Path(target) / HELP_TEXT_FILE
+    if not path.is_file():
+        raise RenderError(f'{path}: missing; add the static agent help text (an empty file when there is none)')
+    raw = path.read_bytes()
+    if b'\r' in raw:
+        raise RenderError(f'{path}: carriage return byte found; use LF line endings')
+    if not raw.isascii():
+        raise RenderError(f'{path}: non-ASCII byte found; help text is ASCII')
+    return raw.decode('ascii')
 
 
 def write_atomic(path, data, mode=0o644):
@@ -414,14 +516,18 @@ def main(argv=None):
     parser.add_argument('--target', default=str(REFERENCE), help='repository to render docs for (default: hull-core)')
     parser.add_argument('--templates', default=str(REFERENCE), help='reference checkout holding docs/templates/')
     parser.add_argument('--tag', default=None, help='reference tag recorded in non-reference footers')
+    parser.add_argument('--help-only', action='store_true',
+                        help='render only help/*.txt (for the fixture profiles, which have no documentation)')
     parser.add_argument('--check', action='store_true', help='fail if rendered docs differ from files on disk')
     args = parser.parse_args(argv)
     try:
         templates_root = Path(args.templates).resolve()
-        templates = load_templates_from_dir(templates_root)
-        target, profile, notes = load_target_inputs(args.target)
+        templates = {} if args.help_only else load_templates_from_dir(templates_root)
+        target, profile, notes = load_target_inputs(args.target, with_notes=not args.help_only)
         is_reference = target == templates_root
-        rendered = render_all(templates, profile, notes=notes, reference_tag=args.tag, is_reference=is_reference)
+        rendered = {} if args.help_only else render_all(templates, profile, notes=notes,
+                                                        reference_tag=args.tag, is_reference=is_reference)
+        rendered.update(render_help(load_help_templates(templates_root), profile, agent_help=load_agent_help(target)))
         if args.check:
             stale = []
             for rel, expected in rendered.items():

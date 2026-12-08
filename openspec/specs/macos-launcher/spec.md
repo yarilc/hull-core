@@ -25,7 +25,13 @@ The macOS entry SHALL target the shared dedicated `hull` Podman Machine by defau
 
 #### Scenario: Help on a fresh Mac
 - **WHEN** the operator invokes help without Podman, a running machine or installed release
-- **THEN** the entry describes requirements, the default dedicated `hull` machine and both setup commands without querying, initializing or starting a machine or creating state
+- **THEN** the entry describes requirements, the default dedicated `hull` machine, `<P>_MACOS_MACHINE`, `<P>_MACOS_INSTALL_DIR` and both setup commands, followed by the common wrapper help of its checkout or installed copy
+- **AND** it does not query, initialize or start a machine or create state
+
+#### Scenario: Management command help on the Mac
+- **WHEN** the operator runs `--hull-toolchain help`, `--hull-mirror help`, `--hull-acl help` or `--hull-netlog help`, or the same with `--help`, from the checkout or the managed Mac command
+- **THEN** the entry prints that command's detailed help from its checkout or installed copy with status 0
+- **AND** it does not query, initialize or start a machine or create state
 
 ### Requirement: Protected managed installation in the guest
 The macOS entry SHALL run both setup commands and every subsequent managed launch as the guest's non-root user. The active release, managed guest `setup.json`, egress control assets, container images, and extracted toolchain binaries/OCI store SHALL reside on protected native guest storage, while wrapper persistent state (`<wrapper>/config`, `<wrapper>/state`), portable `preferences.json`, shared directories (`shared/<relative>`), mirror profiles (`shared/mirrors/`), and saved toolchain recipes (`shared/toolchains/`) SHALL default to host `~/.config/hull/` over the verified `virtiofs` share. The Linux launcher SHALL operate on the guest-local verified Podman engine. Setup guidance that the Linux launcher gives for a launch from the macOS entry SHALL name the macOS entry's setup, not a path inside the guest.
@@ -86,7 +92,7 @@ The macOS entry SHALL map the canonical project directory at the same absolute g
 - **AND** the running session does not see an active `.hull-macos-share-*` file in the workspace root
 
 ### Requirement: Transparent terminal and argument transfer
-The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, stderr, terminal selection, signals and exit status across the guest transport.
+The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, stderr, terminal selection, signals and exit status across the guest transport. Only `--hull-*` options SHALL be the entry's own; every other argument, including a bare `--help`, SHALL reach the session command as on the Linux and Windows entries.
 
 #### Scenario: Pipeline with literal arguments
 - **WHEN** the operator pipes input and supplies empty arguments, quotes, whitespace, Unicode or shell metacharacters
@@ -100,6 +106,11 @@ The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, 
 #### Scenario: Interrupted or disconnected transport
 - **WHEN** the operator interrupts launch or the transport disconnects
 - **THEN** owned launch resources are cleaned up under the shared lifecycle contract
+
+#### Scenario: Bare --help reaches the session command
+- **WHEN** the operator runs `<name> --help` from the macOS entry
+- **THEN** the entry does not print the wrapper help and the guest request carries `--help` unchanged to the session command
+- **AND** `<name> --hull-help` remains the way to print the wrapper help
 
 ### Requirement: Bounded environment forwarding
 The macOS entry SHALL forward only wrapper settings, profile `native.forwarded_env` entries, and contract-permitted names, blocking shell, loader, temp-dir, and Podman control variables (`SHELLOPTS`, `BASHOPTS`, `PS4`, `CDPATH`, `GLOBIGNORE`, `CONTAINERS_*`, `PODMAN_*`, `TMPDIR`, `LD_*`, `DYLD_*`) on both host and guest sides. Credentials SHALL travel privately without appearing in command arguments, workspace files, or diagnostics.

@@ -50,7 +50,7 @@ Every wrapper SHALL accept the same `--hull-*` options and `<P>_*` variables wit
 - **THEN** it runs `/bin/bash` with the arguments in both cases
 
 ### Requirement: Bounded agent hooks
-The core SHALL call agent code only through the documented hooks `agent_help`, `agent_validate`, `agent_approval_bypass`, `agent_command_args`, `agent_environment`, `agent_mounts` and `agent_build_args`, each at its documented point. A missing hook SHALL fall back to the core default. The core SHALL refuse a hook output outside its contract and SHALL stop with the hook's name when a hook fails. No hook SHALL run during shutdown.
+The core SHALL call agent code only through the documented hooks `agent_validate`, `agent_approval_bypass`, `agent_command_args`, `agent_environment`, `agent_mounts` and `agent_build_args`, each at its documented point. A missing hook SHALL fall back to the core default. The core SHALL refuse a hook output outside its contract and SHALL stop with the hook's name when a hook fails. No hook SHALL run during shutdown or help.
 
 #### Scenario: Agent part without hooks
 - **WHEN** `agent/launcher.sh` defines none of the hooks
@@ -63,6 +63,11 @@ The core SHALL call agent code only through the documented hooks `agent_help`, `
 #### Scenario: Hook output outside its contract
 - **WHEN** a hook returns a writable bind, a mount over `/tmp`, `/run`, the workspace, the home or another mount, a malformed tmpfs size, or a variable name the core sets
 - **THEN** the core refuses to start the session and names the hook
+
+#### Scenario: Leftover help hook
+- **WHEN** a wrapper's `agent/launcher.sh` still defines `agent_help`
+- **THEN** the alignment check fails and names `agent/help.txt` as the place for its text
+- **AND** the core never calls the function
 
 ### Requirement: Shared launcher tests
 The core SHALL be tested by `tests/test_launcher.py` with the shared fake engine `tests/fake_podman.py`, both copied unchanged into every wrapper. The tests SHALL run the core through the thin entry script with a fixture agent part that defines every hook and one that defines none. A wrapper's own launcher tests SHALL cover only its hooks, its agent data and its real image.
@@ -253,3 +258,14 @@ The shared launcher core `launcher/core.sh` SHALL accept `--hull-version`, handl
 #### Scenario: Fail closed when VERSION is missing or invalid
 - **WHEN** the operator runs `<name>.sh --hull-version` with a missing or malformed `VERSION` file
 - **THEN** the launcher prints an actionable error to stderr and exits non-zero
+
+### Requirement: Static agent help text
+Each wrapper SHALL keep the help of its agent-specific variables as static text in `agent/help.txt`. That text SHALL appear in `--hull-help` after the common variables on the Linux, macOS and Windows entries, without running agent code.
+
+#### Scenario: Agent help on every platform
+- **WHEN** a wrapper's `agent/help.txt` documents its agent-specific variables
+- **THEN** the Linux, macOS and Windows entries print that text after the common variables in `--hull-help`
+
+#### Scenario: Wrapper without agent help
+- **WHEN** a wrapper's `agent/help.txt` is empty
+- **THEN** `--hull-help` prints the common help without an agent part

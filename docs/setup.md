@@ -45,7 +45,7 @@ the release and never asks for an API key.
 
 On a fresh installation, basic setup uses shared state and the current
 workspace. On native Linux, shared state defaults to `~/.config/<wrapper>` and
-`~/.config/openspec`; on macOS and Windows Podman Machine hosts, shared state
+the profile's shared directories; on macOS and Windows Podman Machine hosts, shared state
 defaults to `${HOME}/.config/hull/<wrapper>/config` (and isolated state
 defaults to `${HOME}/.config/hull/<wrapper>/state`) with shared
 directories under `${HOME}/.config/hull/shared/<relative>`, so user data
@@ -457,7 +457,7 @@ or inaccessible existing roots are diagnosed before maintenance confirmation.
 The configuration directory, or the isolated state directory, must belong to
 the caller, permit read/write/traverse access and deny all group/other
 permissions. Whether shared directories (the profile's `native.shared_dirs`;
-here `~/.config/openspec`) must also be private depends on the optional
+this shell declares none) must also be private depends on the optional
 profile field `native.private_shared_dirs`:
 
 - `false`, the default and this shell's value: shared directories are created
@@ -472,6 +472,13 @@ with mode `755` is reported with the fix `chmod 700 <path>`, or with native
 Linux storage when the filesystem does not enforce Unix modes. The setup
 summary calls a state directory `private` only when it passed this check;
 other directories are listed as `shared`.
+
+Toolchain state (`~/.config/hull-toolchain-state/<toolchain>/<path>`, or
+`${HOME}/.config/hull/shared/.config/hull-toolchain-state/...` on macOS and
+Windows) replaces the former OpenSpec shared directory. Setup does not create
+it: the launcher creates each declared directory privately at launch, with the
+same checks, and always requires it to be private. See
+[toolchain state](toolchains.md#toolchain-state).
 
 Each `releases/<id>/` contains its runtime/setup/build inputs and private
 versioned `setup.json`. `current` selects the active release. Setup holds

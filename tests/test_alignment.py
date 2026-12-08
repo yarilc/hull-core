@@ -45,6 +45,11 @@ FIXTURE_FILES = 'tests/fixtures/'
 SKIPPED_PARTS = ('__pycache__', 'bin')
 # Exact (path, line) exceptions. Keep empty unless a reviewed reason exists.
 ALLOWED = frozenset()
+# The family reserved-path table (toolchain-state, design D6) must name every
+# product and its home paths, which are agent identifiers. It is the one shared
+# file the identifier scan skips; FamilyTableAlignment guards its content.
+FAMILY_TABLE = 'setup/family-paths.json'
+UNSCANNED = frozenset({FAMILY_TABLE})
 NEUTRAL = ('/opt/hull-egress', '/run/hull-egress', 'hull-egress-guard')
 HELPER_OPERATIONS = ('prepare', 'start', 'agent-args', 'stop')
 # In-line restricted lifecycle that belongs to network/session.py, never to a wrapper.
@@ -83,6 +88,8 @@ def violations(root, identifiers):
     found = []
     for path in shared_files(root):
         relative = str(path.relative_to(root))
+        if relative in UNSCANNED:
+            continue
         for number, line in enumerate(path.read_text(errors='replace').splitlines(), 1):
             if pattern.search(line) and (relative, line.strip()) not in ALLOWED:
                 found.append(f'{relative}:{number}: {line.strip()[:120]}')
@@ -127,6 +134,114 @@ def carriage_returns(root):
         if b'\r' in data and b'\0' not in data:
             found.append(str(path.relative_to(root)))
     return found
+
+
+# Table differences that the adoption of this reference release removes, as
+# (product, kind, path): reason. The product name is split so that this shared
+# file names no sibling. An entry the products no longer need fails in the
+# reference checkout, so it never outlives the adoption.
+ADOPTION_PENDING = {
+    ('hull-' + 'amber', 'shared_dirs', '.config/openspec'):
+        'the adoption of the release that moves OpenSpec to a toolchain removes it from the shared directories',
+}
+MOUNT_DESTINATION = re.compile(r'\$\{?(?:home|AGENT_HOME)\}?/([^:"\s}]+)')
+
+
+def product_paths(root):
+    """The (kind, home path) pairs a wrapper checkout declares: profile paths and agent_mounts destinations."""
+    native = json.loads((root / agent_profile.PROFILE).read_text())['native']
+    found = {('config', native['config_home'])} | {('shared_dirs', path) for path in native['shared_dirs']}
+    for line in (root / 'agent/launcher.sh').read_text().splitlines():
+        if 'agent_mount_specs' in line:
+            found |= {('agent_mounts', path) for path in MOUNT_DESTINATION.findall(line)}
+    return found
+
+
+def family_differences(root, own_name, table, pending):
+    """Compare the family table with the checkouts beside root.
+
+    Returns (differences, skipped products, pending entries in use).
+    """
+    differences, skipped, used = [], [], set()
+    for product, listed in sorted(table.items()):
+        checkout = root if product == own_name else root.parent / product
+        if not (checkout / agent_profile.PROFILE).is_file():
+            skipped.append(product)
+            continue
+        expected = {('config', listed['config'])} | {(kind, path) for kind in ('shared_dirs', 'agent_mounts')
+                                                      for path in listed[kind]}
+        declared = product_paths(checkout)
+        for kind, path in sorted(expected ^ declared):
+            if (product, kind, path) in pending:
+                used.add((product, kind, path))
+                continue
+            where = 'declared by the checkout but missing from' if (kind, path) in declared else \
+                'listed in but not declared by the checkout, compared with'
+            differences.append(f'{product}: {kind} {path} is {where} {FAMILY_TABLE}')
+    if own_name not in table:
+        differences.append(f'{own_name} is missing from {FAMILY_TABLE}')
+    return differences, skipped, used
+
+
+class FamilyTableAlignment(unittest.TestCase):
+    """toolchain-state, "Family reserved-path table": the table matches every product checkout present."""
+
+    def test_family_table_matches_the_products(self):
+        table = json.loads((ROOT / FAMILY_TABLE).read_text())['products']
+        differences, skipped, used = family_differences(ROOT, PROFILE.name, table, ADOPTION_PENDING)
+        for product in skipped:
+            print(f'{FAMILY_TABLE}: skipped {product}, no checkout beside this one', file=sys.stderr)
+        for entry in sorted(used):
+            print(f'{FAMILY_TABLE}: pending for {entry[0]}: {entry[2]} ({ADOPTION_PENDING[entry]})', file=sys.stderr)
+        self.assertEqual(differences, [])
+        # Only the reference publishes the table, so only there a stale entry fails.
+        if (ROOT / 'tools/propagate.py').is_file():
+            stale = sorted(entry for entry in ADOPTION_PENDING if entry not in used and entry[0] not in skipped)
+            self.assertEqual(stale, [], 'remove these ADOPTION_PENDING entries: the products no longer need them')
+
+    def test_family_differences_are_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+
+            def checkout(name, config, shared=(), mounts=()):
+                (base / name / 'agent').mkdir(parents=True)
+                (base / name / agent_profile.PROFILE).write_text(json.dumps(
+                    {'native': {'config_home': config, 'shared_dirs': list(shared)}}))
+                specs = ' '.join(f'"ro:/src:$home/{path}"' for path in mounts)
+                (base / name / 'agent/launcher.sh').write_text(f'agent_mounts() {{\n    agent_mount_specs=({specs})\n}}\n')
+            table = {'one': {'config': '.one', 'shared_dirs': ['.cache/one'], 'agent_mounts': ['.npm']},
+                     'two': {'config': '.two', 'shared_dirs': [], 'agent_mounts': []},
+                     'three': {'config': '.three', 'shared_dirs': [], 'agent_mounts': []}}
+            checkout('one', '.one', ['.cache/one'], ['.npm'])
+            checkout('two', '.two', ['.local/share/two'])
+            differences, skipped, used = family_differences(base / 'one', 'one', table, {})
+            self.assertEqual(skipped, ['three'])
+            self.assertEqual(differences, [f'two: shared_dirs .local/share/two is declared by the checkout but '
+                                           f'missing from {FAMILY_TABLE}'])
+            self.assertEqual(used, set())
+            pending = {('two', 'shared_dirs', '.local/share/two'): 'pending adoption'}
+            self.assertEqual(family_differences(base / 'one', 'one', table, pending)[0::2],
+                             ([], set(pending)))
+            table['one']['agent_mounts'] = []
+            self.assertIn('one: agent_mounts .npm is declared by the checkout',
+                          family_differences(base / 'one', 'one', table, pending)[0][0])
+            table['one']['agent_mounts'] = ['.npm', '.gitconfig']
+            self.assertIn('one: agent_mounts .gitconfig is listed in but not declared',
+                          family_differences(base / 'one', 'one', table, pending)[0][0])
+            self.assertEqual(family_differences(base / 'one', 'four', table, pending)[0][-1],
+                             f'four is missing from {FAMILY_TABLE}')
+
+    def test_family_table_is_the_only_unscanned_file(self):
+        self.assertEqual(UNSCANNED, {FAMILY_TABLE})
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            (copy / 'setup').mkdir()
+            (copy / FAMILY_TABLE).write_text('{"products": {"agentname": {}}}\n')
+            (copy / 'setup/other.json').write_text('{"products": {"agentname": {}}}\n')
+            for name in SHARED_TESTS:
+                (copy / name).parent.mkdir(parents=True, exist_ok=True)
+                (copy / name).write_text('')
+            self.assertEqual(violations(copy, ['agentname']), ['setup/other.json:1: {"products": {"agentname": {}}}'])
 
 
 class LineEndings(unittest.TestCase):

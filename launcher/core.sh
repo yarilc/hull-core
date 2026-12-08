@@ -120,7 +120,7 @@ core_arguments() {
     done
     # Toolchain management runs on the host and never starts a session.
     if [[ "${1:-}" == --hull-toolchain ]]; then
-        [[ "${2:-}" != launch-env ]] || die 'usage: --hull-toolchain add <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>] | help'
+        [[ "${2:-}" != launch-env ]] || die 'usage: --hull-toolchain add <recipe.json> | check <recipe.json> | list | remove <name> | verify [<name>] | restore [<name>] | help'
         command -v python3 >/dev/null || die 'host Python 3 is required for the toolchain library'
         exec python3 -I "$wrapper_dir/setup/toolchains.py" "${@:2}"
     fi
@@ -584,6 +584,8 @@ core_engine_session() {
 # mounted with a fixed context= option (such as a Podman machine's host share).
 # Launches label only directories they create; setup labels the others.
 CONTAINER_FILE_TYPE=container_file_t
+# Host area of toolchain state below the shared-directory base (setup/toolchains.py STATE_AREA).
+TOOLCHAIN_STATE_AREA=.config/hull-toolchain-state
 container_accessible() {
     local context options
     context=$(stat -c '%C' -- "$1" 2>/dev/null) || context=''
@@ -986,6 +988,90 @@ core_agent_mounts() {
     done
 }
 
+# Toolchain state (toolchain-state): the home paths that installed toolchains
+# declare. Every path is checked against this launch's configuration directory,
+# shared directories and agent_mounts destinations first; one conflict stops the
+# launch, naming them all, before any toolchain state directory is created.
+# Shared state then mounts one private host directory per path at its native
+# home path; isolated state persists the paths in the isolated home; read-only
+# state mounts the existing directories read-only.
+toolchain_state_source() {
+    local name=$1 relative=$2 base
+    if [[ -n "$state_dir" ]]; then
+        printf '%s\n' "$state_dir/$relative"
+        return
+    fi
+    base=$HOME
+    [[ -z "${WRAPPER_HOST_SANDBOX_DIR:-}" ]] || base=$WRAPPER_HOST_SANDBOX_DIR/shared
+    printf '%s\n' "$base/$TOOLCHAIN_STATE_AREA/$name/$relative"
+}
+
+core_toolchain_state() {
+    local index name version recipe relative target source path check part reserved_index conflicts='' count=0
+    local -a reserved=("$AGENT_HOME/$AGENT_CONFIG_HOME") owners=("the configuration directory of $AGENT_NAME")
+    ((${#toolchain_state[@]})) || return 0
+    for relative in "${AGENT_SHARED_DIRS[@]}"; do
+        reserved+=("$AGENT_HOME/$relative")
+        owners+=("a shared directory of $AGENT_NAME")
+    done
+    for target in "${agent_mount_targets[@]}"; do
+        reserved+=("$target")
+        owners+=("a mount that $AGENT_NAME adds for this launch (agent_mounts)")
+    done
+    for ((index=0; index<${#toolchain_state[@]}; index+=4)); do
+        name=${toolchain_state[index]} version=${toolchain_state[index+1]}
+        recipe=${toolchain_state[index+2]} relative=${toolchain_state[index+3]}
+        target=$AGENT_HOME/$relative
+        for ((reserved_index=0; reserved_index<${#reserved[@]}; reserved_index++)); do
+            [[ "$target/" == "${reserved[reserved_index]}/"* || "${reserved[reserved_index]}/" == "$target/"* ]] \
+                || continue
+            count=$((count + 1))
+            source=$(toolchain_state_source "$name" "$relative")
+            printf -v conflicts '%s\n  - toolchain %s %s (recipe: %s) declares state %s\n    it overlaps %s, %s\n    host path: %s\n    container path: %s' \
+                "$conflicts" "$name" "$version" "$recipe" "$relative" "${reserved[reserved_index]}" \
+                "${owners[reserved_index]}" "$source" "$target"
+        done
+    done
+    if ((count)); then
+        die "toolchain state conflicts with this wrapper's own paths ($count found); the session was not started:$conflicts
+A toolchain must never share a home path with the wrapper's configuration, shared directories or mounts: one mount would hide the other, and the toolchain would read or change wrapper state.
+Remedies: fix the state paths in the recipe, validate it with --hull-toolchain check <recipe.json> and add it again with --hull-toolchain add <recipe.json>; or remove the toolchain with --hull-toolchain remove <name>; or start without the library with ${P}_TOOLCHAINS=0.
+See docs/toolchains.md, section Toolchain state conflicts (#toolchain-state-conflicts)."
+    fi
+    for ((index=0; index<${#toolchain_state[@]}; index+=4)); do
+        name=${toolchain_state[index]} relative=${toolchain_state[index+3]}
+        source=$(toolchain_state_source "$name" "$relative")
+        if [[ -n "$state_dir" ]]; then
+            # The isolated containment check of configuration children (M4).
+            path=$(readlink -m -- "$source")
+            [[ "$path" == "$(readlink -m -- "$state_dir")/"* ]] \
+                || die "isolated toolchain state escapes state home: $source"
+            ((readonly_state)) || continue
+        fi
+        if ((readonly_state)); then
+            # Optional tool data: a missing directory is skipped, never created.
+            [[ -d "$source" ]] || continue
+            path=$(resolve_state_directory "$source")
+            require_container_label "$path" 'toolchain state directory'
+            state_mounts+=(--volume "$path:$AGENT_HOME/$relative:ro")
+            continue
+        fi
+        # No component below the shared base may be a symbolic link.
+        check=${source%%/"$TOOLCHAIN_STATE_AREA"/*}
+        for part in ${TOOLCHAIN_STATE_AREA//\// } "$name" ${relative//\// }; do
+            check=$check/$part
+            [[ ! -L "$check" ]] || die "toolchain state directory must not be a symbolic link: $check"
+        done
+        create_private_directory "$source"
+        path=$(resolve_state_directory "$source")
+        private_directory "$path" "$source"
+        private_directory "${source%%/"$TOOLCHAIN_STATE_AREA"/*}/$TOOLCHAIN_STATE_AREA"
+        require_container_label "$path" 'toolchain state directory'
+        state_mounts+=(--volume "$path:$AGENT_HOME/$relative:rw")
+        writable_state+=("$path")
+    done
+}
+
 # Names the core sets itself; neither agent_environment nor <P>_ENV_VARS may.
 core_set_names() {
     printf '%s\n' HOME USER TERM COLORTERM LANG LC_ALL EDITOR VISUAL PATH CONTAINER_HOST DOCKER_HOST CONTAINER_NAME \
@@ -1140,6 +1226,7 @@ core_mounts_image() {
     toolchain_path=''
     toolchain_env=()
     toolchain_registries=()
+    toolchain_state=()
     engine_store=''
     if ((toolchains_enabled && ! qualification_probe)); then
         command -v python3 >/dev/null \
@@ -1152,19 +1239,25 @@ core_mounts_image() {
         ((container_labels == 0)) || toolchain_avoid+=(--selinux)
         toolchain_output=$(python3 -I "$script_dir/setup/toolchains.py" launch-env "${toolchain_avoid[@]}") \
             || die "toolchain library check failed; set ${P}_TOOLCHAINS=0 to start without it"
-        while IFS=$'\t' read -r toolchain_kind toolchain_first toolchain_second; do
+        while IFS=$'\t' read -r toolchain_kind toolchain_first toolchain_second toolchain_third toolchain_fourth; do
             case "$toolchain_kind" in
                 library) toolchain_library=$toolchain_first ;;
                 path) toolchain_path+=":$toolchain_first" ;;
                 env) toolchain_env+=(--env "$toolchain_first=$toolchain_second") ;;
                 registry) toolchain_registries+=(--toolchain "$toolchain_first") ;;
                 store) engine_store=$toolchain_first ;;
+                state)
+                    # name, version, recipe, home-relative path (validated by the module).
+                    [[ "$toolchain_fourth" =~ ^[A-Za-z0-9._+-]+(/[A-Za-z0-9._+-]+)+$ \
+                        && "$toolchain_third" == /* ]] || die 'unexpected toolchain library output'
+                    toolchain_state+=("$toolchain_first" "$toolchain_second" "$toolchain_third" "$toolchain_fourth") ;;
                 *) die 'unexpected toolchain library output' ;;
             esac
         done <<<"$toolchain_output"
         [[ "$toolchain_library" == /* ]] || die 'toolchain library check returned no library'
         require_container_label "$toolchain_library" 'toolchain library' ", or set ${P}_TOOLCHAINS=0"
     fi
+    core_toolchain_state
     # A library with images gives the session a private container engine
     # (session-container-engine); its image is named after the agent image.
     engine_image_name=''

@@ -28,8 +28,9 @@ Antigravity wrappers:
   connection state and private guest files must stay outside the effective
   writable project scope.
 - `Containerfile` defines the shell image on the same pinned base and package
-  baseline as the agent wrappers, with the pinned OpenSpec CLI and no agent CLI,
-  including `nano` with `EDITOR` and `VISUAL` set to it. The image disables
+  baseline as the agent wrappers, with no npm package and no agent CLI,
+  including `nano` with `EDITOR` and `VISUAL` set to it. Optional tools such
+  as OpenSpec come from the toolchain library. The image disables
   nano's history log in `/etc/nanorc`, because the home directory is read-only.
 - `README.md` documents setup, usage, persistence, and security boundaries.
 - `openspec/` holds the OpenSpec project: `specs/` for the durable capability
@@ -54,7 +55,8 @@ Antigravity wrappers:
 - `setup/` contains host-only interactive preparation, declarative managed
   preferences, the exec-based launcher, a sandbox smoke check and the
   operator toolchain library (`setup/toolchains.py`, mounted read-only at
-  `/toolchains`).
+  `/toolchains`), with the family reserved-path table
+  `setup/family-paths.json` that toolchain state is checked against.
 
 ## Shared and agent-specific files
 
@@ -375,8 +377,8 @@ Host CA trust is opt-in. Mount only the selected CA bundle file, read-only, at
 `/hull-home/ca/bundle.pem`. Never mount the host certificate directory
 (`/etc/ssl/certs/`), and never make it writable from the container.
 
-Keep `~/.config/hull-core`/`HULL_CORE_CONFIG_DIR` and shared
-host OpenSpec configuration as the default. Nonempty
+Keep `~/.config/hull-core`/`HULL_CORE_CONFIG_DIR` as the default shared
+state; the reference shares no other host directory. Nonempty
 `HULL_CORE_STATE_DIR` selects an isolated writable home and conflicts
 with nonempty host `HULL_CORE_CONFIG_DIR`. Create private state,
 validate ownership/access/modes, and reject isolated configuration paths escaping
@@ -392,6 +394,18 @@ attach. The engine provides `/dev` and its `devpts`; do not mount either
 explicitly, because an explicit `devpts` gets `ptmxmode=000` and no
 pseudo-terminal can be opened. Override `/dev/shm` with an empty read-only
 tmpfs, and add no other writable provisioned path.
+
+Toolchain state never overlaps wrapper paths: a state path must not equal,
+contain or lie inside `.config/hull-*`, the running wrapper's configuration
+directory, `shared_dirs` or `agent_mounts` destinations, a path of the family
+table, or another toolchain's state. `--hull-toolchain check` and `add` refuse
+such a recipe, and a conflict found at launch stops the session before any
+state directory is created; never skip the mount or narrow the check to let a
+session start. State lives only below `.config/`, `.local/share/`,
+`.local/state/` or `.cache/`, in private host directories, and `remove` keeps
+it. `setup/family-paths.json` is the one shared file that names products and
+their paths; the literal scan skips it by name, and its alignment test
+compares it with the sibling checkouts.
 
 Provider tunnels require trusted-proxy initial TLS 1.2/1.3 ClientHello inspection
 and exact normalized SNI/CONNECT binding before forwarding client bytes. After a

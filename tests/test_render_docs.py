@@ -181,7 +181,7 @@ class RenderDocsTests(unittest.TestCase):
 
     def test_topic_help_names_every_subcommand_and_its_guide(self):
         expected = {
-            'toolchain': (('add <recipe.json>', 'list', 'remove <name>', 'verify [<name>]', 'restore [<name>]', 'help'),
+            'toolchain': (('add <recipe.json>', 'check <recipe.json>', 'list', 'remove <name>', 'verify [<name>]', 'restore [<name>]', 'help'),
                           'docs/toolchains.md', 'TOOLCHAINS_DIR'),
             'mirror': (('add <profile.json>', 'list', 'remove <name>', 'verify [<name>]', 'help'),
                        'docs/mirrors.md', '.hull-mirrors.json'),

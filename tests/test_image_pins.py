@@ -6,14 +6,14 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ('@fission-ai/openspec',)
 # The reference image is a shell: no agent CLI may be installed.
 AGENT_CLIS = ('@anthropic-ai/claude-code', '@openai/codex', 'opencode-ai', '@mariozechner/pi-coding-agent')
-VERSION = re.compile(r'\d+\.\d+\.\d+')
+# OpenSpec comes from the operator toolchain library, never from the image.
+OPENSPEC = ('@fission-ai/openspec', 'OPENSPEC_VERSION')
 
 
 def pins(recipe):
-    """Return (base reference, {ARG name: default}, installed package specifiers)."""
+    """Return (base reference, {ARG name: default}, installed npm package specifiers)."""
     lines = recipe.replace('\\\n', ' ').splitlines()
     bases = [line.split()[1] for line in lines if line.startswith('FROM ')]
     if len(bases) != 1:
@@ -37,23 +37,16 @@ def pins(recipe):
 
 def violations(recipe):
     found = []
-    base, args, installs = pins(recipe)
+    base, _, installs = pins(recipe)
     if not re.fullmatch(r'[a-z0-9./:-]+@sha256:[a-f0-9]{64}', base):
         found.append('base image is not pinned by digest: ' + base)
-    seen = {}
     for spec in installs:
-        name, _, version = spec.rpartition('@')
-        if not name:
-            found.append('unpinned package: ' + spec)
-            continue
-        if not VERSION.fullmatch(version):
-            found.append('package is not pinned to an exact version: ' + spec)
-        seen[name] = version
-    for package in PACKAGES:
-        if package not in seen:
-            found.append('required package is not installed with a pinned version: ' + package)
+        found.append('npm package installed in the reference image: ' + spec)
+    for name in OPENSPEC:
+        if name in recipe:
+            found.append('OpenSpec in the reference image: ' + name)
     for package in AGENT_CLIS:
-        if package in seen or package in recipe:
+        if package in recipe:
             found.append('agent CLI installed in the reference image: ' + package)
     return found
 
@@ -120,21 +113,24 @@ class ImagePinTests(unittest.TestCase):
     def test_shipped_recipe_is_pinned_and_starts_bash(self):
         self.assertEqual(violations(self.recipe), [])
         _, args, installs = pins(self.recipe)
-        self.assertEqual(installs, ['@fission-ai/openspec@' + args['OPENSPEC_VERSION']])
+        self.assertEqual(installs, [])
+        self.assertNotIn('OPENSPEC_VERSION', args)
+        self.assertNotIn('npm install', self.recipe)
         self.assertIn('ENTRYPOINT ["bash"]', self.recipe)
         self.assertRegex(self.recipe, r'(?m)^\s+HOME=/hull-home$')
 
     def test_mutated_recipes_are_rejected(self):
         digest = re.search(r'@sha256:[a-f0-9]{64}', self.recipe)
+        anchor = "    && echo 'unset historylog' >> /etc/nanorc \\\n"
+        def install(specifier):
+            return self.recipe.replace(anchor, '    && npm install --global --ignore-scripts ' + specifier
+                                       + ' \\\n' + anchor, 1)
         cases = {
             'tag-only base': self.recipe.replace(digest[0], '') if digest else self.recipe,
-            'latest package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                  '@fission-ai/openspec@latest'),
-            'unversioned package': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                                       '@fission-ai/openspec'),
-            'version range': re.sub(r'(?m)^ARG OPENSPEC_VERSION=\S+', 'ARG OPENSPEC_VERSION=^2.3.0', self.recipe, count=1),
-            'agent cli': self.recipe.replace('"@fission-ai/openspec@${OPENSPEC_VERSION}"',
-                                             '"@fission-ai/openspec@${OPENSPEC_VERSION}" @anthropic-ai/claude-code@2.1.316'),
+            'npm package': install('left-pad@1.3.0'),
+            'pinned openspec': install('"@fission-ai/openspec@2.3.0"'),
+            'openspec version argument': self.recipe.replace('\nENV ', '\nARG OPENSPEC_VERSION=2.3.0\n\nENV ', 1),
+            'agent cli': install('@anthropic-ai/claude-code@2.1.316'),
         }
         for name, recipe in cases.items():
             with self.subTest(name=name):
@@ -142,7 +138,9 @@ class ImagePinTests(unittest.TestCase):
                 self.assertTrue(violations(recipe))
         message = violations(cases['agent cli'])
         self.assertTrue(any('agent CLI' in item for item in message), message)
-
+        message = violations(cases['pinned openspec'])
+        self.assertTrue(any('OpenSpec' in item for item in message), message)
+        self.assertTrue(any('npm package' in item for item in violations(cases['npm package'])))
 
     def test_workdir_exists_in_the_image(self):
         self.assertEqual(workdir_violations(self.recipe), [])
@@ -164,7 +162,7 @@ class ImagePinTests(unittest.TestCase):
             'host verification disabled': self.recipe.replace(option, option + ' -o Acquire::https::Verify-Host=false', 1),
             'insecure repositories': self.recipe.replace(option, option + ' -o Acquire::AllowInsecureRepositories=true', 1),
             'rewrite after update': self.recipe.replace('    && ' + rewrite + ' \\\n', '').replace(
-                '    && npm install', '    && ' + rewrite + ' \\\n    && npm install', 1),
+                "    && echo 'unset historylog'", '    && ' + rewrite + " \\\n    && echo 'unset historylog'", 1),
             'literal http source': self.recipe.replace(rewrite, rewrite + ' && echo http://deb.debian.org/debian'),
             'fetch without bootstrap ca': self.recipe.replace(option + ' update', 'update', 1),
             'bootstrap ca kept': self.recipe.replace('    && rm -f ' + BOOTSTRAP_CA + ' \\\n', ''),

@@ -2,13 +2,19 @@
 # Run through wrapper shell mode with synthetic state and the standard policy.
 set -Eeuo pipefail
 [[ $(id -u) != 0 ]]
-for tool in openspec bash git python3 bwrap podman rg nano curl jq \
+for tool in bash git python3 bwrap podman rg nano curl jq \
     tar bzip2 zip unzip file ps find patch diff awk xz sed grep less; do
     command -v "$tool" >/dev/null
 done
-# The reference image is a shell: no agent CLI is installed.
-! command -v claude >/dev/null
-openspec --version
+# The reference image is a shell: no agent CLI and no OpenSpec CLI are
+# installed. OpenSpec comes from the operator toolchain library.
+# A negated command never stops a set -e script, so the check exits explicitly.
+for tool in claude openspec; do
+    if command -v "$tool" >/dev/null; then
+        printf 'Unexpected tool in the image: %s\n' "$tool" >&2
+        exit 1
+    fi
+done
 python3 --version
 bwrap --version
 nano --version >/dev/null

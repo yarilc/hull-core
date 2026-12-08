@@ -1,9 +1,8 @@
 # Reference sandbox image: a Bash shell with the shared base of the agent
-# wrappers and no agent CLI. Image inputs are pinned; update them only through
-# the documented maintenance procedure (docs/validation.md).
+# wrappers, no agent CLI and no npm package; optional tools such as OpenSpec
+# come from the operator toolchain library. Image inputs are pinned; update
+# them only through the documented maintenance procedure (docs/validation.md).
 FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
-
-ARG OPENSPEC_VERSION=2.3.0
 
 # Bash history lives in the configuration directory, which is the persistent
 # writable state in both the shared and the isolated state mode.
@@ -54,11 +53,9 @@ RUN --mount=type=secret,id=build-ca,required=false \
         xz-utils \
         zip \
     && rm -f /tmp/apt-bootstrap-ca.pem \
-    && if [ -s /run/secrets/build-ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/build-ca; fi \
-    && npm install --global --omit=dev --ignore-scripts "@fission-ai/openspec@${OPENSPEC_VERSION}" \
     && echo 'unset historylog' >> /etc/nanorc \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* /root/.npm \
+    && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /hull-home /workspace \
     && chmod 1777 /hull-home
 

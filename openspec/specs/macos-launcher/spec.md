@@ -296,3 +296,10 @@ The macOS guide SHALL document the machine lease for host tools: the directory w
 - **WHEN** the author of a toolchain kit that builds a local image reads `docs/macos.md`
 - **THEN** it names the lease directory and lock files, the join and leave steps, and the refusals for another running machine and for a missing dedicated machine
 - **AND** it states that a lease held by the tool keeps the machine running for the wrappers, and that the last user to leave stops it
+
+### Requirement: Native macOS --hull-version reporting
+The macOS entry `launcher/macos/entry.py` SHALL handle `--hull-version` locally on macOS by reading `VERSION` and printing `<name> <version>` without initializing, starting, or querying the Podman Machine.
+
+#### Scenario: Report version on macOS without a running Podman Machine
+- **WHEN** the operator runs `<name>.sh --hull-version` or `~/.local/bin/<name> --hull-version` on macOS
+- **THEN** `entry.py` prints `<name> <version>` and exits 0 without invoking `podman` or starting the `hull` machine

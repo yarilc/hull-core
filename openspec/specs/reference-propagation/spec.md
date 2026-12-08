@@ -502,3 +502,10 @@ An applied run SHALL make the target's `tests/test_reference_copy.py` name the r
 #### Scenario: Failure during apply rolls back target checkout
 - **WHEN** an exception occurs after `propagate.py --apply` creates `adopt-<new>` and writes partial files
 - **THEN** `apply()` restores tracked files, removes newly created files, switches back to the original branch, and deletes `adopt-<new>` before raising `PropagationError`
+
+### Requirement: Propagate shared GitHub workflows and release packager
+`SHARED_DIRECTORIES` in `tests/test_alignment.py` (and wrapper `CLOSED_DIRECTORIES` in `tests/test_reference_copy.py`) SHALL include `.github` so shared CI workflows and release packaging propagate byte-for-byte via `hull-ref-N` tags while `VERSION` and `CHANGELOG.md` remain per-repository.
+
+#### Scenario: Reference tag propagates .github while keeping VERSION per-wrapper
+- **WHEN** `tools/propagate.py --apply` adopts `hull-ref-6` into a wrapper repository
+- **THEN** `.github/` files are copied byte-for-byte into the wrapper's manifest while `VERSION` and `CHANGELOG.md` stay independent per wrapper

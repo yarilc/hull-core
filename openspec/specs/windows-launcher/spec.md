@@ -450,3 +450,10 @@ The Windows guide SHALL document the machine lease for host tools: the folder, t
 - **WHEN** the author of a toolchain kit that builds a local image reads `docs/windows.md`
 - **THEN** it names the lease folder and lock files, the join and leave steps, and the refusals for another running machine and for a missing dedicated machine
 - **AND** it states that a lease held by the tool keeps the machine running for the wrappers, and that the last user to leave stops it
+
+### Requirement: Native Windows --hull-version reporting
+The Windows shim `launcher/windows/core.ps1` SHALL handle `--hull-version` locally on Windows by reading `VERSION` and printing `<name> <version>` without invoking `wsl.exe` or starting the Podman Machine.
+
+#### Scenario: Report version on Windows without starting WSL
+- **WHEN** the operator runs `.\<name>.ps1 --hull-version` or the installed Windows command `<name> --hull-version`
+- **THEN** `core.ps1` prints `<name> <version>` and exits 0 without calling `wsl.exe` or `podman.exe`

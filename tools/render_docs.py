@@ -129,6 +129,7 @@ def _everyday_usage_table(profile):
         f'| Add or list dependency mirror profiles | `{name} --hull-mirror add <profile.json>` / `list` |',
         f'| Run basic setup or refresh after an update | `{name} --hull-setup` (Windows: `.\\{ps1} --hull-install`) |',
         f'| Choose networking, paths and other setup options | `{name} --hull-advanced-setup` |',
+        f'| Show the installed product version | `{name} --hull-version` |',
         f'| Show all options and environment variables | `{name} --hull-help` |',
     ]
     return '\n'.join(rows)

@@ -7,7 +7,7 @@
 
 ## Quick Start
 
-Clone this repository **outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
+Download and verify the latest release archive (`SHA256SUMS`) from GitHub Releases—or clone this repository—**outside** your project directories, then follow your platform below. Managed restricted launches qualify automatically when needed, so the first launch after a reboot can take longer.
 
 ### Linux / WSL
 
@@ -74,6 +74,7 @@ hull-core
 | Add or list dependency mirror profiles | `hull-core --hull-mirror add <profile.json>` / `list` |
 | Run basic setup or refresh after an update | `hull-core --hull-setup` (Windows: `.\hull-core.ps1 --hull-install`) |
 | Choose networking, paths and other setup options | `hull-core --hull-advanced-setup` |
+| Show the installed product version | `hull-core --hull-version` |
 | Show all options and environment variables | `hull-core --hull-help` |
 
 ## Network Modes

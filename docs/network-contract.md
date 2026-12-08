@@ -51,6 +51,47 @@ The [archived change](../openspec/changes/archive/2026-11-07-add-enforced-networ
 retains the design, delta specifications, completed tasks and optional real-key
 API check.
 
+## Project egress ACLs
+
+Project ACLs extend the same loopback endpoint with a generic `web` route family,
+`http://127.0.0.1:18081/acl/<host>[:<port>]/<path>`. The operator manages them
+on the host with `--hull-acl add|list|remove` from the project directory; they
+are stored per project outside every session-writable mount and keyed by the
+canonical project path, with a linked Git worktree resolved to its main
+repository only when the main repository names the worktree back. A rule is an
+exact HTTPS host, optional port and normalized, segment-bounded path prefix, or
+the `github.com/<owner>/<repo>` preset for raw files and archives. Wildcards, IP
+literals, plain HTTP, credentials, query strings, fragments, dot segments and
+unsafe encoding are refused, and a project holds at most 64 ACLs.
+
+ACLs are active only in mirror-enabled modes: `mirror`, and `provider` on agent
+wrappers, where they never extend the CONNECT destinations. The launcher writes
+a per-session snapshot next to the mirror snapshot; `control.py` validates it,
+copies it read-only into the proxy configuration and binds its SHA-256 into the
+manifest and the readiness identity (`acl=`). The trusted mirror accepts only
+bodyless `GET`/`HEAD` within an active route, without a query string, and uses
+the mirror's verified HTTPS, trusted resolution, address validation, header
+allowlist, credential stripping and response bounds. Redirects are followed only
+to another active ACL route without `?`; ACL responses are never cached. The
+in-session `hull-fetch` helper rewrites an approved HTTPS URL to its route; its
+route list is a convenience for messages, and the proxy enforces every request.
+An `offline` launch prints the number of inactive ACLs and opens no channel.
+
+Approved ACL hosts see the paths read and their timing and may return arbitrary
+content; a request path can carry data to them. The prefix bounds this residual
+channel to the hosts and prefixes the operator chose.
+
+The trusted proxy also writes a session traffic log, `traffic.jsonl`, in its
+private log directory: one record per mirror or ACL request and per CONNECT
+open and close, with fixed reason codes. Paths appear only for allowed mirror and
+ACL reads, taken from the normalized route; denial records keep the existing
+content (destination, port, session and reason), and no header, credential,
+query string, body or raw rejected input is recorded. The log stops at 5 MiB
+with a truncation marker; `denials.jsonl` remains as the denial-only view. At
+shutdown the launcher retains it per project under the egress runtime
+directory, keeping 10 sessions, and `--hull-netlog` prints the running or a
+retained log. `offline` and `unrestricted` sessions produce none.
+
 ## Portable behavior
 
 | Mode | Agent access | Session container engine (library images) |

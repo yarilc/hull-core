@@ -165,9 +165,9 @@ def synthetic_install(base, root, wrapper_name):
     for name in ('network/session.py', 'network/agent_profile.py', 'network/agent_budgets.py', 'network/policy.py',
                  'network/revisions.py', 'network/mirror_policy.py', 'network/mirror.py', 'network/mirror_settings.py',
                  'network/mirror_metadata.py', 'agent/profile.json', 'setup/common.py',
-                 'setup/toolchains.py', 'setup/mirrors.py', 'setup/engine.py',
+                 'setup/toolchains.py', 'setup/mirrors.py', 'setup/acl.py', 'setup/netlog.py', 'setup/engine.py',
                  'Containerfile', '.containerignore', 'VERSION', 'network/relay.py', 'network/mux.py',
-                 'network/resolv.conf', 'launcher/core.sh', 'agent/launcher.sh'):
+                 'network/resolv.conf', 'network/hull-fetch', 'launcher/core.sh', 'agent/launcher.sh'):
         (install / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(root / name, install / name)
     (install / 'network/qualify.py').write_text('# Synthetic argument fixture only.\n')
@@ -231,6 +231,18 @@ class LauncherCase(unittest.TestCase):
 
     def calls(self):
         return [json.loads(s) for s in self.log.read_text().splitlines()] if self.log.exists() else []
+
+    def mirror_values(self):
+        values = self.restricted_fixture()
+        runtime = self.base / 'egress'
+        runtime.mkdir(mode=0o700, exist_ok=True)
+        values.update(FIXTURE_SHELL_NETWORK='mirror', FIXTURE_SHELL_NETWORK_RUNTIME_DIR=str(runtime),
+                      FIXTURE_SHELL_EGRESS_IMAGE='sha256:' + 'e' * 64)
+        return values
+
+    def agent_create(self):
+        return next(call for call in self.calls() if call[0] == 'create' and '--cidfile' in call
+                    and any(arg.startswith('CONTAINER_NAME=') for arg in call))
 
     def create(self):
         return next(c for c in self.calls() if c[0] == 'create')
@@ -942,7 +954,8 @@ class LauncherHostStateTests(LauncherCase):
                 # Labeled once, while empty, and nothing else needed a label.
                 self.assertEqual(self.session_label(self.selinux_calls('chcon'), parent), [])
                 self.create()
-                self.assertEqual(list(parent.iterdir()), [])
+                # The project's traffic logs stay in netlog/, which no container mounts.
+                self.assertEqual([path for path in parent.iterdir() if path.name != 'netlog'], [])
         # A failing label stops the launch before any container call, and the
         # session directory is removed.
         self.log.unlink(missing_ok=True)
@@ -1686,6 +1699,34 @@ class LauncherMountImageTests(LauncherCase):
         self.assertIn('--hull-mirror must be the first argument', result.stderr)
         self.assertEqual(self.calls(), [])
 
+    def test_acl_command_dispatch(self):
+        self.wrapper = synthetic_install(self.base, ROOT, 'fixture-shell.sh')
+        result = self.run_wrapper('--hull-acl', 'add', 'github.com/octo-org/docs-site')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for route in ('https://raw.githubusercontent.com/octo-org/docs-site/',
+                      'https://github.com/octo-org/docs-site/archive/', 'https://codeload.github.com/octo-org/docs-site/'):
+            self.assertIn(route, result.stdout)
+        result = self.run_wrapper('--hull-acl', 'list')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('github.com/octo-org/docs-site', result.stdout)
+        self.assertIn(f'Project: {self.project.resolve()}', result.stdout)
+        for args, message in ((('--hull-shell', '--hull-acl', 'list'), '--hull-acl must be the first argument'),
+                              (('-c', 'true', '--hull-acl'), '--hull-acl must be the first argument'),
+                              (('--hull-acl', 'snapshot', '--project', '/'), 'use --hull-acl add, list, or remove'),
+                              (('--hull-acl', 'count', '--project', '/'), 'use --hull-acl add, list, or remove'),
+                              (('--hull-acl', 'add', 'http://example.org/'), 'must use https'),
+                              (('--hull-acl',), 'usage: --hull-acl')):
+            with self.subTest(args=args):
+                result = self.run_wrapper(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+        self.assertEqual(self.calls(), [])
+        result = self.run_wrapper('--hull-help')
+        self.assertIn('--hull-acl        manage read-only web ACLs of the current project; must be first:',
+                      result.stdout)
+        self.assertIn('add <rule> | list | remove <id>', result.stdout)
+        self.assertIn('a path itself can carry data to them', result.stdout)
+
     def test_unsafe_toolchain_library_stops_before_engine_operations(self):
         self.library.mkdir(parents=True, mode=0o700)
         os.chmod(self.library, 0o755)
@@ -1841,6 +1882,7 @@ save(root / 'setup.json', value)
             (managed, ['--hull-help'], {}, 0, None),
             (managed, ['--hull-setup'], {}, 1, None),
             (managed, ['--hull-mirror', 'unknown'], {}, 1, None),
+            (managed, ['--hull-acl', 'unknown'], {}, 1, None),
             (managed, ['--hull-qualify'], {}, 0, "qualify stdin: 'application input'"),
         )
         for invocation, args, extra, status, expected in cases:
@@ -1888,6 +1930,58 @@ save(root / 'setup.json', value)
         self.assertIn('--mirror-only', command)
         self.assertNotIn('--provider', command)
         self.assertNotIn('HTTPS_PROXY=http://127.0.0.1:18080', agent)
+
+    def test_project_acls_are_announced_and_snapshotted_at_launch(self):
+        values = self.mirror_values()
+        result = self.run_wrapper('-c', 'true', **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('fixture-shell: project ACLs: none (add one on the host with --hull-acl add <rule>)',
+                      result.stderr)
+        self.assertLess(result.stderr.index('network mode=mirror'), result.stderr.index('project ACLs: none'))
+        # hull-fetch, in the mounted client files, follows the image PATH.
+        self.assertIn('PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/hull-egress/client',
+                      [agent[i + 1] for agent in (self.agent_create(),) for i, arg in enumerate(agent) if arg == '--env'])
+        self.assertEqual(self.run_wrapper('--hull-acl', 'add', 'github.com/octo-org/docs-site').returncode, 0)
+        # An ACL added while a session runs reaches only the next launch.
+        during = self.base / 'during.json'
+        hook = self.base / 'hook.py'
+        hook.write_text(f'''import json, pathlib, shutil, subprocess
+lines = pathlib.Path({str(self.log) + '.control'!r}).read_text().splitlines()
+control = [json.loads(line) for line in lines if '--acl-config' in line][-1]
+shutil.copyfile(control[control.index('--acl-config') + 1], {str(during)!r})
+subprocess.run([{str(self.wrapper)!r}, '--hull-acl', 'add', 'https://docs.test/v2/'], check=True,
+               cwd={str(self.project)!r}, stdout=subprocess.DEVNULL)
+''')
+        result = self.run_wrapper('-c', 'true', FAKE_START_HOOK=str(hook), **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('fixture-shell: project ACLs (1):\nfixture-shell:   github.com/octo-org/docs-site (3 routes)\n',
+                      result.stderr)
+        self.assertEqual([entry['rule'] for entry in json.loads(during.read_text())['acls']],
+                         ['github.com/octo-org/docs-site'])
+        result = self.run_wrapper('-c', 'true', **values)
+        self.assertIn('project ACLs (2):', result.stderr)
+        self.assertIn('  https://docs.test/v2/ (1 route)', result.stderr)
+        self.assertNotIn('inactive in offline mode', result.stderr)
+
+    def test_offline_launch_reports_inactive_acls_without_a_gateway(self):
+        values = self.restricted_fixture()
+        result = self.run_wrapper('-c', 'true', **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('project ACL', result.stderr)
+        for rule in ('github.com/octo-org/docs-site', 'https://docs.test/v2/'):
+            self.assertEqual(self.run_wrapper('--hull-acl', 'add', rule).returncode, 0)
+        self.log.unlink(missing_ok=True)
+        result = self.run_wrapper('-c', 'true', **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr.count('project ACL'), 1)
+        self.assertIn('fixture-shell: notice: 2 project ACLs are inactive in offline mode; '
+                      'set FIXTURE_SHELL_NETWORK=mirror to use them', result.stderr)
+        agent = self.agent_create()
+        self.assertFalse([arg for arg in agent if '/opt/hull-egress/client' in arg or '/run/hull-egress' in arg])
+        self.assertIn('--offline', self.created_command(agent))
+        self.assertFalse(any(call[0] == 'create' and any('.egress=' in arg for arg in call) for call in self.calls()))
+        result = self.run_wrapper('-c', 'true', **(values | {'FIXTURE_SHELL_NETWORK': 'unrestricted'}))
+        self.assertNotIn('project ACL', result.stderr)
 
     def test_hardening_and_budgets_in_every_mode(self):
         values = self.restricted_fixture()
@@ -2853,6 +2947,129 @@ class LauncherShutdownTests(LauncherCase):
         self.assertEqual(list(diagnostics.iterdir()), [])
         self.assert_no_fake_client()
 
+    def netlog_hook(self, records):
+        """A start hook: the proxy's records, and the running session's pointers as seen on the host."""
+        hook = self.base / 'netlog_hook.py'
+        hook.write_text(f'''import json, pathlib
+lines = pathlib.Path({str(self.log) + '.control'!r}).read_text().splitlines()
+control = [json.loads(line) for line in lines if '--acl-config' in line][-1]
+session = pathlib.Path(control[control.index('--acl-config') + 1]).parent
+(session / 'logs').mkdir(exist_ok=True)
+log = session / 'logs' / 'traffic.jsonl'
+if not log.exists():
+    log.write_text({records!r})
+pointers = [str(path.relative_to({str(self.base / 'egress')!r})) + '=' + path.read_text().strip()
+            for path in pathlib.Path({str(self.base / 'egress')!r}).glob('netlog/*/active/*')]
+pathlib.Path({str(self.base / 'pointers')!r}).write_text(json.dumps([str(session), pointers]))
+''')
+        return hook
+
+    def test_traffic_log_is_retained_rotated_and_shown_after_shutdown(self):
+        values = self.mirror_values()
+        runtime = self.base / 'egress'
+        logs = runtime / 'netlog' / hashlib.sha256(str(self.project.resolve()).encode()).hexdigest()
+        logs.mkdir(parents=True, mode=0o700)
+        logs.parent.chmod(0o700)
+        for day in range(1, 11):
+            (logs / f'202601{day:02d}T000000Z-session.old{day:02d}.jsonl').write_text('{}\n')
+        # A stale pointer from a session that ended without cleanup.
+        (logs / 'active').mkdir(mode=0o700)
+        (logs / 'active' / 'session.stale').write_text(str(runtime / 'session.stale') + '\n')
+        record = json.dumps({'time': 1, 'kind': 'acl', 'id': '0a1b2c3d', 'method': 'GET', 'host': 'docs.test',
+                             'port': 443, 'path': '/v2/index.html', 'outcome': 'allowed', 'status': 200,
+                             'bytes_out': 1, 'bytes_in': 2, 'duration_ms': 3, 'reason': ''}) + '\n'
+        result = self.run_wrapper('-c', 'true', FAKE_EXIT='7', FAKE_START_HOOK=str(self.netlog_hook(record)),
+                                  **values)
+        self.assertEqual(result.returncode, 7, result.stderr)
+        self.assertNotIn('traffic log', result.stderr)
+        session, pointers = json.loads((self.base / 'pointers').read_text())
+        token = Path(session).name
+        self.assertIn(f'netlog/{logs.name}/active/{token}={session}', pointers)
+        self.assertFalse(Path(session).exists())
+        self.assertFalse((logs / 'active' / token).exists())
+        retained = sorted(path.name for path in logs.glob('*.jsonl'))
+        self.assertEqual(len(retained), 10)
+        self.assertNotIn('20260101T000000Z-session.old01.jsonl', retained)
+        self.assertRegex(retained[-1], r'^\d{8}T\d{6}Z-' + re.escape(token) + r'\.jsonl$')
+        self.assertEqual((logs / retained[-1]).stat().st_mode & 0o777, 0o600)
+        self.assertEqual((logs / retained[-1]).read_text(), record)
+        shown = self.run_wrapper('--hull-netlog', **values)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn('retained log ' + retained[-1], shown.stderr)
+        self.assertRegex(shown.stdout, r' acl allowed GET docs.test:443/v2/index.html 200 out=1 in=2 3ms \[0a1b2c3d\]\n$')
+        self.assertFalse((logs / 'active' / 'session.stale').exists())
+        self.assertEqual(self.run_wrapper('--hull-netlog', '--json', **values).stdout, record)
+        self.assertIn('--hull-netlog must be the first argument',
+                      self.run_wrapper('-c', 'true', '--hull-netlog', **values).stderr)
+
+    def test_netlog_selects_running_or_retained_sessions_and_follow_stops_at_session_end(self):
+        values = self.mirror_values()
+        result = self.run_wrapper('--hull-netlog', **values)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('fixture-shell: no traffic log exists for this project; only mirror and provider sessions '
+                      'record traffic, offline and unrestricted sessions produce none', result.stderr)
+        self.assertEqual(self.calls(), [])
+        self.assertIn('usage: --hull-netlog', self.run_wrapper('--hull-netlog', '--bogus', **values).stderr)
+        help_text = self.run_wrapper('--hull-help').stdout
+        self.assertIn('--hull-netlog     show the traffic log of the current project; must be first:', help_text)
+        self.assertIn('[--follow] [--session <n>] [--json]', help_text)
+        first = json.dumps({'time': 1, 'kind': 'mirror', 'id': 'rocky/os', 'method': 'GET', 'host': 'packages.test',
+                            'port': 443, 'path': '/first', 'outcome': 'allowed', 'status': 200, 'bytes_out': 1,
+                            'bytes_in': 2, 'duration_ms': 3, 'reason': ''}) + '\n'
+        result = self.run_wrapper('-c', 'true', FAKE_START_HOOK=str(self.netlog_hook(first)), **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        # While the second session runs, --hull-netlog shows it, not the retained log,
+        # and a follower started then stops when the session ends.
+        second = first.replace('/first', '/second')
+        hook = self.netlog_hook(second)
+        follow, shown = self.base / 'follow.out', self.base / 'shown.out'
+        hook.write_text(hook.read_text() + f'''
+import subprocess
+command = [{str(self.wrapper)!r}, '--hull-netlog']
+env = {dict(self.env | values)!r}
+with open({str(shown)!r}, 'w') as output:
+    subprocess.run(command, cwd={str(self.project)!r}, env=env, stdout=output, stderr=output, check=True)
+subprocess.Popen(command + ['--follow'], cwd={str(self.project)!r}, env=env, start_new_session=True,
+                 stdout=open({str(follow)!r}, 'w'), stderr=subprocess.STDOUT)
+import time
+time.sleep(1)
+''')
+        result = self.run_wrapper('-c', 'true', FAKE_START_HOOK=str(hook), **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('running session session.', shown.read_text())
+        self.assertIn('packages.test:443/second', shown.read_text())
+        self.assertNotIn('/first', shown.read_text())
+        deadline = time.monotonic() + 10
+        while 'session ended' not in follow.read_text() and time.monotonic() < deadline:
+            time.sleep(.1)
+        followed = follow.read_text()
+        self.assertIn('session ended', followed)
+        self.assertIn('packages.test:443/second', followed)
+        self.assertIn('/second', self.run_wrapper('--hull-netlog', **values).stdout)
+        self.assertIn('/first', self.run_wrapper('--hull-netlog', '--session', '2', **values).stdout)
+        result = self.run_wrapper('--hull-netlog', '--session', '3', **values)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('only 2 retained traffic log(s) exist', result.stderr)
+
+    def test_traffic_log_retention_failure_keeps_the_exit_status(self):
+        values = self.mirror_values()
+        # A shared netlog directory is refused without repair, at start and at shutdown.
+        (self.base / 'egress' / 'netlog').mkdir(mode=0o755)
+        (self.base / 'egress' / 'netlog').chmod(0o755)
+        for status in ('0', '7'):
+            with self.subTest(status=status):
+                result = self.run_wrapper('-c', 'true', FAKE_EXIT=status,
+                                          FAKE_START_HOOK=str(self.netlog_hook('{}\n')), **values)
+                self.assertEqual(result.returncode, int(status), result.stderr)
+                self.assertIn('warning: --hull-netlog cannot follow this session', result.stderr)
+                self.assertIn('warning: the session traffic log was not retained', result.stderr)
+                session, _ = json.loads((self.base / 'pointers').read_text())
+                self.assertFalse(Path(session).exists())
+        self.assertEqual((self.base / 'egress' / 'netlog').stat().st_mode & 0o777, 0o755)
+        shown = self.run_wrapper('--hull-netlog', **values)
+        self.assertNotEqual(shown.returncode, 0)
+        self.assertIn('no traffic log exists for this project', shown.stderr)
+
     def test_interrupted_creation_recovers_only_owned_identity(self):
         for phase in ('before', 'after'):
             with self.subTest(phase=phase):
@@ -3421,7 +3638,8 @@ class AgentProfileSettingsTests(unittest.TestCase):
         self.assertIn('FIXTURE_PROVIDER_ONLY=1', env)
         self.assertIn('FIXTURE_TELEMETRY=0', env)
         self.assertTrue(any(c[0] == 'create' and any('.egress=' in a for a in c) for c in calls))
-        self.assertEqual(list(runtime.iterdir()), [])
+        # Only the project's traffic log directory remains; no session directory does.
+        self.assertEqual([path.name for path in runtime.iterdir()], ['netlog'])
         result = self.run_agent('--first', FIXTURE_AGENT_TOOLCHAINS='0', **launch)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('mirror profile=local', result.stderr)

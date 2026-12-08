@@ -1,5 +1,124 @@
 # Validation record
 
+## Project egress ACLs and session traffic log (`add-project-egress-acls`, 2026-12-08)
+
+Host-stored, per-project, read-only HTTPS grants (`--hull-acl`, the GitHub
+preset, the `hull-fetch` client and the trusted `/acl/` route family), the
+trusted-proxy traffic recorder (`traffic.jsonl`, 5 MiB cap), per-project
+retention of the 10 most recent session logs, and `--hull-netlog`. The checks
+ran in the working session: Linux aarch64 (`7.2.11-300.fc45.aarch64`), host
+Python 3.11.2, itself a mirror session whose relay holds `127.0.0.1:18081`,
+offline, without `AF_UNIX` bind, and with a TCP session-container engine.
+
+Selector (`python3 -I tools/select-tests.py`):
+
+```text
+43 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_acl test_alignment test_areas test_dependency_mirror test_engine test_guard test_launcher test_macos_launcher test_mirror_profiles test_mux test_netlog test_network_feasibility test_network_policy test_network_runtime test_platform test_propagate test_qualification test_render_docs test_session test_setup test_setup_runtime test_setup_wrapper test_tls_proxy test_toolchains test_windows_bootstrap test_windows_enter test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): network/control.py network/mirror.py network/mirror_policy.py network/proxy.py network/qualification_records.py network/session.py setup/acl.py setup/common.py setup/launch.py setup/netlog.py tests/fake_podman.py tests/mirror_rpm_runtime.py tests/network_tls_fixture.py tests/test_acl.py tests/test_alignment.py tests/test_dependency_mirror.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_mirror_profiles.py tests/test_netlog.py tests/test_network_policy.py tests/test_network_runtime.py tests/test_session.py tests/test_tls_proxy.py tools/render_docs.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate add-project-egress-acls --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 7831ec1a816cab5fb0b85a3028b8f55b0346bf9584caa9c60bb880070331b365
+```
+
+| Check | Result |
+|---|---|
+| `git diff --check`, `bash -n` (`launcher/core.sh`, `hull-core.sh`), `sh -n network/hull-fetch` | passed |
+| `python3 -I tools/legacy-names.py .` | passed |
+| `python3 -I tools/render_docs.py --check` | passed |
+| `openspec validate add-project-egress-acls --strict` | passed |
+| Python 3.9 grammar (`ast.parse(..., feature_version=(3, 9))` in `docker.io/rockylinux/rockylinux@sha256:6e04b867e63a...`) on the 26 listed files | passed |
+| `python3 -B tools/parallel_tests.py` (all modules), checkout and `HEAD` worktree, `HULL_TEST_TMPDIR` on the workspace mount | did not finish: both stop at the 1800 s limit in `test_dependency_mirror...test_npm_install_uses_rewritten_tarball_in_a_fresh_cache`, which needs `127.0.0.1:18081`, held by this session's relay |
+| The same modules except `test_dependency_mirror`, on native-architecture copies of the change and of `HEAD` (see below) | change: 889 tests, failures=20, errors=24, skipped=140; `HEAD`: 843 tests, failures=20, errors=24, skipped=138; the same 29 failing tests in both, none caused by the change |
+| `test_dependency_mirror` without the npm install case | passed (42 tests) |
+| `test_acl`, `test_netlog` | passed (23 and 11 tests) |
+
+Session-only conditions:
+- The fake engine of the shared launcher tests reports `amd64`; on this
+  aarch64 host the restricted launcher and session cases fail at `HEAD` too.
+  They ran on disposable copies (checkout and `HEAD` worktree) whose
+  `tests/fake_podman.py` reports the native architecture, and, without
+  `AF_UNIX` bind in the session, whose fake proxy control publishes a plain
+  file that `network/session.py` accepts. Those two edits exist only in the
+  copies, for local comparison; the checkout is unchanged.
+- The 29 failures common to both copies: `test_qualification` Unix fixtures
+  (no `AF_UNIX` bind), `test_setup` and `test_session` platform cases
+  (aarch64 engine against amd64 fixtures, image variants, socket access,
+  `EBADF` in the sandboxed PTY), SELinux and signal cases of `test_launcher`
+  (`mkfifo` refused in the diagnostics directory), the `test_toolchains`
+  SELinux case, and `test_alignment` sibling identifiers (the sibling
+  checkouts carry pre-existing names).
+- `HULL_TEST_TMPDIR` inside the checkout makes `test_wrapper` refuse the
+  synthetic toolchain library as overlapping the workspace; with a directory
+  on the workspace mount outside the checkout, `test_wrapper` passed.
+
+Unavailable in the session:
+- `bash tools/shellcheck.sh .` and `bash tools/powershell.sh .`: the pinned
+  ShellCheck image and PSScriptAnalyzer cannot be fetched offline (registry
+  DNS failure, HTTP 502).
+- Every runner mode the selector lists, including `--network` with the new
+  case `test_project_acl_reads_are_confined_and_recorded` (approved
+  `hull-fetch` read, in-route redirect, denied `POST`, out-of-prefix and
+  direct HTTPS reads, `traffic.jsonl` records and `--hull-netlog`): the
+  session engine has no `localhost/hull-core` image and the pinned bases
+  cannot be pulled offline (`bash tests/run-runtime.sh --network` stops at
+  `fetching manifest latest in localhost/hull-core`).
+
+Operator check on macOS (Apple Silicon, `hull` Podman Machine, 2026-12-08),
+after `--hull-setup` from the change's checkout, in a project holding the
+`github.com/yarilc/hull-core` preset ACL, in a `mirror` session opened with
+the managed command. These are manual results, not runner evidence:
+
+| Check | Result |
+|---|---|
+| `hull-fetch https://raw.githubusercontent.com/yarilc/hull-core/main/README.md` | passed: file returned |
+| Direct `curl https://raw.githubusercontent.com/yarilc/hull-core/main/README.md` | passed: denied |
+| `curl -X POST` to the `/acl/raw.githubusercontent.com/yarilc/hull-core/...` route | passed: denied |
+| `hull-fetch` under the sibling prefix `/yarilc/hull-core-evil/` | passed: denied |
+| `--hull-netlog` on the Mac for the same project | passed: reported as verified by the operator |
+
+`bash tests/run-runtime.sh --network` did not run there, for reasons of the
+environment and not of the change:
+- On the Mac, the runner stops at `stat -c` (BSD `stat`) and at an empty
+  array under `set -u` (Bash 3.2).
+- In the guest, from the `/Volumes` share, `tests/sandbox_profile.py` fails
+  copying the checkout (`copy2` of extended attributes, `EACCES`).
+- From a copy in the guest home, the test container cannot read the
+  `user_home_t` checkout under SELinux `Enforcing`.
+
+The operator stopped there; setup also tags the runtime image
+`setup-<release>`, not `:latest`, so `HULL_CORE_IMAGE` must name it.
+
+Follow-up after closure (pending):
+- Runner modes on WSL and on the native Linux host, including `--network`,
+  with a live `hull-fetch` of a public GitHub repository through the preset.
+- ShellCheck and PSScriptAnalyzer with network access.
+- `--hull-acl` and `--hull-netlog` on a Windows host (PowerShell 5.1),
+  through the managed commands.
+- A later change for runner robustness on macOS: a clear refusal outside
+  Linux in `tests/run-runtime.sh`, metadata-free fixture copies in
+  `tests/sandbox_profile.py`, and running from a labeled native copy.
+
 ## Release `hull-ref-12` (2026-12-08)
 
 Covers the archived change `harden-ci-host-unit-tests` (`3ba52fd`): atomic

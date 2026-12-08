@@ -82,6 +82,13 @@ Container options:
                          add pulls pinned images and downloads pinned archives itself
   --hull-mirror     manage dependency mirror profiles; must be first:
                          add <profile.json> | list | remove <name> | verify [<name>]
+  --hull-acl        manage read-only web ACLs of the current project; must be first:
+                         add <rule> | list | remove <id>; a rule is
+                         https://<host>[:<port>]/<prefix> or github.com/<owner>/<repo>;
+                         ACLs apply in mirror-enabled sessions through hull-fetch <https-url>
+  --hull-netlog     show the traffic log of the current project; must be first:
+                         [--follow] [--session <n>] [--json]; the running mirror or
+                         provider session, else the latest of 10 retained logs
   --hull-version    show the product version and exit
   --hull-help       show this wrapper help
 
@@ -230,6 +237,7 @@ Offline and mirror modes cannot reach a hosted model. Allowed hosts:
     text=${text//@DEFAULT_MODE@/$(default_mode)}
     printf '%s' "$text"
     printf '\nMirror access uses confined HTTP and verified upstream HTTPS. Approved upstreams see allowed request paths and timing.\n'
+    printf 'Project ACL reads work the same way: the approved hosts see the paths read and their timing,\nand a path itself can carry data to them.\n'
 }
 
 # A profile with authentication methods defaults to provider mode (U1); the
@@ -283,6 +291,15 @@ core_arguments() {
         command -v python3 >/dev/null || die 'host Python 3 is required for the mirror profile library'
         exec python3 -I "$wrapper_dir/setup/mirrors.py" "${@:2}"
     fi
+    if [[ "${1:-}" == --hull-acl ]]; then
+        [[ "${2:-}" != snapshot && "${2:-}" != count ]] || die 'use --hull-acl add, list, or remove'
+        command -v python3 >/dev/null || die 'host Python 3 is required for project ACLs'
+        exec python3 -I "$wrapper_dir/setup/acl.py" "${@:2}"
+    fi
+    if [[ "${1:-}" == --hull-netlog ]]; then
+        command -v python3 >/dev/null || die 'host Python 3 is required for the traffic log'
+        exec python3 -I "$wrapper_dir/setup/netlog.py" show "${@:2}"
+    fi
     for arg in "$@"; do
         if [[ "$arg" == --hull-qualify ]]; then
             [[ $# == 1 ]] || die '--hull-qualify must be used alone'
@@ -310,6 +327,8 @@ core_arguments() {
             --hull-git-worktree) git_worktree=1 ;;
             --hull-toolchain) die '--hull-toolchain must be the first argument' ;;
             --hull-mirror) die '--hull-mirror must be the first argument' ;;
+            --hull-acl) die '--hull-acl must be the first argument' ;;
+            --hull-netlog) die '--hull-netlog must be the first argument' ;;
             *) args+=("$arg") ;;
         esac
     done
@@ -1353,7 +1372,11 @@ core_mounts_image() {
         fi
         # shellcheck disable=SC2154 # set by capture_response
         prepared=$(printf '%s' "$network_platform" | "${session_helper[@]}" prepare "${network_inputs[@]}" "${prepare_inputs[@]}")
-        read -r guard_digest qualification_token qualification_tls <<< "$prepared"
+        { read -r guard_digest qualification_token qualification_tls; read -r client_dir || client_dir=''; } <<< "$prepared"
+        # Mirror-enabled sessions mount the client files, hull-fetch included, in
+        # the helper's client directory; it follows the image PATH like toolchain entries.
+        [[ "$client_dir" == /* ]] || die 'the session helper returned no client directory'
+        ((egress_enabled == 0 || qualification_probe)) || toolchain_path+=:$client_dir
         if ((qualification_probe)); then
             qualification_inputs=(--probe --token "$qualification_token" --workspace "$workspace"
                 --qualification-input "${cfg_QUALIFICATION_INPUT:-}")
@@ -1484,6 +1507,7 @@ session_start_pid=''
 owned_collision=0
 cid_value=
 qualification_check_pid=''
+netlog_enabled=0
 
 cleanup_warning() {
     local proxy_id=unknown
@@ -1607,6 +1631,17 @@ creation_lookup() {
     return "$lookup_status"
 }
 
+# Moves the session traffic log into the project's retained logs within the
+# shutdown budget. A failure only warns: the session status is kept.
+retain_traffic_log() {
+    local remaining=$((shutdown_deadline - SECONDS - 1))
+    if ((remaining >= 1)) && timeout --kill-after=1 "$remaining" python3 -I "$script_dir/setup/netlog.py" retain \
+            --runtime "$cfg_NETWORK_RUNTIME_DIR" --project "$workspace" --session "$session_dir"; then
+        return 0
+    fi
+    printf '%s: warning: the session traffic log was not retained\n' "$AGENT_NAME" >&2
+}
+
 # shellcheck disable=SC2329 # Invoked by EXIT and signal traps.
 shutdown() {
     local primary_status=$1 signal=${2:-} graceful_until diagnostics_until
@@ -1671,6 +1706,7 @@ shutdown() {
             "${session_helper[@]}" stop --session "$session_dir" --deadline "$((shutdown_deadline - SECONDS))" \
                 --container "${container_id:-unknown}" || true
         fi
+        ((netlog_enabled == 0)) || retain_traffic_log
         rm -rf -- "$session_dir"
         [[ -z "$release_stage" ]] || rm -rf -- "$release_stage"
     fi
@@ -1902,6 +1938,23 @@ core_engine_start() {
     container_args+=(--network "container:$engine_id" --volume "$session_dir/hosts:/etc/hosts:ro")
 }
 
+# An offline session has no external channel, so project ACLs stay inactive;
+# one notice names how many and the mode that enables them. A store that
+# cannot be read only warns here: offline sessions never use it.
+core_inactive_acl_notice() {
+    local acl_writable=(--writable "$workspace_mount") core_path acl_count
+    for core_path in "${writable_state[@]}"; do
+        acl_writable+=(--writable "$core_path")
+    done
+    if ! acl_count=$(python3 -I "$script_dir/setup/acl.py" count --project "$workspace" "${acl_writable[@]}"); then
+        printf '%s: warning: project ACLs could not be checked; they are inactive in offline mode\n' "$AGENT_NAME" >&2
+        return 0
+    fi
+    [[ "$acl_count" =~ ^[0-9]+$ ]] || return 0
+    ((acl_count == 0)) || printf '%s: notice: %s project ACL%s inactive in offline mode; set %s_NETWORK=mirror to use them\n' \
+        "$AGENT_NAME" "$acl_count" "$( ((acl_count == 1)) && printf ' is' || printf 's are')" "$P" >&2
+}
+
 # Phases 6-7: session directory, qualification check, creation, budget
 # verification, start and lifetime notice; shutdown runs from the traps.
 core_create_start() {
@@ -1931,6 +1984,9 @@ core_create_start() {
     fi
     session_token=${session_dir##*/}
     printf '%s: network mode=%s\n' "$AGENT_NAME" "$network_mode" >&2
+    if [[ "$network_mode" == offline ]] && ((qualification_probe == 0)); then
+        core_inactive_acl_notice
+    fi
     if [[ "$network_mode" != unrestricted ]] && ((qualification_probe == 0)); then
         # A session with a container engine also needs the engine's qualification.
         qualification_check=(check)
@@ -1958,6 +2014,16 @@ core_create_start() {
             done
             python3 -I "$script_dir/setup/mirrors.py" snapshot "${mirror_selection[@]}" "${toolchain_registries[@]}" \
                 >"$session_dir/mirror.json"
+            # Project ACLs ride on the mirror: a launch snapshot, announced after
+            # the mirror profiles; later --hull-acl changes reach the next launch.
+            python3 -I "$script_dir/setup/acl.py" snapshot --project "$workspace" "${mirror_selection[@]:2}" \
+                >"$session_dir/acl.json"
+            # The traffic log of a running session is found through a private
+            # pointer; shutdown retains the log even when the pointer failed.
+            netlog_enabled=1
+            python3 -I "$script_dir/setup/netlog.py" activate --runtime "$cfg_NETWORK_RUNTIME_DIR" \
+                --project "$workspace" --session "$session_dir" \
+                || printf '%s: warning: --hull-netlog cannot follow this session\n' "$AGENT_NAME" >&2
         fi
         # The helper starts the session's proxy in its own process group.
         "${session_helper[@]}" start --mode "$network_mode" "${network_inputs[@]}" "${qualification_inputs[@]}" --session "$session_dir" \

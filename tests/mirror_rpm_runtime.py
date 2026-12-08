@@ -18,7 +18,7 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'network'))
 from mirror import Client  # noqa: E402
-from proxy import Audit, Proxy  # noqa: E402
+from proxy import Proxy, Traffic  # noqa: E402
 import relay  # noqa: E402
 
 ROCKY = 'docker.io/rockylinux/rockylinux@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086'
@@ -145,7 +145,7 @@ async def run(images, signed=None):
         profile = {'fixture': {'schema': 1, 'name': 'fixture', 'revision': '1', 'default': False, 'upstreams': [
             {'id': 'rpm', 'ecosystem': 'rpm', 'base_url': 'https://rpm-fixture.test/rpm/'},
         ]}}
-        trusted = Proxy(None, Audit(directory / 'denials.jsonl', 'rpm-fixture'), mirror_profiles=profile,
+        trusted = Proxy(None, Traffic(directory, 'rpm-fixture'), mirror_profiles=profile,
                         mirror_client=Client(cert, resolver=resolver))
         left, right = socket.socketpair()
         left.setblocking(False)

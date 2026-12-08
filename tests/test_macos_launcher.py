@@ -242,6 +242,23 @@ class MacOSLauncherTests(unittest.TestCase):
         self.assertEqual(command.read_bytes(), dispatcher)
         self.assertEqual(sorted(path.name for path in installation.iterdir()), ['current', 'releases'])
 
+    def test_host_data_commands_reach_the_guest_unchanged(self):
+        # --hull-acl and --hull-netlog run like --hull-mirror: the guest gets the
+        # exact arguments and the Mac directory, which selects the project.
+        home, _, _ = self.mac_home()
+        project = self.base / 'shared project' / 'repo'
+        for args in (('--hull-mirror', 'list'), ('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
+                     ('--hull-acl', 'remove', '4985b2a3'), ('--hull-netlog', '--follow'),
+                     ('--hull-netlog', '--session', '2', '--json')):
+            with self.subTest(args=args):
+                status, payloads, _, _ = self.mac_main(home, args=args, cwd=project)
+                self.assertEqual(status, 0)
+                self.assertEqual(payloads[0]['args'], list(args))
+                self.assertEqual(payloads[0]['directory'], str(project))
+                self.assertEqual(payloads[0]['files'], {})
+                self.assertEqual(payloads[0]['env']['WRAPPER_HOST_SANDBOX_DIR'],
+                                 str(entry.mac_machine.config_dir(home.resolve())))
+
     def test_workspace_overlapping_the_mac_copy_or_command_is_refused(self):
         home, installation, command = self.mac_home()
         self.assertEqual(self.mac_main(home)[0], 0)

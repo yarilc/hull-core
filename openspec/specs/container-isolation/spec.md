@@ -256,7 +256,7 @@ Every shell container SHALL drop all Linux capabilities and enable container-lev
 #### Scenario: Unrestricted shell session starts
 - **WHEN** an explicitly unrestricted shell session starts with shared or isolated state
 - **THEN** its container has zero inheritable, permitted, effective, bounding and ambient capabilities and no-new-privileges set
-- **AND** Bash, Git and OpenSpec run with caller-owned persistence
+- **AND** Bash and Git run with caller-owned persistence
 
 #### Scenario: Engine client works without capabilities
 - **WHEN** a session with a container engine runs `podman info` and creates a child container through its `CONTAINER_HOST`

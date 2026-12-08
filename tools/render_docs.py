@@ -127,6 +127,8 @@ def _everyday_usage_table(profile):
         f'| Work inside a Git worktree (mounts parent directory) | `{name} --hull-git-worktree` |',
         f'| Add or list host toolchains | `{name} --hull-toolchain add <recipe.json>` / `list` |',
         f'| Add or list dependency mirror profiles | `{name} --hull-mirror add <profile.json>` / `list` |',
+        f'| Grant this project read-only web access | `{name} --hull-acl add <rule>` / `list` / `remove <id>` |',
+        f'| Show the session traffic log | `{name} --hull-netlog [--follow] [--session <n>] [--json]` |',
         f'| Run basic setup or refresh after an update | `{name} --hull-setup` (Windows: `.\\{ps1} --hull-install`) |',
         f'| Choose networking, paths and other setup options | `{name} --hull-advanced-setup` |',
         f'| Show the installed product version | `{name} --hull-version` |',

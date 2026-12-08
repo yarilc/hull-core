@@ -105,6 +105,20 @@ class Endpoint(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
+        if self.path == '/guide/moved':
+            # A project ACL read whose redirect stays inside the approved route.
+            self.send_response(302)
+            self.send_header('Location', '/guide/page.txt')
+            self.send_header('Content-Length', '0')
+            self.end_headers()
+            return
+        if self.path == '/guide/page.txt':
+            body = b'acl-approved-read-ok'
+            self.send_response(200)
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path == '/redirect':
             self.send_response(302)
             self.send_header('Location', 'https://unapproved.test/?token=fixture-secret-token')
@@ -233,4 +247,16 @@ context.load_cert_chain('/test/cert.pem', '/test/key.pem')
 # A supported curve absent from the client's initial key share exercises TLS 1.3 HRR.
 context.set_ecdh_curve('prime256v1')
 threading.Thread(target=server.serve_forever, daemon=True).start()
-asyncio.run(proxy.main())
+
+# The project ACL target of the mirror case: only this host reaches the fixture
+# endpoint; every other mirror or ACL host keeps production resolution.
+ACL_HOSTS = ('docs.acl.test',)
+
+
+def acl_resolver(host, port, addresses):
+    if host in ACL_HOSTS and port == 443:
+        return [(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, ('127.0.0.1', 8443))]
+    return proxy.resolved_addresses(host, port, addresses)
+
+
+asyncio.run(proxy.main(mirror_resolver=acl_resolver))

@@ -72,6 +72,8 @@ hull-core
 | Work inside a Git worktree (mounts parent directory) | `hull-core --hull-git-worktree` |
 | Add or list host toolchains | `hull-core --hull-toolchain add <recipe.json>` / `list` |
 | Add or list dependency mirror profiles | `hull-core --hull-mirror add <profile.json>` / `list` |
+| Grant this project read-only web access | `hull-core --hull-acl add <rule>` / `list` / `remove <id>` |
+| Show the session traffic log | `hull-core --hull-netlog [--follow] [--session <n>] [--json]` |
 | Run basic setup or refresh after an update | `hull-core --hull-setup` (Windows: `.\hull-core.ps1 --hull-install`) |
 | Choose networking, paths and other setup options | `hull-core --hull-advanced-setup` |
 | Show the installed product version | `hull-core --hull-version` |
@@ -99,7 +101,7 @@ This repository is the single source of truth for the shared sandbox components 
 | [macOS (Apple Silicon)](docs/macos.md) | Homebrew Podman, dedicated `hull` machine & auto start/stop, managed Mac command, verification |
 | [Windows (PowerShell)](docs/windows.md) | Dedicated `hull` WSL machine & auto start/stop, `--hull-install` / uninstall, Host CA, toolchains, limits |
 | [Toolchains & Container Tests](docs/toolchains.md) | Shared `/toolchains` library, the 9 standalone toolchain kits, custom recipes, session container engine & nested systemd |
-| [Dependency Mirrors & Host CA](docs/mirrors.md) | `--hull-mirror` profiles, `.hull-mirrors.json`, LAN/public registries, corporate TLS proxy CA trust |
+| [Dependency Mirrors & Host CA](docs/mirrors.md) | `--hull-mirror` profiles, `.hull-mirrors.json`, LAN/public registries, project ACLs (`--hull-acl`, `hull-fetch`), traffic log (`--hull-netlog`), corporate TLS proxy CA trust |
 | [Security, Mounts & Budgets](docs/security.md) | Workspace & Git worktree mounts, shared vs isolated state, capability drop, memory/CPU/process budgets, SELinux/AppArmor |
 
 **Contracts & maintainers:** [Setup reference](docs/setup.md) · [Network contract](docs/network-contract.md) · [Validation record](docs/validation.md) · [Launcher contract](docs/launcher-contract.md) · [Propagation guide](docs/propagation.md)

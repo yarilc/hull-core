@@ -585,6 +585,13 @@ try {
         Assert-Equal 1 (Get-Argument (Invoke-Entry { & $Entry ('a' * 24572) })).Count 'largest accepted argument'
         Assert-Refused (Invoke-Entry { & $Entry ('a' * 24573) }) 'more than the 32766'
     }
+    Test-Case 'Arguments reach Bash unchanged / Host data commands' {
+        foreach ($arguments in @(@('--hull-mirror', 'list'), @('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
+                @('--hull-acl', 'remove', '4985b2a3'), @('--hull-netlog', '--follow'),
+                @('--hull-netlog', '--session', '2', '--json'))) {
+            Assert-Equal $arguments (Get-Argument (Invoke-Entry { & $Entry @arguments })) ('arguments ' + $arguments[0])
+        }
+    }
     Test-Case 'Arguments reach Bash unchanged / Unquoted comma' {
         Assert-Refused (Invoke-Entry { & $Entry -c true a,b }) 'argument 3 is a list'
     }

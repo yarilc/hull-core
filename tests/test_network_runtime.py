@@ -242,6 +242,10 @@ class NetworkRuntime(unittest.TestCase):
     def assert_success(self, result):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
+    def sessions(self):
+        """Session directories left in the runtime directory; retained traffic logs stay in netlog/."""
+        return (path for path in self.runtime.iterdir() if path.name != 'netlog')
+
     def owned_proxies(self):
         # Other operators/tests can legitimately have the same role label.
         # Attribute resources to this disposable runtime, never to the role alone.
@@ -347,7 +351,7 @@ echo OFFLINE_ENGINE_OK
         result = self.shell("python3 - <<'PY'\nimport os,socket\nassert sorted(l.split(':',1)[0].strip() for l in open('/proc/net/dev').read().splitlines()[2:]) == ['lo']\nassert 'HTTP_PROXY' not in os.environ\ntry: socket.create_connection(('1.1.1.1',443),1)\nexcept OSError: pass\nelse: raise AssertionError('direct route')\nPY\n")
         self.assert_success(result)
         self.assertIn('mode=offline', result.stderr)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
         result = self.shell('true\n', qualify=False, **{real_env('PODMAN'): '1'})
         self.assertEqual(result.returncode, 1)
         self.assertIn(real_env('PODMAN') + '=1: host Podman delegation was removed', result.stderr)
@@ -375,7 +379,7 @@ left.close(); right.close()
                     proc = self.start_session(script, environment)
                     self.assertEqual((self.project / 'owned-hardening-file').stat().st_uid, os.getuid())
                     if mode == 'provider':
-                        session = next(self.runtime.iterdir())
+                        session = next(self.sessions())
                         self.assertTrue((session / 'transport/proxy.sock').is_socket())
                         self.assertIn('tls=' + TLS_ENFORCEMENT, (session / 'transport/ready').read_text())
                         proxy_id = self.podman('ps', '--no-trunc', '--filter',
@@ -389,7 +393,7 @@ left.close(); right.close()
                         self.assertEqual(int(fields['Seccomp']), 2)
                     stdout, stderr = proc.communicate('done\n', timeout=25)
                     self.assertEqual(proc.returncode, 0, stdout + stderr)
-                    self.assertFalse(list(self.runtime.iterdir()))
+                    self.assertFalse(list(self.sessions()))
 
     def fixture_image(self):
         """The provider session image: this checkout's runtime image plus the fixture agent program (design D2)."""
@@ -442,7 +446,8 @@ left.close(); right.close()
             self.podman('build', '--pull=never', '--tag', proxy_tag, '--file',
                         str(ROOT / 'network/Containerfile'), str(ROOT / 'network'))
             proxy_id = self.podman('image', 'inspect', '--format', '{{.Id}}', proxy_tag)
-            names = ','.join('DNS:' + host for host in ('localhost.localdomain', 'alternate.test', *hosts))
+            names = ','.join('DNS:' + host for host in ('localhost.localdomain', 'alternate.test', 'docs.acl.test',
+                                                         *hosts))
             self.podman('run', '--rm', '--network=none', '--userns=keep-id',
                         '--user', f'{os.getuid()}:{os.getgid()}', '--volume', f'{context}:/fixture:rw',
                         '--entrypoint', 'openssl', IMAGE, 'req', '-x509', '-newkey', 'rsa:2048',
@@ -546,7 +551,7 @@ PY
 """, **environment)
         self.assert_success(result)
         self.assertIn('profile=controlled-test', result.stderr)
-        self.assertFalse(list(self.runtime.iterdir()), 'session transport/configuration leaked')
+        self.assertFalse(list(self.sessions()), 'session transport/configuration leaked')
         self.assertIn('policy-denied', result.stderr)
         self.assertNotIn('fixture-secret-token', result.stderr)
         # The launcher's host CA trust: the bundle below the fixture agent's home.
@@ -558,7 +563,7 @@ test ! -w "$SSL_CERT_FILE"
 test "$(curl --fail --silent --show-error --max-time 10 https://localhost.localdomain:8443/)" = controlled-production-proxy-ok
 """, **environment, **{fixture_env('TRUST_HOST_CA'): '1', fixture_env('CA_BUNDLE'): str(context / 'cert.pem')})
         self.assert_success(ca_result)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
         self.assertEqual(self.owned_proxies(), [])
         self.podman('container', 'exists', foreign)
 
@@ -676,7 +681,7 @@ print('AGENT_BUDGETS_OK')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(f'session lifetime limit reached (4 s); exit status {result.returncode}', result.stderr)
         self.assertEqual(self.owned_proxies(), [])
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     def test_proxy_starts_beside_containers_holding_more_than_its_budget(self):
         # set-process-limits-inside-containers: on the rlimit fallback the proxy's process
@@ -701,19 +706,19 @@ print('AGENT_BUDGETS_OK')
         self.assert_success(result)
         self.assertIn('PROXY_BESIDE_CROWD_OK', result.stdout)
         self.assertIn('proxy process budget enforced through the process rlimit (128 tasks', result.stderr)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     def test_proxy_death_fails_closed_and_preserves_status(self):
         _, environment = self.provider_fixture()
         command = 'printf "network-ready\\n"; read -r marker; if curl --fail --silent --max-time 3 --cacert cert.pem https://localhost.localdomain:8443/; then exit 42; fi; exit 37'
         proc = self.start_session(command, environment)
-        session = next(self.runtime.iterdir()).name
+        session = next(self.sessions()).name
         proxy_id = self.podman('ps', '--no-trunc', '--filter', f'label={EGRESS_LABEL}={session}', '--format', '{{.ID}}')
         self.assertEqual(len(proxy_id), 64)
         self.podman('rm', '--force', '--time', '0', proxy_id)
         stdout, stderr = proc.communicate('proceed\n', timeout=25)
         self.assertEqual(proc.returncode, 37, stdout + stderr)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     # Provider lifecycle cases every wrapper shares, run once here with the fixture
     # profile (cover-provider-lifecycle-in-reference, design D5).
@@ -728,18 +733,18 @@ print('AGENT_BUDGETS_OK')
         second = self.start_session('printf "network-ready\\n"; read -r marker; if curl --fail --silent --max-time 3 https://localhost.localdomain:8443/; then exit 42; fi; exit 0',
                                     environment | {fixture_env('NETWORK_PROFILE'): 'controlled-denied',
                                                    fixture_env('STATE_DIR'): ''})
-        self.assertEqual(len(list(self.runtime.iterdir())), 2)
+        self.assertEqual(len(list(self.sessions())), 2)
         started = time.monotonic()
         first.send_signal(signal.SIGTERM)
         stdout, stderr = first.communicate(timeout=23)
         self.assertEqual(first.returncode, 143, stdout + stderr)
         self.assertLess(time.monotonic() - started, 22)
         self.assertIsNone(second.poll(), 'another session was removed')
-        self.assertEqual(len(list(self.runtime.iterdir())), 1)
+        self.assertEqual(len(list(self.sessions())), 1)
         stdout, stderr = second.communicate('proceed\n', timeout=25)
         self.assertEqual(second.returncode, 0, stdout + stderr)
         self.assertIn('policy-denied', stderr)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     def test_interrupted_and_failed_creation_recovers_both_roles(self):
         # Both roles interrupted after their create; a failure before the proxy's
@@ -784,7 +789,7 @@ time.sleep(300)
                     proc.terminate()
                 stdout, stderr = proc.communicate(timeout=25)
                 self.assertEqual(proc.returncode, 143 if phase == 'interrupt' else 17, stdout + stderr)
-                self.assertFalse(list(self.runtime.iterdir()))
+                self.assertFalse(list(self.sessions()))
         self.assertEqual(self.owned_proxies(), [])
 
     def test_bootstrap_failure_after_proxy_setup_cleans_owned_resources(self):
@@ -803,7 +808,7 @@ time.sleep(300)
         self.assertEqual(result.returncode, 78, result.stdout + result.stderr)
         self.assertIn('nested private IPC mount validation', result.stderr)
         self.assertFalse((self.project / 'agent-started').exists())
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     def test_stalled_proxy_cleanup_keeps_exit_status_and_deadline(self):
         _, environment = self.provider_fixture()
@@ -826,7 +831,7 @@ os.execv(real,[real,*args])
         values = environment | {'PATH': str(shim_dir) + ':' + os.environ['PATH'],
                                 'NETWORK_REAL_PODMAN': shutil.which('podman'), 'NETWORK_ROLE': EGRESS_LABEL}
         proc = self.start_session('printf "network-ready\\n"; read -r marker; exit 37', values)
-        session = next(self.runtime.iterdir()).name
+        session = next(self.sessions()).name
         proxy_id = self.podman('ps', '--no-trunc', '--filter', f'label={EGRESS_LABEL}={session}', '--format', '{{.ID}}')
         self.addCleanup(self.podman, 'rm', '--force', '--time', '0', '--ignore', proxy_id)
         started = time.monotonic()
@@ -840,7 +845,7 @@ os.execv(real,[real,*args])
         _, environment = self.provider_fixture()
         shutil.copyfile(ROOT / 'tests/proxy_budget_fixture.py', self.project / 'budget.py')
         proc = self.start_session('python3 budget.py', environment)
-        session = next(self.runtime.iterdir()).name
+        session = next(self.sessions()).name
         proxy_id = self.podman('ps', '--no-trunc', '--filter',
             f'label={EGRESS_LABEL}={session}', '--format', '{{.ID}}')
 
@@ -864,7 +869,7 @@ os.execv(real,[real,*args])
         stdout, stderr = proc.communicate('continue\n', timeout=25)
         self.assertEqual(proc.returncode, 0, stdout + stderr)
         self.assertIn('proxy-budget-64-streams-ok', stdout)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
 
     def test_proxy_resource_exhaustion_is_bounded_and_fails_closed(self):
         _, environment = self.provider_fixture()
@@ -888,7 +893,7 @@ finally:
                 proc = self.start_session('printf "network-ready\\n"; read -r marker; '
                     'if curl --fail --silent --max-time 3 --cacert cert.pem https://localhost.localdomain:8443/; '
                     'then exit 42; fi; exit 37', environment)
-                session = next(self.runtime.iterdir()).name
+                session = next(self.sessions()).name
                 proxy_id = self.podman('ps', '--no-trunc', '--filter',
                     f'label={EGRESS_LABEL}={session}', '--format', '{{.ID}}')
                 result = subprocess.run(['podman', 'exec', proxy_id, 'python3', '-c', script],
@@ -911,7 +916,7 @@ finally:
                 self.podman('rm', '--force', '--time', '0', '--ignore', proxy_id)
                 stdout, stderr = proc.communicate('continue\n', timeout=25)
                 self.assertEqual(proc.returncode, 37, stdout + stderr)
-                self.assertFalse(list(self.runtime.iterdir()))
+                self.assertFalse(list(self.sessions()))
 
     def test_readiness_binds_policy_guard_and_protocol(self):
         _, environment = self.provider_fixture()
@@ -947,7 +952,7 @@ os.execv(real,[real,*args])
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn('identity mismatch', result.stderr)
                 self.assertFalse((self.project / 'agent-started').exists())
-                self.assertFalse(list(self.runtime.iterdir()))
+                self.assertFalse(list(self.sessions()))
 
     def test_mirror_listener_is_separate_from_provider_connect(self):
         _, provider = self.provider_fixture()
@@ -970,7 +975,46 @@ PY
 ''', **environment)
         self.assert_success(result)
         self.assertIn('network mode=mirror', result.stderr)
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
+
+    def test_project_acl_reads_are_confined_and_recorded(self):
+        context, provider = self.provider_fixture()
+        environment = {real_env('NETWORK'): 'mirror', real_env('NETWORK_RUNTIME_DIR'): str(self.runtime),
+                       real_env('EGRESS_IMAGE'): provider[fixture_env('EGRESS_IMAGE')],
+                       real_env('TRUST_HOST_CA'): '1', real_env('CA_BUNDLE'): str(context / 'cert.pem')}
+        added = subprocess.run([str(self.wrapper), '--hull-acl', 'add', 'https://docs.acl.test/guide/'],
+                               cwd=self.project, env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(added)
+        result = self.shell('''test "$(hull-fetch https://docs.acl.test/guide/page.txt)" = acl-approved-read-ok
+test "$(hull-fetch https://docs.acl.test/guide/moved)" = acl-approved-read-ok
+gateway=http://127.0.0.1:18081/acl/docs.acl.test
+status=$(curl --silent --output /dev/null --write-out '%{http_code}' --noproxy '*' -X POST "$gateway/guide/page.txt")
+test "$status" = 403 || test "$status" = 405
+test "$(curl --silent --output /dev/null --write-out '%{http_code}' --noproxy '*' "$gateway/other/")" = 403
+if hull-fetch https://docs.acl.test/other/ 2>/dev/null; then exit 1; else test $? = 3; fi
+if curl --silent --max-time 5 https://docs.acl.test/guide/page.txt; then exit 1; fi
+echo acl-runtime-ok
+''', **environment)
+        self.assert_success(result)
+        self.assertIn('acl-runtime-ok', result.stdout)
+        self.assertIn('project ACLs (1):', result.stderr)
+        self.assertFalse(list(self.sessions()))
+        shown = subprocess.run([str(self.wrapper), '--hull-netlog', '--json'], cwd=self.project,
+                               env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(shown)
+        records = [json.loads(line) for line in shown.stdout.splitlines()]
+        allowed = [(item['path'], item['status']) for item in records if item['kind'] == 'acl'
+                   and item['outcome'] == 'allowed']
+        self.assertEqual(allowed, [('/guide/page.txt', 200), ('/guide/moved', 200)])
+        denied = [item for item in records if item['outcome'] == 'denied']
+        self.assertEqual([(item['kind'], item['host'], item['port']) for item in denied],
+                         [('acl', 'docs.acl.test', 443)] * 2)
+        self.assertNotIn('path', denied[0])
+        self.assertNotIn('/other/', shown.stdout)
+        readable = subprocess.run([str(self.wrapper), '--hull-netlog'], cwd=self.project,
+                                  env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(readable)
+        self.assertIn(' acl allowed GET docs.acl.test:443/guide/page.txt 200 ', readable.stdout)
 
     @unittest.skipUnless(os.environ.get('HULL_TEST_MIRROR_RPM_RUNTIME') == '1',
                          'needs registered RPM targets and the session engine loopback')
@@ -1054,7 +1098,7 @@ PY
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('proxy image is absent', result.stderr)
         self.assertFalse((self.project / 'agent-started').exists())
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))
         self.assertEqual(self.owned_proxies(), [])
 
     def test_tampered_bootstrap_fails_before_application(self):
@@ -1066,4 +1110,4 @@ PY
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('bootstrap digest mismatch', result.stderr)
         self.assertFalse((self.project / 'agent-started').exists())
-        self.assertFalse(list(self.runtime.iterdir()))
+        self.assertFalse(list(self.sessions()))

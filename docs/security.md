@@ -57,6 +57,15 @@ On macOS and Windows Podman Machine hosts, user-owned state defaults to `${HOME}
 
 The wrapper never copies or merges credentials automatically. To migrate legacy guest-local credentials into host storage, stop all sessions, copy only the desired files from inside the machine into `${HOME}/.config/hull/hull-core/config/` (verifying `chmod 700` on macOS or user-only NTFS ACLs on Windows), and rerun `--hull-setup`.
 
+## Project ACLs & Traffic Log
+
+Project egress ACLs ([docs/mirrors.md](mirrors.md#project-egress-acls-mirror--provider-modes)) are the least-privilege alternative to `unrestricted` mode for a few read-only web locations:
+
+- **Host-only grants:** ACLs live in a private host store outside every session-writable mount, keyed by the canonical project path; no workspace file can create or widen them, and a linked Git worktree only inherits its main repository's ACLs when that repository names the worktree back.
+- **Read-only enforcement in the trusted proxy:** only bodyless `GET`/`HEAD` under an exact HTTPS host, port and segment-bounded prefix, with no query string; redirects must stay inside the active ACLs. Direct HTTPS from the session stays denied, and no TLS is intercepted.
+- **Residual channel:** the approved host sees each path and its timing, and a path can carry data, for example `/<owner>/<repo>/<secret>`. The prefix bounds this channel to hosts you chose; it is documented, not removed.
+- **Traffic log:** the trusted proxy records mirror, ACL and provider traffic in a log the session cannot write; paths appear only for allowed reads after normalization, and denial records keep only the destination, port, session and reason. Retained logs reveal the project's reading history on the host, so they stay private (`0600`) and bounded to 10 sessions per project.
+
 ## Hardening, Budgets & Lifetime
 
 Every container in every network mode drops all Linux capabilities (`--cap-drop=all`) and enables `--security-opt=no-new-privileges`.

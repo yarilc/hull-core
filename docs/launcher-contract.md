@@ -538,6 +538,9 @@ size.
   resolved before creation, must stay inside the home, and must be private.
 - **Temporary mount modes (L7).** `/tmp`, `/var/tmp` and the ephemeral home are
   `mode=1777`; `/run` is `noexec` in every wrapper (X's executable `/run` ends).
+  The ephemeral home tmpfs is mounted with `notmpcopyup`, so it starts empty
+  instead of copying files or root-owned directories from the image layer below
+  nested state mounts.
 
 - **Session container engine (`session-container-engine`).** When
   `toolchains.py launch-env` reports a `store` line (the library holds image

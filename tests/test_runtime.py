@@ -499,6 +499,29 @@ RUN test -f /hull-build-context/Containerfile \\
                                                HULL_CORE_STATE_DIR=isolated))
                 self.assertEqual(source.stat().st_mode & 0o777, 0o700)
 
+    def test_shared_state_ephemeral_home_ignores_image_layer_leftovers(self):
+        # notmpcopyup: a root-owned 0700 /hull-home/.config left in an image layer
+        # (for example by a build-time CLI check) must not be copied into the
+        # session tmpfs, so the non-root caller can traverse to the nested
+        # writable config mount below the ephemeral home.
+        context = self.base / 'image-leftover-context'
+        context.mkdir()
+        image = self.build_fixture(context,
+                                   'USER root\n'
+                                   "RUN mkdir -p /hull-home/.config && chmod 0700 /hull-home/.config "
+                                   "&& printf 'image leftover' > /hull-home/.config/baked-sentinel\n")
+        script = f'''test "$(id -u)" != 0
+        test "$HOME" = /hull-home
+        test ! -e "$HOME/.config/baked-sentinel"
+        test -x "$HOME/.config"
+        test -d "$HULL_CORE_CONFIG_DIR"
+        test -w "$HULL_CORE_CONFIG_DIR"
+        printf writable > "$HULL_CORE_CONFIG_DIR/nested-write"
+        test "$(cat "$HULL_CORE_CONFIG_DIR/nested-write")" = writable
+        '''
+        result = self.shell(script, HULL_CORE_IMAGE=image, HULL_CORE_STATE_DIR='')
+        self.assert_success(result)
+
     def test_isolated_profiles_do_not_import_or_merge(self):
         shared = self.host_home / '.config/hull-core'
         shared.mkdir(mode=0o700, parents=True)

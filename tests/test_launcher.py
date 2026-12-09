@@ -1572,7 +1572,7 @@ class LauncherHostStateTests(LauncherCase):
                             '/run:rw,nosuid,nodev,noexec,size=32m',
                             '/var/tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777']
                 if not isolated:
-                    expected.append('/fixture-shell-home:rw,nosuid,nodev,noexec,size=512m,mode=1777')
+                    expected.append('/fixture-shell-home:rw,nosuid,nodev,noexec,notmpcopyup,size=512m,mode=1777')
                 self.assertEqual(mounts, expected)
                 self.assertIn(f'{self.project.parent}:{self.project.parent}:rw', create)
 
@@ -3710,7 +3710,7 @@ class AgentProfileSettingsTests(unittest.TestCase):
         self.assertIn('/tmp:rw,nosuid,nodev,exec,size=512m,mode=1777', mounts)
         self.assertIn('/var/tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777', mounts)
         self.assertIn('/run:rw,nosuid,nodev,noexec,size=32m', mounts)
-        self.assertIn('/fixture-home:rw,nosuid,nodev,exec,size=512m,mode=1777', mounts)
+        self.assertIn('/fixture-home:rw,nosuid,nodev,exec,notmpcopyup,size=512m,mode=1777', mounts)
 
 
     def environment_of(self, create):

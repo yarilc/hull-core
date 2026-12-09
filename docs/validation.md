@@ -1,5 +1,56 @@
 # Validation record
 
+## Ephemeral home `notmpcopyup` (`use-notmpcopyup-for-ephemeral-home`, 2026-12-09)
+
+Validation in the working session on Linux `aarch64` (container session),
+Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
+manager. `HULL_TEST_TMPDIR` pointed at a directory on the workspace mount
+outside the checkout (`/Volumes/SSD1/Workspace/sandboxes/.hull-core-test-state`);
+`/tmp` and `/hull-home/.cache` are `noexec` in this session.
+
+Selector (`python3 -I tools/select-tests.py`), 9 changed paths since HEAD, tier default:
+
+```text
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_runtime test_setup test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/test_launcher.py tests/test_runtime.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate use-notmpcopyup-for-ephemeral-home --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `bash -n launcher/core.sh` | Passed (exit 0). |
+| `bash tools/shellcheck.sh .` | Unavailable in this session: the pinned `koalaman/shellcheck` image is not cached and the registry lookup fails (`temporary failure in name resolution`). Recorded as follow-up on a host with registry access. |
+| `python3 -B tools/parallel_tests.py test_wrapper test_alignment` | Passed: 33/33 ok. |
+| `HULL_TEST_TMPDIR="$PWD/.test-state" python3 -B -m unittest discover -s tests -p 'test_launcher.py' -v` | Both assertions changed by this change pass: `test_composition_and_independence_in_both_state_modes` (default `noexec` shared-state home) and `test_profile_may_allow_executable_temporary_storage` (`native.exec_tmp=true`). The full module reports 39 failures/34 skips on `HEAD` as well: the session has no eligible restricted platform (`ineligible restricted platform`), no usable AF_UNIX socket, and `mkfifo` is refused on the workspace mount. |
+| `HULL_TEST_TMPDIR=... python3 -B tools/parallel_tests.py test_alignment test_launcher test_runtime test_setup test_wrapper` | Ran 343 tests; the 51 failures/14 errors are the same session limitations (ineligible restricted platform, `noexec` `/hull-home/.cache`, socket/`mkfifo` permission errors) plus a toolchain-overlap artifact when `HULL_TEST_TMPDIR` was inside the checkout. With the temp dir outside the checkout, `test_wrapper` and `test_alignment` pass (33/33) and only the 39 launcher environment failures remain. |
+| `HULL_TEST_TMPDIR=... python3 -B tools/parallel_tests.py test_qualification test_guard` | 81 tests, 15 errors, 32 skips; every error is `PermissionError: [Errno 1] Operation not permitted` when a test creates an AF_UNIX socket, which this session forbids. Unrelated to the change; follow-up on a host that permits local sockets. |
+| `compile with Python 3.9 (Rocky 9 image): tests/test_launcher.py tests/test_runtime.py` | Passed: both files compile under the cached `21dfb2320b56` Python 3.9 image. |
+| Real-engine `tests/test_runtime.py` (`HULL_RUNTIME_TESTS=1`) | Unavailable in this session: no `localhost/hull-core:latest` image is present and no network is available to build it. The new `test_shared_state_ephemeral_home_ignores_image_layer_leftovers` is discovered and skips cleanly without `HULL_RUNTIME_TESTS=1`; both it and the runner modes are follow-up on a host with a built image and an eligible rootless engine. |
+| `git diff --check` | Passed (exit 0). |
+| `python3 -I tools/render_docs.py --check` | Passed (exit 0). |
+| `openspec validate use-notmpcopyup-for-ephemeral-home --strict` | Passed (`Change 'use-notmpcopyup-for-ephemeral-home' is valid`). |
+
+Follow-up after closure:
+- Run ShellCheck with the pinned image on a host with registry access.
+- Run `HULL_RUNTIME_TESTS=1 python3 -m unittest discover -s tests -p test_runtime.py -v` with a built image and an eligible rootless engine, including `test_shared_state_ephemeral_home_ignores_image_layer_leftovers`.
+- Run the selected runner modes (`--setup-runtime`, `--qualification`, `--wrapper`, `--network`) on the native Linux host and WSL after the reference tag.
+
 ## PowerShell toolchain integration and PSScriptAnalyzer fix (`use-powershell-toolchain-and-fix-pssa`, 2026-12-09)
 
 Validation on Linux `aarch64` (container session).

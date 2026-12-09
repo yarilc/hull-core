@@ -58,6 +58,17 @@ passed by SHA. The tag was verified as an annotated tag with that peeled commit;
 six dry runs with the tag also passed. This entry was completed after tagging
 with a documentation-only commit, leaving the tagged shared inventory intact.
 
+Final family check (2026-12-09): all six wrappers now pin `hull-ref-13` and its
+peeled commit `48971b7ecd5998328dcd66708fbf36cf75eba4d7`; all seven manifests
+cover the tag's 121 shared files with matching hashes, the seven-row parity table
+is identical in all seven repositories, all seven base digests match, and
+`tests.test_alignment` passes 30/30 here with Amber and the other five wrappers
+at the new pin. Bundled OpenSpec is gone from every image recipe and every guide
+points to the schema 3 `openspec-toolchain` kit. Remaining host checks: the full
+tier on WSL and native Linux, `tools/adoption-run.sh` per wrapper on a supported
+host, manual macOS and Windows PowerShell 5.1 checks, and real-account Rovo Dev
+verification under separate operator authorization.
+
 Follow-up after closure:
 - Run ShellCheck with the pinned image on a host with registry access.
 - Build the prepared images and run every selected runner mode on WSL and on the native Linux host; record results under this release entry.

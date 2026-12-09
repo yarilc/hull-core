@@ -21,7 +21,7 @@ hull-core --hull-toolchain restore [java21]       # rebuild missing toolchains f
 ```
 
 - **Recipe check for kit authors:** `check <recipe.json>` validates a recipe on the host without fetching sources, creating or locking the library, or starting a container. It applies the schema rules, the [state path rules](#toolchain-state) and the family reserved-path table, which lists the configuration directory, shared directories and mounts of every Hull product, so a conflict with any product surfaces from any wrapper. When a library exists it also checks against the installed toolchains. It prints every problem and exits non-zero on any; on success it prints the declared state paths. `add` runs the same check before fetching anything. Toolchain kits run `check` on every recipe they generate, before publishing it.
-- **Host recipe snapshots & restore:** when running through the macOS or Windows Podman Machine entry, successful `add` saves a normalized recipe (schema 2, or schema 3 with its `state`) to `${HOME}/.config/hull/shared/toolchains/<name>.json` and `remove` deletes it. After recreating the machine, `--hull-setup` offers interactively to restore missing saved toolchains, or you can run `--hull-toolchain restore [<name>]` anytime (dependencies in `requires` are installed in topological order; recipes pointing at deleted local archives are reported individually without blocking unrelated recipes).
+- **Host recipe snapshots & restore:** when running through the macOS or Windows Podman Machine entry, successful `add` saves a normalized recipe (schema 2, or schema 3 with its `state`) to `${HOME}/.config/hull/shared/toolchains/<name>.json` and `remove` deletes it. After recreating the machine, `--hull-setup` offers interactively to restore missing saved toolchains, or you can run `--hull-toolchain restore [<name>]` anytime (dependencies in `requires` are installed in topological order; recipes pointing at deleted local archives are reported individually without blocking unrelated recipes). Until every wrapper on the host has adopted the release with toolchain state, a wrapper on an older tag refuses schema 3 recipes at `add`, and its `--hull-toolchain restore`, including the restore that setup offers after the machine is recreated, refuses the whole snapshot directory while it holds a schema 3 snapshot (`schema must be 1 or 2`). Adopt the release in every wrapper before recreating a machine, or run `restore` from an adopted wrapper.
 
 - **Outside-workspace rule:** keep recipe JSON files outside project directories (for example in `~/recipes` or a standalone toolchain repository). `add` refuses any recipe inside the current directory (its parent when worktree scope is saved) or state directories before fetching anything. Local archives pinned by SHA-256 inside a recipe are not subject to this restriction.
 - **Fetching & verification:** `add` prints each digest-pinned image or HTTPS archive URL before fetching and requires no `HULL_CORE_MAINTENANCE=1` (because every source is pinned by digest or SHA-256 and `add` never builds images). Archive downloads allow HTTPS only (including redirects), honor host CA trust when enabled, verify SHA-256 before extraction, reject path traversal / absolute paths / device nodes / escaping links, clear setuid/setgid bits, and reject overlapping files across sources.
@@ -42,7 +42,7 @@ Ready-to-use, versioned, dual-architecture (`x86_64` and `aarch64`) toolchain re
 | [`al2023-systemd-toolchain`](https://github.com/yarilc/al2023-systemd-toolchain) | Amazon Linux 2023 systemd target image | `al2023` (`x86_64`, `aarch64`) |
 | [`ubuntu-24.04-systemd-toolchain`](https://github.com/yarilc/ubuntu-24.04-systemd-toolchain) | Ubuntu 24.04 systemd target image | — |
 | [`docgen-toolchain`](https://github.com/yarilc/docgen-toolchain) | Document generation container image (`docgen`) | — |
-| [`openspec-toolchain`](https://github.com/yarilc/openspec-toolchain) | OpenSpec CLI (`openspec`) with its own pinned Node.js, outside `PATH`; a default toolchain with [state](#toolchain-state) for `.config/openspec`, `.local/share/openspec` and `.local/state/openspec`, and `OPENSPEC_NO_UPDATE_CHECK=1`. The kit builds the OpenSpec bundle locally. | — |
+| [`openspec-toolchain`](https://github.com/yarilc/openspec-toolchain) | OpenSpec CLI (`openspec`) with its own pinned Node.js, outside `PATH`; a default toolchain with [state](#toolchain-state) for `.config/openspec` and `.local/share/openspec`, and `OPENSPEC_NO_UPDATE_CHECK=1`, `OPENSPEC_TELEMETRY=0`, `OPENSPEC_SKILLS_SCOPE=project` and `OPENSPEC_NO_COMPLETIONS=1`; skills go into the project because the session home does not persist. The kit builds the OpenSpec bundle locally. | — |
 
 ## Using Toolchains in a Session
 
@@ -121,8 +121,13 @@ A schema 3 recipe can declare `state`: home-relative directories whose content p
   "version": "2.3.0",
   "default": true,
   "sources": ["..."],
-  "env": {"OPENSPEC_NO_UPDATE_CHECK": {"value": "1"}},
-  "state": [".config/openspec", ".local/share/openspec", ".local/state/openspec"],
+  "env": {
+    "OPENSPEC_NO_COMPLETIONS": {"value": "1"},
+    "OPENSPEC_NO_UPDATE_CHECK": {"value": "1"},
+    "OPENSPEC_SKILLS_SCOPE": {"value": "project"},
+    "OPENSPEC_TELEMETRY": {"value": "0"}
+  },
+  "state": [".config/openspec", ".local/share/openspec"],
   "check": ["openspec", "--version"]
 }
 ```

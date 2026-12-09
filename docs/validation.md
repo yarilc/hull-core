@@ -1,5 +1,50 @@
 # Validation record
 
+## Wrapper README notes moved to wrapper docs (`trim-wrapper-readme-notes`, 2026-12-09)
+
+Validation on Linux `aarch64` (container session). Each wrapper's long `agent/readme-notes.md` moved into a wrapper-owned `docs/<agent>.md`; READMEs re-rendered with the `hull-ref-12` renderer (the wrappers' adopted release). A line-by-line check found no content lost. Each wrapper merged branch `trim-wrapper-readme-notes` into `main` with `--no-ff` (not pushed).
+
+| Wrapper | New document | README lines before | After |
+| --- | --- | --- | --- |
+| `hull-amber` | `docs/claude.md` | 177 | 130 |
+| `hull-cobalt` | `docs/antigravity.md` | 329 | 123 |
+| `hull-jade` | `docs/codex.md` | 243 | 135 |
+| `hull-slate` | `docs/opencode.md` | 189 | 116 |
+
+| Check | Result |
+| --- | --- |
+| Wrappers: `render_docs.py --check --target` (`hull-ref-12`), `git diff --check` | Passed in all four. |
+| Wrappers: `tests.test_reference_copy` + `tests.test_alignment` | Passed: 26/26 in each. |
+| Wrappers: `tests.test_wrapper` | Fails in this session, identically on `HEAD` before the change: amber 6 failures/2 errors, cobalt 30/15, jade 29/14, slate 77/18. Causes: Podman unreachable (`cannot query Podman`) and `/tmp` mounted noexec (`PermissionError` on the synthetic install). Rerun on a host with rootless Podman. |
+| hull-core: `python3 -B tools/parallel_tests.py test_render_docs` | Passed: 14/14, including `test_render_preview_against_sibling_wrappers` for every sibling. |
+| hull-core: `openspec validate trim-wrapper-readme-notes --strict`, `git diff --check` | Passed. |
+
+## OpenSpec toolchain documentation alignment (`align-openspec-toolchain-docs`, 2026-12-09)
+
+Validation on Linux `aarch64` (container session).
+
+```text
+7 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_propagate test_render_docs
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate align-openspec-toolchain-docs --strict
+map sha256 d8784e0b45ef8942086ca0f10c682f9d5cc775892b2fd23a2140c0a7d2adf47e
+```
+
+| Check | Result |
+| --- | --- |
+| `test_propagate` | Passed: 40/40 ok. |
+| `test_render_docs` | First run: 4 pre-existing failures of `test_render_preview_against_sibling_wrappers` (wrapper READMEs over 160 lines, also on `HEAD`). After `trim-wrapper-readme-notes`: passed, 14/14. |
+| `git diff --check` | Passed. |
+| `python3 -I tools/render_docs.py --check` | Passed. |
+| `python3 -I tools/legacy-names.py .` | Passed (exit 0). |
+| `openspec validate align-openspec-toolchain-docs --strict` | Passed (`skip_specs`). |
+| Recipe alignment | Passed: the schema 3 example's `env` and `state` in `docs/toolchains.md` equal those of `openspec-toolchain/recipes/openspec.aarch64.json`; no `.local/state/openspec` remains in the template. |
+| Anchor | Passed: `docs/toolchains.md#toolchain-state` exists (`## Toolchain State`). |
+
 ## OpenSpec as a toolchain with persistent state (`move-openspec-to-toolchain`, 2026-12-08)
 
 Scope:

@@ -1,5 +1,58 @@
 # Validation record
 
+## Release `hull-ref-13` / reference preparation (`prepare-hull-ref-13`, 2026-12-09)
+
+Validation in the working session on Linux `aarch64` (container session),
+Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
+manager. `HULL_TEST_TMPDIR` points at a private directory on the workspace
+mount; `/tmp` and `/hull-home/.cache` are `noexec` here.
+
+Selector (`python3 -I tools/select-tests.py --tag hull-ref-12`), 153 changed
+paths since the tag, tier tag, `map sha256
+1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`:
+
+```text
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): [the changed .py files]
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate <twelve specs> --strict --type spec
+Runner modes:
+  --setup, --setup-runtime, --qualification, --wrapper, default,
+  --network-feasibility, --network-policy, --mux, --guard, --network
+Manual:
+  Darwin dispatch on Apple Silicon and the Windows PowerShell 5.1 validation script
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py` | See the unit-suite result below. |
+| `bash tools/shellcheck.sh .` | Unavailable in this session: the pinned `koalaman/shellcheck` image is not cached and the registry lookup fails (`Temporary failure in name resolution`). Follow-up on a host with registry access. |
+| `bash tools/powershell.sh .` | Passed: `78 cases, 0 failed` (the WSL user-not-found line is an expected environment message). |
+| Compile with Python 3.9 (Rocky 9 image): `tests/test_alignment.py`, `tests/test_propagate.py` | Passed: `Python 3.9.25`, `COMPILE_OK`, using the cached `21dfb2320b56` image with `--network=none`. |
+| `git diff --check` | Passed (exit 0). |
+| `python3 -I tools/render_docs.py --check` | Passed (exit 0) after re-rendering from `agent/readme-notes.md`, which now lists all six wrappers. |
+| `python3 -I tools/legacy-names.py` | Passed (exit 0). |
+| `openspec validate --specs --strict` for the twelve selector specs | 6 valid; 6 report only pre-existing `Requirement text is very long (>500 characters)` warnings (`container-isolation`, `dependency-mirror`, `macos-launcher`, `persistent-state`, `toolchain-library`, `windows-launcher`). No warning was introduced by this change. |
+| `openspec validate prepare-hull-ref-13 --strict` | Passed before the change was closed and archived as `2026-12-09-prepare-hull-ref-13`; main specs were updated by the archive. |
+| All ten runner modes and the engine image prepare | Unavailable in this session: `localhost/hull-core:latest` and `localhost/hull-core-guard-toolchain:development` are not present and `podman run` cannot pull from `localhost` (`dial tcp [::1]:443: connect: connection refused`); `--guard` fails earlier inspecting the missing guard-toolchain image. No runner failure is caused by the change. |
+
+Follow-up after closure:
+- Run ShellCheck with the pinned image on a host with registry access.
+- Build the prepared images and run every selected runner mode on WSL and on the native Linux host; record results under this release entry.
+- Run `bash tests/run-runtime.sh` from `tools/select-tests.py --full` on both native hosts and record the release follow-up.
+
 ## Ephemeral home `notmpcopyup` (`use-notmpcopyup-for-ephemeral-home`, 2026-12-09)
 
 Validation in the working session on Linux `aarch64` (container session),

@@ -1,8 +1,8 @@
 # Propagating the shared components
 
 `network/`, `setup/` and the shared tests listed in `tests/test_alignment.py`
-are written here and copied unchanged to Claude, Codex, OpenCode, Pi and
-Antigravity. `hull-core` is the only repository that edits them; it took
+are written here and copied unchanged to Claude, Codex, OpenCode, Pi,
+Antigravity and Rovo Dev. `hull-core` is the only repository that edits them; it took
 over this role from `hull-amber`, and the tags `hull-ref-1` to
 `hull-ref-18` keep their commits here, so adoptions continue from them.
 Each wrapper pins the copy with `tests/test_reference_copy.py`, which names a
@@ -355,7 +355,22 @@ wrapper.
 A wrapper that changes its configuration directory, `shared_dirs` or
 `agent_mounts` destinations later updates `setup/family-paths.json` in the
 reference first: the family table test in `tests/test_alignment.py` compares
-the table with every sibling checkout present.
+the table with every sibling checkout present. It also reports a present
+sibling whose profile names its directory but which the table omits, so a new
+wrapper cannot escape conflict detection by never being listed.
+
+The table lists all six wrappers. `hull-opal` (Rovo Dev) contributes its
+`.rovodev` configuration directory, its `.config/acli` and `.local/share/acli`
+shared directories and its optional `.agents` mount. Once listed, a schema 3
+recipe from any wrapper that declares one of those paths is refused as a
+conflict naming Rovo Dev as the owner.
+
+Amber's `.config/openspec` entry in `ADOPTION_PENDING` is eligible only while
+its manifest still pins the release that bundled OpenSpec. When Amber adopts
+the release that moves OpenSpec to the toolchain and removes the path from its
+profile and launcher, the exception stops applying. The reference's stale-entry
+test then allows it to be dropped in that release, while a reintroduced path
+becomes a real table difference.
 
 ## 3. Verify and record
 
@@ -406,7 +421,7 @@ merge, update the parity table in the wrapper's `docs/network-contract.md`:
 - copy the reference row from `hull-core`.
 
 Then copy the wrapper's row into `hull-core` and the other wrappers,
-so that the reference row and the five wrapper rows are identical across the
+so that the reference row and the six wrapper rows are identical across the
 repositories. The user pushes the branches and the tag.
 
 ## 5. Follow-up after closure

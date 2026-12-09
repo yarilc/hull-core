@@ -1,4 +1,5 @@
 """Credential-free checks for tools/propagate.py on disposable git repositories."""
+import ast
 import hashlib
 import json
 from pathlib import Path
@@ -862,6 +863,52 @@ class Propagation(unittest.TestCase):
         self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
         self.assertEqual(git(self.target, 'branch', '--list', 'adopt-hull-ref-mode').strip(), '')
         self.assertEqual(git(self.target, 'status', '--porcelain').strip(), '')
+
+
+class RealSharedInventory(unittest.TestCase):
+    """The tagged-file reader still parses the reference's real shared inventory."""
+
+    @staticmethod
+    def real_tool():
+        tool = load_tool(REAL_MAP)
+        tool.REFERENCE = ROOT
+        return tool
+
+    def test_old_tag_inventory_is_readable(self):
+        tool = self.real_tool()
+        directories, shared, tests = tool.shared_set('hull-ref-12', tool.tree('hull-ref-12'))
+        self.assertEqual(directories, ('.github', 'network', 'setup', 'launcher'))
+        self.assertEqual(len(shared), 103)
+        self.assertEqual(len(tests), 41)
+        self.assertEqual([name for name in tests if '/help' in name], [])
+
+    def test_working_inventory_is_literal_and_covers_the_help_fixtures(self):
+        tool = self.real_tool()
+        values = {}
+        for node in ast.parse((ROOT / 'tests/test_alignment.py').read_text()).body:
+            if isinstance(node, ast.Assign) and len(node.targets) == 1 \
+                    and isinstance(node.targets[0], ast.Name) \
+                    and node.targets[0].id in ('SHARED_DIRECTORIES', 'SHARED_TESTS'):
+                values[node.targets[0].id] = ast.literal_eval(node.value)
+        self.assertEqual(set(values), {'SHARED_DIRECTORIES', 'SHARED_TESTS'})
+        help_paths = [name for name in values['SHARED_TESTS']
+                      if name.endswith('help.txt') or '/help/' in name]
+        self.assertEqual(len(help_paths), 12)
+        for name in help_paths:
+            self.assertTrue((ROOT / name).is_file(), name)
+        files = {str(path.relative_to(ROOT)) for path in ROOT.rglob('*') if path.is_file()
+                 and not {'.git', '__pycache__'} & set(path.relative_to(ROOT).parts)}
+        original_git = tool.git
+
+        def working_git(repo, *args, **kwargs):
+            if args and args[0] == 'show' and args[1].startswith('HEAD:'):
+                return (ROOT / args[1][len('HEAD:'):]).read_text()
+            return original_git(repo, *args, **kwargs)
+
+        tool.git = working_git
+        _, shared, _ = tool.shared_set('HEAD', files)
+        for name in help_paths:
+            self.assertIn(name, shared)
 
 
 if __name__ == '__main__':

@@ -1216,7 +1216,7 @@ core_mounts_image() {
     # below its shared or read-only state directories (U7).
     home_mount=()
     if [[ -z "$state_dir" ]] || ((readonly_state)); then
-        home_mount=(--tmpfs "$AGENT_HOME:rw,nosuid,nodev,$temporary_exec,size=512m,mode=1777")
+        home_mount=(--tmpfs "$AGENT_HOME:rw,nosuid,nodev,$temporary_exec,notmpcopyup,size=512m,mode=1777")
     fi
     core_agent_mounts
     # The operator's toolchain library is mounted read-only; the shared module

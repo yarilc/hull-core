@@ -23,35 +23,86 @@ while IFS= read -r -d '' file; do
 done < <(git -C "$checkout" ls-files -z --cached --others --exclude-standard -- '*.ps1')
 ((${#files[@]})) || { printf 'no *.ps1 files in %s\n' "$checkout" >&2; exit 2; }
 
-# Pinned analyzer. The package is fetched here, with the host's TLS trust, and
-# verified twice: before the build and inside it, which runs without network.
+# Pinned analyzer. When no registered powershell toolchain image (or explicit
+# HULL_POWERSHELL_IMAGE override) is available, the package is fetched on the
+# host and verified twice: before the fallback build and inside it.
 pssa_version=1.24.0
 pssa_sha256=e86c97d44bb1bc8a1de35e753b85ea1d938f6f9f881639a181507e079bca4556
 pssa_url=https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$pssa_version
-# The image tag follows the recipe and the pin, so a change builds a new image.
-recipe=$here/powershell.Containerfile
-image=localhost/hull-tools-powershell:$( { cat "$recipe"; printf '%s %s\n' "$pssa_version" "$pssa_sha256"; } \
-    | sha256sum | cut -c1-12)
-if ! podman image exists "$image"; then
-    command -v curl >/dev/null || { printf 'curl is required to fetch PSScriptAnalyzer once\n' >&2; exit 2; }
-    context=$(mktemp -d)
-    status=0
-    if curl -fsSL --proto '=https' -o "$context/pssa.nupkg" "$pssa_url" \
-        && printf '%s  %s\n' "$pssa_sha256" "$context/pssa.nupkg" | sha256sum --check --quiet -; then
-        podman build --format docker --network=none --build-arg "PSSA_VERSION=$pssa_version" \
-            --build-arg "PSSA_SHA256=$pssa_sha256" --tag "$image" --file "$recipe" "$context" >&2 || status=$?
-    else
-        printf 'cannot fetch or verify PSScriptAnalyzer %s\n' "$pssa_version" >&2
-        status=1
+
+discover_toolchain_image() {
+    local index_path=${HULL_TOOLCHAINS_INDEX:-/toolchains/index.json}
+    [[ -f "$index_path" && -r "$index_path" ]] || return 1
+    command -v python3 >/dev/null || return 1
+    python3 -I - "$index_path" <<'PY' 2>/dev/null
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as fh:
+        data = json.load(fh)
+except Exception:
+    sys.exit(1)
+
+entries = data.get("toolchains") if isinstance(data, dict) else data
+if not isinstance(entries, list):
+    sys.exit(1)
+
+for entry in entries:
+    if not isinstance(entry, dict) or entry.get("name") != "powershell":
+        continue
+    images = entry.get("images")
+    if isinstance(images, list) and images and isinstance(images[0], dict):
+        ref = images[0].get("reference")
+        if isinstance(ref, str) and ref.strip():
+            print(ref.strip())
+            sys.exit(0)
+sys.exit(1)
+PY
+}
+
+image=''
+if [[ -n "${HULL_POWERSHELL_IMAGE+x}" ]]; then
+    image=$HULL_POWERSHELL_IMAGE
+    if [[ -z "$image" ]]; then
+        printf 'HULL_POWERSHELL_IMAGE is set but empty\n' >&2
+        exit 1
     fi
-    rm -rf -- "$context"
-    ((status == 0)) || exit "$status"
+    if ! podman image exists "$image"; then
+        printf 'HULL_POWERSHELL_IMAGE is not available locally in podman: %s\n' "$image" >&2
+        exit 1
+    fi
+else
+    toolchain_image=$(discover_toolchain_image) || toolchain_image=''
+    if [[ -n "$toolchain_image" ]] && podman image exists "$toolchain_image"; then
+        image=$toolchain_image
+    else
+        # The fallback image tag follows the recipe and the pin, so a change builds a new image.
+        recipe=$here/powershell.Containerfile
+        image=localhost/hull-tools-powershell:$( { cat "$recipe"; printf '%s %s\n' "$pssa_version" "$pssa_sha256"; } \
+            | sha256sum | cut -c1-12)
+        if ! podman image exists "$image"; then
+            command -v curl >/dev/null || { printf 'curl is required to fetch PSScriptAnalyzer once\n' >&2; exit 2; }
+            context=$(mktemp -d)
+            status=0
+            if curl -fsSL --proto '=https' -o "$context/pssa.nupkg" "$pssa_url" \
+                && printf '%s  %s\n' "$pssa_sha256" "$context/pssa.nupkg" | sha256sum --check --quiet -; then
+                podman build --format docker --network=none --build-arg "PSSA_VERSION=$pssa_version" \
+                    --build-arg "PSSA_SHA256=$pssa_sha256" --tag "$image" --file "$recipe" "$context" >&2 || status=$?
+            else
+                printf 'cannot fetch or verify PSScriptAnalyzer %s\n' "$pssa_version" >&2
+                status=1
+            fi
+            rm -rf -- "$context"
+            ((status == 0)) || exit "$status"
+        fi
+    fi
 fi
 
 # shellcheck disable=SC2016 # PowerShell code, expanded by pwsh.
 check='
 $ErrorActionPreference = "Stop"
-Import-Module PSScriptAnalyzer
+Import-Module PSScriptAnalyzer -RequiredVersion $env:PSSA_VERSION
 $failed = $false
 foreach ($file in @($env:PS_FILES -split "`n" | Where-Object { $_ })) {
     foreach ($finding in @(Invoke-ScriptAnalyzer -Path $file -Severity Warning, Error)) {
@@ -65,5 +116,6 @@ if (Test-Path -LiteralPath "tests/windows/shim_tests.ps1") {
 }
 if ($failed) { exit 1 }
 '
-exec podman run --rm --network=none --volume "$checkout:$checkout:ro" --workdir "$checkout" \
+exec podman run --rm --pull=never --network=none --volume "$checkout:$checkout:ro" --workdir "$checkout" \
+    --env "PSSA_VERSION=$pssa_version" \
     --env "PS_FILES=$(printf '%s\n' "${files[@]}")" "$image" pwsh -NoProfile -NonInteractive -Command "$check"

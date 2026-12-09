@@ -148,6 +148,7 @@
      "unit": ["test_mirror_validate"]},
     {"name": "lint-tools",
      "paths": ["tools/shellcheck.sh", "tools/powershell.sh", "tools/powershell.Containerfile"],
+     "unit": ["test_powershell_tool"],
      "lint": ["shellcheck", "powershell"]},
     {"name": "test-selection",
      "paths": ["tools/test-areas.json", "tools/areas.py", "tools/select-tests.py"],

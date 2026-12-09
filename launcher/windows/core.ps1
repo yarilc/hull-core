@@ -302,8 +302,6 @@ foreach ($pair in @(@(($P + '_WSL_DISTRO'), $distroOverride), @(($P + '_WSL_USER
 $machineName = Resolve-MachineName $validMachine $validDistro
 $script:distro = Resolve-MachineDistro $machineName $validDistro $null @()
 $script:user = if ($null -ne $userOverride) { $userOverride } else { 'user' }
-$stoppedText = 'the Podman machine ''' + $machineName + ''' is stopped (WSL distribution ''' + $script:distro +
-    ''' is not running); setup and ordinary launches start it automatically.'
 function Get-UnstartedText {
     return ('the WSL distribution ''' + $script:distro + ''' runs without the Podman machine: /run/user/<uid> ' +
         'is missing for ''' + $script:user + ''', so podman cannot work. Run wsl --terminate ' + $script:distro +
@@ -407,7 +405,7 @@ function Exit-MissingUser {
         '''; set ' + $P + '_WSL_USER to the machine''s user (Podman WSL machines use ''user'')')
 }
 
-# Setup and help run Bash from a folder on drvfs: the checkout, or the installed copy.
+# Setup runs Bash from a folder on drvfs: the checkout, or the installed copy.
 function Assert-DrivePath([string]$Directory) {
     if ($Directory -cnotmatch '^[A-Za-z]:\\[^"]*[^\\"]\z') {
         Exit-Entry ('the entry directory ' + $Directory + ' is not a folder on a Windows drive; ' +

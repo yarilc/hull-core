@@ -1,5 +1,37 @@
 # Validation record
 
+## PowerShell toolchain integration and PSScriptAnalyzer fix (`use-powershell-toolchain-and-fix-pssa`, 2026-12-09)
+
+Validation on Linux `aarch64` (container session).
+
+```text
+11 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_areas test_powershell_tool test_propagate test_render_docs test_windows_bootstrap test_windows_enter
+Lint:
+  bash tools/powershell.sh .
+  bash tools/shellcheck.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/test_powershell_tool.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate use-powershell-toolchain-and-fix-pssa --strict
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_alignment test_areas test_powershell_tool test_propagate test_render_docs test_windows_bootstrap test_windows_enter` | Passed: 132 tests run, 131 ok, 1 skipped (`test_reference_range_and_json`, needs `hull-ref-52`/`hull-ref-53` tags). |
+| `bash tools/shellcheck.sh .` | Passed (exit 0). |
+| `git diff --check` | Passed (exit 0). |
+| `python3 -I tools/render_docs.py --check` | Passed (exit 0). |
+| `openspec validate use-powershell-toolchain-and-fix-pssa --strict` | Passed (`Change 'use-powershell-toolchain-and-fix-pssa' is valid`). |
+| `bash tools/powershell.sh .` | Passed offline using registered `localhost/powershell:1.0.0` (`--pull=never --network=none`): 0 PSScriptAnalyzer 1.24.0 findings across all 8 tracked `*.ps1` files, and `tests/windows/shim_tests.ps1` 78/78 passed (`78 cases, 0 failed`). |
+| `compile with Python 3.9 (Rocky 9 image): tests/test_powershell_tool.py` | Passed (`py_compile` in Rocky Linux 9 image `21dfb2320b56`, Python 3.9). |
+| Manual: `.\tools\windows-validate.ps1` on Windows PowerShell 5.1 | Follow-up on a Windows host on the next reference tag carrying `launcher/windows/core.ps1`. |
+
 ## Wrapper README notes moved to wrapper docs (`trim-wrapper-readme-notes`, 2026-12-09)
 
 Validation on Linux `aarch64` (container session). Each wrapper's long `agent/readme-notes.md` moved into a wrapper-owned `docs/<agent>.md`; READMEs re-rendered with the `hull-ref-12` renderer (the wrappers' adopted release). A line-by-line check found no content lost. Each wrapper merged branch `trim-wrapper-readme-notes` into `main` with `--no-ff` (not pushed).

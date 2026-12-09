@@ -37,7 +37,11 @@ Manual:
 
 | Check | Result |
 | --- | --- |
-| `python3 -B tools/parallel_tests.py` | See the unit-suite result below. |
+| `python3 -B tools/parallel_tests.py` | Interrupted in this session after 1024 emitted records (831 ok, 34 FAIL, 18 ERROR, 141 skip) because the parallel workers blocked on pipes and sockets; the runner never printed its final summary. The emitted skips name the session limits (`AF_UNIX unavailable; run on the host`, `unprivileged user and mount namespaces are unavailable`), and no failure was attributed to this change. The changed modules were rerun in isolation below. |
+| Isolation: `python3 -B -m unittest tests.test_propagate`, `tests.test_alignment` | Passed: 42/42 and 30/30. |
+| Isolation: `python3 -B -m unittest tests.test_render_docs` | Passed: 14/14. The single parallel-run failure was shared-engine interference. |
+| Isolation: `python3 -B -m unittest tests.test_toolchains.ToolchainTests.test_state_conflicts_name_every_owner tests.test_toolchains.ToolchainTests.test_check_names_the_product_of_a_conflicting_path` | Passed: 2/2 — the family-table owner tests for the new table. The full module hits the session's `Unsafe protected path: /tmp` setup error (25 failures, 49 errors), unchanged by this release. |
+| Isolation: `tests.test_session`, `tests.test_qualification`, `tests.test_setup`, `tests.test_mirror_validate` | Still fail alone with the session's socket, permission and toolchain-directory limits (5, 15, 14 and 1 respectively). No failure names a shared file changed by this release. |
 | `bash tools/shellcheck.sh .` | Unavailable in this session: the pinned `koalaman/shellcheck` image is not cached and the registry lookup fails (`Temporary failure in name resolution`). Follow-up on a host with registry access. |
 | `bash tools/powershell.sh .` | Passed: `78 cases, 0 failed` (the WSL user-not-found line is an expected environment message). |
 | Compile with Python 3.9 (Rocky 9 image): `tests/test_alignment.py`, `tests/test_propagate.py` | Passed: `Python 3.9.25`, `COMPILE_OK`, using the cached `21dfb2320b56` image with `--network=none`. |
@@ -47,6 +51,12 @@ Manual:
 | `openspec validate --specs --strict` for the twelve selector specs | 6 valid; 6 report only pre-existing `Requirement text is very long (>500 characters)` warnings (`container-isolation`, `dependency-mirror`, `macos-launcher`, `persistent-state`, `toolchain-library`, `windows-launcher`). No warning was introduced by this change. |
 | `openspec validate prepare-hull-ref-13 --strict` | Passed before the change was closed and archived as `2026-12-09-prepare-hull-ref-13`; main specs were updated by the archive. |
 | All ten runner modes and the engine image prepare | Unavailable in this session: `localhost/hull-core:latest` and `localhost/hull-core-guard-toolchain:development` are not present and `podman run` cannot pull from `localhost` (`dial tcp [::1]:443: connect: connection refused`); `--guard` fails earlier inspecting the missing guard-toolchain image. No runner failure is caused by the change. |
+
+The annotated `hull-ref-13` tag was created on the release commit
+`48971b7ecd5998328dcd66708fbf36cf75eba4d7` after the six pre-tag dry runs
+passed by SHA. The tag was verified as an annotated tag with that peeled commit;
+six dry runs with the tag also passed. This entry was completed after tagging
+with a documentation-only commit, leaving the tagged shared inventory intact.
 
 Follow-up after closure:
 - Run ShellCheck with the pinned image on a host with registry access.

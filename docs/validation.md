@@ -48,6 +48,34 @@ The reference inventory changes comprise `.github/scripts/package_release.py`,
 All six wrapper dry-runs from `hull-ref-14` to the initial candidate found
 those same changes, with no additions or removals.
 
+### Family adoption closure
+
+The workspace archived `adopt-next-hull-reference` with all 11 tasks complete
+and synchronized `reference-release-adoption`. All six wrappers pin the
+annotated `hull-ref-15` tag at `c16ab0d4b013739314ed63e83b72dedc8f7f7211`.
+Their manifests cover all 121 shared files with matching hashes, contents and
+modes. The seven parity tables match and retain earlier runtime results.
+
+The CI packaging dry-run passed for both archive formats and `SHA256SUMS` on
+the tagged reference and the following local `main` revisions. The archives
+included the README-linked guides and their local links resolved. Pinned
+documentation links were verified against the named source commits.
+
+| Repository | Verified revision |
+| --- | --- |
+| `hull-core` | `894c758d0c0e8635574d6acda170f9973197e945` |
+| `hull-amber` | `064efb83bd29faa676869bc2a9071da2c27dcfa3` |
+| `hull-cobalt` | `a9ca26f6e0baec33e205227cae8d599a72021ebc` |
+| `hull-jade` | `de39868a780ab3f5d829c7472cabd08ac4f61484` |
+| `hull-opal` | `c13ccc8fd574d941b708ea4b3511fea25c21c3da` |
+| `hull-quartz` | `aba5834e65f07df997b442827290a93ef167f14e` |
+| `hull-slate` | `fbe42d47c5ac2b7ff5a7d4e2ae8506ddce64541e` |
+
+Each wrapper reported 61 unit cases with one skip. Reference copy, alignment,
+profile, legacy-name and rendered-guide checks passed. The wrapper runner
+modes stopped before discovery because the images were missing or the session
+denied access to the runner's Podman Unix socket.
+
 Follow-up after closure:
 
 - Confirm the new reference tag and the historical `hull-ref-12` inventory on

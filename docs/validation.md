@@ -1,5 +1,84 @@
 # Validation record
 
+## Hardened GitHub publication (`harden-github-publication`, 2026-12-09)
+
+Validation in the working session on Linux `aarch64` (container session),
+Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
+manager. `HULL_TEST_TMPDIR` pointed at a new private directory on the workspace
+mount and was removed afterwards; `/tmp`, `/var/tmp` and `/hull-home/.cache`
+are `noexec` here.
+
+Selector (`python3 -I tools/select-tests.py`), 8 changed paths since HEAD, tier
+default, `map sha256
+1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`:
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_launcher test_macos_launcher test_propagate test_release_packaging test_setup
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate harden-github-publication --strict
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py` (the seven selected modules) | Ran 405 tests in 77.6 s with 4 workers: 40 failures, 13 errors, 34 skips. No failure names a file changed by this change: the emitted causes are session limits (`ineligible restricted platform; require native Linux x86_64 or aarch64, rootless same-host Unix Netavark/Podman >= 4.9 ... usable Landlock ABI >= 3`, `mkfifo ... Permission denied`, `PermissionError` writing `/hull-home/.cache/.fixture-agent-setup-*`, `AF_UNIX unavailable`). The selected modules were rerun in isolation below. |
+| Isolation: `python3 -B -m unittest discover -s tests -p 'test_adoption_run.py'` | Passed: 8/8. |
+| Isolation: `tests.test_alignment` | Passed: 30/30. |
+| Isolation: `tests.test_propagate` | Passed: 42/42, including the exact-tag historical inventory test. |
+| Isolation: `tests.test_macos_launcher` | Passed: 39/39. |
+| Isolation: `tests.test_release_packaging` | Passed: 3/3. |
+| Isolation: `tests.test_launcher` | Unavailable in this session in full: 160 tests, 39 failures, 34 skips, all `ineligible restricted platform` (architecture, Netavark/Podman version, Landlock and qualification) or `mkfifo ... Permission denied` in the test temp directory. No failure names a file changed by this change. Follow-up on a supported host. |
+| Isolation: `tests.test_setup` | Unavailable in this session in full: 123 tests, 1 failure, 13 errors from `PermissionError` on `/hull-home/.cache/.fixture-agent-setup-*`, `AF_UNIX`/`Operation not permitted`, and pinned amd64 images with `no verified native Linux aarch64 variant`. No failure names a file changed by this change. Follow-up on a supported host. |
+| Compile with Python 3.9 (Rocky 9 image): `tests/test_propagate.py` | Passed: `Python 3.9.25`, `COMPILE_OK` using the cached `21dfb2320b56` image with `--network=none` (bytecode written under `/tmp` because the checkout is read-only). |
+| `git diff --check` | Passed (exit 0). |
+| `python3 -I tools/render_docs.py --check` | Passed (exit 0). |
+| `openspec validate harden-github-publication --strict` | Passed. |
+
+Task reproductions in this session:
+
+- CI entry points: `.github/workflows/ci.yml` has one `verify` checkout with
+  `fetch-depth: 0`, shared by push to `main`, pull requests and the
+  `workflow_call` used by `release.yml`; the `release` job already fetches full
+  depth. A scratch repository with `origin` at this checkout, a full fetch and
+  a detached checkout of event commit `2353e88b39ef9af0ae821ddd0fb86bb99693eb6f`
+  ended at that commit and resolved `refs/tags/hull-ref-12^{tree}` to
+  `59a195339abde98a051d4d31ea18b4ea509bf204`.
+- Focused historical test: the candidate tree with the reference tag passed
+  `python3 -B -m unittest tests.test_propagate.RealSharedInventory.test_old_tag_inventory_is_readable`,
+  with the inventory assertions (103 shared files, 41 shared tests). Without
+  the tag the same check failed with `historical inventory input
+  refs/tags/hull-ref-12 is unavailable`, naming
+  `git ls-remote --exit-code origin 'refs/tags/hull-ref-12^{}'` and
+  `git fetch origin 'refs/tags/hull-ref-12:refs/tags/hull-ref-12'`.
+- Documented publication commands: against a scratch origin, `ls-remote
+  --exit-code origin 'refs/tags/hull-ref-12^{}'` and the local `rev-parse`
+  peeled to the same commit, fetching a deleted local tag restored its tree,
+  `merge-base --is-ancestor <candidate> origin/main` returned 0, `ls-remote
+  --exit-code origin main` printed the published tip, and a missing tag made
+  the `ls-remote` exit nonzero. The documented `verify` job, `Release
+  packaging dry-run` step, `--check-tag`, `needs: verify` and `--verify-tag`
+  match the two workflows.
+
+Follow-up after closure (pending):
+
+- Confirm the annotated `hull-ref-12` tag on the GitHub remote and compare its
+  peeled commit with `48fa126e3ee389b7012e8659591aa3aa975ce750`; publish the
+  verified tag if absent and investigate a mismatch.
+- Verify the repaired `verify` job on a GitHub pull request and on `main`,
+  including the packaging dry-run, and configure the GitHub Actions `verify`
+  check as required for `main` in this repository and each wrapper.
+- Publish the next reference tag and adopt it in all six wrappers with
+  `tools/propagate.py` (dry runs first), recording each adoption's checks.
+- On the next product release, verify the exact tag candidate's successful
+  `main` CI, the tag-triggered `verify` before publication, the archives,
+  `SHA256SUMS`, provenance attestations and release notes; record the GitHub
+  results here.
+
 ## Release `hull-ref-13` / reference preparation (`prepare-hull-ref-13`, 2026-12-09)
 
 Validation in the working session on Linux `aarch64` (container session),

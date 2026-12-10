@@ -1,5 +1,81 @@
 # Validation record
 
+## Release archive documentation (`fix-release-archive-documentation`, 2026-12-10)
+
+Validation ran in the Linux `aarch64` working session with Python 3.11.2
+and Git 2.39.5. The host test runs used separate executable
+`HULL_TEST_TMPDIR` directories on the workspace mount, with cleanup after
+the runs. The archive checks and the source lookup ran offline.
+
+The working-tree selector (`python3 -I -B tools/select-tests.py`) selected
+the default tier.
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_release_packaging test_setup
+Lint:
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/package_release.py tests/test_release_packaging.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate fix-release-archive-documentation --strict
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `test_alignment` and `test_release_packaging` | 40 passed with four workers and the GitHub checkout environment simulated. |
+| `test_macos_launcher` | 39 passed with four workers. |
+| `test_launcher` | 160 tests in 72.7 seconds with four workers. The runner reported 39 failures and 34 skips, including subtests. Three cases reproduced on a clean export of `HEAD`: `test_offline_launch_reports_inactive_acls_without_a_gateway` and `test_restricted_environment_and_application` rejected the restricted platform, and `test_failed_signal_delivery_still_removes_owned_container` failed with `mkfifo: Permission denied`. Full coverage remains unavailable in this session. |
+| `test_setup` | 123 cases with two workers. The same SELinux failure and nine errors reproduced on a clean export of `HEAD`. The errors cover the amd64 fixture on an aarch64 host, denied `AF_UNIX` sockets and file replacement errors in the session filesystem. Full coverage remains unavailable in this session. |
+| Python 3.9 compilation | Passed for the packager and packaging tests on Python 3.9.25, using the cached Rocky 9 image `21dfb2320b56` with a read-only checkout mount and `--network=none`. |
+| Static checks | `git diff --check`, rendered documentation, the legacy-name scan, and strict validation of the change and `github-releases` passed. |
+| Core packaging | The CI `--output-dir` command and the `--tag v1.0.0` path produced byte-identical outputs with valid `SHA256SUMS`. Both formats contain 87 members, including 10 Markdown documents, with identical contents and modes. Non-documentation payload matches the previous packager. The README's Linux guide link is local and repository-only references use the exact source commit. |
+
+Five historical links in the common parity rows now name the commits and
+repositories that contain the evidence. The preview copies use those same rows.
+
+### Wrapper adoption preview
+
+The simulated GitHub dry-run, the `--tag v1.0.0` path and a replay using each
+checkout's local origin produced identical archives and checksums. The SHA-256
+checks passed for each build. TAR and ZIP agreed on member paths, bytes and
+modes, and the runtime payload matched the baseline archives. Each new guide
+stayed relative in the README and converted repository-only links used the
+corresponding preview commit. The preview commits and their archives were
+temporary.
+
+| Wrapper | Preview commit | Members | Markdown |
+| --- | --- | ---: | ---: |
+| Amber | `1936d936ee655abf69d43a5afebf82fa1ddc173a` | 88 | 11 |
+| Cobalt | `3e072f04409149bad650544d247fa6a87ba6cceb` | 89 | 11 |
+| Jade | `18e699ce28571075d9dacbab8555b24d204fa2e8` | 88 | 11 |
+| Opal | `4889b29fb1b20a1bfe48175d20cebd086002aeb3` | 88 | 11 |
+| Quartz | `17cb34c47c4bfef6f4bc5f3349cd9635db159756` | 89 | 11 |
+| Slate | `3feac0784ece2718934ff65a84c5d475dc1cc32b` | 89 | 12 |
+
+The preview copies retain the current product `VERSION` and apply the following
+wrapper-owned documentation corrections for the later adoption:
+
+- All six wrappers use the core parity rows with the corrected evidence links.
+- Cobalt links its authentication guidance in `docs/setup.md` to
+  `antigravity.md#authentication-and-persistent-state`.
+- Slate links its desktop instructions in `docs/setup.md` to
+  `#desktop-podman-machine-setup`.
+- Opal uses `validation.md` as the link target in `docs/rovo-dev.md`. Its
+  setup and network guides link to its local `rovo-dev-wrapper` spec and
+  Core's `container-setup`, `network-egress` and `host-ca-trust` specs at
+  `c0888449eae94fa1eeb156a25b47fef3805bf1b2`. Its setup guide supplies the
+  dependency-mirror heading linked by the rendered guide and points to
+  `mirrors.md#managing-mirror-profiles`.
+
+Follow-up after closure:
+
+- Carry the shared packager and tests through reference adoption, apply the
+  wrapper-owned preview corrections and verify both archives from the exact
+  adopted commits in GitHub CI.
+- Re-run the affected launcher and setup suites on a supported host.
+
 ## Release `hull-ref-14` (2026-12-10)
 
 Validation in the working session on Linux `aarch64` (container session),

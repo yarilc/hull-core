@@ -161,11 +161,13 @@ git ls-remote --exit-code origin main                   # published main tip
 ```
 
 Then open the Actions run for that exact commit and confirm the `verify` job
-passed, including its `Release packaging dry-run` step. That step creates the
-archives and checks them against `SHA256SUMS`: it runs
-`python3 -I -B .github/scripts/package_release.py --output-dir <dir>` followed
-by `sha256sum -c SHA256SUMS` in the output directory, with `SOURCE_DATE_EPOCH`
-from the commit. It is the archive and checksum dry-run this procedure requires.
+passed, including its `Release packaging dry-run` step. The step runs
+`python3 -I -B .github/scripts/package_release.py --output-dir <dir>` with
+`SOURCE_DATE_EPOCH` from the commit. The packager verifies local documentation
+links in both archive formats and uses commit-pinned GitHub URLs for
+repository-only references. It reports a broken local destination with the
+referring document. The step then runs `sha256sum -c SHA256SUMS` in the output
+directory. Both the documentation check and the checksum check run offline.
 A run on any other commit is not evidence: if the exact candidate has a failed,
 pending or missing run, defer the tag.
 

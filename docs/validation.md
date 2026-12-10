@@ -54,6 +54,15 @@ refs/tags/hull-ref-14` returns `tag`, `git rev-parse
 'refs/tags/hull-ref-14^{commit}'` returns that commit, and the tagged
 `.github/workflows/ci.yml` contains `fetch-depth: 0`.
 
+Final family check (2026-12-10): all six wrappers pin `hull-ref-14` and its
+peeled commit `c0888449eae94fa1eeb156a25b47fef3805bf1b2`; all seven manifests
+cover the tag's 121 shared files with matching hashes, the seven-row parity table
+is identical in all seven repositories, and `.github/workflows/ci.yml` has the
+same SHA-256 (`5159cf8871a111942176a100b0affb4e4e8fde919457bd549523a51f851c8da0`)
+in all seven and matches the tagged blob. Each wrapper's adoption ran its session
+checklist (61 tests, one skipped; legacy names clean) and was merged into local
+`main`. Host runners and GitHub publication remain follow-up after closure.
+
 Follow-up after closure (pending):
 
 - Confirm the annotated `hull-ref-12` tag on the GitHub remote and compare its peeled commit with `48fa126e3ee389b7012e8659591aa3aa975ce750`; publish it if absent and investigate a mismatch. This session cannot reach `origin` (`cannot run ssh: No such file or directory`).

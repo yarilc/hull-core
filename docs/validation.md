@@ -47,6 +47,13 @@ as the sole modified shared file, with no additions or removals.
 the other changed paths are documentation, `tests/test_propagate.py` and OpenSpec
 records. The candidate's `.github/workflows/ci.yml` has `fetch-depth: 0`.
 
+The annotated `hull-ref-14` tag was created on the prepared release commit
+`c0888449eae94fa1eeb156a25b47fef3805bf1b2` after a diff confirmed the shared
+inventory still matches the candidate merge. `git cat-file -t
+refs/tags/hull-ref-14` returns `tag`, `git rev-parse
+'refs/tags/hull-ref-14^{commit}'` returns that commit, and the tagged
+`.github/workflows/ci.yml` contains `fetch-depth: 0`.
+
 Follow-up after closure (pending):
 
 - Confirm the annotated `hull-ref-12` tag on the GitHub remote and compare its peeled commit with `48fa126e3ee389b7012e8659591aa3aa975ce750`; publish it if absent and investigate a mismatch. This session cannot reach `origin` (`cannot run ssh: No such file or directory`).

@@ -1,5 +1,60 @@
 # Validation record
 
+## Release `hull-ref-14` (2026-12-10)
+
+Validation in the working session on Linux `aarch64` (container session),
+Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
+manager. `HULL_TEST_TMPDIR` pointed at a new private directory on the workspace
+mount; `/tmp`, `/var/tmp` and `/hull-home/.cache` are `noexec` here.
+
+Selector (`python3 -I tools/select-tests.py --tag hull-ref-13`), 15 changed
+paths since the tag (working tree), tier tag, `map sha256
+1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`:
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate release-hull-ref-14 --strict
+  openspec validate github-releases --strict --type spec
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py` | Interrupted after 1024 emitted records (832 ok, 33 FAIL, 18 ERROR, 141 skip): the workers blocked and the runner never printed a final summary. Failures were in `test_launcher` (26), `test_setup` (12), `test_qualification` (7), `test_session` (4), `test_toolchains` and `test_mirror_validate`; none names a file changed since the tag. Isolation confirmed session causes: `socket.AF_UNIX` `PermissionError: [Errno 1] Operation not permitted`, a `native-aarch64-v1` guard identity where an x86_64 filter was expected, and a SELinux label-list difference. Follow-up on a supported host. |
+| Compile with Python 3.9 (Rocky 9 image): `tests/test_propagate.py` | Passed: `Python 3.9.25`, `COMPILE_OK`, cached image `21dfb2320b56` with `--network=none`. |
+| `git diff --check` | Passed (exit 0). |
+| `python3 -I tools/render_docs.py --check` | Passed (exit 0). |
+| `openspec validate release-hull-ref-14 --strict` | Passed; the change declares no spec-level deltas (zero accepted). |
+| `openspec validate github-releases --strict --type spec` | Passed. |
+| Focused historical inventory: `python3 -B -m unittest tests.test_propagate.RealSharedInventory.test_old_tag_inventory_is_readable` | Passed: 1/1, reading 103 shared files and 41 shared tests from `refs/tags/hull-ref-12`. |
+
+Prior evidence: the `harden-github-publication` section below records the
+candidate's own working-session checks (the seven selected modules, Python 3.9
+compilation of `tests/test_propagate.py`, static checks, the focused historical
+inventory test and the documented publication commands). No mode that ran
+failed because of this release.
+
+Shared-file scope: six `tools/propagate.py` dry runs against candidate
+`6f2b9606ff84d296c1bf1e8c6e452303a796dc0a` all listed `.github/workflows/ci.yml`
+as the sole modified shared file, with no additions or removals.
+`git diff hull-ref-13 <candidate>` confirms it is the only shared-code change;
+the other changed paths are documentation, `tests/test_propagate.py` and OpenSpec
+records. The candidate's `.github/workflows/ci.yml` has `fetch-depth: 0`.
+
+Follow-up after closure (pending):
+
+- Confirm the annotated `hull-ref-12` tag on the GitHub remote and compare its peeled commit with `48fa126e3ee389b7012e8659591aa3aa975ce750`; publish it if absent and investigate a mismatch. This session cannot reach `origin` (`cannot run ssh: No such file or directory`).
+- Verify the repaired `verify` job and the `Release packaging dry-run` step on a GitHub pull request and on `main`, and make the `verify` check required for `main` in this repository and each wrapper.
+- Run the `python3 -I tools/select-tests.py --full` modes, a complete `python3 -B tools/parallel_tests.py`, `tools/shellcheck.sh .` and `tools/powershell.sh .` on native Linux/WSL, `tools/windows-validate.ps1` on Windows PowerShell 5.1, and the Apple Silicon checklist.
+- Follow the maintainer's publication procedure for the reference tag and the six adoption branches, then verify the shared `verify` jobs and required checks for `main` in all seven repositories.
+- Run the full-tier native WSL and Linux release modes in the reference and the adoption runner for each wrapper after publication.
+
 ## Hardened GitHub publication (`harden-github-publication`, 2026-12-09)
 
 Validation in the working session on Linux `aarch64` (container session),

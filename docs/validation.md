@@ -1,5 +1,53 @@
 # Validation record
 
+## Traffic log follow through shutdown (`fix-netlog-follow-session-tail`, 2026-12-10)
+
+Validation ran on the working tree at base commit
+`58b7c82672825cabb6d9b42639a9f49b6a1addd6` in the Linux `aarch64` session
+(`7.2.11-300.fc45.aarch64`, Python 3.11.2). The working tree and the clean
+`git archive HEAD` comparison used separate executable `HULL_TEST_TMPDIR`
+directories on the workspace mount.
+
+The working-tree selector (`python3 -I -B tools/select-tests.py`) reported:
+
+```text
+8 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_launcher test_netlog test_setup test_setup_wrapper
+Lint:
+  compile with Python 3.9 (Rocky 9 image): setup/netlog.py tests/test_netlog.py
+Checks:
+  git diff --check
+  openspec validate fix-netlog-follow-session-tail --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh --network
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| `PYTHONPATH="$PWD/tests" python3 -B -m unittest tests.test_netlog` | All 16 tests passed. Before the fix, the deterministic handoff test missed both final records in readable and JSON output. |
+| Selector unit suite | The working tree ran 310 tests and clean `HEAD` ran 305. The same 40 failures, 9 errors and 34 skips occurred in both. The matching failure and error IDs include subtests. The diagnostics cover `amd64` fixtures on `aarch64`, unavailable Unix sockets, FIFO permission failures, SELinux expectations and file replacement errors. |
+| Targeted launcher tests | All three existing netlog shutdown cases passed in cached Rocky Linux 9 image `21dfb2320b56` with disposable tmpfs and the fake engine reporting the native architecture. They covered retention and rotation, CLI dispatch and session selection, and preservation of statuses `0` and `7` on retention failure. |
+| Python 3.9 compilation | Both changed Python files compiled with Python 3.9.25 in cached Rocky Linux 9 image `21dfb2320b56`. |
+| Static checks | `git diff --check` and `openspec validate fix-netlog-follow-session-tail --strict` passed. |
+| Runner modes | All five were attempted serially through the session engine. Each exited `125` before container startup because `localhost/hull-core:latest` was absent and the localhost registry refused the connection. The targeted launcher tests and Python compilation used the same engine with `--network=none`. |
+
+Follow-up after closure:
+
+- Run the selected modes in full on native Linux and WSL for the next reference
+  release, with the prepared images and a same-host rootless Unix service.
+  Recheck the launcher and setup cases that failed in the working session.
+- Carry the fix through reference adoption and verify the six wrappers using
+  the adoption checklist.
+
 ## Release archive documentation (`fix-release-archive-documentation`, 2026-12-10)
 
 Validation ran in the Linux `aarch64` working session with Python 3.11.2

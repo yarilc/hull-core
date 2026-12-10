@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Update the shared runtime base to Node.js 22.24.0, which includes security fixes.
+  Rebuild the runtime image under maintenance to use the updated base.
 - **OpenSpec migration (breaking).** The runtime image drops the bundled OpenSpec CLI and the session drops the automatic mount of the host's `~/.config/openspec`. Register the recipe from the [standalone OpenSpec kit](https://github.com/yarilc/openspec-toolchain) with `hull-core --hull-toolchain add <recipe.json>`. Copy the contents of your existing configuration manually into `openspec/.config/openspec/` under the toolchain state root. That root defaults to `~/.config/hull-toolchain-state/` on Linux and WSL and to `.config/hull/shared/.config/hull-toolchain-state/` under the desktop host home on macOS and Windows. See [toolchain state](docs/toolchains.md#toolchain-state) for the layouts. The runtime keeps Node.js and the change to build inputs requires an image rebuild.
 
 - `--hull-help` prints the same common help on Linux/WSL, macOS and Windows. The macOS and Windows entries print their platform part and then the common help of the checkout or installed copy, without contacting Podman, WSL or the machine, whether the machine runs, is stopped or is missing. The option list is grouped (session options, installation, management commands, information); the environment section, setup guidance and security notes are unchanged.

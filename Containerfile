@@ -2,7 +2,7 @@
 # wrappers, no agent CLI and no npm package; optional tools such as OpenSpec
 # come from the operator toolchain library. Image inputs are pinned; update
 # them only through the documented maintenance procedure (docs/validation.md).
-FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+FROM docker.io/library/node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
 
 # Bash history lives in the configuration directory, which is the persistent
 # writable state in both the shared and the isolated state mode.

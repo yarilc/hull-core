@@ -1,5 +1,25 @@
 # Validation record
 
+## Node.js 22.24.0 runtime base (2026-12-10)
+
+The root `Containerfile` pins the multi-platform index `sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`. The Docker Registry configs for `linux/amd64` and `linux/arm64` both report Node.js 22.24.0.
+
+The credential-free `python3 -B -m unittest tests.test_image_pins tests.test_alignment` run passed **39 tests**. The shared base digest was the only change in the root recipe.
+
+The synthetic stale-image case `test_image_freshness_and_build_arguments` passed with a private executable fixture directory on the workspace mount. It verifies stale-image rejection and the maintenance build arguments.
+
+The Linux arm64 session exposes its rootless Podman service over TCP. `HULL_CORE_NETWORK=unrestricted HULL_CORE_MAINTENANCE=1 ./hull-core.sh --hull-build` exited before the pull because the launcher requires local Podman or a same-host Unix socket. The local engine probe also lacked subordinate UID/GID mappings and writable CNI configuration. On a supported host, repeat the maintenance rebuild and verify `node --version` reports `v22.24.0`, then run `bash tests/run-runtime.sh` (including image smoke) and `bash tests/run-runtime.sh --qualification` for the supported restricted modes.
+
+The selector (`tools/select-tests.py`, map SHA-256 `1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4`) selects the checks below for these changes. The macOS launcher and release packaging suites passed all 49 cases. The workspace release record reports the launcher and setup comparisons against the pre-update candidate. The two real runner modes could not start without the rebuilt runtime image.
+
+```text
+Images: localhost/hull-core:latest
+Unit tests: python3 -B tools/parallel_tests.py test_alignment test_image_pins test_launcher test_macos_launcher test_release_packaging test_setup
+Checks: git diff --check
+Runner modes: bash tests/run-runtime.sh --wrapper
+              bash tests/run-runtime.sh
+```
+
 ## Release `hull-ref-15` (2026-12-10)
 
 Candidate `b64eba9325c878920e871a63f256f40b013513d4` includes the shared

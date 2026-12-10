@@ -868,6 +868,9 @@ class Propagation(unittest.TestCase):
 class RealSharedInventory(unittest.TestCase):
     """The tagged-file reader still parses the reference's real shared inventory."""
 
+    # An exact tag ref: a branch of the same name must never stand in for it.
+    HISTORICAL_REF = 'refs/tags/hull-ref-12'
+
     @staticmethod
     def real_tool():
         tool = load_tool(REAL_MAP)
@@ -876,7 +879,17 @@ class RealSharedInventory(unittest.TestCase):
 
     def test_old_tag_inventory_is_readable(self):
         tool = self.real_tool()
-        directories, shared, tests = tool.shared_set('hull-ref-12', tool.tree('hull-ref-12'))
+        ref = self.HISTORICAL_REF
+        try:
+            tree = tool.tree(ref)
+            directories, shared, tests = tool.shared_set(ref, tree)
+        except tool.PropagationError as exc:
+            self.fail(
+                f'historical inventory input {ref} is unavailable: {exc}. '
+                f'Check the tag on origin with '
+                f"`git ls-remote --exit-code origin '{ref}^{{}}'` and fetch it with "
+                f"`git fetch origin '{ref}:{ref}'` before running CI."
+            )
         self.assertEqual(directories, ('.github', 'network', 'setup', 'launcher'))
         self.assertEqual(len(shared), 103)
         self.assertEqual(len(tests), 41)

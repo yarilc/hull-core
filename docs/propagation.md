@@ -83,6 +83,29 @@ always, and the guard toolchain for `--qualification` and `--network`.
 `SHARED_CODE` is read from the new tag: qualification digests
 those files, and the shared runtime fixtures must install them.
 
+### Check the historical inventory tag
+
+`hull-core` CI reads the real shared inventory at the historical reference tag
+`refs/tags/hull-ref-12`. Before a reference tag is adopted, check that the tag
+is published on `origin` and that it peels to the trusted commit. The locally
+verified commit is `48fa126e3ee389b7012e8659591aa3aa975ce750`:
+
+```bash
+git ls-remote --exit-code origin 'refs/tags/hull-ref-12^{}'
+git rev-parse 'refs/tags/hull-ref-12^{commit}'
+```
+
+The first command prints the peeled commit on the remote, the second the local
+one. An absent remote ref means the verified tag must be published through the
+normal procedure first. To make an already published tag available in a fresh
+checkout, fetch it with
+`git fetch origin 'refs/tags/hull-ref-12:refs/tags/hull-ref-12'`. A commit that
+differs from the trusted one needs investigation before release. The shared CI
+checkout fetches full history and tags (`fetch-depth: 0` in
+`.github/workflows/ci.yml`), so a fresh checkout has this tree; if the tag is
+still unavailable, `RealSharedInventory.test_old_tag_inventory_is_readable`
+fails naming the exact ref and these recovery commands.
+
 Record every mode and its result in `docs/validation.md`, under a section that
 names the new tag. Do not tag while a mode that ran fails because of the change.
 When the change closes, merge it into `main`, then create an annotated tag on the
@@ -117,6 +140,47 @@ the release's host runs pass. The wrappers do not wait for these runs: they
 validate an adoption in their own working session (step 3) and cite the
 release's record. A failure caused by shared code is fixed by a new change here,
 under a new tag, which the wrappers adopt instead.
+
+### Publication checks on GitHub
+
+Pull requests and pushes to `main` run the shared `verify` job in
+`.github/workflows/ci.yml`. Make that GitHub Actions check required for merges
+into `main` in each repository, through branch protection or a ruleset, after
+the repaired `verify` check has passed there. A failed, pending or missing
+`verify` check then blocks the merge.
+
+A product release tag (`vX.Y.Z`) may be pushed only for a commit that is
+reachable from published `main` and whose exact commit has a successful `main`
+CI run. Confirm both before tagging:
+
+```bash
+# Replace <candidate> with the full commit to publish.
+git fetch origin main
+git merge-base --is-ancestor <candidate> origin/main   # exit 0: reachable
+git ls-remote --exit-code origin main                   # published main tip
+```
+
+Then open the Actions run for that exact commit and confirm the `verify` job
+passed, including its `Release packaging dry-run` step. That step creates the
+archives and checks them against `SHA256SUMS`: it runs
+`python3 -I -B .github/scripts/package_release.py --output-dir <dir>` followed
+by `sha256sum -c SHA256SUMS` in the output directory, with `SOURCE_DATE_EPOCH`
+from the commit. It is the archive and checksum dry-run this procedure requires.
+A run on any other commit is not evidence: if the exact candidate has a failed,
+pending or missing run, defer the tag.
+
+Validate the tag name, then create and push the annotated tag:
+
+```bash
+python3 -I -B .github/scripts/package_release.py --check-tag vX.Y.Z
+git tag -a vX.Y.Z -m "<one-line summary>" <candidate>
+git push origin vX.Y.Z
+```
+
+`.github/workflows/release.yml` calls the same `ci.yml` `verify` job on the tag;
+its `release` job waits for that job (`needs: verify`) before packaging and
+publishing with `gh release create ... --verify-tag`. The tagged-commit run
+confirms the release, but does not replace the `main` check above.
 
 ## 2. Adopt the tag in each wrapper
 

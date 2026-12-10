@@ -1,5 +1,62 @@
 # Validation record
 
+## Release `hull-ref-15` (2026-12-10)
+
+Candidate `b64eba9325c878920e871a63f256f40b013513d4` includes the shared
+traffic-log follow fix and the release archive documentation fix. Validation
+ran on Linux `aarch64` with Python 3.11.2, executable workspace-mounted test
+storage and a shared rootless TCP Podman service (client 4.3.1, server 6.2.0,
+`cgroupfs`). The prior section for each fix records its targeted tests and
+the comparisons against a clean baseline.
+
+Selector (`python3 -I -B tools/select-tests.py --tag hull-ref-14`):
+
+```text
+23 changed paths since hull-ref-14 (working tree), tier tag
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/package_release.py setup/netlog.py tests/test_netlog.py tests/test_release_packaging.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  openspec validate egress-traffic-log --strict --type spec
+  openspec validate github-releases --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh --network
+map sha256 1eb6b04bd0d60a1f72a7dbbddc6e905662c040f3b5a92f2ec66002c7365dbbd4
+```
+
+| Check | Result |
+| --- | --- |
+| Full selector unit suite | Interrupted when the workers stalled without printing a final summary. The log recorded 845 passes, 141 skips, 34 failures and 16 errors. Reports include denied Unix socket fixtures and failures in launcher, setup, session, toolchain and PowerShell checks in this environment. Full-suite verification remains pending on a supported host. |
+| Focused propagation, alignment and fix suites | `test_netlog` passed 16 tests, `test_release_packaging` passed 10, `test_propagate` passed 42 and `test_alignment` passed 30. The traffic-log fix's earlier launcher and setup comparison recorded the same failures and errors on a clean baseline. |
+| Python 3.9 compilation | All four files compiled on Python 3.9.25 in cached Rocky Linux 9 image `21dfb2320b56`, using the shared service, a read-only checkout bind and `--network=none`. |
+| Static checks and strict OpenSpec | `git diff --check`, rendered documentation, and strict checks for `egress-traffic-log` and `github-releases` passed. |
+| Core candidate archives | The CI-equivalent dry-run at `b64eba9` produced both archives with valid `SHA256SUMS`. The 87 files, including 10 Markdown documents, matched byte for byte between the formats. Local guide links resolved and repository-only links named the tested source commit. |
+| Runner modes | `--setup`, `--setup-runtime`, `--qualification`, `--wrapper` and `--network` ran serially through the shared session service. Each exited `125` before test discovery because `localhost/hull-core:latest` was absent and the localhost registry refused the connection. |
+
+The reference inventory changes comprise `.github/scripts/package_release.py`,
+`setup/netlog.py`, `tests/test_netlog.py` and `tests/test_release_packaging.py`.
+All six wrapper dry-runs from `hull-ref-14` to the initial candidate found
+those same changes, with no additions or removals.
+
+Follow-up after closure:
+
+- Confirm the new reference tag and the historical `hull-ref-12` inventory on
+  `origin` before publication. SSH was unavailable and the unauthenticated HTTPS
+  fallback returned HTTP 502 at the proxy. The historical tag peels locally to
+  `48fa126e3ee389b7012e8659591aa3aa975ce750`.
+- Run the full release checks on native Linux and WSL with the prepared runtime
+  and guard images and the documented same-host rootless service.
+
 ## Traffic log follow through shutdown (`fix-netlog-follow-session-tail`, 2026-12-10)
 
 Validation ran on the working tree at base commit

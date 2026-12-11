@@ -1,5 +1,15 @@
 # Validation record
 
+## Read-only Windows recipes in the toolchain kits (`fix-kit-windows-recipe-permissions`, 2026-12-11)
+
+The operator's Windows x86_64 run refused the recipes of go, rust and al2023-systemd with "Toolchain recipe must be owned by caller or root and not group/other writable"; only openspec-toolchain, fixed on 2026-12-09, registered. The fix commits are go `adeea44`, node `ec8b8f4`, python `7e23de8`, rust `567a549`, jvm `d3c69a7`, powershell `c6c7388`, al2023-systemd `0fdd6ba`, rocky9-systemd `f9ce952` and docgen `141ae83`. Checks ran on Linux `aarch64` in the arm64 `localhost/powershell:1.0.0` image (PSScriptAnalyzer 1.24.0, non-root user). Haiku sub-agents ran them in parallel, and the failures were checked again directly:
+
+- PSScriptAnalyzer on `build.ps1` and the PowerShell tests of the nine kits: no findings.
+- PowerShell tests: go 12, node, python, rust, jvm and rocky9-systemd 10 each, and powershell 2 passed with no failures. The new read-only rebuild case passes, but its attribute checks run only on Windows. al2023-systemd had 14 passed and 4 failed, and docgen 8 failed. These are the host-dependent failures recorded for `kit-ref-1` (default aarch64 architecture; `python3` missing from the image).
+- Python unit tests: unchanged by the fix. The smoke-script cases that fail in this sandbox (no executable temporary directory, no loopback mirror, no session Podman) fail the same way on the previous commit.
+
+The Windows behavior itself (attribute set, rebuild over a read-only recipe, `--hull-toolchain add` accepting the recipe) is verified only by the operator on Windows (change task 2.1).
+
 ## Toolchain kit release files (`add-toolchain-github-releases`, 2026-12-11)
 
 `toolchain-kit/` adds the shared kit CI and release workflows and the kit packager, with `tools/propagate_kit.py` for the `kit-ref-N` copy. Checks ran on Linux `aarch64` with Python 3.11.2 and executable workspace-mounted test storage. Two Haiku sub-agents ran them in parallel, and their reports were checked against the command output.

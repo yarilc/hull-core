@@ -1,0 +1,104 @@
+## MODIFIED Requirements
+
+### Requirement: Release tag
+A kit release SHALL be published as an annotated tag `v<VERSION>` on a commit reachable from published `main` whose kit CI `verify` check passed and whose offline smoke tests an operator confirmed on x86_64 and aarch64.
+
+#### Scenario: Tag matches VERSION
+- **WHEN** `VERSION` contains `1.0.0`
+- **THEN** the release tag is `v1.0.0` and points to a commit on published `main`
+
+#### Scenario: Smoke confirmed on one architecture only
+- **WHEN** a `v1.0.0` tag is pushed and the smoke record confirms aarch64 but not x86_64
+- **THEN** the release workflow fails and no GitHub Release is created for that tag
+
+#### Scenario: Candidate without passing CI
+- **WHEN** the candidate commit is not on published `main`, or its kit CI run failed, is pending or is missing
+- **THEN** the release procedure defers pushing the tag
+
+## ADDED Requirements
+
+### Requirement: Kit continuous integration
+Each toolchain kit SHALL ship a `.github/workflows/ci.yml` triggered on pushes to `main` and pull requests and callable from the release workflow. It SHALL run whitespace and LF checks, `VERSION` and `CHANGELOG.md` validation, the archive packaging dry-run with checksum verification, ShellCheck on tracked shell scripts, PSScriptAnalyzer on tracked PowerShell scripts, and the kit's host unit tests. It SHALL need neither a container runtime nor sibling checkouts.
+
+#### Scenario: Actions are pinned
+- **WHEN** a kit workflow references an external GitHub Action
+- **THEN** the reference is a full 40-character commit SHA and the job requests only the permissions it uses
+
+#### Scenario: Pull request runs the kit gate
+- **WHEN** a pull request targets `main` of a kit
+- **THEN** the `verify` job runs every listed check with SHA-pinned actions and fails if any check fails
+
+#### Scenario: Required check blocks a merge
+- **WHEN** the `verify` check fails on a pull request into a kit's `main`
+- **THEN** the branch rules block the merge
+
+### Requirement: Kit source archive packaging
+The kit packager SHALL build `<kit>-vX.Y.Z.tar.gz`, `<kit>-vX.Y.Z.zip` and `SHA256SUMS` from the files tracked at the tagged commit. It SHALL exclude `tests/`, `openspec/`, `.github/`, kit-maintenance `tools/`, `release.json` and `release-smoke.json`, and include everything an operator needs to build the toolchain. Both archives SHALL contain identical files with LF line endings and preserved executable bits.
+
+#### Scenario: Line endings and modes
+- **WHEN** a kit release is packaged
+- **THEN** text files in both archives use LF and shell scripts keep their executable bit
+
+#### Scenario: Reproducible archives
+- **WHEN** the same kit commit is packaged twice with the same `SOURCE_DATE_EPOCH` and no network access
+- **THEN** both runs produce byte-identical archives and `SHA256SUMS`
+
+#### Scenario: Archive is usable without the repository
+- **WHEN** an operator extracts either archive of a kit release
+- **THEN** it contains the README, LICENSE, CHANGELOG, VERSION, the build scripts and every recipe, mirror, image or bundle file the README's build instructions use, and no test, planning or CI tree
+
+#### Scenario: Archive links resolve
+- **WHEN** an archived Markdown file links to a file that is not in the payload
+- **THEN** the archived link points to that file at the tagged commit on GitHub, and packaging fails if a local link has no destination
+
+### Requirement: Kit release workflow
+Each toolchain kit SHALL ship a `.github/workflows/release.yml` triggered by `v*.*.*` tag pushes. Before publication it SHALL verify that the tag equals `v<VERSION>` with a matching `CHANGELOG.md` section, run the kit CI gate, and validate the operator smoke record. It SHALL then package the archives, attest their build provenance and publish the GitHub Release with the changelog section as release notes. It SHALL NOT run smoke tests itself.
+
+#### Scenario: Valid tag publishes a verified release
+- **WHEN** an annotated tag `v1.0.0` matching `VERSION` and `CHANGELOG.md` is pushed, CI passes and the smoke record is valid
+- **THEN** the GitHub Release `v1.0.0` carries both archives and `SHA256SUMS`, each with a provenance attestation for the kit's release workflow at that tag
+
+#### Scenario: Tag does not match VERSION
+- **WHEN** a pushed tag `v1.0.1` does not match `VERSION` `1.0.0` or has no changelog section
+- **THEN** the workflow fails and creates no release
+
+### Requirement: Operator smoke record
+Each toolchain kit SHALL keep a `release-smoke.json` in which an operator records, per architecture, the offline smoke tests run in a Hull session for a candidate: kit version, candidate commit, architecture, tests run, result, date and operator. The kit SHALL list its required offline smoke tests in `release.json`. The release SHALL accept the record only if it is valid for the tag.
+
+#### Scenario: Validity rules
+- **WHEN** the release workflow checks the record for tag `vX.Y.Z`
+- **THEN** it requires version `X.Y.Z`, a candidate commit per architecture that is an ancestor of the tagged commit and differs from it only in `release-smoke.json`, and a pass for every required test on both `x86_64` and `aarch64`
+
+#### Scenario: Valid record
+- **WHEN** the operator records passing smoke for `1.0.0` on both architectures at commit C, commits only `release-smoke.json` on top of C, and tags that commit `v1.0.0`
+- **THEN** the release workflow accepts the record
+
+#### Scenario: Code changed after smoke
+- **WHEN** a commit after the recorded candidate changes any file other than `release-smoke.json`
+- **THEN** the record is rejected and no release is published
+
+#### Scenario: Required test missing
+- **WHEN** `release.json` requires `tests/smoke-systemd.sh` and the aarch64 entry does not list it as passed
+- **THEN** the record is rejected and no release is published
+
+#### Scenario: Mirror smoke tests
+- **WHEN** a kit has smoke tests that need a dependency mirror
+- **THEN** they are not required by the record, and the kit README documents them as manual checks
+
+### Requirement: Systemd confirmation
+For the `al2023-systemd` and `rocky9-systemd` kits, the required smoke tests SHALL include the systemd smoke test, which an operator confirms on both architectures. The release SHALL NOT be published without that confirmation.
+
+#### Scenario: Systemd not confirmed
+- **WHEN** the `rocky9-systemd` smoke record lacks a passing `tests/smoke-systemd.sh` on either architecture
+- **THEN** no `rocky9-systemd` release is published
+
+### Requirement: Shared kit files as a reference copy
+`hull-core` SHALL be the source of the kit CI workflow, the kit release workflow and the kit packager. Each kit SHALL carry byte-identical copies, pinned to an annotated `hull-core` tag named `kit-ref-N`, and a `tests/test_reference_copy.py` that records the tag, its commit and the SHA-256 of every copied file. The `kit-ref-N` series SHALL be independent of the `hull-ref-N` series.
+
+#### Scenario: Copy drifts from the reference
+- **WHEN** a kit's `.github/workflows/release.yml` differs from the file at its pinned `kit-ref-N`
+- **THEN** the kit's unit tests fail and name the file
+
+#### Scenario: Shared defect fixed
+- **WHEN** a defect is found in a shared kit file
+- **THEN** it is fixed in `hull-core`, a new `kit-ref-N` tag is created, and each kit adopts the new copy and pin

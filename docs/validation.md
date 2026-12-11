@@ -1,5 +1,27 @@
 # Validation record
 
+## Toolchain kit release files (`add-toolchain-github-releases`, 2026-12-11)
+
+`toolchain-kit/` adds the shared kit CI and release workflows and the kit packager, with `tools/propagate_kit.py` for the `kit-ref-N` copy. Checks ran on Linux `aarch64` with Python 3.11.2 and executable workspace-mounted test storage. Two Haiku sub-agents ran them in parallel, and their reports were checked against the command output.
+
+- `python3 -B tools/parallel_tests.py test_areas test_kit_packaging test_propagate`: 88 tests passed, 1 skipped (`test_reference_range_and_json` needs the `hull-ref-52`/`hull-ref-53` tags).
+- actionlint 1.7.7 (container `docker.io/rhysd/actionlint:1.7.7`) on both kit workflows: no findings.
+- Python 3.9 syntax check (`python:3.9-slim`) of `package_kit.py` and `test_kit_packaging.py`: passed.
+- `git diff --check`, `tools/render_docs.py --check`, `openspec validate add-toolchain-github-releases --strict`: passed.
+- Trial packaging of the go, al2023-systemd, docgen and openspec kits from clean clones: archives built, and links to repository-only files rewritten to commit-pinned GitHub URLs.
+
+The kit workflows run only on GitHub, so they are verified after the kit `main` branches are pushed (change tasks 5.2 and 5.4).
+
+The selector (`tools/select-tests.py`, map SHA-256 `16ccd3d9b948b49cae67e508747983639969f2160794491fdf36bb56cbd850a0`) selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_areas test_kit_packaging test_propagate
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_kit_packaging.py toolchain-kit/.github/scripts/package_kit.py tools/propagate_kit.py
+Checks: git diff --check
+        actionlint on toolchain-kit/.github/workflows
+        openspec validate add-toolchain-github-releases --strict
+```
+
 ## Node.js 22.24.0 runtime base (2026-12-10)
 
 The root `Containerfile` pins the multi-platform index `sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`. The Docker Registry configs for `linux/amd64` and `linux/arm64` both report Node.js 22.24.0.

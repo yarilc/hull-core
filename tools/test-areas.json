@@ -35,7 +35,8 @@
   "checks": {
     "diff": "git diff --check",
     "render": "python3 -I tools/render_docs.py --check",
-    "legacy": "python3 -I tools/legacy-names.py"
+    "legacy": "python3 -I tools/legacy-names.py",
+    "actionlint-kit": "podman run --rm -v \"$PWD/toolchain-kit:$PWD/toolchain-kit:ro\" -w \"$PWD/toolchain-kit\" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml"
   },
   "manual": {
     "windows": "on a Windows host, from hull-core: .\\tools\\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1",
@@ -162,6 +163,10 @@
     {"name": "github-releases",
      "paths": [".github/", "VERSION", "CHANGELOG.md"],
      "unit": ["test_release_packaging", "test_alignment", "test_launcher", "test_macos_launcher", "test_setup"]},
+    {"name": "toolchain-kit",
+     "paths": ["toolchain-kit/", "tools/propagate_kit.py"],
+     "unit": ["test_kit_packaging"],
+     "checks": ["actionlint-kit"]},
     {"name": "openspec",
      "paths": ["openspec/"]}
   ]

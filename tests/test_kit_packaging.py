@@ -1,0 +1,273 @@
+"""Unit tests for the toolchain kit packager and smoke record check."""
+import hashlib
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sandbox_profile import test_setting  # noqa: E402
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+KIT_TEMPLATE = REPO_ROOT / 'toolchain-kit'
+PACKAGER_PATH = KIT_TEMPLATE / '.github/scripts/package_kit.py'
+FULL_SHA = __import__('re').compile(r'uses: [^@\s]+@[0-9a-f]{40}(?:\s|$)')
+
+
+def load_packager():
+    spec = importlib.util.spec_from_file_location('kit_package_release', PACKAGER_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+packager = load_packager()
+
+GIT_IDENTITY = ['-c', 'user.email=kit@example.invalid', '-c', 'user.name=Kit Test', '-c', 'commit.gpgsign=false']
+
+
+def git(repo, *args):
+    return subprocess.run(['git', *GIT_IDENTITY, *args], cwd=repo, check=True, capture_output=True,
+                          text=True).stdout.strip()
+
+
+def write(repo, rel, content, mode=None):
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(content, bytes):
+        path.write_bytes(content)
+    else:
+        path.write_text(content, encoding='utf-8')
+    if mode is not None:
+        path.chmod(mode)
+
+
+def make_kit(base, *, config=None, extra=None):
+    repo = base / 'demo-toolchain'
+    files = {
+        'VERSION': '1.0.0\n',
+        'LICENSE': 'MIT License\n',
+        'CHANGELOG.md': '# Changelog\n\n## [1.0.0] - 2026-12-11\n\n### Added\n\n- Go 1.27.5.\n',
+        'README.md': ('# demo-toolchain\n\nBuild with [build.sh](build.sh), see [recipes](recipes/) and the '
+                      '[validation log](docs/validation.md#results) and [tests](tests/).\n'),
+        'build.ps1': 'Write-Output "build"\n',
+        'recipes/go.x86_64.json': '{}\n',
+        'docs/validation.md': '# Validation\n\n## Results\n',
+        'tests/smoke-demo.sh': '#!/usr/bin/env bash\n',
+        'tests/test_release.py': '# test\n',
+        'openspec/specs/x/spec.md': '# spec\n',
+        'tools/lock.sh': '#!/bin/sh\n',
+        'tools/machine_lease.py': '# lease\n',
+        '.github/workflows/ci.yml': 'name: CI\n',
+        '.claude/skills/x/SKILL.md': '# skill\n',
+        '.gitignore': '*.pyc\n',
+        '.gitattributes': '* text=auto eol=lf\n',
+    }
+    files.update(extra or {})
+    for rel, content in files.items():
+        write(repo, rel, content)
+    write(repo, 'build.sh', '#!/usr/bin/env bash\necho build\n', 0o755)
+    release = {'name': 'demo-toolchain', 'smoke': ['tests/smoke-demo.sh']}
+    release.update(config or {})
+    write(repo, 'release.json', json.dumps(release) + '\n')
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    git(repo, 'remote', 'add', 'origin', 'git@github.com:example/demo-toolchain.git')
+    git(repo, 'add', '-A')
+    git(repo, 'commit', '-qm', 'kit')
+    return repo
+
+
+def members(archive):
+    if archive.suffix == '.zip':
+        with zipfile.ZipFile(archive) as zf:
+            return {info.filename: (zf.read(info), (info.external_attr >> 16) & 0o777) for info in zf.infolist()}
+    with tarfile.open(archive, 'r:gz') as tar:
+        return {info.name: (tar.extractfile(info).read(), info.mode) for info in tar.getmembers()}
+
+
+class KitPackagingTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='kit-pkg-', dir=test_setting('TEST_TMPDIR'))
+        self.addCleanup(self.tmp.cleanup)
+        self.base = Path(self.tmp.name)
+
+    def package(self, repo, name='out', **kwargs):
+        return packager.package_release(repo, self.base / name, source_date_epoch=1796942969, **kwargs)
+
+    def test_payload_excludes_maintenance_trees_and_archives_match(self):
+        repo = make_kit(self.base)
+        result = self.package(repo)
+        self.assertEqual(result['files'], ['CHANGELOG.md', 'LICENSE', 'README.md', 'VERSION', 'build.ps1',
+                                           'build.sh', 'docs/validation.md', 'recipes/go.x86_64.json'])
+        tar_members = members(result['tarball'])
+        zip_members = members(result['zipfile'])
+        self.assertEqual(tar_members, zip_members)
+        self.assertEqual(tar_members['demo-toolchain-v1.0.0/build.sh'][1], 0o755)
+        self.assertEqual(tar_members['demo-toolchain-v1.0.0/build.ps1'][1], 0o644)
+        sums = result['checksums'].read_text(encoding='utf-8')
+        for artifact in (result['tarball'], result['zipfile']):
+            digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+            self.assertIn(f'{digest}  {artifact.name}\n', sums)
+
+    def test_packaging_is_reproducible(self):
+        repo = make_kit(self.base)
+        first = self.package(repo, 'one')
+        second = self.package(repo, 'two')
+        self.assertEqual(first['checksums'].read_bytes(), second['checksums'].read_bytes())
+        self.assertEqual(first['tarball'].read_bytes(), second['tarball'].read_bytes())
+
+    def test_include_and_exclude(self):
+        repo = make_kit(self.base, config={'include': ['tools/machine_lease.py'], 'exclude': ['build.ps1']})
+        files = self.package(repo)['files']
+        self.assertIn('tools/machine_lease.py', files)
+        self.assertNotIn('tools/lock.sh', files)
+        self.assertNotIn('build.ps1', files)
+
+    def test_include_cannot_publish_release_metadata(self):
+        repo = make_kit(self.base, config={'include': ['release-smoke.json']},
+                        extra={'release-smoke.json': '{}\n'})
+        self.assertNotIn('release-smoke.json', self.package(repo)['files'])
+
+    def test_include_without_match_fails(self):
+        repo = make_kit(self.base, config={'include': ['tools/missing.py']})
+        with self.assertRaisesRegex(packager.PackagingError, 'matches no tracked file'):
+            self.package(repo)
+
+    def test_links_outside_payload_are_pinned_to_the_commit(self):
+        repo = make_kit(self.base)
+        result = self.package(repo)
+        head = git(repo, 'rev-parse', 'HEAD')
+        readme = members(result['tarball'])['demo-toolchain-v1.0.0/README.md'][0].decode()
+        self.assertIn('](build.sh)', readme)
+        self.assertIn('](recipes/)', readme)
+        self.assertIn('](docs/validation.md#results)', readme)
+        self.assertIn(f'](https://github.com/example/demo-toolchain/tree/{head}/tests)', readme)
+
+    def test_broken_links_fail(self):
+        for target in ('missing.md', 'docs/validation.md#nowhere', '../outside.md'):
+            with self.subTest(target=target):
+                base = self.base / hashlib.sha256(target.encode()).hexdigest()[:8]
+                base.mkdir()
+                repo = make_kit(base, extra={'README.md': f'# kit\n\n[x]({target})\n'})
+                with self.assertRaises(packager.PackagingError) as raised:
+                    packager.package_release(repo, base / 'out', source_date_epoch=1796942969)
+                self.assertIn('README.md', str(raised.exception))
+
+    def test_crlf_and_metadata_errors(self):
+        repo = make_kit(self.base, extra={'recipes/go.x86_64.json': '{}\r\n'})
+        with self.assertRaisesRegex(packager.PackagingError, 'CRLF'):
+            self.package(repo)
+        self.assertEqual(packager.main(['--root', str(repo), '--check-tag', 'v1.0.1']), 1)
+        self.assertEqual(packager.main(['--root', str(repo), '--check-tag', 'v1.0.0']), 0)
+        write(repo, 'release.json', '{"name": "demo-toolchain", "smoke": []}\n')
+        self.assertEqual(packager.main(['--root', str(repo), '--check-version']), 1)
+
+    def test_unit_test_selection(self):
+        repo = make_kit(self.base, extra={'tests/test_build_sh.py': '# t\n', 'tests/host/test_x.py': '# t\n'})
+        config = packager.read_config(repo)
+        self.assertEqual(packager.unit_tests(repo, config), ['tests/test_build_sh.py', 'tests/test_release.py'])
+        config['unit'] = ['tests/host/test_x.py']
+        self.assertEqual(packager.unit_tests(repo, config), ['tests/host/test_x.py'])
+        config['unit'] = ['tests/host/missing.py']
+        with self.assertRaisesRegex(packager.PackagingError, 'not a tracked Python file'):
+            packager.unit_tests(repo, config)
+
+    def test_extract_notes(self):
+        repo = make_kit(self.base)
+        self.assertEqual(packager.extract_changelog_section(repo, '1.0.0'), '### Added\n\n- Go 1.27.5.\n')
+        with self.assertRaisesRegex(packager.PackagingError, 'missing'):
+            packager.extract_changelog_section(repo, '2.0.0')
+
+
+class SmokeRecordTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='kit-smoke-', dir=test_setting('TEST_TMPDIR'))
+        self.addCleanup(self.tmp.cleanup)
+        self.repo = make_kit(Path(self.tmp.name))
+        self.candidate = git(self.repo, 'rev-parse', 'HEAD')
+
+    def record(self, runs=None, version='1.0.0', commit_record=True):
+        if runs is None:
+            runs = [self.run_entry(arch) for arch in ('x86_64', 'aarch64')]
+        write(self.repo, 'release-smoke.json', json.dumps({'version': version, 'runs': runs}) + '\n')
+        if commit_record:
+            git(self.repo, 'add', 'release-smoke.json')
+            git(self.repo, 'commit', '-qm', 'Record smoke')
+
+    def run_entry(self, arch, **overrides):
+        entry = {'arch': arch, 'commit': self.candidate, 'date': '2026-12-12', 'operator': 'Operator',
+                 'host': 'lab', 'tests': {'tests/smoke-demo.sh': 'pass'}}
+        entry.update(overrides)
+        return entry
+
+    def assertRejected(self, pattern):
+        with self.assertRaisesRegex(packager.PackagingError, pattern):
+            packager.check_smoke(self.repo, 'v1.0.0')
+
+    def test_valid_record(self):
+        self.record()
+        accepted = packager.check_smoke(self.repo, 'v1.0.0')
+        self.assertEqual(sorted(accepted), ['aarch64', 'x86_64'])
+        self.assertEqual(packager.main(['--root', str(self.repo), '--check-smoke', 'v1.0.0']), 0)
+
+    def test_wrong_version(self):
+        self.record(version='0.9.0')
+        self.assertRejected('does not record version 1.0.0')
+
+    def test_one_architecture_missing(self):
+        self.record(runs=[self.run_entry('aarch64')])
+        self.assertRejected('x86_64: no run recorded')
+
+    def test_required_test_missing_or_failed(self):
+        self.record(runs=[self.run_entry('x86_64'), self.run_entry('aarch64', tests={'tests/smoke-demo.sh': 'fail'})])
+        self.assertRejected('aarch64: .*lacks a pass for tests/smoke-demo.sh')
+
+    def test_code_changed_after_candidate(self):
+        write(self.repo, 'recipes/go.x86_64.json', '{"changed": true}\n')
+        git(self.repo, 'commit', '-qam', 'Change recipe')
+        self.record()
+        self.assertRejected('predates changes to recipes/go.x86_64.json')
+
+    def test_candidate_not_an_ancestor(self):
+        git(self.repo, 'checkout', '-qb', 'side')
+        write(self.repo, 'VERSION', '1.0.0\n')
+        git(self.repo, 'commit', '-q', '--allow-empty', '-m', 'side')
+        side = git(self.repo, 'rev-parse', 'HEAD')
+        git(self.repo, 'checkout', '-q', '-')
+        self.record(runs=[self.run_entry('x86_64', commit=side), self.run_entry('aarch64')])
+        self.assertRejected('not an ancestor')
+
+    def test_run_without_operator(self):
+        self.record(runs=[self.run_entry('x86_64', operator=''), self.run_entry('aarch64')])
+        self.assertRejected('without operator')
+
+    def test_report_never_fails(self):
+        self.assertEqual(packager.main(['--root', str(self.repo), '--report-smoke']), 0)
+
+
+class KitWorkflowTests(unittest.TestCase):
+    def test_actions_are_pinned_to_full_commit_shas(self):
+        workflows = sorted((KIT_TEMPLATE / '.github/workflows').glob('*.yml'))
+        self.assertEqual([path.name for path in workflows], ['ci.yml', 'release.yml'])
+        for path in workflows:
+            for line in path.read_text(encoding='utf-8').splitlines():
+                if 'uses:' in line and not line.strip().startswith('#') and 'uses: ./' not in line:
+                    with self.subTest(workflow=path.name, line=line.strip()):
+                        self.assertRegex(line.strip() + '\n', FULL_SHA)
+
+    def test_release_checks_smoke_before_publishing(self):
+        text = (KIT_TEMPLATE / '.github/workflows/release.yml').read_text(encoding='utf-8')
+        self.assertLess(text.index('--check-smoke'), text.index('gh release create'))
+        self.assertIn('needs: verify', text)
+        ci = (KIT_TEMPLATE / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        self.assertIn('workflow_call', ci)
+        self.assertIn('--report-smoke', ci)
+
+
+if __name__ == '__main__':
+    unittest.main()

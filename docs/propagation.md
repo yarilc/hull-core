@@ -583,3 +583,49 @@ name is added to both, with `tests/test_adoption_run.py`.
 (`REFERENCE_TAG`, `REFERENCE_COMMIT` and one `'path': 'sha256',` line per
 `MANIFEST` entry). If that file's format changes, update the tool and
 `tests/test_propagate.py` in the same change.
+
+## Toolchain kits
+
+The ten toolchain kit repositories (`go-toolchain`, `node-toolchain`,
+`python-toolchain`, `rust-toolchain`, `jvm-toolchain`, `openspec-toolchain`,
+`powershell-toolchain`, `al2023-systemd-toolchain`,
+`rocky9-systemd-toolchain`, `docgen-toolchain`) share their release files
+with each other, not with the wrappers. The source is `toolchain-kit/` in this
+checkout:
+
+- `toolchain-kit/.github/workflows/ci.yml`: the kit `verify` job;
+- `toolchain-kit/.github/workflows/release.yml`: the tag-triggered release;
+- `toolchain-kit/.github/scripts/package_kit.py`: the packager and the smoke
+  record check. `tests/test_kit_packaging.py` covers it here.
+
+A kit copies `toolchain-kit/.github/` unchanged into its own `.github/`. Its
+`tests/test_reference_copy.py` pins an annotated tag of this repository named
+`kit-ref-N`, the tag's commit and the SHA-256 of every copied file. The
+`kit-ref-N` series is independent of `hull-ref-N`. To change a shared kit
+file, change it here, tag the result `kit-ref-N+1`, and update each kit's copy
+and manifest in the same kit commit. Never edit a kit's copy directly.
+
+Each kit keeps two files of its own at its root:
+
+- `release.json`: the archive name, extra `include`/`exclude` paths, the
+  `unit` test files CI runs (default: every `tests/test_*.py`), and the
+  required offline `smoke` tests. Mirror smoke tests are never required.
+- `release-smoke.json`: the operator smoke record. For each of `x86_64` and
+  `aarch64` it records the candidate `commit`, `date`, `operator`, `host` and
+  a `tests` object that maps each required smoke test to `pass`.
+
+A kit release follows these steps:
+
+1. Run every required smoke test in a Hull session on x86_64 and on aarch64,
+   on the candidate commit. For `al2023-systemd` and `rocky9-systemd`, this
+   includes the systemd smoke test, which the operator confirms.
+2. Record both runs in `release-smoke.json` and commit only that file.
+   `python3 -I -B .github/scripts/package_kit.py --check-smoke vX.Y.Z` must
+   pass locally. A later change to any other file invalidates the record.
+3. Push `main`, and confirm the `verify` job passed on that exact commit. Its
+   `--report-smoke` line says whether the record confirms `VERSION`.
+4. Create and push the annotated tag `vX.Y.Z`. The release workflow checks
+   the tag, the changelog section and the smoke record again before it
+   packages, attests and publishes.
+5. Download the assets, run `sha256sum -c SHA256SUMS`, and verify the
+   attestations with `gh attestation verify <file> --repo <owner>/<kit>`.

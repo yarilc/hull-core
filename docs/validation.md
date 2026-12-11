@@ -10,6 +10,14 @@
 - `git diff --check`, `tools/render_docs.py --check`, `openspec validate add-toolchain-github-releases --strict`: passed.
 - Trial packaging of the go, al2023-systemd, docgen and openspec kits from clean clones: archives built, and links to repository-only files rewritten to commit-pinned GitHub URLs.
 
+Kit adoption of `kit-ref-1` (`19e67e5`): every kit's full local suite ran in parallel through Haiku sub-agents. The suite covers the whitespace check, metadata, unit tests (one `unittest discover` per file, as in CI), ShellCheck, PSScriptAnalyzer 1.24.0, the PowerShell tests as a non-root user in the arm64 `localhost/powershell:1.0.0` image, and two packaging runs with equal `SHA256SUMS`. go, node, python, rust, jvm, openspec and powershell passed every step. The remaining failures depend on the host and were already present before the adoption:
+
+- al2023-systemd unit tests and four PowerShell tests: without an explicit architecture, `build.sh` and `build.ps1` use the host architecture (aarch64 here), and the tests expect x86_64 output.
+- rocky9-systemd `test_smoke_dnf_mirror_*`: the script picks the aarch64 image digest on this host. The `SandboxCrossValidationTests` cases of both systemd kits fail only with the sibling hull-core checkout, which CI does not have, so CI skips them.
+- docgen PowerShell tests: the fake Podman machine runs `build.sh`, which needs `python3`, missing from the PowerShell image.
+
+The x86_64 GitHub runner is the reference for these cases, verified by change task 5.2. The adoption fixed two problems that the new kit CI would have reported. Some test helpers in go, jvm, powershell, al2023 and docgen tripped PSScriptAnalyzer: unused `$work` parameters, an unused variable, and state-changing verbs. The powershell UNC test now runs only on Windows.
+
 The kit workflows run only on GitHub, so they are verified after the kit `main` branches are pushed (change tasks 5.2 and 5.4).
 
 The selector (`tools/select-tests.py`, map SHA-256 `16ccd3d9b948b49cae67e508747983639969f2160794491fdf36bb56cbd850a0`) selects the checks below.

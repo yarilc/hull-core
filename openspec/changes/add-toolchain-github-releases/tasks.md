@@ -6,15 +6,15 @@
 - [x] 2.2 Add `toolchain-kit/.github/workflows/ci.yml` with the `verify` job (SHA-pinned actions, runner detection, ShellCheck, PSScriptAnalyzer, pwsh tests, packaging dry-run, informational `--check-smoke` report). Verify with `actionlint` in podman and a test that every `uses:` is pinned to a 40-character SHA.
 - [x] 2.3 Add `toolchain-kit/.github/workflows/release.yml`: tag check, CI call, a blocking `--check-smoke`, package, attest, `gh release create`. Verify with `actionlint` and the pin test.
 - [x] 2.4 Add a "Toolchain kits" section to `docs/propagation.md` (kit-ref-N procedure and release checklist), and run hull-core's unit tests and `tools/render_docs.py --check`.
-- [ ] 2.5 Commit in hull-core and create the annotated local tag `kit-ref-1`. Verify with `git cat-file -t kit-ref-1` returning `tag`.
+- [x] 2.5 Commit in hull-core and create the annotated local tag `kit-ref-1`. Verify with `git cat-file -t kit-ref-1` returning `tag`.
 
 ## 3. Adopt in the ten kits
 
-- [ ] 3.1 For each kit, copy `toolchain-kit/.github/` and add `tests/test_reference_copy.py` pinned to `kit-ref-1`. Verify that the test passes and fails on a tampered copy.
-- [ ] 3.2 Add `release.json` per kit: required offline smoke tests (systemd smoke for al2023 and rocky9, no mirror tests) and any `include`/`exclude`, such as docgen `image/` and `Makefile`, or openspec `bundle/` and `docs/`. Verify with a packaging dry-run per kit. Each archive must contain every file the README build steps use, and two runs must give the same `SHA256SUMS`.
-- [ ] 3.3 Update each README with a "Releases" section (download, `sha256sum -c`, `gh attestation verify`, the operator smoke procedure with `release-smoke.json`, and manual mirror smoke), and note the release workflow in the `[1.0.0]` CHANGELOG section. Verify with `tests/test_release.py` and the packaging dry-run.
-- [ ] 3.4 Run every kit's full local suite (unit tests, ShellCheck, PSScriptAnalyzer, pwsh tests) with parallel Haiku sub-agents. All green, with pre-existing host-only failures listed in the commit message.
-- [ ] 3.5 Commit each kit on `main` locally.
+- [x] 3.1 For each kit, copy `toolchain-kit/.github/` and add `tests/test_reference_copy.py` pinned to `kit-ref-1`. Verify that the test passes and fails on a tampered copy.
+- [x] 3.2 Add `release.json` per kit: required offline smoke tests (systemd smoke for al2023 and rocky9, no mirror tests) and any `include`/`exclude`, such as docgen `image/` and `Makefile`, or openspec `bundle/` and `docs/`. Verify with a packaging dry-run per kit. Each archive must contain every file the README build steps use, and two runs must give the same `SHA256SUMS`.
+- [x] 3.3 Update each README with a "Releases" section (download, `sha256sum -c`, `gh attestation verify`, the operator smoke procedure with `release-smoke.json`, and manual mirror smoke), and note the release workflow in the `[1.0.0]` CHANGELOG section. Verify with `tests/test_release.py` and the packaging dry-run.
+- [x] 3.4 Run every kit's full local suite (unit tests, ShellCheck, PSScriptAnalyzer, pwsh tests) with parallel Haiku sub-agents. All green, with pre-existing host-only failures listed in the commit message.
+- [x] 3.5 Commit each kit on `main` locally.
 
 ## 4. Operator smoke confirmation
 

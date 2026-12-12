@@ -9,5 +9,5 @@
 
 ## 2. Operator verification
 
-- [ ] 2.1 On Windows x86_64, build and register each of the nine kits with `--hull-toolchain add`, then run its smoke test
-- [ ] 2.2 Repeat the aarch64 smoke tests on macOS for the nine changed commits
+- [x] 2.1 On Windows x86_64, build and register each of the nine kits with `--hull-toolchain add`, then run its smoke test
+- [x] 2.2 Repeat the aarch64 smoke tests on macOS for the nine changed commits

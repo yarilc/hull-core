@@ -18,8 +18,8 @@
 
 ## 4. Operator smoke confirmation
 
-- [ ] 4.1 The operator runs each kit's required offline smoke tests in Hull sessions on x86_64 and aarch64, including systemd on al2023 and rocky9, and fills in `release-smoke.json`. The implementer prepares the files and procedure; only the operator supplies results. Verify with `package_kit.py --check-smoke v1.0.0` passing locally in each kit.
-- [ ] 4.2 Commit only `release-smoke.json` in each kit. Verify that `git diff --name-only <candidate> HEAD` lists only that file.
+- [x] 4.1 The operator runs each kit's required offline smoke tests in Hull sessions on x86_64 and aarch64, including systemd on al2023 and rocky9, and fills in `release-smoke.json`. The implementer prepares the files and procedure; only the operator supplies results. Verify with `package_kit.py --check-smoke v1.0.0` passing locally in each kit.
+- [x] 4.2 Commit only `release-smoke.json` in each kit. Verify that `git diff --name-only <candidate> HEAD` lists only that file.
 
 ## 5. Publish (each step needs explicit user approval)
 

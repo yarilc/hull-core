@@ -47,6 +47,10 @@ def write(repo, rel, content, mode=None):
         path.chmod(mode)
 
 
+INSTALL = ('Download `demo-toolchain-v1.0.0.tar.gz` from '
+           'https://github.com/example/demo-toolchain/releases/download/v1.0.0/ and extract it.\n')
+
+
 def make_kit(base, *, config=None, extra=None):
     repo = base / 'demo-toolchain'
     files = {
@@ -54,7 +58,7 @@ def make_kit(base, *, config=None, extra=None):
         'LICENSE': 'MIT License\n',
         'CHANGELOG.md': '# Changelog\n\n## [1.0.0] - 2026-12-11\n\n### Added\n\n- Go 1.27.5.\n',
         'README.md': ('# demo-toolchain\n\nBuild with [build.sh](build.sh), see [recipes](recipes/) and the '
-                      '[validation log](docs/validation.md#results) and [tests](tests/).\n'),
+                      '[validation log](docs/validation.md#results) and [tests](tests/).\n\n' + INSTALL),
         'build.ps1': 'Write-Output "build"\n',
         'recipes/go.x86_64.json': '{}\n',
         'docs/validation.md': '# Validation\n\n## Results\n',
@@ -179,7 +183,7 @@ class KitPackagingTests(unittest.TestCase):
             with self.subTest(target=target):
                 base = self.base / hashlib.sha256(target.encode()).hexdigest()[:8]
                 base.mkdir()
-                repo = make_kit(base, extra={'README.md': f'# kit\n\n[x]({target})\n'})
+                repo = make_kit(base, extra={'README.md': f'# kit\n\n[x]({target})\n\n{INSTALL}'})
                 with self.assertRaises(packager.PackagingError) as raised:
                     packager.package_release(repo, base / 'out', source_date_epoch=1796942969)
                 self.assertIn('README.md', str(raised.exception))
@@ -192,6 +196,55 @@ class KitPackagingTests(unittest.TestCase):
         self.assertEqual(packager.main(['--root', str(repo), '--check-tag', 'v1.0.0']), 0)
         write(repo, 'release.json', '{"name": "demo-toolchain", "smoke": []}\n')
         self.assertEqual(packager.main(['--root', str(repo), '--check-version']), 1)
+
+    def readme_check(self, readme, version='1.0.0'):
+        repo = make_kit(self.base, extra={'README.md': readme, 'VERSION': f'{version}\n'})
+        return packager.main(['--root', str(repo), '--check-version']), repo
+
+    def test_readme_naming_both_archives_of_version_passes(self):
+        readme = ('# kit\n\n```sh\ncurl -fLO https://github.com/example/demo-toolchain/releases/download/v1.1.0/'
+                  'demo-toolchain-v1.1.0.tar.gz\n```\n\nOn Windows, use `demo-toolchain-v1.1.0.zip`.\n')
+        status, repo = self.readme_check(readme, '1.1.0')
+        self.assertEqual(status, 0)
+        self.assertIn('demo-toolchain-v1.1.0/README.md', members(self.package(repo)['tarball']))
+
+    def test_readme_naming_another_version_fails(self):
+        cases = {
+            'archive name': INSTALL + 'Then `demo-toolchain-v1.0.0.zip` on Windows.\n',
+            'download path': ('Download `demo-toolchain-v1.1.0.tar.gz` from '
+                              'https://github.com/example/demo-toolchain/releases/download/v1.0.0/.\n'),
+        }
+        for label, readme in cases.items():
+            with self.subTest(label):
+                base = self.base / label.replace(' ', '-')
+                base.mkdir()
+                repo = make_kit(base, extra={'README.md': readme, 'VERSION': '1.1.0\n'})
+                with self.assertRaises(packager.PackagingError) as raised:
+                    packager.package_release(repo, base / 'out', source_date_epoch=1796942969)
+                self.assertRegex(str(raised.exception), r'README\.md names another release than VERSION 1\.1\.0: '
+                                 r'.*demo-toolchain(?:-v|/releases/download/v)1\.0\.0')
+                self.assertFalse((base / 'out').exists())
+                self.assertEqual(packager.main(['--root', str(repo), '--check-version']), 1)
+
+    def test_readme_naming_no_archive_of_version_fails(self):
+        for readme in ('# kit\n\nClone the repository.\n',
+                       '# kit\n\nSee https://github.com/example/demo-toolchain/releases/download/v1.0.0/.\n'):
+            with self.subTest(readme=readme):
+                base = self.base / hashlib.sha256(readme.encode()).hexdigest()[:8]
+                base.mkdir()
+                repo = make_kit(base, extra={'README.md': readme})
+                with self.assertRaisesRegex(packager.PackagingError,
+                                            r'README\.md names no release archive of VERSION 1\.0\.0'):
+                    packager.check_readme_release(repo, 'demo-toolchain', '1.0.0')
+                self.assertEqual(packager.main(['--root', str(repo), '--check-version']), 1)
+
+    def test_readme_placeholders_and_other_projects_are_ignored(self):
+        readme = (INSTALL + 'In general, the archive is `demo-toolchain-vX.Y.Z.tar.gz` under '
+                  '`releases/download/vX.Y.Z/`. The engine comes from '
+                  'https://github.com/containers/podman/releases/download/v7.5.0/podman-v7.5.0.tar.gz, '
+                  'and `my-demo-toolchain-v0.9.0.tar.gz` is another kit.\n')
+        status, _ = self.readme_check(readme)
+        self.assertEqual(status, 0)
 
     def test_unit_test_selection(self):
         repo = make_kit(self.base, extra={'tests/test_build_sh.py': '# t\n', 'tests/host/test_x.py': '# t\n'})

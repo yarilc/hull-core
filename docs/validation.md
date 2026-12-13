@@ -1,5 +1,24 @@
 # Validation record
 
+## Build script inputs in the kit archives (`check-kit-archive-build-files`, 2026-12-13)
+
+The `openspec-toolchain` v1.0.0 archives omitted `tools/bundle.py`, so `build.sh` failed from them with `No module named 'bundle'`. The packager now refuses a payload that leaves out a tracked file which `build.sh` or `build.ps1` references. Checks ran on Linux `aarch64` with Python 3.11 and executable workspace-mounted test storage:
+
+- `python3 -B tools/parallel_tests.py test_kit_packaging`: 23 tests passed, including the new reference cases (literal path, backslash path, quoted directory and name, `include` override, unrelated names).
+- Python 3.9 syntax check (Python 3.9.25 in the local `docker.io/rockylinux/rockylinux` image) of `package_kit.py` and `test_kit_packaging.py`: passed.
+- `git diff --check` and `openspec validate check-kit-archive-build-files --strict`: passed.
+- actionlint: unavailable in the session (no local image and no registry access). The workflows are unchanged.
+- Spike on the ten kit checkouts: no file flagged. `openspec-toolchain` with its v1.0.0 `release.json` flags `tools/bundle.py`.
+
+The selector (`tools/select-tests.py`, map SHA-256 `16ccd3d9b948b49cae67e508747983639969f2160794491fdf36bb56cbd850a0`) selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_kit_packaging
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_kit_packaging.py toolchain-kit/.github/scripts/package_kit.py
+Checks: git diff --check
+        actionlint on toolchain-kit/.github/workflows/ci.yml and release.yml
+```
+
 ## Read-only Windows recipes in the toolchain kits (`fix-kit-windows-recipe-permissions`, 2026-12-11)
 
 The operator's Windows x86_64 run refused the recipes of go, rust and al2023-systemd with "Toolchain recipe must be owned by caller or root and not group/other writable"; only openspec-toolchain, fixed on 2026-12-09, registered. The fix commits are go `adeea44`, node `ec8b8f4`, python `7e23de8`, rust `567a549`, jvm `d3c69a7`, powershell `c6c7388`, al2023-systemd `0fdd6ba`, rocky9-systemd `f9ce952` and docgen `141ae83`. Checks ran on Linux `aarch64` in the arm64 `localhost/powershell:1.0.0` image (PSScriptAnalyzer 1.24.0, non-root user). Haiku sub-agents ran them in parallel, and the failures were checked again directly:

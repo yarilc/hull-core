@@ -128,6 +128,32 @@ class KitPackagingTests(unittest.TestCase):
         self.assertNotIn('tools/lock.sh', files)
         self.assertNotIn('build.ps1', files)
 
+    def test_build_script_reference_to_excluded_file_fails(self):
+        cases = {
+            'literal path': {'build.sh': '#!/usr/bin/env bash\npython3 "$kit/tools/lock.sh"\n'},
+            'backslash path': {'build.ps1': "& (Join-Path $kit 'tools\\lock.sh')\n"},
+            'quoted directory and name': {'build.ps1': "$a = Join-Path (Join-Path $kit 'tools') 'lock.sh'\n"},
+        }
+        for label, extra in cases.items():
+            with self.subTest(label):
+                base = self.base / label.replace(' ', '-')
+                base.mkdir()
+                repo = make_kit(base, extra=extra)
+                if 'build.sh' in extra:
+                    (repo / 'build.sh').write_text(extra['build.sh'], encoding='utf-8')
+                    git(repo, 'commit', '-qam', 'reference')
+                with self.assertRaisesRegex(packager.PackagingError, r'left out of the release payload.*tools/lock\.sh'):
+                    packager.package_release(repo, base / 'out', source_date_epoch=1796942969)
+
+    def test_build_script_reference_kept_by_include(self):
+        repo = make_kit(self.base, config={'include': ['tools/lock.sh']},
+                        extra={'build.ps1': "$a = Join-Path (Join-Path $kit 'tools') 'lock.sh'\n"})
+        self.assertIn('tools/lock.sh', self.package(repo)['files'])
+
+    def test_unrelated_names_are_not_references(self):
+        repo = make_kit(self.base, extra={'build.ps1': "$tools = 'podman'\n# see the lock file\n"})
+        self.assertNotIn('tools/lock.sh', self.package(repo)['files'])
+
     def test_include_cannot_publish_release_metadata(self):
         repo = make_kit(self.base, config={'include': ['release-smoke.json']},
                         extra={'release-smoke.json': '{}\n'})

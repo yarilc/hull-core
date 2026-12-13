@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines per-repository product versioning, deterministic release archive packaging, SHA-pinned GitHub Actions CI and release workflows with build provenance attestations, and coordinated release hygiene across the six Hull repositories.
+Defines per-repository product versioning, deterministic release archive packaging, SHA-pinned GitHub Actions CI and release workflows with build provenance attestations, and release hygiene across every Hull repository.
 
 ## Requirements
 
@@ -77,12 +77,21 @@ Each repository SHALL ship a shared `.github/workflows/release.yml` triggered on
 - **WHEN** a pushed tag `v1.0.1` does not match `VERSION` (`1.0.0`) or lacks a `CHANGELOG.md` entry
 - **THEN** the release workflow fails during validation and creates no GitHub Release
 
-### Requirement: Coordinated v1.0.0 repository hygiene
-For the `1.0.0` release across all six Hull repositories, each repository SHALL provide a Keep-a-Changelog `CHANGELOG.md` with a `[1.0.0]` section, the uniform MIT copyright holder `Yari Latini Corazzini` in `LICENSE`, synchronized `docs/network-contract.md` parity tables, and concise GitHub Release download guidance in rendered `README.md`.
+### Requirement: Repository release hygiene
+For every product release, each Hull repository SHALL provide:
+- a Keep-a-Changelog `CHANGELOG.md` section for the released version;
+- the uniform MIT copyright holder `Yari Latini Corazzini` in `LICENSE`;
+- the family parity table in `docs/network-contract.md`, identical across the repositories;
+- concise GitHub Release download guidance in the rendered `README.md`.
 
-#### Scenario: All six repositories meet v1.0.0 release readiness
-- **WHEN** `hull-core` and all five wrapper repositories are prepared for `v1.0.0`
-- **THEN** every repository passes `tools/legacy-names.py`, `tools/render_docs.py --check`, license/changelog consistency checks, and parity table alignment
+#### Scenario: Repository is ready for a product release
+- **WHEN** a Hull repository is prepared for the product release `X.Y.Z`
+- **THEN** it passes `tools/legacy-names.py`, `tools/render_docs.py --check`, the license and changelog consistency checks and the parity table alignment
+
+#### Scenario: A product joins the family
+- **WHEN** a product is prepared for its first public release
+- **THEN** it meets the same hygiene as every other Hull repository
+- **AND** the parity tables of all repositories list it
 
 ### Requirement: Publication uses a verified commit on main
 Each Hull repository SHALL require the GitHub Actions CI `verify` status check for merges into `main`. The product release procedure SHALL require a commit reachable from published `main` with successful CI, including the archive and checksum dry-run, before pushing its annotated `vX.Y.Z` tag.

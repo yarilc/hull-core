@@ -1,5 +1,29 @@
 # Validation record
 
+## Family release specs in hull-core (`consolidate-family-release-specs`, 2026-12-13)
+
+The five family-wide capabilities that lived in the unversioned workspace root `openspec/specs/` are now hull-core main specs under the same names: `family-product-release`, `reference-release-adoption`, `shared-runtime-base`, `product-naming` and `provider-mode-guidance`. Release-specific values in their scenarios became durable wording (design D2). In `github-releases`, "Repository release hygiene" replaces "Coordinated v1.0.0 repository hygiene", and the Purpose covers every Hull repository. The workspace root `openspec/` now holds only `README.md`, which points here, `config.yaml` and `changes/archive/`. The change archive keeps the original text in `root-specs/`. Checks ran on Linux `aarch64` with Python 3.11; no unit test is selected, so no sub-agent ran.
+
+- `openspec validate consolidate-family-release-specs --strict`: passed.
+- `openspec validate <spec> --strict --type spec` for the six specs the change touches: passed.
+- `openspec validate --specs`: 33 specs passed. The warnings about long requirement text concern existing specs only.
+- `diff` of each new main spec against its `root-specs/` copy: `product-naming`, `provider-mode-guidance` and `reference-release-adoption` are identical; `family-product-release` and `shared-runtime-base` differ only by the D2 edits. Each `root-specs/` copy matched the workspace file (`cmp`) before the workspace `specs/` was removed.
+- `grep -nE 'v1\.1\.0|seven|sha256:[0-9a-f]{64}'` on the two generalized specs, and `grep -n six` on `github-releases`: no match.
+- `git diff --check`: passed.
+
+The selector (`tools/select-tests.py main HEAD`, map SHA-256 `16ccd3d9b948b49cae67e508747983639969f2160794491fdf36bb56cbd850a0`), run on a commit of the working tree, selects the checks below.
+
+```text
+Checks: git diff --check
+        openspec validate consolidate-family-release-specs --strict
+        openspec validate family-product-release --strict --type spec
+        openspec validate github-releases --strict --type spec
+        openspec validate product-naming --strict --type spec
+        openspec validate provider-mode-guidance --strict --type spec
+        openspec validate reference-release-adoption --strict --type spec
+        openspec validate shared-runtime-base --strict --type spec
+```
+
 ## Analyzer pin and toolchain docs (`align-toolchain-docs-and-pssa-pin`, 2026-12-13)
 
 `tools/powershell.sh` selects the registered `powershell` toolchain image first. With `powershell-toolchain` v1.0.0, which ships PSScriptAnalyzer 1.25.0, the check failed closed in every session on its 1.24.0 pin (`The specified module 'PSScriptAnalyzer' with version '1.24.0' was not loaded`). The pin is now 1.25.0 in `tools/powershell.sh`, `.github/workflows/ci.yml` and `toolchain-kit/.github/workflows/ci.yml`, and `tests/test_powershell_tool.py` keeps the three pins equal and compares them with the sibling `powershell-toolchain/build.sh`. `docs/toolchains.md` drops the nonexistent Ubuntu kit, the repository count and the analyzer version, and links each kit's Releases. `kit-ref-3` carries the kit CI pin to the ten kits, whose READMEs now list `hull-opal` and name product releases instead of `hull-ref-N`.

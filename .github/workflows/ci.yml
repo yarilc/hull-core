@@ -29,6 +29,7 @@ jobs:
           set -Eeuo pipefail
           git diff --check
           python3 -I -B .github/scripts/package_release.py --check-version
+          python3 -I -B .github/scripts/package_release.py --report-smoke
           if [ -f tools/render_docs.py ]; then
             python3 -I tools/render_docs.py --check
           fi
@@ -111,3 +112,4 @@ jobs:
           rm -rf "$RUNNER_TEMP/dist-dry"
           python3 -I -B .github/scripts/package_release.py --output-dir "$RUNNER_TEMP/dist-dry"
           (cd "$RUNNER_TEMP/dist-dry" && sha256sum -c SHA256SUMS)
+          python3 -I -B .github/scripts/package_release.py --verify-archives "$RUNNER_TEMP/dist-dry"

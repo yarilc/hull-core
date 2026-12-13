@@ -36,7 +36,8 @@
     "diff": "git diff --check",
     "render": "python3 -I tools/render_docs.py --check",
     "legacy": "python3 -I tools/legacy-names.py",
-    "actionlint-kit": "podman run --rm -v \"$PWD/toolchain-kit:$PWD/toolchain-kit:ro\" -w \"$PWD/toolchain-kit\" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml"
+    "smoke-report": "python3 -I -B .github/scripts/package_release.py --report-smoke",
+  "actionlint-kit": "podman run --rm -v \"$PWD/toolchain-kit:$PWD/toolchain-kit:ro\" -w \"$PWD/toolchain-kit\" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml"
   },
   "manual": {
     "windows": "on a Windows host, from hull-core: .\\tools\\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1",
@@ -162,7 +163,14 @@
      "unit": ["test_alignment"]},
     {"name": "github-releases",
      "paths": [".github/", "VERSION", "CHANGELOG.md"],
-     "unit": ["test_release_packaging", "test_alignment", "test_launcher", "test_macos_launcher", "test_setup"]},
+     "unit": ["test_release_packaging", "test_verify_published_release", "test_alignment", "test_launcher",
+              "test_macos_launcher", "test_setup"]},
+    {"name": "release-verification",
+     "paths": ["tools/verify-published-release.py"],
+     "unit": ["test_verify_published_release"]},
+    {"name": "release-smoke",
+     "paths": ["release-smoke.json"],
+     "checks": ["smoke-report"]},
     {"name": "toolchain-kit",
      "paths": ["toolchain-kit/", "tools/propagate_kit.py"],
      "unit": ["test_kit_packaging"],

@@ -149,40 +149,150 @@ into `main` in each repository, through branch protection or a ruleset, after
 the repaired `verify` check has passed there. A failed, pending or missing
 `verify` check then blocks the merge.
 
-A product release tag (`vX.Y.Z`) may be pushed only for a commit that is
-reachable from published `main` and whose exact commit has a successful `main`
-CI run. Confirm both before tagging:
+A product release tag (`vX.Y.Z`) may be pushed only for a commit that:
+- is reachable from published `main`;
+- has a successful `main` CI run for that exact commit;
+- has a `release-smoke.json` that confirms the version on `x86_64` and
+  `aarch64`.
+
+#### Smoke-test the candidate on real hosts
+
+Choose the candidate commit C, with `VERSION` and the `CHANGELOG.md` section
+final. Package it and run the extracted-archive self-check from the checkout
+at C:
 
 ```bash
-# Replace <candidate> with the full commit to publish.
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+python3 -I -B .github/scripts/package_release.py --output-dir ../candidate-dist
+python3 -I -B .github/scripts/package_release.py --verify-archives ../candidate-dist
+```
+
+The self-check verifies `SHA256SUMS` and refuses links, absolute paths and
+`..` members. It then extracts both formats with their file modes and requires
+identical trees. From the extracted tree it requires every path of
+`setup/common.py --manifest`, and checks that `bash ./<name>.sh --hull-version`
+prints `<name> X.Y.Z` and that `--hull-help` prints `help/main.txt`. It needs
+no network, Podman or installation.
+
+On one `x86_64` host (native Linux, WSL or Windows) and one `aarch64` host
+(Apple Silicon macOS), copy the archives and run three checks:
+
+1. `setup`: extract the `.tar.gz` archive (the `.zip` archive on Windows) into
+   a new directory. From that directory, run guided setup with the offline
+   defaults: `bash ./<name>.sh --hull-setup`, or `.\<name>.ps1 --hull-setup`
+   on Windows. The check passes when setup completes, including its sandbox
+   smoke check.
+2. `version`: the managed command that setup printed reports `<name> X.Y.Z`
+   with `--hull-version`.
+3. `session`: from an empty scratch workspace, `<command> --hull-shell -c true`
+   opens an offline session and exits 0.
+
+Setup makes the candidate the current release of that product's installation.
+The previous release stays available for rollback (see
+[Managed installation and launch](setup.md#managed-installation-and-launch)).
+Use a separate user account when the current installation must stay untouched.
+
+Record each architecture's run in `release-smoke.json` at the repository root.
+The file is per repository and never part of the release payload:
+
+```json
+{
+  "version": "X.Y.Z",
+  "runs": [
+    {"arch": "x86_64", "commit": "<full C>", "date": "YYYY-MM-DD", "operator": "<name>",
+     "host": "<host, OS and engine>", "tests": {"setup": "pass", "version": "pass", "session": "pass"}},
+    {"arch": "aarch64", "commit": "<full C>", "date": "YYYY-MM-DD", "operator": "<name>",
+     "host": "<host, OS and engine>", "tests": {"setup": "pass", "version": "pass", "session": "pass"}}
+  ]
+}
+```
+
+Commit only `release-smoke.json` on top of C and merge it into `main`. That
+commit is the one to tag. The record is valid only when:
+- each run's `commit` is the full ID of an ancestor of the tagged commit;
+- nothing but `release-smoke.json` changed since that commit;
+- `date` and `operator` are set;
+- `setup`, `version` and `session` all read `pass` for both architectures.
+
+A code change after the smoke needs a new smoke. CI prints the record's state
+with `--report-smoke` and never fails on it.
+
+#### Check CI and tag
+
+Confirm that the commit to tag is published and verified:
+
+```bash
+# Replace <candidate> with the full commit to tag.
 git fetch origin main
 git merge-base --is-ancestor <candidate> origin/main   # exit 0: reachable
 git ls-remote --exit-code origin main                   # published main tip
 ```
 
-Then open the Actions run for that exact commit and confirm the `verify` job
-passed, including its `Release packaging dry-run` step. The step runs
+Then open the Actions run for that exact commit and confirm that the `verify`
+job passed, including its `Release packaging dry-run` step.
+
+The step runs
 `python3 -I -B .github/scripts/package_release.py --output-dir <dir>` with
-`SOURCE_DATE_EPOCH` from the commit. The packager verifies local documentation
-links in both archive formats and uses commit-pinned GitHub URLs for
-repository-only references. It reports a broken local destination with the
-referring document. The step then runs `sha256sum -c SHA256SUMS` in the output
-directory. Both the documentation check and the checksum check run offline.
-A run on any other commit is not evidence: if the exact candidate has a failed,
+`SOURCE_DATE_EPOCH` from the commit. The packager:
+- refuses a payload whose Python files import a module that the checkout
+  tracks outside `tests/`, `tools/` and `.github/` but the payload leaves out;
+- verifies local documentation links in both archive formats;
+- uses commit-pinned GitHub URLs for repository-only references;
+- reports a broken local destination with the referring document.
+
+The step then runs `sha256sum -c SHA256SUMS` and the
+`--verify-archives` self-check on the output directory, all offline.
+
+A run on any other commit is not evidence: if the exact commit has a failed,
 pending or missing run, defer the tag.
 
-Validate the tag name, then create and push the annotated tag:
+Validate the tag name and the smoke record, then create and push the annotated
+tag:
 
 ```bash
 python3 -I -B .github/scripts/package_release.py --check-tag vX.Y.Z
+python3 -I -B .github/scripts/package_release.py --check-smoke vX.Y.Z
 git tag -a vX.Y.Z -m "<one-line summary>" <candidate>
 git push origin vX.Y.Z
 ```
 
-`.github/workflows/release.yml` calls the same `ci.yml` `verify` job on the tag;
-its `release` job waits for that job (`needs: verify`) before packaging and
-publishing with `gh release create ... --verify-tag`. The tagged-commit run
-confirms the release, but does not replace the `main` check above.
+`.github/workflows/release.yml` calls the same `ci.yml` `verify` job on the tag.
+Its `release` job waits for that job (`needs: verify`), then:
+1. runs `--check-tag` and `--check-smoke`;
+2. packages the archives and runs `sha256sum -c` and `--verify-archives`;
+3. attests the archives and publishes with `gh release create ... --verify-tag`.
+
+An invalid smoke record or a failed self-check stops it before any attestation
+or release. The tagged-commit run confirms the release, but does not replace
+the `main` check above.
+
+#### Verify the published release
+
+After the Release workflow succeeds, verify the published assets from this
+checkout, on a host with `gh` logged in and network access:
+
+```bash
+python3 -I tools/verify-published-release.py vX.Y.Z hull-core hull-amber hull-cobalt hull-jade hull-opal hull-quartz hull-slate
+python3 -I tools/verify-published-release.py --kit vX.Y.Z <kit repository>...
+```
+
+For each repository the tool:
+- requires exactly `<repo>-vX.Y.Z.tar.gz`, `<repo>-vX.Y.Z.zip` and
+  `SHA256SUMS`;
+- reports the release URL and the commit the tag peels to;
+- downloads the assets into a new directory and verifies the checksums;
+- verifies each archive's build provenance attestation for the repository's
+  `.github/workflows/release.yml` (`gh attestation verify --signer-workflow`).
+
+Only then does it run, for a product, the same `--verify-archives` self-check
+on the downloaded archives. With `--kit` it compares the two formats and runs
+nothing.
+
+The owner defaults to the owner of this checkout's `origin` remote, and
+`--owner` overrides it. The downloads stay under `--dest`, by default a new
+`release-verify-<tag>-<time>` directory. The exit status is non-zero when any
+repository fails, and each failure names the repository and the check. Record
+the output, with the tag commit and release URL, in the family release record.
 
 ## 2. Adopt the tag in each wrapper
 

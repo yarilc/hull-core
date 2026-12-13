@@ -1,5 +1,49 @@
 # Validation record
 
+## Release archive self-check and operator smoke record (`verify-hull-release-archives`, 2026-12-13)
+
+The shared packager now:
+- refuses a payload whose Python files import a checkout module that the payload leaves out;
+- verifies released archives from their extracted trees with `--verify-archives`: checksums, safe members, identical formats, the complete manifest, and `--hull-version` and `--hull-help` run offline;
+- validates the operator smoke record `release-smoke.json` with `--check-smoke` and reports it with `--report-smoke`.
+
+`ci.yml` reports the record and self-checks its dry-run archives. `release.yml` requires a valid record before packaging and self-checks the archives before attestation. `docs/propagation.md` describes the operator smoke on `x86_64` and `aarch64` and the post-publication check with the new `tools/verify-published-release.py`. That tool replaces the workspace root's unversioned `fetch-hull-releases.sh`, which was removed.
+
+Checks ran on Linux `aarch64` with Python 3.11 and executable workspace-mounted test storage. Three Haiku sub-agents ran the unit runs in parallel, each with its own scratch directory, and each report was checked against its log. The branch and `main` runs of `test_launcher` and `test_setup` ran at the same time on the same host.
+
+- `python3 -B tools/parallel_tests.py test_alignment test_areas test_propagate test_release_packaging test_verify_published_release test_macos_launcher` (without `/usr/local/bin` on `PATH`): 169 tests passed, 1 skipped (`test_areas`, which needs the `hull-ref-52` and `hull-ref-53` tags).
+  - `test_release_packaging` holds the new import, self-check and smoke record cases.
+  - The import cases fail against the previous packager.
+  - The self-check cases cover a symlink, an absolute path, a `..` member and a member outside the stem, with nothing extracted; differing bytes, mode or paths between formats; a wrong checksum; an unexpected mode; and a missing manifest file, a wrong version line, a wrong help and mismatched metadata.
+  - `test_verify_published_release` uses a fake `gh`. Its positive control shows that the archive's entry runs once checksums and attestations pass, and the failure cases show that it does not run before.
+- `python3 -B tools/parallel_tests.py test_launcher test_setup`: 283 tests, 40 failures and 9 errors, 34 skipped. The same names fail with the same counts on an export of `main`: ineligible platform, undelegated `pids` controller, `mkfifo` and AF_UNIX denied in the session, missing SELinux labels, and engines that report `amd64`.
+- Python 3.9.25 (local `docker.io/rockylinux/rockylinux` image): the four changed Python files compile, and `package_release.py --verify-archives` on the hull-core 1.1.0 dry-run archives passes there.
+- Self-check on real payloads, with this checkout's packager:
+  - `--output-dir`, then `--verify-archives`, passed for hull-core (87 files) and for the wrapper checkouts amber, jade and opal (88 files each) and cobalt, quartz and slate (89 files each);
+  - `--verify-archives` passed on the published `v1.1.0` assets of the six wrappers, downloaded earlier into the workspace's `hull-releases/`.
+
+  No temporary directory was left in the asset directories.
+- `python3 -I tools/select-tests.py` on a commit that adds only `release-smoke.json` selects `git diff --check` and `package_release.py --report-smoke`.
+- `git diff --check`, `python3 -I tools/render_docs.py --check` and `openspec validate verify-hull-release-archives --strict`: passed.
+- Unavailable in the session:
+  - actionlint and YAML parsing of the two workflows (no actionlint image, no registry access, no PyYAML here or in the docgen image). The workflow changes add one command line each inside existing `run:` blocks, and every action stays pinned by SHA.
+  - `gh` and GitHub access, so `tools/verify-published-release.py` has not run against a real release.
+
+The selector (`tools/select-tests.py main HEAD`, map SHA-256 `c2c0403b1477b2fa3542432afe51811da0fa1289f1c1a31b347e62aaf96a2bc0`), run on a commit of the working tree, selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_alignment test_areas test_launcher test_macos_launcher test_propagate test_release_packaging test_setup test_verify_published_release
+Lint: compile with Python 3.9 (Rocky 9 image): .github/scripts/package_release.py tests/test_release_packaging.py tests/test_verify_published_release.py tools/verify-published-release.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        openspec validate verify-hull-release-archives --strict
+```
+
+Follow-up after closure:
+- run `tools/verify-published-release.py v1.1.0` for the seven products, and with `--kit` for one kit release, on a host with `gh` and GitHub access;
+- check the `verify` job on GitHub after the push, which parses the workflows and runs the new self-check on x86_64;
+- the wrappers adopt the shared `.github/` changes with the next `hull-ref-N`, and from then on each product release needs its own `release-smoke.json`.
+
 ## Family release specs in hull-core (`consolidate-family-release-specs`, 2026-12-13)
 
 The five family-wide capabilities that lived in the unversioned workspace root `openspec/specs/` are now hull-core main specs under the same names: `family-product-release`, `reference-release-adoption`, `shared-runtime-base`, `product-naming` and `provider-mode-guidance`. Release-specific values in their scenarios became durable wording (design D2). In `github-releases`, "Repository release hygiene" replaces "Coordinated v1.0.0 repository hygiene", and the Purpose covers every Hull repository. The workspace root `openspec/` now holds only `README.md`, which points here, `config.yaml` and `changes/archive/`. The change archive keeps the original text in `root-specs/`. Checks ran on Linux `aarch64` with Python 3.11; no unit test is selected, so no sub-agent ran.

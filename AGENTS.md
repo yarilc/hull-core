@@ -77,6 +77,9 @@ These files are per wrapper:
   `docs/templates/help/<topic>.txt.tmpl` or the static agent text
   `agent/help.txt`, then run `python3 -I tools/render_docs.py`. The renderer's
   `--check` fails on a stale file. There is no `agent_help` hook;
+- the release metadata: `VERSION`, `CHANGELOG.md` and `release-smoke.json`,
+  the operator smoke record of the next product release
+  (`docs/propagation.md`, "Publication checks on GitHub");
 - the end-to-end tests: `test_wrapper.py` (reference shell checks only; the
   launcher is tested by the shared `test_launcher.py`), `test_setup_wrapper.py` (setup
   checks that launch this wrapper), `test_runtime.py`,

@@ -12,7 +12,7 @@
 ## 3. openspec-toolchain 1.0.1
 
 - [x] 3.1 Keep `tools/bundle.py` in `release.json`, bump `VERSION` to 1.0.1, add the CHANGELOG section and `tests/test_release_payload.py`
-- [ ] 3.2 Record the operator smoke runs on x86_64 and aarch64 in `release-smoke.json`
+- [x] 3.2 Record the operator smoke runs on x86_64 and aarch64 in `release-smoke.json`
 
 ## Follow-up after closure
 

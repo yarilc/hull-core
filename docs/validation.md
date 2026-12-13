@@ -1,5 +1,91 @@
 # Validation record
 
+## Kit installation from releases (`install-kits-from-releases`, 2026-12-13)
+
+The ten kit READMEs now install the kit from its GitHub release:
+- download the archive and `SHA256SUMS`;
+- check the archive's own checksum line, and the attestation with `gh attestation verify` and the kit's release workflow as signer;
+- extract it under `~/kits/` or `C:\Kits\`.
+
+Upgrade and rollback install each version in its own directory. Working from a clone, the smoke tests, the host unit tests and the release steps move to `Maintainers: working from a clone`. `build.sh` and `build.ps1` stop with "the kit has no tests directory (...); move the kit into a subdirectory such as ~/kits/ (C:\Kits\) and run the build again" when the kit's parent has no `tests` directory, before writing any recipe.
+
+`kit-ref-4` adds a README check to the kit packager. `package_kit.py`, in both packaging and `--check-version`, refuses a README that names an archive or download path of another release than `VERSION`, or none of `VERSION`. All ten kits adopt `kit-ref-4` and carry a README test and the new stop-message tests.
+
+`docs/toolchains.md` already says to download a release, verify it as the kit's README describes, and build from the extracted archive. It still matches the kits' READMEs and is unchanged.
+
+Checks ran on Linux `aarch64` with Python 3.11 and workspace-mounted scratch storage. Seven Haiku sub-agents ran the independent checks in parallel, each with its own top-level scratch directory, and each report was checked against its log. The container runs (PSScriptAnalyzer, the docgen in-image tests and the YAML parse) ran one after another on the session engine, and the Python 3.9 compile ran alone on it. The powershell kit's rerun after the fix below ran outside the sub-agents. "Previous `main`" below is the kit's `main` before this change (`HEAD~1` of the change commit), run from a scratch worktree.
+
+- hull-core:
+  - `python3 -B tools/parallel_tests.py test_kit_packaging`: 27 tests passed. The four new README cases fail against the previous packager.
+  - Python 3.9.25 (local `docker.io/rockylinux/rockylinux` image): `package_kit.py` and `tests/test_kit_packaging.py` compile.
+  - The four workflows under `.github/workflows/` and `toolchain-kit/.github/workflows/` parse with ruamel.yaml in the `docgen` toolchain image. The change does not touch them.
+- Per kit:
+  - checks: host unit tests, `build.ps1` tests with PowerShell 7.6 on Linux, PSScriptAnalyzer through `tools/powershell.sh`, `package_kit.py --check-version`, a packaging dry-run, and `git diff --check` of the change;
+  - for every kit, `--check-version` and `git diff --check` passed, and PSScriptAnalyzer reported no finding;
+  - results:
+
+  | Kit | Host unit tests | `build.ps1` tests | Archive files |
+  | --- | --- | --- | --- |
+  | go | 27 passed | 13 passed | 9 |
+  | jvm | 25 passed | 11 passed | 11 |
+  | node | 26 passed | 11 passed | 9 |
+  | python | 27 passed | 11 passed | 9 |
+  | rust | 26 passed | 11 passed | 9 |
+  | openspec | 79 passed | 12 passed, 2 skipped (Windows only) | 13 |
+  | docgen | 45 run, 5 failed, 5 skipped; in-image pytest 75 passed, 2 skipped | 17 passed | 27 |
+  | al2023-systemd | 57 run, 4 failed, 3 errors | 16 passed, 3 failed | 11 |
+  | rocky9-systemd | 31 run, 2 failed | 11 passed | 10 |
+  | powershell | 37 passed | 3 passed | 9 |
+
+- Failures against previous `main`:
+  - docgen: the 5 host failures are real image builds in `test_build.py` that cannot resolve `registry-1.docker.io` without network. The same five fail on previous `main`. The in-image pytest run follows the Makefile `test` target in `localhost/docgen:1.0.0`, without network, and `tests/test_readme.py` passes there (15 tests).
+  - al2023-systemd: previous `main` fails the same 7 host tests (55 run) and the same 3 `build.ps1` cases (15 passed). They expect mirror files named for `x86_64` on this `aarch64` host.
+  - rocky9-systemd: previous `main` fails the same 2 host tests (29 run). They are the sandbox container validation and the DNF mirror smoke, which need the session's container engine to accept them.
+  - The single skip on previous `main` in these two kits is `test_sibling_reference_tag`, which needs a sibling hull-core checkout that the scratch worktree lacks.
+- PSScriptAnalyzer found that the new powershell-kit test assigned `$buildPs1` and reached the copied script only through PowerShell's dynamic scoping. The fix, commit `07c2c39`, passes the script to the test helper explicitly. After it, the analyzer reports nothing, the 3 `build.ps1` tests pass, and the expected message still names the copied kit's path.
+- Spike (task 3.1), with go-toolchain `main` (`6845a89`) under `env -i` and a scratch `HOME`:
+  - `package_kit.py` packaged the kit into a scratch directory;
+  - the README's checksum command, as written, printed `go-toolchain-v1.0.0.tar.gz: OK`;
+  - extracted under `$HOME/kits/`, `./build.sh` exited 0, and the printed command, with `$HOME` read as `/home/me`, equals the README example `cd /home/me/kits/go-toolchain-v1.0.0 && hull-core --hull-toolchain add /home/me/.config/go-toolchain/go-1.27.5.json`;
+  - extracted directly in a second scratch `HOME`, `./build.sh` exited 1 with the new stop message, and that `HOME` holds only the extracted kit.
+- `git diff --check` and `openspec validate install-kits-from-releases --strict`: passed.
+- Unavailable in the session, then run by the operator before archiving:
+  - actionlint on the kit workflows, which the selector picks for the kit packager's area (no local image and no registry access in the session): the selected `podman run … docker.io/rhysd/actionlint:1.7.7` command exited 0 with no finding on an operator Linux host.
+  - the docgen real builds (no network in the session): `python3 -B -m unittest discover -s tests/host -p 'test_build.py' -v` on a Rocky Linux 9 `x86_64` host with network passed the 5 tests that failed here (498 s).
+  - the README download and verification steps (no GitHub access in the session), run as written against the published go-toolchain `v1.0.0` assets, whose archive still carries the previous README. The fresh directory was `~/kits-check`.
+    - Rocky Linux 9 `x86_64` host:
+      - `sha256sum -c -` printed `go-toolchain-v1.0.0.tar.gz: OK`;
+      - `gh attestation verify` with `--signer-workflow` verified the archive (digest `sha256:26ffa25c05a8a99e4317fc89788ca71126b38d44986fa5d140d6e66bce0e8624`, signer workflow `release.yml@refs/tags/v1.0.0`);
+      - after `tar -xzf`, `./build.sh` installed the `x86_64` recipe and printed the registration command in the README's form.
+    - Apple Silicon macOS, with `shasum -a 256 -c`: the same result and digest, and `./build.sh` installed the `aarch64` recipe. The check line there omitted the trailing `-`, which `shasum` treats the same way.
+    - Windows `x86_64`, PowerShell 7.7 and Windows PowerShell 5.1 (`5.1.26100.9818`), with the same output in both, in `C:\KitsCheck`: the README commands, with the URL and the archive name held in `$base` and `$zip` so that no pasted line wraps.
+      - `Get-FileHash` matched the archive's `SHA256SUMS` line.
+      - `gh attestation verify` verified the zip (digest `sha256:8d45a0f9c79715a5041efe3c8fdb058202492f574b35863d8781ab43fe502f23`, signer workflow `release.yml@refs/tags/v1.0.0`).
+      - After `Expand-Archive`, `.\build.ps1` installed the `x86_64` recipe under `%LOCALAPPDATA%\go-toolchain` and printed the PowerShell registration commands in the README's form.
+      - A first paste of the README's one-line `Invoke-WebRequest` lost its URL at a terminal line wrap, which PowerShell reports as a missing `-Uri` argument.
+- On Windows with PowerShell 7.7, openspec-toolchain's `tests/build_ps1_tests.ps1` at the published `main` `de1a81e`, before this change, passed all 13 cases. Those include the UNC and read-only replacement cases, which are skipped here.
+- At the change's commit `26b49f9`, the same tests passed all 14 cases on PowerShell 7.7.0 on Windows, including the new "A kit placed directly in the home directory without tests is refused".
+- On Windows PowerShell 5.1 (`5.1.26100.9818`), the same tests at `26b49f9` passed 13 of 14 cases, including the new "A kit placed directly in the home directory without tests is refused".
+  - "A rebuild replaces the recipe" failed with `files: openspec-2.3.0.json,openspec-2.3.0-bundle-0123456789ab.tar`. The build wrote exactly the two expected files, and the test compares them in ordinal order after a culture-sensitive `Sort-Object`.
+  - Windows PowerShell 5.1 orders the hyphen differently, so this is a test defect.
+  - The change does not touch that assertion, which is the same at `de1a81e`.
+  - Commit `5c2f277` sorts the names with `[StringComparer]::Ordinal`. On Linux after it, the kit's `build.ps1` tests pass (12 passed, 2 skipped, including the rebuild case), PSScriptAnalyzer reports nothing, the 79 host tests pass, and the packaging dry-run writes 13 files.
+  - On Windows PowerShell 5.1 (`5.1.26100.9818`) at `5c2f277`, the kit's `build.ps1` tests passed all 14 cases.
+
+The selector (`tools/select-tests.py main HEAD`, map SHA-256 `c2c0403b1477b2fa3542432afe51811da0fa1289f1c1a31b347e62aaf96a2bc0`), run on a commit of the working tree, selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_kit_packaging
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_kit_packaging.py toolchain-kit/.github/scripts/package_kit.py
+Checks: git diff --check
+        podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+        openspec validate install-kits-from-releases --strict
+```
+
+Follow-up after closure:
+- push hull-core, `kit-ref-4` and the ten kits, and check each kit's `verify` job on GitHub;
+- the kits' next releases update the README release names with `VERSION`, which the packager now enforces.
+
 ## Release archive self-check and operator smoke record (`verify-hull-release-archives`, 2026-12-13)
 
 The shared packager now:

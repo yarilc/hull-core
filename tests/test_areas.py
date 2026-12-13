@@ -351,6 +351,13 @@ class Scenarios(unittest.TestCase):
         self.assertEqual((selection['modes'], selection['selections']), ([], []))
         self.assertIn('render', selection['checks'])
 
+    def test_spec_or_documentation_change(self):
+        for path in ('openspec/specs/product-naming/spec.md', 'docs/setup.md', 'README.md', 'AGENTS.md'):
+            with self.subTest(path=path):
+                selection = self.select([path])
+                self.assertEqual(selection['checks'][:1], ['diff'])
+                self.assertIn('legacy', selection['checks'])
+
     def test_help_files_select_the_help_tests(self):
         for path in ('help/main.txt', 'help/netlog.txt', 'agent/help.txt', 'docs/templates/help/acl.txt.tmpl'):
             with self.subTest(path=path):

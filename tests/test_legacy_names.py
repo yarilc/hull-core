@@ -93,6 +93,15 @@ class LegacyNames(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), ['tests/test_launcher.py:2: ' + OLD['option'][:12]])
 
+    def test_naming_spec_citation_and_the_same_name_elsewhere(self):
+        image = OLD['image']
+        self.write('openspec/specs/product-naming/spec.md',
+                   f'- **THEN** the image is `localhost/hull-amber`, not `{image}`\n'
+                   f'- **THEN** the image `{image}` is still used\n')
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.splitlines(), ['openspec/specs/product-naming/spec.md:2: ' + image])
+
     def test_untracked_files_and_binary_files_are_ignored(self):
         (self.root / 'scratch.txt').write_text(OLD['reference'] + '\n')
         self.write('image.bin', '\0' + OLD['reference'])

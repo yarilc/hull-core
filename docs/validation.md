@@ -1,5 +1,46 @@
 # Validation record
 
+## Legacy-name citations in the naming spec (`cite-product-naming-legacy-names`, 2026-12-13)
+
+On the first push since `consolidate-family-release-specs`, the `verify` job of hull-core failed in "Static checks and release metadata validation". `tools/legacy-names.py` reported ten old names on nine lines of `openspec/specs/product-naming/spec.md`, which that change moved into hull-core (`b7b6148`). The spec cites those names on purpose, for example "`CLAUDE_YOLO` has no effect". The scan passes at `aa494eb` and fails from `b7b6148` on.
+
+The selector had not picked the scan for that change. The selector always adds `git diff --check` and picks `legacy` only for the tool's own area, while the `openspec` and `docs` areas selected no legacy check.
+
+The fix has three parts:
+- `tools/legacy-names.py` cites the nine lines one by one, each with its old name and text found only on that line;
+- `tools/test-areas.json` gives the `openspec` and `docs` areas the `legacy` check;
+- `tests/test_legacy_names.py` and `tests/test_areas.py` cover the citation and the selection.
+
+Checks ran on Linux `aarch64` with Python 3.11 and workspace-mounted test storage. Two Haiku sub-agents ran the unit tests and the lint and static checks in parallel, each with its own scratch directory, and each report was checked against its log. The Python 3.9 compile was the only check on the session engine.
+
+- `python3 -B tools/parallel_tests.py test_areas test_legacy_names test_propagate`: 77 tests passed, 1 skipped. The skipped test is `test_areas.Command.test_reference_range_and_json`, which needs the `hull-ref-52` and `hull-ref-53` tags.
+  - The new `test_naming_spec_citation_and_the_same_name_elsewhere` fails against the previous tool.
+  - The new `test_spec_or_documentation_change` checks the real map for a main spec, a `docs/` file, `README.md` and `AGENTS.md`.
+- `python3 -I tools/legacy-names.py` on this checkout: no finding, exit 0. On a scratch Git checkout of the spec:
+  - an old name added to an uncited line is still reported;
+  - an edited cited line is reported again.
+- `python3 -I tools/select-tests.py HEAD <commit>`, run on one commit that changes only the naming spec and on one that changes only `README.md`, prints `python3 -I tools/legacy-names.py` for both.
+- Python 3.9.25 (local `docker.io/rockylinux/rockylinux` image): the three changed Python files compile.
+- The CI step's other commands also pass on the branch:
+  - `package_release.py --check-version` prints `hull-core 1.1.0`;
+  - `--report-smoke` prints its note that `release-smoke.json` is missing and exits 0, as in CI;
+  - `render_docs.py --check` passes.
+- `git diff --check` and `openspec validate cite-product-naming-legacy-names --strict`: passed.
+- Unavailable in the session: the `verify` job itself, which runs after the push.
+
+The selector (`tools/select-tests.py main HEAD`, map SHA-256 `0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e`), run on a commit of the working tree, selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_areas test_legacy_names test_propagate
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_areas.py tests/test_legacy_names.py tools/legacy-names.py
+Checks: git diff --check
+        python3 -I tools/legacy-names.py
+        openspec validate cite-product-naming-legacy-names --strict
+```
+
+Follow-up after closure:
+- push hull-core and check that the `verify` job's "Static checks and release metadata validation" step passes.
+
 ## Kit installation from releases (`install-kits-from-releases`, 2026-12-13)
 
 The ten kit READMEs now install the kit from its GitHub release:

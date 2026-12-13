@@ -56,6 +56,16 @@ CITATIONS = (
     ('openspec/specs/container-session/spec.md', 'io.opencode', 'earlier `io.opencode.` prefix'),
     ('openspec/specs/container-session/spec.md', 'io.opencode', 'no `io.opencode.*` label'),
     ('openspec/specs/container-session/spec.md', 'io.opencode', 'labeled `io.opencode.managed=true`'),
+    ('openspec/specs/product-naming/spec.md', 'CODEX_CONTAINER', 'and `CODEX_CONTAINER_NETWORK` has no effect'),
+    ('openspec/specs/product-naming/spec.md', 'localhost/claude-code', 'not `localhost/claude-code`'),
+    ('openspec/specs/product-naming/spec.md', 'CLAUDE_YOLO', 'and `CLAUDE_YOLO` has no effect'),
+    ('openspec/specs/product-naming/spec.md', '--container-', 'give `--container-*` arguments no special meaning'),
+    ('openspec/specs/product-naming/spec.md', '--container-', 'runs `hull-amber --container-setup`'),
+    ('openspec/specs/product-naming/spec.md', 'sandbox-mirrors', 'and `.sandbox-mirrors.json` is ignored'),
+    ('openspec/specs/product-naming/spec.md', 'sandbox-ref', 'Existing `sandbox-ref-N` tags SHALL remain as history'),
+    ('openspec/specs/product-naming/spec.md', 'claude-container', 'who used `claude-container` runs'),
+    ('openspec/specs/product-naming/spec.md', '', 'adds `SANDBOX_CONTAINER_NETWORK` or `sandbox-ref-` '
+                                                   'to a current-state file'),
 )
 
 

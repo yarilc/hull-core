@@ -157,7 +157,7 @@
      "unit": ["test_areas", "test_propagate"]},
     {"name": "docs",
      "paths": ["docs/", "README.md", "AGENTS.md", "CLAUDE.md"],
-     "checks": ["render"]},
+     "checks": ["render", "legacy"]},
     {"name": "line-endings",
      "paths": [".gitattributes"],
      "unit": ["test_alignment"]},
@@ -176,6 +176,7 @@
      "unit": ["test_kit_packaging"],
      "checks": ["actionlint-kit"]},
     {"name": "openspec",
-     "paths": ["openspec/"]}
+     "paths": ["openspec/"],
+     "checks": ["legacy"]}
   ]
 }

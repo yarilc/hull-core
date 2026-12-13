@@ -27,6 +27,10 @@ Select the checks a change, a tag or a wrapper adoption needs from one map of th
 - **WHEN** `launcher/core.sh` changed
 - **THEN** the selector prints `test_launcher` and `test_wrapper`, ShellCheck, and the `--wrapper`, default runtime, `--network` and `--qualification` modes
 
+#### Scenario: Spec or documentation change
+- **WHEN** only a main spec under `openspec/specs/`, a file under `docs/` other than the validation record, `README.md` or `AGENTS.md` changed
+- **THEN** the selector prints the legacy-name check `python3 -I tools/legacy-names.py` with the diff check, as CI runs it on every push
+
 ### Requirement: Selector tiers
 By default the selector SHALL print runner modes with the map's `-k` selections. With `--tag` it SHALL print every selected mode in full and the whole unit discovery, as required before a reference tag. With `--full` it SHALL print every unit module, mode, lint and check of the map.
 

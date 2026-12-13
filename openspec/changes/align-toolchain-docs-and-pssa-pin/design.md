@@ -61,7 +61,7 @@ The operator pushes `kit-ref-3` and the kits, as before.
 ## Risks / Trade-offs
 
 - **[1.25.0 reports new warnings in existing `*.ps1` files]** → Run `tools/powershell.sh` on hull-core and on every kit that has PowerShell files before tagging. Findings are fixed in this change, or recorded if a fix belongs to a wrapper.
-- **[The wrappers keep CI at 1.24.0 until they adopt `hull-ref-16`]** → This is harmless, because their CI downloads its own pinned package. Their session check uses hull-core's `tools/powershell.sh` from the adopted tag, so it stays broken in wrapper checkouts until adoption. Record this in `docs/validation.md` as a known state.
+- **[The wrappers keep CI at 1.24.0 until they adopt `hull-ref-16`]** → This is harmless, because their CI downloads its own pinned package. Their session check is hull-core's reference-only `tools/powershell.sh`, run against the wrapper checkout, so it works as soon as hull-core carries the new pin. Record the CI state in `docs/validation.md` as known.
 - **[The published `v1.1.0` and kit `v1.0.x` archives keep the wrong text]** → Accepted. The next releases carry the fix. The Ubuntu row links to a repository that does not exist and misleads nobody into running code.
 - **[A kit test that only asserts absence can pass on an emptied README]** → The existing positive assertions on commands and sections stay.
 

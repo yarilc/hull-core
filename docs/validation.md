@@ -1,5 +1,37 @@
 # Validation record
 
+## Analyzer pin and toolchain docs (`align-toolchain-docs-and-pssa-pin`, 2026-12-13)
+
+`tools/powershell.sh` selects the registered `powershell` toolchain image first. With `powershell-toolchain` v1.0.0, which ships PSScriptAnalyzer 1.25.0, the check failed closed in every session on its 1.24.0 pin (`The specified module 'PSScriptAnalyzer' with version '1.24.0' was not loaded`). The pin is now 1.25.0 in `tools/powershell.sh`, `.github/workflows/ci.yml` and `toolchain-kit/.github/workflows/ci.yml`, and `tests/test_powershell_tool.py` keeps the three pins equal and compares them with the sibling `powershell-toolchain/build.sh`. `docs/toolchains.md` drops the nonexistent Ubuntu kit, the repository count and the analyzer version, and links each kit's Releases. `kit-ref-3` carries the kit CI pin to the ten kits, whose READMEs now list `hull-opal` and name product releases instead of `hull-ref-N`.
+
+Checks ran on Linux `aarch64` with Python 3.11 and executable workspace-mounted test storage. Independent runs went to parallel Haiku sub-agents and were checked against their logs; the kit lint runs shared the session container engine.
+
+- `bash tools/powershell.sh .` with the registered `powershell` 1.0.0 image: exit 1 before the change, exit 0 after it (78 shim cases, no analyzer finding).
+- `python3 -B tools/parallel_tests.py test_powershell_tool`: 12 tests passed. A real copy of the kit's `build.sh` set to 1.24.0 and a CI copy set to 1.24.0 were both reported; a missing sibling skips with its path.
+- `python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_powershell_tool test_propagate test_release_packaging test_render_docs test_setup` (without `/usr/local/bin` on `PATH`): 453 tests, 40 failures and 9 errors, 34 skipped. All 49 are in `test_launcher` and `test_setup` and fail with the same names on `main` (283 tests in those two modules there): ineligible platform, undelegated `pids` controller, `mkfifo` and AF_UNIX denied in the session, missing SELinux labels, and engines that report `amd64`.
+- `python3 -B tools/parallel_tests.py test_render_docs test_toolchains`: 98 tests, one failure, `test_launch_env_labels_only_a_library_it_creates_on_selinux_engines`, which fails the same way on `main`.
+- Python 3.9.25 (local `docker.io/rockylinux/rockylinux` image): `tests/test_powershell_tool.py` parses and imports. The module now uses `from __future__ import annotations`; it already had `X | None` annotations that Python 3.9 cannot evaluate.
+- `python3 -I tools/render_docs.py --check`, `git diff --check` and `openspec validate align-toolchain-docs-and-pssa-pin --strict`: passed.
+- ShellCheck and actionlint: unavailable in the session (no local image and no registry access). The shell and workflow changes only replace the pinned version and hash.
+- Kits on `kit-ref-3`: `tests/test_reference_copy.py` passes in all ten; `bash tools/powershell.sh <kit>` exits 0 without findings in all ten. Host unit tests: go 25, jvm 23, node 24, openspec 77, powershell 35, python 25 and rust 24 passed; docgen 49 passed and 6 skipped in its image (`pytest`, run as the session user). al2023 has 7 failing cases and rocky9 2, and they fail identically on `main` with `HULL_REFERENCE_DIR` set: they expect the x86_64 artefacts or digest where this `aarch64` session selects the aarch64 ones. The README tests changed here pass in every kit.
+
+Known state: the wrappers' CI keeps the 1.24.0 pin until they adopt the next `hull-ref-N`. Their CI downloads its own pinned package, and their session check uses this repository's `tools/powershell.sh`, which already carries 1.25.0. `docs/toolchains.md` in the wrappers and in the published `v1.1.0` archives keeps the old table until that adoption and the next product release.
+
+The selector (`tools/select-tests.py main HEAD`, map SHA-256 `16ccd3d9b948b49cae67e508747983639969f2160794491fdf36bb56cbd850a0`) selects the checks below.
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_powershell_tool test_propagate test_release_packaging test_render_docs test_setup
+Lint: bash tools/shellcheck.sh .
+      bash tools/powershell.sh .
+      compile with Python 3.9 (Rocky 9 image): tests/test_powershell_tool.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        actionlint on toolchain-kit/.github/workflows/ci.yml and release.yml
+        openspec validate align-toolchain-docs-and-pssa-pin --strict
+```
+
+Follow-up after closure: push hull-core, `kit-ref-3` and the ten kits, and check each kit's `verify` job on GitHub, which also runs ShellCheck, PSScriptAnalyzer 1.25.0 and the unit tests on x86_64.
+
 ## Build script inputs in the kit archives (`check-kit-archive-build-files`, 2026-12-13)
 
 The `openspec-toolchain` v1.0.0 archives omitted `tools/bundle.py`, so `build.sh` failed from them with `No module named 'bundle'`. The packager now refuses a payload that leaves out a tracked file which `build.sh` or `build.ps1` references. Checks ran on Linux `aarch64` with Python 3.11 and executable workspace-mounted test storage:

@@ -26,8 +26,8 @@ done < <(git -C "$checkout" ls-files -z --cached --others --exclude-standard -- 
 # Pinned analyzer. When no registered powershell toolchain image (or explicit
 # HULL_POWERSHELL_IMAGE override) is available, the package is fetched on the
 # host and verified twice: before the fallback build and inside it.
-pssa_version=1.24.0
-pssa_sha256=e86c97d44bb1bc8a1de35e753b85ea1d938f6f9f881639a181507e079bca4556
+pssa_version=1.25.0
+pssa_sha256=14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60
 pssa_url=https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$pssa_version
 
 discover_toolchain_image() {

@@ -27,7 +27,7 @@
 - [x] 5.2 Confirm that the kit CI `verify` run passed on each published `main` SHA (Actions API). Fix and repeat until all ten are green.
 - [x] 5.3 Set branch rules requiring `verify` on all ten kit `main` branches. Verify through the API or the user.
 - [x] 5.4 Push annotated `v1.0.0` tags one kit at a time. For each one, check that the release run passed, including `--check-smoke`, and that the Release exists. Keep a kit pending if its smoke record is incomplete.
-- [ ] 5.5 For each published release, download the assets, run `sha256sum -c`, compare the `.tar.gz` and `.zip` trees, compare the notes with `--extract-notes 1.0.0`, and verify the attestations with repository, tag, workflow, trigger and commit constraints. Record the results in this change's `release-record.md`.
+- [x] 5.5 For each published release, download the assets, run `sha256sum -c`, compare the `.tar.gz` and `.zip` trees, compare the notes with `--extract-notes 1.0.0`, and verify the attestations with repository, tag, workflow, trigger and commit constraints. Record the results in this change's `release-record.md`.
 
 ## Workflow follow-up
 

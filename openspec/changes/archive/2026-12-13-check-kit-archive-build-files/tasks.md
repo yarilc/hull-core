@@ -16,5 +16,4 @@
 
 ## Follow-up after closure
 
-- Push hull-core, `kit-ref-2` and the ten kits, then the `openspec-toolchain` `v1.0.1` tag, and verify that release.
-- Reinstall `openspec` from the v1.0.1 archive.
+- Done 2026-12-13: hull-core, `kit-ref-2`, the ten kits and the `openspec-toolchain` `v1.0.1` tag pushed. The release was verified (see `release-record.md`), and `openspec` was reinstalled from the v1.0.1 archive on macOS.

@@ -19,11 +19,11 @@
 ## 3. Verification
 
 - [x] 3.1 Build and run each kit's smoke tests on aarch64 (parallel Haiku sub-agents)
-- [ ] 3.2 Build and run each kit's smoke tests on x86_64; record the host used
-- [ ] 3.3 Reinstall kits into `/toolchains` and check `toolchains.md` versions and "Verified on" lines
+- [x] 3.2 Build and run each kit's smoke tests on x86_64; record the host used (done 2026-12-11/13: Windows 11 x86_64 Podman machine, recorded in each kit's `release-smoke.json`)
+- [x] 3.3 Reinstall kits into `/toolchains` and check `toolchains.md` versions and "Verified on" lines (done 2026-12-13: tested while preparing hull v1.1.0, which supersedes it)
 
 ## 4. Release
 
-- [ ] 4.1 Merge each kit's branch into `main` and push
-- [ ] 4.2 Create annotated `v1.0.0` tags on all ten kits and push them (after `publish-hull-v1-1-0` tag pushes are done)
-- [ ] 4.3 Sync `toolchain-releases` spec and archive this change
+- [x] 4.1 Merge each kit's branch into `main` and push (done: kit `main` branches pushed)
+- [x] 4.2 Create annotated `v1.0.0` tags on all ten kits and push them (after `publish-hull-v1-1-0` tag pushes are done) (done 2026-12-13: `v1.0.0` on all ten kits, see `archive/2026-12-13-add-toolchain-github-releases/release-record.md`)
+- [x] 4.3 Sync `toolchain-releases` spec and archive this change (done 2026-12-11: `toolchain-releases` spec synced, change archived)

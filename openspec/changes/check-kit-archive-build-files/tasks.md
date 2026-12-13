@@ -6,12 +6,12 @@
 
 ## 2. Distribution
 
-- [ ] 2.1 Tag `kit-ref-2` locally
-- [ ] 2.2 Copy `toolchain-kit/.github/` into the ten kits and update each `tests/test_reference_copy.py`, then run each kit's unit tests
+- [x] 2.1 Tag `kit-ref-2` locally
+- [x] 2.2 Copy `toolchain-kit/.github/` into the ten kits and update each `tests/test_reference_copy.py`, then run each kit's unit tests
 
 ## 3. openspec-toolchain 1.0.1
 
-- [ ] 3.1 Keep `tools/bundle.py` in `release.json`, bump `VERSION` to 1.0.1, add the CHANGELOG section and `tests/test_release_payload.py`
+- [x] 3.1 Keep `tools/bundle.py` in `release.json`, bump `VERSION` to 1.0.1, add the CHANGELOG section and `tests/test_release_payload.py`
 - [ ] 3.2 Record the operator smoke runs on x86_64 and aarch64 in `release-smoke.json`
 
 ## Follow-up after closure

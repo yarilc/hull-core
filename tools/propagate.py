@@ -62,6 +62,7 @@ RUNNER = 'tests/run-runtime.sh'
 # several wrappers (docs/propagation.md, "First adoption after protect-shared-setup-images").
 SETUP_GUIDE = 'docs/setup.md'
 UNSAFE_TAG_RULE = 'only for a tag that no setup.json names'
+SHARED_IMAGES_NOTE = 'Wrappers share images.'
 # The checklist's modes, selections, images and manual steps come from the map of
 # source areas (tools/test-areas.json, read through tools/areas.py).
 AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
@@ -498,9 +499,15 @@ def migration_notes(target):
         notes.append('agent/launcher.sh still defines agent_help: move the agent_help text verbatim to '
                      'agent/help.txt (LF, ASCII), remove the hook, and render help/ again with tools/render_docs.py')
     guide = target / SETUP_GUIDE
-    if guide.is_file() and UNSAFE_TAG_RULE in guide.read_text(errors='replace'):
+    text = guide.read_text(errors='replace') if guide.is_file() else None
+    if text is not None and UNSAFE_TAG_RULE in text:
         notes.append(f'{SETUP_GUIDE} still keeps only the tags that a setup.json names: replace its manual tag '
                      "removal with the reference's text, from \"Wrappers share images.\" through the untag warning "
+                     '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
+    elif text is not None and SHARED_IMAGES_NOTE not in text:
+        # A short guide that links to the reference instead of carrying removal steps still names shared images.
+        notes.append(f'{SETUP_GUIDE} does not say that wrappers share setup images: add a short note that starts '
+                     "with \"Wrappers share images.\" and links to the reference's manual tag removal "
                      '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
     runner = target / RUNNER
     if not runner.is_file():

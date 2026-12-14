@@ -1,5 +1,92 @@
 # Validation record
 
+## Release `hull-ref-16` (2026-12-14)
+
+**Candidate.** `73f8ae50f2d10663d7c3df48181bf050f6014e48` is the `release-hull-ref-16` branch on top of `main` `313616e`. The release covers the tags since `hull-ref-15`; there are no others. It contains:
+
+- the changes recorded in the sections below, from "Node.js 22.24.0 runtime base" through `protect-shared-setup-images`;
+- the migration line for short setup guides that lack the shared-images note (commit `73f8ae5`, below).
+
+**Environment.** Linux `aarch64`, with Python 3.11.2 and workspace-mounted test storage. `/usr/local/bin` was removed from `PATH` for the unit runs. A shared rootless TCP Podman service ran it: client 4.3.1, server 6.2.0, `cgroupfs`.
+
+**How the checks ran.** Three Haiku sub-agents ran prepared scripts in parallel:
+
+- the unit suite on the candidate;
+- the same suite on a `hull-ref-15` worktree, as the baseline;
+- the runner modes and the Python 3.9 compilation, on the session engine.
+
+The static checks, ShellCheck, PowerShell, actionlint and the packaging dry-run ran in the main session, on the same engine. Each report was checked against its log.
+
+**Selector** (`python3 -I -B tools/select-tests.py --tag hull-ref-15`):
+
+```text
+114 changed paths since hull-ref-15 (working tree), tier tag
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/package_release.py setup/setup.py tests/test_areas.py tests/test_kit_packaging.py tests/test_legacy_names.py tests/test_powershell_tool.py tests/test_propagate.py tests/test_release_packaging.py tests/test_setup.py tests/test_verify_published_release.py toolchain-kit/.github/scripts/package_kit.py tools/legacy-names.py tools/propagate.py tools/propagate_kit.py tools/verify-published-release.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate release-hull-ref-16 --strict
+  openspec validate container-setup --strict --type spec
+  openspec validate family-product-release --strict --type spec
+  openspec validate github-releases --strict --type spec
+  openspec validate product-naming --strict --type spec
+  openspec validate provider-mode-guidance --strict --type spec
+  openspec validate reference-release-adoption --strict --type spec
+  openspec validate shared-launcher --strict --type spec
+  openspec validate shared-runtime-base --strict --type spec
+  openspec validate test-selection --strict --type spec
+  openspec validate toolchain-kit-windows-recipes --strict --type spec
+  openspec validate toolchain-releases --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+map sha256 0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e
+```
+
+| Check | Result |
+| --- | --- |
+| Unit suite, run module by module in five groups (`test_launcher` with 3 workers, the others with 2) | Candidate: 39 modules, 1062 tests, 48 failures, 26 errors, 143 skipped. `hull-ref-15`: 37 modules, 998 tests, 49 failures, 25 errors, 143 skipped. The 74 failing test IDs are the same, apart from the scratch path in one subtest name. One test changed kind: `test_toolchain_index_discovery_present` is an error on the candidate and a failure on `hull-ref-15`. No module stalled. |
+| Causes of the unit failures | The failures are the environment ones recorded before: `amd64` engine fixtures on `aarch64`, an ineligible restricted platform, FIFOs and a Unix socket that cannot be created, a bad file descriptor and missing SELinux labels. The four `test_powershell_tool` failures come from its stub `podman`, which it writes into `tempfile.TemporaryDirectory()`: `/tmp` is `noexec` here, and the test ignores `HULL_TEST_TMPDIR`. With `TMPDIR` on the workspace, all 12 tests pass. |
+| New cases since the last section | `test_propagate`: 44 tests pass, including `test_short_setup_guide_without_the_shared_images_note_is_a_migration_step`. `test_kit_packaging` (27 tests) and `test_verify_published_release` (8 tests) pass; neither module exists in `hull-ref-15`. |
+| Python 3.9 compilation | All 15 selected files compiled on Python 3.9.25. It ran in the cached Rocky Linux 9 image `b8e4494df188`, with a read-only checkout bind and `--network=none`. |
+| `bash tools/powershell.sh .` | Passed. PSScriptAnalyzer 1.25.0 from the registered `powershell` toolchain image reported nothing, and the 78 shim cases passed. |
+| `bash tools/shellcheck.sh .` | Unavailable (exit 125): the pinned ShellCheck image is not local, and the session cannot reach `docker.io`. |
+| actionlint on the kit workflows | Unavailable (exit 125) for the same reason. The operator host run recorded under `install-kits-from-releases` covers the same two workflows. |
+| Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check` and `python3 -I tools/legacy-names.py` passed. |
+| Strict OpenSpec | `release-hull-ref-16` and the ten other selected specs are valid. `container-setup` reports the five long-requirement warnings (requirements 1, 4, 7, 10 and 34) that were already on `main`. |
+| Runner modes `--setup`, `--setup-runtime`, `--wrapper` and the default mode | Ran serially. Each exited 125 before test discovery, because `localhost/hull-core:latest` is absent and the localhost registry refused the connection. |
+| Core packaging dry-run at the candidate | Passed: `SOURCE_DATE_EPOCH` from the commit, `--source-repository yarilc/hull-core` and `--source-revision` set to the candidate. It packaged `hull-core-v1.1.0.tar.gz` and `.zip`, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` found 87 files in identical trees with a complete manifest, and `--hull-version` and `--hull-help` passed. |
+| Six wrapper dry runs from `hull-ref-15` to the candidate | Each wrapper gets the same six shared files and adds or removes none. `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate` print the migration line that replaces the old tag removal; `hull-opal` prints the new shared-images note line. |
+
+**Shared inventory since `hull-ref-15`:**
+
+| Files | Source change |
+| --- | --- |
+| `.github/scripts/package_release.py`, `.github/workflows/release.yml` and `tests/test_release_packaging.py` | `verify-hull-release-archives` |
+| `.github/workflows/ci.yml` | `verify-hull-release-archives`, and the analyzer pin from `align-toolchain-docs-and-pssa-pin` |
+| `setup/setup.py` and `tests/test_setup.py` | `protect-shared-setup-images` |
+
+The migration line commit `73f8ae5` touches only `tools/propagate.py`, `tests/test_propagate.py` and `docs/propagation.md`, none of which the wrappers copy.
+
+Observation: `tests/test_powershell_tool.py` ignores `HULL_TEST_TMPDIR`, so it fails in sessions where `/tmp` is `noexec`. This was already true before this release and needs a new change.
+
+Follow-up after closure:
+
+- Confirm the tag `hull-ref-16` and the historical `hull-ref-12` inventory on `origin` (pending). SSH is unavailable in the session. The historical tag peels locally to `48fa126e3ee389b7012e8659591aa3aa975ce750`.
+- After the user pushes, check the hosted CI of `hull-core` and of the six wrappers (pending).
+- Release host runs (pending): every mode of `python3 -I tools/select-tests.py --full`, in full, on WSL and on the native Linux host, with the prepared runtime and guard images and the documented same-host rootless service.
+
 ## Shared setup images and manual tag removal (`protect-shared-setup-images`, 2026-12-14)
 
 An operator noticed on the `hull` machine that a hull-amber session listed its egress and engine containers under hull-slate tags. One proxy image, `02d78285…`, carried `hull-amber-egress:setup-a184…`, `hull-core-egress:setup-99c5…` and `hull-amber-egress:setup-2dcb…`. The proxy, engine and toolchain build inputs are the same in every wrapper, so one image serves several wrappers and setup records it by ID. The guide's manual tag removal kept only the tags that a `setup.json` names in `image`. It could therefore untag every name of an in-use proxy or engine image, which a later prune would delete.

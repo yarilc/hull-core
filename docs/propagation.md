@@ -614,6 +614,25 @@ Until `docs/setup.md` drops both `only for a tag that no setup.json names` and
 `tools/propagate.py` prints a `migration:` line for `docs/setup.md`. The line
 disappears once this step is done.
 
+### First adoption after `document-upgrade-shared-store-reset`
+
+The release of `document-upgrade-shared-store-reset` documents that shared host
+stores (`hull-toolchains` and host-saved recipe snapshots, `hull-mirrors`, and
+`hull-acl`) are not guaranteed backward-compatible across Hull upgrades, and
+instructs operators to remove entries before upgrading and reload them
+afterward.
+
+- `docs/toolchains.md` and `docs/mirrors.md` update automatically from
+  `docs/templates/` when `tools/propagate.py` applies the tag.
+- Each wrapper owns its `docs/setup.md`, so copy the paragraph starting with
+  "Shared host stores are not guaranteed backward-compatible across Hull
+  upgrades." (through the note on preserving credentials and persistent
+  toolchain state) from the reference's `docs/setup.md` into the wrapper's
+  `docs/setup.md` under "Managed installation and launch", substituting the
+  wrapper's command name. In `hull-opal`'s short setup guide, include a concise
+  reminder and link to the reference's "Managed installation and launch"
+  section at the adopted commit.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

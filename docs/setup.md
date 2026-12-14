@@ -548,6 +548,37 @@ proxy, engine and toolchain references are immutable IDs. An explicitly
 authorized ordinary `--hull-build` still operates on the selected named runtime
 image and is separate from setup's release transaction.
 
+Shared host stores are not guaranteed backward-compatible across Hull upgrades.
+All Hull wrappers on a host share the toolchain library (`hull-toolchains` and
+host-saved recipe snapshots on macOS/Windows), dependency mirror profiles
+(`hull-mirrors`), and project egress ACLs (`hull-acl`). Before upgrading Hull to
+a new version, remove existing entries from each shared store; after upgrading,
+reload them:
+
+```bash
+# Before upgrading Hull:
+hull-core --hull-toolchain list
+hull-core --hull-toolchain remove <name>
+hull-core --hull-mirror list
+hull-core --hull-mirror remove <name>
+# In each project directory that defines ACLs:
+hull-core --hull-acl list
+hull-core --hull-acl remove <id>
+
+# After upgrading Hull (run setup from the reviewed updated checkout):
+hull-core --hull-toolchain add <recipe.json>
+hull-core --hull-mirror add <profile.json>
+# In each project directory that needs ACLs:
+hull-core --hull-acl add <rule>
+```
+
+On macOS and Windows, `--hull-toolchain remove <name>` also deletes the
+matching host-saved recipe snapshot under `~/.config/hull/shared/toolchains/`.
+Removing entries from these stores never touches wrapper credentials, project
+files, or persistent toolchain state (`~/.config/hull-toolchain-state/` on
+Linux/WSL, or `~/.config/hull/shared/.config/hull-toolchain-state/` on macOS and
+Windows).
+
 The previous release is retained. For rollback, stop setup updates, take the
 same installation lock, inspect the previous release and its `setup.json`, then
 atomically replace `current` with a symlink to that release. Alternatively run

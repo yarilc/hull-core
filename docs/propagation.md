@@ -565,8 +565,23 @@ the abandoned candidate's tags (runtime, engine, proxy, toolchain).
 
 Until the guide no longer contains `only for a tag that no setup.json names`,
 the plan prints a `migration:` line for `docs/setup.md`. The line disappears
-once this step is done. `hull-opal`'s short guide links to the reference's
-guide and has no removal steps, so its plan prints no such line.
+once this step is done.
+
+`hull-opal`'s short guide links to the reference's guide and has no removal
+steps. It gets a short section instead, which starts with "Wrappers share
+images.":
+
+- the shared proxy, engine and toolchain images;
+- the record by image ID, and why `podman ps` can show another wrapper's tag;
+- the rule in one sentence: remove a `setup-*` tag only when no `setup.json`
+  of any wrapper names it or records its image ID, and never use
+  `podman image rm --force`;
+- a link to the reference's "Managed installation and launch" section at the
+  adopted commit, where the commands are.
+
+Until a guide without the old rule contains `Wrappers share images.`, the plan
+prints a `migration:` line that asks for this note. `--apply` rewrites the
+commit in the link on later adoptions.
 
 ## 3. Verify and record
 

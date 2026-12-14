@@ -1,5 +1,78 @@
 # Validation record
 
+## Shared setup images and manual tag removal (`protect-shared-setup-images`, 2026-12-14)
+
+An operator noticed on the `hull` machine that a hull-amber session listed its egress and engine containers under hull-slate tags. One proxy image, `02d78285…`, carried `hull-amber-egress:setup-a184…`, `hull-core-egress:setup-99c5…` and `hull-amber-egress:setup-2dcb…`. The proxy, engine and toolchain build inputs are the same in every wrapper, so one image serves several wrappers and setup records it by ID. The guide's manual tag removal kept only the tags that a `setup.json` names in `image`. It could therefore untag every name of an in-use proxy or engine image, which a later prune would delete.
+
+The change has three parts:
+- setup tags a reused proxy image, and an existing toolchain image that compiles the guard, `setup-<release>`, like the runtime and engine;
+- `docs/setup.md` keeps a tag by name and by recorded image ID across all wrappers' installation roots, and explains the shared image and `podman ps`;
+- `tools/propagate.py` prints a `migration:` line while a wrapper's guide keeps the old rule, and `docs/propagation.md` describes the adoption step.
+
+Checks ran on Linux `aarch64` with Python 3.11 and workspace-mounted scratch storage, with `/usr/local/bin` removed from `PATH` for the unit runs. Four Haiku sub-agents ran the independent checks in parallel, each with its own top-level scratch directory, and each report was checked against its log:
+- the branch unit suite;
+- the same suite on a `main` worktree as the baseline;
+- the Python 3.9 compile and the static checks;
+- the runner modes.
+
+The operator stopped the first branch run halfway through `test_launcher`, and a fifth sub-agent ran it again from a prepared script. The Python 3.9 compile and the three runner modes shared the session engine.
+
+The selector printed the checks below. It ran on the working tree with the change staged, because the branch had no commit yet. `select-tests.py main HEAD` printed only `git diff --check`. Adding this record makes 13 changed paths, and the selector then prints the same checks.
+
+```text
+12 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_launcher test_macos_launcher test_propagate test_release_packaging test_setup test_setup_runtime test_setup_wrapper test_verify_published_release test_wrapper
+Lint:
+  compile with Python 3.9 (Rocky 9 image): setup/setup.py tests/test_propagate.py tests/test_setup.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate protect-shared-setup-images --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --wrapper
+map sha256 0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e
+```
+
+| Check | Result |
+| --- | --- |
+| Selector unit suite, run as `test_launcher` and the ten other modules | Branch: 160 tests (39 failures, 34 skipped) and 298 tests (1 failure, 9 errors, 2 skipped). `main`: 160 tests with the same 39 failures, and 293 tests with the same 10 failures and errors. The failing test IDs are identical, apart from the scratch path in one subtest name. The failures come from the environment: `amd64` engine fixtures on `aarch64`, an ineligible restricted platform, FIFOs and a Unix socket that cannot be created, a bad file descriptor and missing SELinux labels. |
+| The five new cases | All pass: `test_reused_proxy_image_gets_the_candidate_tag`, `test_existing_toolchain_image_that_compiles_the_guard_gets_the_candidate_tag`, `test_reused_guard_binary_runs_and_tags_no_toolchain_image`, `test_candidate_with_reused_images_that_is_not_activated_loses_only_its_tags`, `test_setup_guide_with_the_old_tag_removal_is_a_migration_step`. |
+| Python 3.9 compile | The four files compiled with Python 3.9.25 in the local Rocky Linux 9 image `b8e4494df188`, run with `--network=none` and the checkout mounted read-only. |
+| Static checks | Rerun on the final tree: `git diff --check`, `render_docs.py --check`, `legacy-names.py` and `openspec validate protect-shared-setup-images --strict` pass. |
+| Runner modes | `--setup`, `--setup-runtime` and `--wrapper` ran one after another on the session engine. Each exited `125` before test discovery: `localhost/hull-core:latest` is absent, and the localhost registry refused the connection. |
+| Archive and spec sync | The change is archived as `2026-12-14-protect-shared-setup-images`. Its two requirements were added to `container-setup`, which now has 40 requirements. `openspec validate --specs` passes (33 specs). After the archive, the selector adds `openspec validate container-setup --strict --type spec`. It passes in standard mode, and strict mode reports the same five requirement-length warnings as `main` (requirements 1, 4, 7, 10 and 34). The delta passed strict validation before the archive. |
+
+The guide's commands were checked as written, in the session engine (Podman 4.3.1 client):
+- **Fixtures.** Three images were built `FROM scratch`:
+  - X carried three `setup-*` tags of two fake wrappers;
+  - Y carried a runtime tag that an `image` field named;
+  - Z carried one unrecorded tag.
+
+  A scratch `HOME` held the roots `~/.local/lib/hull-a` and `~/.local/lib/hull-b`. X's ID was recorded bare in one and with `sha256:` in the other.
+- **Listing.** The commands printed only Z's tag. They still did so with X recorded only with `sha256:`, and with Y named only by its tag.
+- **Negative control.** With no release recording X, they printed X's three tags as well.
+- **No release found.** Without any `setup.json`, as on the Mac host, which holds only setup inputs, they stopped with exit 1 and a message.
+- **Untag.** `podman untag` of Z's tag left the image present by ID, with no names.
+- **Display.** A container created from X's ID was listed under X's tag added last. `podman ps --format '{{.Names}}  {{.ImageID}}'` and `podman image inspect --format '{{.RepoTags}}' <id>` ran as written.
+- **Cleanup.** The scratch images and directory were removed.
+
+`migration_notes()` on the sibling checkouts reports the guide for hull-amber, hull-cobalt, hull-jade, hull-quartz and hull-slate. It does not report hull-opal, whose short guide links to the reference's.
+
+Unavailable in the session:
+- The runner modes, which need `localhost/hull-core:latest` and a same-host rootless Unix service.
+- The guide's commands on a real `hull` machine with real installations.
+
+Follow-up after closure (pending):
+- On the `hull` machine (`podman machine ssh hull`), run the guide's commands and check that no tag of an in-use proxy or engine image, such as `02d78285…`, is listed. Then run a hull-amber setup and check that its proxy image gains `hull-amber-egress:setup-<release>`.
+- Tag `hull-ref-N`, push hull-core, and adopt it in the six wrappers. Five of them copy the guide steps until their `migration:` line disappears.
+- Host runner modes on WSL and native Linux for the release that includes this tag.
+
 ## Legacy-name citations in the naming spec (`cite-product-naming-legacy-names`, 2026-12-13)
 
 On the first push since `consolidate-family-release-specs`, the `verify` job of hull-core failed in "Static checks and release metadata validation". `tools/legacy-names.py` reported ten old names on nine lines of `openspec/specs/product-naming/spec.md`, which that change moved into hull-core (`b7b6148`). The spec cites those names on purpose, for example "`CLAUDE_YOLO` has no effect". The scan passes at `aa494eb` and fails from `b7b6148` on.

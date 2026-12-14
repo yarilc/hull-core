@@ -548,6 +548,26 @@ profile and launcher, the exception stops applying. The reference's stale-entry
 test then allows it to be dropped in that release, while a reintroduced path
 becomes a real table difference.
 
+### First adoption after `protect-shared-setup-images`
+
+The release of `protect-shared-setup-images` makes setup tag reused proxy and
+toolchain images for the new release, and replaces the manual removal of old
+`setup-*` tags in the setup guide. The old steps kept only the tags that a
+`setup.json` names, so following them could untag the proxy and engine images
+that installations record by ID and that several wrappers share.
+
+Each wrapper owns its `docs/setup.md`, so the adoption edits it by hand on the
+same branch. In the wrapper's guide, replace the paragraph that starts with
+"Tags of earlier runs" and its code block with the reference's text, from
+"Wrappers share images." through the untag warning. Keep the wrapper's own
+name wherever the text names one. Also bring over the reference's sentence on
+the abandoned candidate's tags (runtime, engine, proxy, toolchain).
+
+Until the guide no longer contains `only for a tag that no setup.json names`,
+the plan prints a `migration:` line for `docs/setup.md`. The line disappears
+once this step is done. `hull-opal`'s short guide links to the reference's
+guide and has no removal steps, so its plan prints no such line.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

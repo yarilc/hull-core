@@ -57,6 +57,11 @@ COPY_LINE = re.compile(r'the [\w-]+ reference copy')
 # The qualification gate digests the files of SHARED_CODE (docs/propagation.md).
 QUALIFICATION_FILE = 'network/qualification_records.py'
 RUNNER = 'tests/run-runtime.sh'
+# Each wrapper owns its setup guide. Until an adoption copies the reference's manual tag
+# removal, the guide keeps this rule, which ignores images recorded by ID and shared by
+# several wrappers (docs/propagation.md, "First adoption after protect-shared-setup-images").
+SETUP_GUIDE = 'docs/setup.md'
+UNSAFE_TAG_RULE = 'only for a tag that no setup.json names'
 # The checklist's modes, selections, images and manual steps come from the map of
 # source areas (tools/test-areas.json, read through tools/areas.py).
 AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
@@ -486,12 +491,17 @@ def map_digest():
 
 
 def migration_notes(target):
-    """What the wrapper's own runner still does that the narrow perimeter dropped (docs/propagation.md, step 2)."""
+    """The manual adoption steps the wrapper has not done yet (docs/propagation.md)."""
     notes = []
     part = target / 'agent/launcher.sh'
     if part.is_file() and re.search(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', part.read_text(errors='replace'), re.M):
         notes.append('agent/launcher.sh still defines agent_help: move the agent_help text verbatim to '
                      'agent/help.txt (LF, ASCII), remove the hook, and render help/ again with tools/render_docs.py')
+    guide = target / SETUP_GUIDE
+    if guide.is_file() and UNSAFE_TAG_RULE in guide.read_text(errors='replace'):
+        notes.append(f'{SETUP_GUIDE} still keeps only the tags that a setup.json names: replace its manual tag '
+                     "removal with the reference's text, from \"Wrappers share images.\" through the untag warning "
+                     '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
     runner = target / RUNNER
     if not runner.is_file():
         return notes

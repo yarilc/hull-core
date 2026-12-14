@@ -522,6 +522,29 @@ class Propagation(unittest.TestCase):
             'if [[ "${1:-}" == --wrapper ]]; then\n    project_mode=ro\n    pattern=test_wrapper.py\nfi\n')
         self.assertEqual(tool.migration_notes(self.target), [])
 
+    def test_setup_guide_with_the_old_tag_removal_is_a_migration_step(self):
+        # protect-shared-setup-images: each wrapper owns docs/setup.md, so the adoption copies the new steps.
+        tool = load_tool(self.areas_map)
+        note = (f'{tool.SETUP_GUIDE} still keeps only the tags that a setup.json names: replace its manual tag '
+                "removal with the reference's text, from \"Wrappers share images.\" through the untag warning "
+                '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
+        self.assertNotIn(note, tool.migration_notes(self.target))
+        old_steps = ("```bash\npodman images --format '{{.Repository}}:{{.Tag}}' | grep ':setup-'\n"
+                     "cat <installation>/releases/*/setup.json | grep '\"image\"'   # for every installation root\n"
+                     'podman untag <tag> <tag>   # only for a tag that no setup.json names\n```\n')
+        write(self.target, {'docs/setup.md': '# Setup\n\n' + old_steps})
+        self.assertIn(note, tool.migration_notes(self.target))
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'guide with the old tag removal')
+        dry = self.run_tool()
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('migration: ' + note + '\n', dry.stdout)
+        # The reference's steps, copied by the adoption, leave nothing to migrate.
+        reference = (ROOT / tool.SETUP_GUIDE).read_text()
+        self.assertNotIn(tool.UNSAFE_TAG_RULE, reference)
+        write(self.target, {'docs/setup.md': reference})
+        self.assertNotIn(note, tool.migration_notes(self.target))
+
     def test_helper_selects_the_modules_that_name_it(self):
         tool = self.claude_like({'tests/test_launcher.py': "FAKE = (TESTS / 'fake_podman.py').read_text()\n",
                                  'tests/test_other.py': 'fake_podman_like = 1\n'})

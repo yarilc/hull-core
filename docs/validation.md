@@ -56,8 +56,9 @@ map sha256 0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e
 
 Follow-up after closure:
 
-- Confirm the tag `hull-ref-17` and the historical `hull-ref-12` inventory on `origin` (pending). SSH is unavailable in the session. The historical tag peels locally to `48fa126e3ee389b7012e8659591aa3aa975ce750`.
-- After the user pushes, check the hosted CI of `hull-core` and of the six wrappers (pending).
+- Confirm the historical `hull-ref-12` inventory on `origin` (pending). SSH is unavailable in the session. The historical tag peels locally to `48fa126e3ee389b7012e8659591aa3aa975ce750`.
+- Push and hosted CI of `hull-core` (including `hull-ref-17`) and all six wrappers: passed (operator-confirmed green across all seven repositories on 2026-12-14).
+- Multi-wrapper operator check across all six wrappers: passed (operator verified on 2026-12-14 that every launched wrapper uses container and image names aligned with its own Hull product regardless of setup order).
 - Release host runs (pending): every mode of `python3 -I tools/select-tests.py --full`, in full, on WSL and on the native Linux host, with the prepared runtime and guard images and the documented same-host rootless service.
 
 ## Release `hull-ref-16` (2026-12-14)

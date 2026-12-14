@@ -523,36 +523,44 @@ class Propagation(unittest.TestCase):
         self.assertEqual(tool.migration_notes(self.target), [])
 
     def test_setup_guide_with_the_old_tag_removal_is_a_migration_step(self):
-        # protect-shared-setup-images: each wrapper owns docs/setup.md, so the adoption copies the new steps.
+        # isolate-wrapper-setup-images: each wrapper owns docs/setup.md, so the adoption copies the updated steps.
         tool = load_tool(self.areas_map)
         note = (f'{tool.SETUP_GUIDE} still keeps only the tags that a setup.json names: replace its manual tag '
-                "removal with the reference's text, from \"Wrappers share images.\" through the untag warning "
-                '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
+                f'removal with the reference\'s text, from "{tool.ISOLATED_IMAGES_NOTE}" through the untag warning '
+                '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
         self.assertNotIn(note, tool.migration_notes(self.target))
         old_steps = ("```bash\npodman images --format '{{.Repository}}:{{.Tag}}' | grep ':setup-'\n"
                      "cat <installation>/releases/*/setup.json | grep '\"image\"'   # for every installation root\n"
                      'podman untag <tag> <tag>   # only for a tag that no setup.json names\n```\n')
         write(self.target, {'docs/setup.md': '# Setup\n\n' + old_steps})
         self.assertIn(note, tool.migration_notes(self.target))
-        self.assertFalse([line for line in tool.migration_notes(self.target) if 'does not say' in line])
+        self.assertFalse([line for line in tool.migration_notes(self.target) if 'does not describe' in line])
         git(self.target, 'add', '-A')
         git(self.target, 'commit', '-qm', 'guide with the old tag removal')
         dry = self.run_tool()
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn('migration: ' + note + '\n', dry.stdout)
+        # A guide still carrying the previous "Wrappers share images." note also triggers a migration step.
+        shared_note = (f'{tool.SETUP_GUIDE} still says wrappers share setup image IDs: replace its shared-images note '
+                       f'with the reference\'s text starting with "{tool.ISOLATED_IMAGES_NOTE}" '
+                       '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
+        write(self.target, {'docs/setup.md': '# Setup\n\nWrappers share images. Remove a `setup-*` tag only when '
+                            'no setup.json names it or records its image ID.\n'})
+        self.assertIn(shared_note, tool.migration_notes(self.target))
         # The reference's steps, copied by the adoption, leave nothing to migrate.
         reference = (ROOT / tool.SETUP_GUIDE).read_text()
         self.assertNotIn(tool.UNSAFE_TAG_RULE, reference)
-        self.assertIn(tool.SHARED_IMAGES_NOTE, reference)
+        self.assertNotIn(tool.SHARED_IMAGES_NOTE, reference)
+        self.assertIn(tool.ISOLATED_IMAGES_NOTE, reference)
         write(self.target, {'docs/setup.md': reference})
         self.assertFalse([line for line in tool.migration_notes(self.target) if line.startswith(tool.SETUP_GUIDE)])
 
-    def test_short_setup_guide_without_the_shared_images_note_is_a_migration_step(self):
+    def test_short_setup_guide_without_the_isolated_images_note_is_a_migration_step(self):
         # A guide that links to the reference and has no removal steps gets a short note instead.
         tool = load_tool(self.areas_map)
-        note = (f'{tool.SETUP_GUIDE} does not say that wrappers share setup images: add a short note that starts '
-                "with \"Wrappers share images.\" and links to the reference's manual tag removal "
-                '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
+        note = (f'{tool.SETUP_GUIDE} does not describe per-wrapper setup image IDs: add a short note that starts '
+                f'with "{tool.ISOLATED_IMAGES_NOTE}" and links to the reference\'s manual tag removal '
+                '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
         short = '# Setup\n\nSee the [reference guide](https://example.invalid/docs/setup.md) for shared detail.\n'
         write(self.target, {'docs/setup.md': short})
         notes = tool.migration_notes(self.target)
@@ -564,8 +572,8 @@ class Propagation(unittest.TestCase):
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn('migration: ' + note + '\n', dry.stdout)
         # The note clears the line.
-        write(self.target, {'docs/setup.md': short + '\nWrappers share images. Remove a `setup-*` tag only when '
-                            'no setup.json names it or records its image ID.\n'})
+        write(self.target, {'docs/setup.md': short + '\nEach wrapper owns its setup image IDs. Remove a `setup-*` tag '
+                            'only when no setup.json names it or records its image ID.\n'})
         self.assertNotIn(note, tool.migration_notes(self.target))
 
     def test_helper_selects_the_modules_that_name_it(self):

@@ -1,5 +1,65 @@
 # Validation record
 
+## Release `hull-ref-17` (2026-12-14)
+
+**Candidate.** `42711efae166a51d77b2bcb6d6d19ef2fccec7ed` (`release-hull-ref-17` branched from `main` `42711ef`). The release covers `hull-ref-17` since `hull-ref-16` (`86ad198`); there are no intermediate tags. It contains:
+
+- `isolate-wrapper-setup-images` (`5073d01`): per-wrapper `io.hull.product=<profile.name>` labels on setup-built engine, egress proxy, and guard toolchain images with matching-label reuse validation and updated `docs/setup.md` / `tools/propagate.py`;
+- `document-upgrade-shared-store-reset` (`42711ef`): upgrade reset documentation for shared host stores (`hull-toolchains` and host-saved recipe snapshots, `hull-mirrors`, `hull-acl`) in `docs/setup.md`, `docs/templates/{toolchains,mirrors}.md.tmpl` (`docs/toolchains.md`, `docs/mirrors.md`), `docs/propagation.md`, and `CHANGELOG.md`.
+
+**Environment.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR`, `/usr/local/bin` removed from `PATH` for unit runs, shared rootless TCP Podman service (client 4.3.1, server 6.2.0).
+
+**How the checks ran.** Four parallel Gemini Hydrogen (`flash`) sub-agents ran prepared scripts: `test_launcher` (3 workers) and the other 38 modules (2 workers) on both the candidate and a detached `hull-ref-16` baseline worktree. Static checks, Rocky Linux 9 Python 3.9 compilation, serial runner-mode probes, and the reference packaging dry-run ran in the main session. Every reported result was verified against its raw log.
+
+**Selector** (`python3 -I tools/select-tests.py --tag hull-ref-16`):
+
+```text
+31 changed paths since hull-ref-16 (working tree), tier tag
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  compile with Python 3.9 (Rocky 9 image): setup/setup.py tests/test_propagate.py tests/test_setup.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate release-hull-ref-17 --strict
+  openspec validate container-setup --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --wrapper
+map sha256 0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e
+```
+
+| Check | Result |
+| --- | --- |
+| Full unit suite (`test_launcher` with 3 workers + 38 remaining modules with 2 workers) | Candidate: 39 modules, 1065 tests, 46 failures, 24 errors, 143 skipped. `hull-ref-16` baseline: 39 modules, 1062 tests, 46 failures, 24 errors, 143 skipped. All 70 failing/erroring test IDs match the baseline identically with zero regressions and zero kind diffs (only the random `hull-wrapper-*` scratch suffix differs in one `test_hardening_and_budgets_in_every_mode` subtest). |
+| New and updated cases since `hull-ref-16` | Three new `test_setup` tests passed (`test_build_image_labels_shared_recipes_with_product_name`, `test_image_product_label_parses_present_missing_null_and_invalid_responses`, `test_advanced_setup_reuses_shared_recipe_images_only_with_matching_product_label`). `test_propagate` passed 44/44 (including `test_short_setup_guide_without_the_isolated_images_note_is_a_migration_step`). `test_render_docs` passed 14/14. |
+| Python 3.9 compilation | All 4 selected files (`setup/setup.py`, `tests/test_propagate.py`, `tests/test_setup.py`, `tools/propagate.py`) compiled on Python 3.9.25 in cached Rocky Linux 9 image `b8e4494df188` with a read-only checkout bind and `--network=none`. |
+| Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check`, and `python3 -I tools/legacy-names.py` passed (exit 0). |
+| Strict OpenSpec | `release-hull-ref-17` is valid (0 errors, 0 warnings). `container-setup` reports only the 5 pre-existing long-requirement warnings (requirements 1, 4, 7, 10, and 34). |
+| Runner modes `--setup`, `--setup-runtime`, `--wrapper` | Ran serially. Each exited 125 before test discovery because `localhost/hull-core:latest` is absent and the localhost registry refused connection. |
+| Real Podman 6.2.0 operator verification (`isolate-wrapper-setup-images`) | Verified on the `hull` Podman Machine (`core@localhost`): real `setup.build_image()` produced distinct `io.hull.product`-labeled image IDs across two products with cached layers and preserved `io.containers.capabilities="SETUID,SETGID,SYS_CHROOT,CHOWN"`, and `test_qualification.py` (`QualificationContracts` + `QualificationRuntime`) passed 55/55 (`skipped=1` for provider TLS on auth-less `hull-core`). |
+| Core packaging dry-run at `42711efae166a51d77b2bcb6d6d19ef2fccec7ed` | Passed (`SOURCE_DATE_EPOCH` from commit, `--source-repository yarilc/hull-core`, `--source-revision 42711efae166a51d77b2bcb6d6d19ef2fccec7ed`). Packaged `hull-core-v1.1.0.tar.gz` and `.zip`, `sha256sum -c SHA256SUMS` passed, `--verify-archives` verified 87 files in identical trees with a complete manifest, and `--hull-version` and `--hull-help` passed. |
+| Six wrapper dry runs from `hull-ref-16` to candidate | Each wrapper gets `setup/setup.py` and `tests/test_setup.py` (no additions, removals, or `review:` lines), renders `README.md`, `docs/mirrors.md`, and `docs/toolchains.md`, and prints the `isolate-wrapper-setup-images` `migration:` line for `docs/setup.md`. |
+
+**Shared inventory since `hull-ref-16`:**
+
+| Files | Source change |
+| --- | --- |
+| `setup/setup.py` and `tests/test_setup.py` | `isolate-wrapper-setup-images` |
+
+`document-upgrade-shared-store-reset` updates `docs/templates/{toolchains,mirrors}.md.tmpl` (rendered automatically by `tools/propagate.py`), `docs/setup.md`, `docs/propagation.md`, and `CHANGELOG.md`.
+
+Follow-up after closure:
+
+- Confirm the tag `hull-ref-17` and the historical `hull-ref-12` inventory on `origin` (pending). SSH is unavailable in the session. The historical tag peels locally to `48fa126e3ee389b7012e8659591aa3aa975ce750`.
+- After the user pushes, check the hosted CI of `hull-core` and of the six wrappers (pending).
+- Release host runs (pending): every mode of `python3 -I tools/select-tests.py --full`, in full, on WSL and on the native Linux host, with the prepared runtime and guard images and the documented same-host rootless service.
+
 ## Release `hull-ref-16` (2026-12-14)
 
 **Candidate.** `73f8ae50f2d10663d7c3df48181bf050f6014e48` is the `release-hull-ref-16` branch on top of `main` `313616e`. The release covers the tags since `hull-ref-15`; there are no others. It contains:

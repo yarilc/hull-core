@@ -583,6 +583,37 @@ Until a guide without the old rule contains `Wrappers share images.`, the plan
 prints a `migration:` line that asks for this note. `--apply` rewrites the
 commit in the link on later adoptions.
 
+### First adoption after `isolate-wrapper-setup-images`
+
+The release of `isolate-wrapper-setup-images` adds `--label io.hull.product=<wrapper>`
+to setup-built proxy, engine, and guard toolchain images and requires a matching
+product label before reusing them. Different wrappers on the same Podman engine
+therefore get distinct immutable image IDs while Podman continues to share their
+filesystem layers on disk, and multiple releases of the same wrapper (as well as
+pre-migration installations) keep using the ID-safe manual `setup-*` tag removal
+procedure.
+
+Each wrapper owns its `docs/setup.md`, so the adoption edits it by hand on the
+same branch:
+
+- In wrappers carrying the full removal steps, replace the paragraph starting
+  with "Wrappers share images." (or the older pre-`protect-shared-setup-images`
+  removal block) with the reference's text from "Each wrapper owns its setup
+  image IDs." through the untag warning. Keep the wrapper's own name wherever
+  the text names one.
+- In `hull-opal`'s short guide (which links to the reference's removal steps),
+  replace the short note starting with "Wrappers share images." with a short
+  note starting with "Each wrapper owns its setup image IDs." explaining per-wrapper
+  `io.hull.product` image IDs with shared filesystem layers, the ID-safe tag
+  removal rule across retained releases and pre-migration installations, and
+  the link to the reference's "Managed installation and launch" section at the
+  adopted commit.
+
+Until `docs/setup.md` drops both `only for a tag that no setup.json names` and
+`Wrappers share images.` and contains `Each wrapper owns its setup image IDs.`,
+`tools/propagate.py` prints a `migration:` line for `docs/setup.md`. The line
+disappears once this step is done.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

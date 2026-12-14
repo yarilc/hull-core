@@ -58,11 +58,12 @@ COPY_LINE = re.compile(r'the [\w-]+ reference copy')
 QUALIFICATION_FILE = 'network/qualification_records.py'
 RUNNER = 'tests/run-runtime.sh'
 # Each wrapper owns its setup guide. Until an adoption copies the reference's manual tag
-# removal, the guide keeps this rule, which ignores images recorded by ID and shared by
-# several wrappers (docs/propagation.md, "First adoption after protect-shared-setup-images").
+# removal and per-wrapper setup image ID note, migration_notes() flags old or missing
+# guidance (docs/propagation.md, "First adoption after isolate-wrapper-setup-images").
 SETUP_GUIDE = 'docs/setup.md'
 UNSAFE_TAG_RULE = 'only for a tag that no setup.json names'
 SHARED_IMAGES_NOTE = 'Wrappers share images.'
+ISOLATED_IMAGES_NOTE = 'Each wrapper owns its setup image IDs.'
 # The checklist's modes, selections, images and manual steps come from the map of
 # source areas (tools/test-areas.json, read through tools/areas.py).
 AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
@@ -502,13 +503,17 @@ def migration_notes(target):
     text = guide.read_text(errors='replace') if guide.is_file() else None
     if text is not None and UNSAFE_TAG_RULE in text:
         notes.append(f'{SETUP_GUIDE} still keeps only the tags that a setup.json names: replace its manual tag '
-                     "removal with the reference's text, from \"Wrappers share images.\" through the untag warning "
-                     '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
-    elif text is not None and SHARED_IMAGES_NOTE not in text:
-        # A short guide that links to the reference instead of carrying removal steps still names shared images.
-        notes.append(f'{SETUP_GUIDE} does not say that wrappers share setup images: add a short note that starts '
-                     "with \"Wrappers share images.\" and links to the reference's manual tag removal "
-                     '(docs/propagation.md, "First adoption after protect-shared-setup-images")')
+                     f'removal with the reference\'s text, from "{ISOLATED_IMAGES_NOTE}" through the untag warning '
+                     '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
+    elif text is not None and SHARED_IMAGES_NOTE in text:
+        notes.append(f'{SETUP_GUIDE} still says wrappers share setup image IDs: replace its shared-images note '
+                     f'with the reference\'s text starting with "{ISOLATED_IMAGES_NOTE}" '
+                     '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
+    elif text is not None and ISOLATED_IMAGES_NOTE not in text:
+        # A short guide that links to the reference instead of carrying removal steps still documents per-wrapper image IDs.
+        notes.append(f'{SETUP_GUIDE} does not describe per-wrapper setup image IDs: add a short note that starts '
+                     f'with "{ISOLATED_IMAGES_NOTE}" and links to the reference\'s manual tag removal '
+                     '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
     runner = target / RUNNER
     if not runner.is_file():
         return notes

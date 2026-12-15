@@ -772,7 +772,7 @@ if [ "$run_rc" -eq 0 ] && grep -q 'ISO_S1_OK' "$ctrl_dir/run.out"; then
         run_hull "$project_a" "HULL_CORE_CONFIG_DIR=" "HULL_CORE_STATE_DIR=$iso_state_dir" -- \
             -c "test \"\$(cat ~/.cache/iso-probe)\" = '$iso_token' && test \"\$(cat ~/.npm/iso-probe)\" = '$iso_token' && echo ISO_S2_OK"
         if [ "$run_rc" -eq 0 ] && grep -q 'ISO_S2_OK' "$ctrl_dir/run.out"; then
-            record_result PASS storage-isolated-overlays '~/.cache & ~/.npm on native guest noexec cache (not on Mac host), warm across isolated sessions, isolated from shared /hull-cache'
+            record_result PASS storage-isolated-overlays 'isolated ~/.cache & ~/.npm on native guest noexec cache (not on Mac host), warm across isolated sessions, isolated from shared /hull-cache'
         else
             record_result FAIL storage-isolated-overlays "isolated session 2 did not preserve guest overlays (status $run_rc; err=$(first_line "$ctrl_dir/run.err"))"
         fi

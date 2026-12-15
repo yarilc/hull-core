@@ -2499,21 +2499,28 @@ printf 'APP_TTY=%s ARGS=%s\\n' "$terminal" "$*"
         self.assertIn('APP_TTY=yes ARGS=--hull-git-worktree --version', output)
 
     def test_saved_worktree_scope_leaves_host_commands_first(self):
-        # The toolchain command must stay the first argument; sessions keep the scope.
+        # Host management commands must stay the first argument; sessions keep the scope.
         self.value['worktree'] = True
+        self.value['runtime_dir'] = str(self.base / 'saved-runtime')
         root, release = self.release()
         command = Path(self.value['command'])
         setup.activate(root, release, command)
         project = self.base / 'projects/project'
         project.mkdir(parents=True)
-        (release / WRAPPER).write_text('#!/bin/bash\nprintf "ARGS=%s\\n" "$*"\n')
-        for args, expected in ((['--hull-toolchain', 'list'], 'ARGS=--hull-toolchain list'),
-                               (['--version'], 'ARGS=--hull-git-worktree --version')):
+        runtime_var = name('NETWORK_RUNTIME_DIR')
+        (release / WRAPPER).write_text(f'#!/bin/bash\nprintf "ARGS=%s RT=%s\\n" "$*" "${{{runtime_var}:-}}"\n')
+        for args, expected_args in (
+            (['--hull-toolchain', 'list'], '--hull-toolchain list'),
+            (['--hull-cache', 'list'], '--hull-cache list'),
+            (['--hull-netlog'], '--hull-netlog'),
+            (['--version'], '--hull-git-worktree --version'),
+        ):
             with self.subTest(args=args):
                 result = subprocess.run([str(command), *args], cwd=project, env=self.env,
                                         capture_output=True, text=True, timeout=10)
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(result.stdout.strip(), expected)
+                self.assertEqual(result.stdout.strip(),
+                                 f'ARGS={expected_args} RT={self.value["runtime_dir"]}')
 
     def test_smoke_budgets_follow_the_enforced_controllers(self):
         import smoke
@@ -3362,6 +3369,71 @@ class ProfileWithoutMethodsSetupTests(unittest.TestCase):
         migrated_offline = common.load(path, migrate=True)
         self.assertEqual(migrated_offline['auth'], 'none')
         self.assertEqual(migrated_offline['network'], 'offline')
+
+    def test_shell_profile_offline_supplies_saved_runtime_dir_for_cache_and_netlog_only(self):
+        # Without auth methods, offline/unrestricted runtime_environment() omits NETWORK_RUNTIME_DIR,
+        # so setup/launch.py must inject saved runtime_dir for --hull-cache and --hull-netlog only.
+        inst = self.root / 'shell-inst'
+        release = inst / 'releases' / 'r1'
+        (inst / 'releases').mkdir(mode=0o700, parents=True)
+        shutil.copytree(self.root / 'setup', release / 'setup')
+        shutil.copytree(self.root / 'network', release / 'network')
+        shutil.copytree(self.root / 'launcher', release / 'launcher')
+        shutil.copytree(self.root / 'agent', release / 'agent')
+        wrapper_path = release / 'fixture-shell.sh'
+        wrapper_path.write_text('#!/bin/bash\nprintf "ARGS=%s RT=%s\\n" "$*" "${FIXTURE_SHELL_NETWORK_RUNTIME_DIR:-}"\n')
+        wrapper_path.chmod(0o700)
+        saved_rt = str(self.root / 'saved-shell-rt')
+        prefs = {
+            'schema_version': common.SCHEMA_VERSION,
+            'installation': str(inst),
+            'command': str(self.root / 'bin' / 'fixture-shell'),
+            'network': 'offline',
+            'auth': 'none',
+            'state_dir': '',
+            'config_dir': '',
+            'runtime_dir': saved_rt,
+            'endpoint': 'unix:///run/user/1000/podman/podman.sock',
+            'yolo': False,
+            'worktree': True,
+            'trust_ca': False,
+            'ca_bundle': '',
+            'image': 'localhost/fixture-shell:latest',
+            'image_id': '',
+            'proxy_image': '',
+            'toolchain_image': '',
+            'guard_sources_sha256': '',
+            'engine_image': '',
+            'engine_sources_sha256': '',
+            'engine_seccomp_sha256': '',
+            'memory_limit': '6g',
+            'cpu_limit': '4',
+            'pids_limit': '1024',
+            'run_timeout': '0',
+        }
+        (release / 'setup.json').write_text(json.dumps(prefs))
+        (release / 'setup.json').chmod(0o600)
+        (inst / 'current').symlink_to(release)
+        cmd = self.root / 'bin' / 'fixture-shell'
+        cmd.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        cmd.write_text('#!/bin/sh\nexit 0\n')
+        cmd.chmod(0o700)
+        project = self.root / 'projects' / 'p'
+        project.mkdir(parents=True)
+        env_clean = {'PATH': os.environ['PATH'], 'HOME': str(self.home)}
+        for args, expected in (
+            (['--hull-cache', 'list'], f'ARGS=--hull-cache list RT={saved_rt}'),
+            (['--hull-netlog'], f'ARGS=--hull-netlog RT={saved_rt}'),
+            (['--hull-toolchain', 'list'], 'ARGS=--hull-toolchain list RT='),
+            (['--version'], 'ARGS=--hull-git-worktree --version RT='),
+        ):
+            with self.subTest(args=args):
+                res = subprocess.run(
+                    [sys.executable, '-I', str(release / 'setup/launch.py'), '--managed-launcher', str(cmd), *args],
+                    cwd=project, env=env_clean, capture_output=True, text=True, timeout=10,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(res.stdout.strip(), expected)
 
 
 if __name__ == '__main__':

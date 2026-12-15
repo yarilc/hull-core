@@ -107,7 +107,7 @@ class RenderDocsTests(unittest.TestCase):
             code, _, err = run_quiet(self.tool, ['--target', str(copy), '--templates', str(copy)])
             self.assertEqual(0, code, err)
             topics = sorted(path.name for path in (copy / 'help').iterdir())
-            self.assertEqual(['acl.txt', 'main.txt', 'mirror.txt', 'netlog.txt', 'toolchain.txt'], topics)
+            self.assertEqual(['acl.txt', 'cache.txt', 'main.txt', 'mirror.txt', 'netlog.txt', 'toolchain.txt'], topics)
             for name in topics:
                 text = (copy / 'help' / name).read_text(encoding='ascii')
                 self.assertNotIn('Generated', text)
@@ -188,6 +188,9 @@ class RenderDocsTests(unittest.TestCase):
             'acl': (('add <rule>', 'list', 'remove <id>', 'help', 'https://<host>[:<port>]/<prefix>',
                      'github.com/<owner>/<repo>', 'hull-fetch'), 'docs/mirrors.md', 'hull-acl'),
             'netlog': (('--follow', '--session <n>', '--json', 'help'), 'docs/mirrors.md', 'Examples:'),
+            'cache': (('list [--json]', 'prune <targets...>', '--project', '--all-projects', '--orphaned',
+                       '--mirror', '--scratch', '--netlog', '--all', '--older-than <days>', '--dry-run',
+                       '--json', 'help'), 'docs/security.md', 'Examples:'),
         }
         main = (ROOT / 'help/main.txt').read_text(encoding='ascii')
         for topic, (items, guide, marker) in expected.items():
@@ -201,7 +204,8 @@ class RenderDocsTests(unittest.TestCase):
                 self.assertIn('Examples:', text)
                 self.assertIn(f'details: --hull-{topic} help', main)
         # Subcommands and options named in the module usage lines are documented.
-        for module, topic in (('toolchains', 'toolchain'), ('mirrors', 'mirror'), ('acl', 'acl'), ('netlog', 'netlog')):
+        for module, topic in (('toolchains', 'toolchain'), ('mirrors', 'mirror'), ('acl', 'acl'),
+                              ('netlog', 'netlog'), ('cache', 'cache')):
             usage = re.search(r"^USAGE = '([^']*)'", (ROOT / f'setup/{module}.py').read_text(), re.M).group(1)
             text = (ROOT / f'help/{topic}.txt').read_text(encoding='ascii')
             for word in re.findall(r'(?<![<\w-])(?:--)?[a-z][a-z-]*(?![\w>-])', usage.split('--hull-' + topic, 1)[1]):

@@ -1295,9 +1295,19 @@ keep `~/.config/<wrapper>`, the profile's shared directories,
     snapshots, schema 2 or schema 3 with `state`).
   - **Native guest Linux storage:** `~/.local/lib/<wrapper>/` (releases, guard,
     `setup.json`, qualification reports), `~/.local/bin/<wrapper>`, egress
-    runtime sockets, container images, and `~/.local/share/hull-toolchains/`
+    runtime sockets, container images, `~/.local/share/hull-toolchains/`
     (extracted binaries, `env.sh`, `index.json`, `toolchains.md`, and `.images/`
-    OCI store).
+    OCI store), `${XDG_CACHE_HOME:-~/.cache}/hull/projects/` (project- and
+    state-scoped caches plus `0600` launcher-only `.project` breadcrumbs
+    outside container mounts), `${XDG_CACHE_HOME:-~/.cache}/hull/mirror/`
+    (proxy-only trusted dependency mirror cache), and
+    `${XDG_STATE_HOME:-~/.local/state}/hull/scratch/` (per-session scratch
+    with `owner` and `0600` launcher-only `cache-ref` outside `work/` and
+    `home/`). Both `.project` and `cache-ref` are omitted under
+    `<P>_READONLY_STATE=1`. Operators inspect and manually prune all four
+    Hull-managed guest buckets (`projects`, `mirror`, orphaned `scratch`, and
+    retained `netlog`) via the shared host management command `--hull-cache`
+    (`setup/cache.py`, offline help in `help/cache.txt`).
 - **Privacy and overlap isolation:**
   - Native Linux and macOS `virtiofs` enforce strict POSIX `0700`/`0600`
     caller-owned checks without exception.

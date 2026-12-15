@@ -29,7 +29,7 @@ The macOS entry SHALL target the shared dedicated `hull` Podman Machine by defau
 - **AND** it does not query, initialize or start a machine or create state
 
 #### Scenario: Management command help on the Mac
-- **WHEN** the operator runs `--hull-toolchain help`, `--hull-mirror help`, `--hull-acl help` or `--hull-netlog help`, or the same with `--help`, from the checkout or the managed Mac command
+- **WHEN** the operator runs `--hull-toolchain help`, `--hull-mirror help`, `--hull-acl help`, `--hull-netlog help` or `--hull-cache help`, or the same with `--help`, from the checkout or the managed Mac command
 - **THEN** the entry prints that command's detailed help from its checkout or installed copy with status 0
 - **AND** it does not query, initialize or start a machine or create state
 

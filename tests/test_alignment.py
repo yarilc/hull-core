@@ -31,6 +31,7 @@ SHARED_TESTS = (
     'tests/mux_fault_boundary.py', 'tests/network_fixture.py', 'tests/proxy_budget_fixture.py',
     'tests/tls_binding_fixture.py', 'tests/test_session.py', 'tests/test_toolchains.py', 'tests/test_engine.py',
     'tests/test_mirror_profiles.py', 'tests/test_dependency_mirror.py', 'tests/test_acl.py', 'tests/test_netlog.py',
+    'tests/test_cache.py',
     'tests/fixtures/agent/profile.json', 'tests/fixtures/agent/policies/default.json',
     'tests/fixtures/shell-agent/profile.json', 'tests/fixtures/shell-agent/policies/default.json',
     'tests/fixtures/agent/launcher.sh', 'tests/fixtures/shell-agent/launcher.sh', 'tests/fake_podman.py',
@@ -40,11 +41,11 @@ SHARED_TESTS = (
     'tests/fixtures/agent/help.txt',
     'tests/fixtures/agent/help/main.txt', 'tests/fixtures/agent/help/toolchain.txt',
     'tests/fixtures/agent/help/mirror.txt', 'tests/fixtures/agent/help/acl.txt',
-    'tests/fixtures/agent/help/netlog.txt',
+    'tests/fixtures/agent/help/netlog.txt', 'tests/fixtures/agent/help/cache.txt',
     'tests/fixtures/shell-agent/help.txt',
     'tests/fixtures/shell-agent/help/main.txt', 'tests/fixtures/shell-agent/help/toolchain.txt',
     'tests/fixtures/shell-agent/help/mirror.txt', 'tests/fixtures/shell-agent/help/acl.txt',
-    'tests/fixtures/shell-agent/help/netlog.txt',
+    'tests/fixtures/shell-agent/help/netlog.txt', 'tests/fixtures/shell-agent/help/cache.txt',
     'tests/test_launcher.py', 'tests/test_windows_bootstrap.py', 'tests/test_windows_enter.py',
     'tests/test_macos_launcher.py', 'tests/test_release_packaging.py',
     'tests/windows/shim_tests.ps1',
@@ -532,7 +533,7 @@ def core_code(core):
     return core
 
 
-HELP_TOPICS = ('main', 'toolchain', 'mirror', 'acl', 'netlog')
+HELP_TOPICS = ('main', 'toolchain', 'mirror', 'acl', 'netlog', 'cache')
 AGENT_HELP_HOOK = re.compile(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', re.M)
 
 

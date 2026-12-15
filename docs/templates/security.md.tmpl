@@ -48,6 +48,14 @@ Every session separates storage into four explicit classes so host I/O stays min
 
 Home and nested bind mounts are stably sorted by ascending container target depth before container creation so parent binds never shadow deeper cache, scratch, or state sub-mounts.
 
+#### Guest storage inspection & manual pruning (`--hull-cache`)
+
+Run `{{NAME}} --hull-cache list [--json]` to inspect read-only disk usage across all four Hull-managed guest buckets (`projects`, `mirror`, `scratch`, and the wrapper's retained `netlog`), and `{{NAME}} --hull-cache prune <targets...> [--older-than <days>] [--dry-run] [--json]` to reclaim space manually without touching Podman images, layers, or builder cache:
+
+- **Launcher-only metadata outside container mounts:** writable sessions atomically record `0600` non-secret breadcrumbs outside every container mount (`hull/projects/<hash>/.project` and `hull/scratch/session.<token>/cache-ref`, omitted under `{{ENV_PREFIX}}_READONLY_STATE=1`) so `--hull-cache` identifies project paths, age, deleted workspaces (`--orphaned`), and live sessions without exposing metadata to or trusting data from the container.
+- **Fail-closed & active-session safety:** bare `--hull-cache prune` fails with usage guidance; every prune requires explicit target flags (`--project`, `--all-projects`, `--orphaned`, `--mirror`, `--scratch`, `--netlog`, `--all`) or `--older-than <days>`. Active sessions (live or foreign-PID-namespace `scratch` and their `cache-ref` project scopes), locked mirror `.partial-*` writes (coordinated via `.gc.lock`), and `netlog` `active/` pointers are always preserved.
+- **Symlink, read-only cache, and SELinux safety:** `--hull-cache` refuses host shares (`virtiofs`, `drvfs`, `9p`, `vboxsf`, `fuse.osxfs`) and symlinked or non-private roots, never follows symlinks during accounting or `dir_fd` deletion, handles read-only tool caches (such as `0555`/`0444` Go module directories), and preserves top-level root directories (`hull/projects`, `hull/mirror`, `hull/scratch`, `netlog`) along with their `0700` permissions and SELinux labels.
+
 ### Optional isolated home
 
 Set `{{ENV_PREFIX}}_STATE_DIR` (with `{{CONFIG_DIR_ENV}}` unset) to mount a dedicated writable private home at `{{NATIVE_HOME}}` instead of the shared host directories:

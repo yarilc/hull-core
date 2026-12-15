@@ -109,6 +109,7 @@ core_arguments() {
             --hull-mirror) print_help mirror; exit 0 ;;
             --hull-acl) print_help acl; exit 0 ;;
             --hull-netlog) print_help netlog; exit 0 ;;
+            --hull-cache) print_help cache; exit 0 ;;
         esac
     fi
     for arg in "$@"; do
@@ -140,6 +141,10 @@ core_arguments() {
         command -v python3 >/dev/null || die 'host Python 3 is required for the traffic log'
         exec python3 -I "$wrapper_dir/setup/netlog.py" show "${@:2}"
     fi
+    if [[ "${1:-}" == --hull-cache ]]; then
+        command -v python3 >/dev/null || die 'host Python 3 is required for cache management'
+        exec python3 -I "$wrapper_dir/setup/cache.py" "${@:2}"
+    fi
     for arg in "$@"; do
         if [[ "$arg" == --hull-qualify ]]; then
             [[ $# == 1 ]] || die '--hull-qualify must be used alone'
@@ -169,6 +174,7 @@ core_arguments() {
             --hull-mirror) die '--hull-mirror must be the first argument' ;;
             --hull-acl) die '--hull-acl must be the first argument' ;;
             --hull-netlog) die '--hull-netlog must be the first argument' ;;
+            --hull-cache) die '--hull-cache must be the first argument' ;;
             *) args+=("$arg") ;;
         esac
     done
@@ -1132,7 +1138,7 @@ core_guest_storage_prepare() {
     local selinux_z='' probe_z='' home_exec_opt=',noexec' work_opts rel_cache subdir target
     local entry rel mode kind slashes depth i j key_depth key_kind key_rel seen_decl=$'\n'
     local dir_key backing mount_z exec_opt backing_is_scratch backing_opts
-    local mirror_candidate hull_parent
+    local mirror_candidate hull_parent now_epoch project_meta_tmp
     local -a decl_kinds=() decl_rels=() decl_depths=()
     home_mount=()
     scratch_work_mount=()
@@ -1288,7 +1294,19 @@ core_guest_storage_prepare() {
         cache_mounts=(--volume "$scratch_dir/readonly-cache/shared:/hull-cache:rw,nosuid,nodev,noexec${selinux_z}")
         guest_writable_paths+=("$scratch_dir/readonly-cache/shared")
     else
+        (umask 077; printf '%s %s\n' "$project_hash" "$state_scope" >"$scratch_dir/.cache-ref.tmp" \
+            && mv -f -- "$scratch_dir/.cache-ref.tmp" "$scratch_dir/cache-ref") \
+            || die "cannot record cache reference for per-session guest scratch directory: $scratch_dir"
         ensure_guest_dir_chain "$guest_cache_base" 'guest cache directory' 0 hull projects "$project_hash" "$state_scope"
+        now_epoch=$(date +%s 2>/dev/null || printf '0')
+        [[ "$now_epoch" =~ ^[0-9]+$ ]] || now_epoch=0
+        project_meta_tmp=$(umask 077; mktemp -- "$guest_cache_root/$project_hash/.project.tmp.XXXXXXXXXX") \
+            || die "cannot record project cache metadata in $guest_cache_root/$project_hash"
+        if ! (umask 077; printf '%s\n%s\n' "$now_epoch" "$canonical_project" >"$project_meta_tmp" \
+            && mv -f -- "$project_meta_tmp" "$guest_cache_root/$project_hash/.project"); then
+            rm -f -- "$project_meta_tmp"
+            die "cannot record project cache metadata in $guest_cache_root/$project_hash"
+        fi
         project_cache_dir=$guest_cache_root/$project_hash/$state_scope
         ensure_guest_dir_chain "$project_cache_dir" 'guest cache directory' 1 shared
         cache_mounts=(--volume "$project_cache_dir/shared:/hull-cache:rw,nosuid,nodev,noexec${probe_z}")

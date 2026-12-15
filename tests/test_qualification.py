@@ -169,6 +169,7 @@ class QualificationContracts(unittest.TestCase):
                        if path not in GUARD_FILES and not (Path(directory)/path).is_file()]
         self.assertEqual(missing, [])
         self.assertIn('launcher/macos/guest.py', records.SHARED_CODE)
+        self.assertIn('setup/cache.py', records.SHARED_CODE)
 
     def test_mirror_reports_require_installed_mirror_controls(self):
         identity = self.identity() | {'mode': 'mirror', 'policy': ''}

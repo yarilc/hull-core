@@ -218,11 +218,12 @@ def _everyday_usage_table(profile):
         f'| Add or list dependency mirror profiles | `{name} --hull-mirror add <profile.json>` / `list` |',
         f'| Grant this project read-only web access | `{name} --hull-acl add <rule>` / `list` / `remove <id>` |',
         f'| Show the session traffic log | `{name} --hull-netlog [--follow] [--session <n>] [--json]` |',
+        f'| Inspect or prune guest cache and scratch | `{name} --hull-cache list` / `prune <targets...>` |',
         f'| Run basic setup or refresh after an update | `{name} --hull-setup` (Windows: `.\\{ps1} --hull-install`) |',
         f'| Choose networking, paths and other setup options | `{name} --hull-advanced-setup` |',
         f'| Show the installed product version | `{name} --hull-version` |',
         f'| Show all options and environment variables | `{name} --hull-help` |',
-        f'| Show the subcommands of a management command | `{name} --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`) |',
+        f'| Show the subcommands of a management command | `{name} --hull-toolchain help` (also `--hull-mirror`, `--hull-acl`, `--hull-netlog`, `--hull-cache`) |',
     ]
     return '\n'.join(rows)
 

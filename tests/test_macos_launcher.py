@@ -243,13 +243,14 @@ class MacOSLauncherTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in installation.iterdir()), ['current', 'releases'])
 
     def test_host_data_commands_reach_the_guest_unchanged(self):
-        # --hull-acl, --hull-netlog and --hull-toolchain run like --hull-mirror: the guest
+        # --hull-acl, --hull-netlog, --hull-cache and --hull-toolchain run like --hull-mirror: the guest
         # gets the exact arguments and the Mac directory, which selects the project.
         home, _, _ = self.mac_home()
         project = self.base / 'shared project' / 'repo'
         for args in (('--hull-mirror', 'list'), ('--hull-toolchain', 'check', str(home / 'recipes/state.json')), ('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
                      ('--hull-acl', 'remove', '4985b2a3'), ('--hull-netlog', '--follow'),
-                     ('--hull-netlog', '--session', '2', '--json')):
+                     ('--hull-netlog', '--session', '2', '--json'), ('--hull-cache', 'list', '--json'),
+                     ('--hull-cache', 'prune', '--project', '--dry-run')):
             with self.subTest(args=args):
                 status, payloads, _, _ = self.mac_main(home, args=args, cwd=project)
                 self.assertEqual(status, 0)
@@ -316,7 +317,8 @@ class MacOSLauncherTests(unittest.TestCase):
         release = self.installed_copy()
         for root in (ROOT, release):
             for topic, command in (('toolchain', '--hull-toolchain'), ('mirror', '--hull-mirror'),
-                                   ('acl', '--hull-acl'), ('netlog', '--hull-netlog')):
+                                   ('acl', '--hull-acl'), ('netlog', '--hull-netlog'),
+                                   ('cache', '--hull-cache')):
                 for form in ('help', '--help'):
                     with self.subTest(root=root, command=command, form=form):
                         status, text = self.help_main([command, form], root)

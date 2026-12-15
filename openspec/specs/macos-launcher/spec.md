@@ -34,7 +34,7 @@ The macOS entry SHALL target the shared dedicated `hull` Podman Machine by defau
 - **AND** it does not query, initialize or start a machine or create state
 
 ### Requirement: Protected managed installation in the guest
-The macOS entry SHALL run setup and launches as the guest's non-root user on the guest-local Podman engine. Releases, guest `setup.json`, egress assets, images, toolchain store, guest cache (`~/.cache/hull/projects/`), and guest scratch (`~/.local/state/hull/scratch/`) SHALL stay on native guest storage. Wrapper state, `preferences.json`, shared dirs, mirrors, ACLs, recipes, and optional read-only `.agents` SHALL default to host `~/.config/hull/`. Setup guidance SHALL name the Mac entry.
+The macOS entry SHALL run setup and launches as the guest non-root user on the guest-local Podman engine. Releases, `setup.json`, egress assets, images, toolchains, guest caches (`~/.cache/hull/{projects,mirror}/`), and scratch (`~/.local/state/hull/scratch/`) SHALL stay on native guest storage. Wrapper state, `preferences.json`, shared dirs, mirrors, ACLs, recipes, and optional `.agents` SHALL default to host `~/.config/hull/`. Setup guidance SHALL name the Mac entry.
 
 #### Scenario: First setup and ordinary launch
 - **WHEN** an eligible machine has no managed release and the operator runs `--hull-setup` from the reference checkout
@@ -44,7 +44,7 @@ The macOS entry SHALL run setup and launches as the guest's non-root user on the
 #### Scenario: Machine recreation preserves host sandbox data
 - **WHEN** the dedicated `hull` Podman Machine is removed and recreated by rerunning `--hull-setup` on the Mac
 - **THEN** wrapper configuration/state under `~/.config/hull/<wrapper>/`, shared directories, mirror profiles under `~/.config/hull/shared/mirrors/`, project ACLs under `~/.config/hull/shared/acl/`, optional global skills under `~/.config/hull/shared/.agents`, portable `preferences.json`, and saved toolchain recipes under `~/.config/hull/shared/toolchains/` remain intact on the Mac
-- **AND** guest project caches and scratch directories are recreated clean inside the new machine
+- **AND** guest project caches, trusted mirror cache (`~/.cache/hull/mirror/`), and scratch directories are recreated clean inside the new machine
 - **AND** setup seeds defaults from `preferences.json` and offers to restore missing saved toolchains
 
 #### Scenario: Advanced setup from a checkout
@@ -271,7 +271,7 @@ The managed macOS launcher SHALL hold its machine session lease from guest start
 - **THEN** qualification uses its own fixed fixture input and the application receives the original input after the gate succeeds
 
 ### Requirement: Host data directory handoff on macOS
-The macOS entry SHALL verify `~/.config/hull` is caller-owned, non-symlink, and `0700`, forwarding it to the guest. The guest SHALL verify it lies on writable `virtiofs`, admit writable state mounts only inside wrapper/shared subtrees (excluding `shared/acl` and `shared/.agents`) with `0700`, admit `shared/.agents` strictly read-only under `<P>_AGENTS_DIR=1`, and require native guest storage for cache/scratch roots.
+The macOS entry SHALL verify `~/.config/hull` is caller-owned, non-symlink, and `0700`, forwarding it to the guest. The guest SHALL verify it lies on writable `virtiofs`, admit writable state mounts only inside wrapper/shared subtrees (excluding `shared/acl` and `shared/.agents`) with `0700`, admit `shared/.agents` strictly read-only under `<P>_AGENTS_DIR=1`, and require native guest storage for guest project cache, trusted mirror cache, and scratch roots.
 
 #### Scenario: Host sandbox root forwarded and verified on virtiofs
 - **WHEN** the macOS entry runs `--hull-setup`, `--hull-advanced-setup`, or an ordinary launch
@@ -291,7 +291,7 @@ The macOS entry SHALL verify `~/.config/hull` is caller-owned, non-symlink, and 
 - **THEN** the guest launcher mounts `~/.config/hull/shared/.agents` read-only at `/hull-home/.agents`
 
 #### Scenario: Guest cache or scratch redirected onto virtiofs refused
-- **WHEN** `XDG_CACHE_HOME` or `XDG_STATE_HOME` inside the guest points onto a `virtiofs` host share
+- **WHEN** `XDG_CACHE_HOME` or `XDG_STATE_HOME` inside the guest points `~/.cache/hull/projects`, `~/.cache/hull/mirror`, or `~/.local/state/hull/scratch` onto a `virtiofs` host share
 - **THEN** the guest launcher refuses the launch before container creation naming the non-native storage path
 
 ### Requirement: Machine lease contract on macOS

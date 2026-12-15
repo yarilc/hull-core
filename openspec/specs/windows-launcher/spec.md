@@ -381,7 +381,7 @@ The Windows entry SHALL coordinate dedicated Podman Machine startup and shutdown
 - **AND** when the remaining wrapper exits, it detects no active locks and stops the dedicated machine
 
 ### Requirement: Host-verified Windows NTFS sandbox data directory
-Before entering WSL, the Windows entry SHALL verify `%USERPROFILE%\.config\hull` has no reparse points, is owned by the current user or `Administrators`, and uses a non-inherited NTFS DACL allowing only the user SID, `SYSTEM`, and `Administrators`, then forward it for `drvfs` admission (including `shared/acl/` and read-only `shared/.agents`). Guest cache and scratch roots SHALL stay on native WSL Linux storage, refusing `drvfs`/`9p`.
+Before entering WSL, the Windows entry SHALL verify `%USERPROFILE%\.config\hull` has no reparse points, is owned by the current user or `Administrators`, and uses a non-inherited NTFS DACL allowing only the user SID, `SYSTEM`, and `Administrators`, then forward it for `drvfs` admission (including `shared/acl/` and read-only `shared/.agents`). Guest caches (`~/.cache/hull/{projects,mirror}/`) and scratch roots SHALL stay on native WSL Linux storage, refusing `drvfs`/`9p`.
 
 #### Scenario: New Windows sandbox root created with user-only NTFS ACL
 - **WHEN** `%USERPROFILE%\.config\hull` does not yet exist and the operator runs `--hull-setup` or `--hull-install` on Windows
@@ -407,7 +407,7 @@ Before entering WSL, the Windows entry SHALL verify `%USERPROFILE%\.config\hull`
 - **THEN** the Windows entry forwards `<P>_AGENTS_DIR=1` and the guest launcher mounts `<host_root>/shared/.agents` read-only at `/hull-home/.agents`
 
 #### Scenario: Guest cache or scratch redirected onto drvfs refused
-- **WHEN** `XDG_CACHE_HOME` or `XDG_STATE_HOME` inside WSL points onto `/mnt/...` (`drvfs`/`9p`)
+- **WHEN** `XDG_CACHE_HOME` or `XDG_STATE_HOME` inside WSL points `~/.cache/hull/projects`, `~/.cache/hull/mirror`, or `~/.local/state/hull/scratch` onto `/mnt/...` (`drvfs`/`9p`)
 - **THEN** the guest launcher refuses the launch before container creation naming the non-native storage path
 
 ### Requirement: Entry directory stays outside the writable mounts

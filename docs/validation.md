@@ -65,6 +65,27 @@ and Windows PowerShell 5.1 steps. Seven fixture files select everything.
 | Engine build, ShellCheck and actionlint | Unavailable in the session: the pinned base `quay.io/podman/stable:v6.2.0-immutable@sha256:e0da0a3a...` is not in the store, `koalaman/shellcheck@sha256:b9389b73...` is not cached and the registry name does not resolve, and `docker.io/rhysd/actionlint:1.7.7` is not known. |
 | Real macOS and Windows hosts | Not run in this session. The release plan cites the `guest-storage-hygiene` smoke results as 31/0/1 on macOS and 34/0/0 on Windows (pass/fail/skip), which this file does not record. The records below hold 28/0/1 and 31/0/0 for `trusted-mirror-cache`, and 26/0/1 and 29/0/0 for `storage-classes-foundation`. The release plan also reports green hosted CI on `cc8302d`. |
 
+**Tag correction before push.** Adopting the tag in `hull-opal`, the first
+wrapper whose profile declares `native.cache_dirs`, failed
+`LauncherConsistency.test_agent_part_mismatch_is_detected` in the shared
+`tests/test_alignment.py`. The case replaced the literal `AGENT_CACHE_DIRS=()`
+and `AGENT_SCRATCH_DIRS=()`, which only a wrapper without guest directories
+declares. Branch `fix-hull-ref-18-alignment` replaces each whole declaration
+with a regular expression. Neither the tag nor `main` had been pushed, so
+`hull-ref-18` moved from `6f3611f` to the merge of that branch, and
+`hull-amber`, `hull-cobalt` and `hull-jade` took the corrected file (see their
+adoption records). The selector (`python3 -I tools/select-tests.py HEAD`, the
+same map) printed `test_alignment`, Python 3.9 compilation of
+`tests/test_alignment.py`, `git diff --check`, `legacy-names.py` and strict
+validation of `release-hull-ref-18`. Haiku subagents ran the three unit groups
+from a prepared script, each checked against its log.
+
+| Check | Result |
+| --- | --- |
+| `test_alignment`, host Python 3.11.2 and Docgen Python 3.12.3 | Passed: 31 tests on each. The family table had `hull-opal` beside the checkout with its migrated profile on `hull-ref-18`, and used only the seven gated entries of `hull-quartz` and `hull-slate`. |
+| Python 3.9.25 (AL2023) | `tests/test_alignment.py` compiled from a read-only checkout, and `test_alignment` passed 31 tests. |
+| Static checks | `git diff --check` and `legacy-names.py` exited 0, and `release-hull-ref-18` is valid. |
+
 Follow-up after closure:
 
 - Confirm the historical `hull-ref-12` inventory on `origin` (pending). SSH is

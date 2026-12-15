@@ -774,6 +774,19 @@ class MacOSLauncherTests(unittest.TestCase):
                 patch.object(staged_guest.Path, 'home', return_value=guest_home), \
                 self.assertRaisesRegex(staged_guest.GuestError, 'native guest storage'):
             staged_guest.consume(lease_dir)
+        # Trusted mirror cache redirected onto virtiofs alone is also rejected.
+        (project / ('.hull-macos-share-' + 'c' * 32)).write_bytes(b'hull-macos-share\n')
+        (lease_dir / 'request').write_text(json.dumps(req))
+        def virtiofs_mirror_mount(path):
+            p = Path(path).resolve()
+            mirror_root = guest_home / '.cache/hull/mirror'
+            if p == mirror_root or mirror_root in p.parents:
+                return {'fstype': 'virtiofs', 'options': 'rw,nosuid', 'target': str(mirror_root)}
+            return fake_mount(path)
+        with patch.object(staged_guest, 'mount_at', side_effect=virtiofs_mirror_mount), \
+                patch.object(staged_guest.Path, 'home', return_value=guest_home), \
+                self.assertRaisesRegex(staged_guest.GuestError, 'native guest storage'):
+            staged_guest.consume(lease_dir)
 
 
 class MacOSMachineTests(unittest.TestCase):

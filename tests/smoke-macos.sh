@@ -689,6 +689,55 @@ else
     record_result FAIL storage-readonly-state "status $run_rc; out=$(first_line "$ctrl_dir/run.out"); err=$(first_line "$ctrl_dir/run.err") | last=$(last_line "$ctrl_dir/run.err")"
 fi
 
+if [ "$saved_network" = "mirror" ] || [ "$saved_network" = "provider" ]; then
+    run_hull "$project_a" -- -c 'test ! -e /cache && test -z "${EGRESS_MIRROR_CACHE:-}" && echo AGENT_NO_MIRROR_CACHE'
+    if [ "$run_rc" -eq 0 ] && grep -q 'AGENT_NO_MIRROR_CACHE' "$ctrl_dir/run.out"; then
+        vm_ssh '
+            m="${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror"
+            if [ ! -d "$m" ] || [ -L "$m" ]; then
+                printf "ERR=missing_or_symlink\n"
+                exit 1
+            fi
+            fs=$(findmnt -n -o FSTYPE -T "$m" 2>/dev/null || true)
+            mode=$(stat -c "%a" -- "$m" 2>/dev/null || true)
+            uid=$(stat -c "%u" -- "$m" 2>/dev/null || true)
+            self_uid=$(id -u)
+            printf "FS=%s\nMODE=%s\nUID_OK=%s\n" "$fs" "$mode" "$([ "$uid" = "$self_uid" ] && printf yes || printf no)"
+        '
+        mc_fs=$(sed -n 's/^FS=//p' "$ctrl_dir/vm.out" | head -n 1)
+        mc_mode=$(sed -n 's/^MODE=//p' "$ctrl_dir/vm.out" | head -n 1)
+        mc_uid=$(sed -n 's/^UID_OK=//p' "$ctrl_dir/vm.out" | head -n 1)
+        case ",$mc_fs," in
+            ,|,tmpfs,|,virtiofs,|,9p,|,drvfs,|,v9fs,|,fuse.osxfs,|,vboxsf,) mc_native=0 ;;
+            *) mc_native=1 ;;
+        esac
+        if [ "$vm_rc" -eq 0 ] && [ "$mc_native" -eq 1 ] && [ "$mc_mode" = "700" ] && [ "$mc_uid" = "yes" ]; then
+            record_result PASS trusted-mirror-cache-native-and-isolated "guest ~/.cache/hull/mirror is private 0700 on native $mc_fs and invisible inside agent container"
+        else
+            record_result FAIL trusted-mirror-cache-native-and-isolated "vm_rc=$vm_rc fs=$mc_fs mode=$mc_mode uid_ok=$mc_uid out=$(first_line "$ctrl_dir/vm.out")"
+        fi
+    else
+        record_result FAIL trusted-mirror-cache-native-and-isolated "agent saw /cache or EGRESS_MIRROR_CACHE (status $run_rc; err=$(first_line "$ctrl_dir/run.err"))"
+    fi
+
+    vm_ssh 'm="${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror"; find "$m" -printf "%P:%T@:%s\n" 2>/dev/null | sort | sha256sum | awk '\''{print $1}'\'''
+    mc_before=$(first_line "$ctrl_dir/vm.out")
+    run_hull "$project_a" "HULL_CORE_READONLY_STATE=1" -- -c 'test ! -e /cache && echo RO_MIRROR_OK'
+    ro_mc_rc=$run_rc
+    ro_mc_out=$(first_line "$ctrl_dir/run.out")
+    ro_mc_err=$(first_line "$ctrl_dir/run.err")
+    vm_ssh 'm="${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror"; find "$m" -printf "%P:%T@:%s\n" 2>/dev/null | sort | sha256sum | awk '\''{print $1}'\'''
+    mc_after=$(first_line "$ctrl_dir/vm.out")
+    if [ "$ro_mc_rc" -eq 0 ] && [ "$ro_mc_out" = "RO_MIRROR_OK" ] && [ -n "$mc_before" ] && [ "$mc_before" = "$mc_after" ]; then
+        record_result PASS trusted-mirror-cache-readonly-nonmutating "READONLY_STATE=1 launched cleanly without mutating guest ~/.cache/hull/mirror"
+    else
+        record_result FAIL trusted-mirror-cache-readonly-nonmutating "rc=$ro_mc_rc out=$ro_mc_out err=$ro_mc_err before=$mc_before after=$mc_after"
+    fi
+else
+    record_result SKIP trusted-mirror-cache-native-and-isolated "saved network mode is $saved_network (requires mirror or provider)"
+    record_result SKIP trusted-mirror-cache-readonly-nonmutating "saved network mode is $saved_network (requires mirror or provider)"
+fi
+
 iso_state_dir="$host_sandbox_root/hull-core/smoke-iso-$run_id"
 iso_token="iso-$run_id"
 iso_py=$(cat <<PY

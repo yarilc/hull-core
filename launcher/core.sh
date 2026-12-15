@@ -1132,6 +1132,7 @@ core_guest_storage_prepare() {
     local selinux_z='' probe_z='' home_exec_opt=',noexec' work_opts rel_cache subdir target
     local entry rel mode kind slashes depth i j key_depth key_kind key_rel seen_decl=$'\n'
     local dir_key backing mount_z exec_opt backing_is_scratch backing_opts
+    local mirror_candidate hull_parent
     local -a decl_kinds=() decl_rels=() decl_depths=()
     home_mount=()
     scratch_work_mount=()
@@ -1143,6 +1144,8 @@ core_guest_storage_prepare() {
     profile_guest_targets=()
     active_profile_guest_targets=()
     guest_writable_paths=()
+    mirror_cache_dir=''
+    mirror_cache_readonly=0
     ((selinux_enabled == 0)) || selinux_z=',Z'
     ((qualification_probe && selinux_enabled)) && probe_z=',Z'
     ((AGENT_EXEC_TMP == 0)) || home_exec_opt=''
@@ -1164,6 +1167,32 @@ core_guest_storage_prepare() {
     guest_scratch_root=${guest_state_base%/}/hull/scratch
     require_native_guest_path "$guest_cache_root" 'guest cache directory'
     require_native_guest_path "$guest_scratch_root" 'guest scratch directory'
+    if ((egress_enabled && !qualification_probe)); then
+        mirror_candidate=${guest_cache_base%/}/hull/mirror
+        hull_parent=${guest_cache_base%/}/hull
+        require_native_guest_path "$mirror_candidate" 'trusted mirror cache directory'
+        if ((readonly_state)); then
+            [[ ! -L "$guest_cache_base" ]] \
+                || die "trusted mirror cache directory base must not be a symbolic link: $guest_cache_base"
+            [[ ! -L "$hull_parent" ]] \
+                || die "trusted mirror cache directory must not contain a symbolic link: $hull_parent"
+            if [[ -e "$mirror_candidate" || -L "$mirror_candidate" ]]; then
+                [[ ! -L "$mirror_candidate" ]] \
+                    || die "trusted mirror cache directory must not contain a symbolic link: $mirror_candidate"
+                private_native_directory "$hull_parent" 'trusted mirror cache directory'
+                private_native_directory "$mirror_candidate" 'trusted mirror cache directory'
+                if ((container_labels)); then
+                    require_container_label "$mirror_candidate" 'trusted mirror cache directory'
+                fi
+                mirror_cache_dir=$mirror_candidate
+                mirror_cache_readonly=1
+            fi
+        else
+            ensure_guest_dir_chain "$guest_cache_base" 'trusted mirror cache directory' 1 hull mirror
+            mirror_cache_dir=$mirror_candidate
+            mirror_cache_readonly=0
+        fi
+    fi
 
     # Validate profile-declared guest cache/scratch entries and sort by ascending
     # path depth so parent entries are prepared before nested children.
@@ -1983,6 +2012,10 @@ core_mounts_image() {
                 network_inputs+=(--policy "$cfg_NETWORK_POLICY" --profile "$cfg_NETWORK_PROFILE")
             fi
             ((trust_host_ca == 0)) || network_inputs+=(--ca-bundle "$ca_bundle")
+            if ((qualification_probe == 0)) && [[ -n "$mirror_cache_dir" ]]; then
+                network_inputs+=(--mirror-cache "$mirror_cache_dir")
+                ((mirror_cache_readonly == 0)) || network_inputs+=(--mirror-cache-readonly)
+            fi
         fi
         # shellcheck disable=SC2154 # set by capture_response
         prepare_inputs=(--mode "$network_mode" --server-version "${network_version%$'\n'}"
@@ -2052,7 +2085,7 @@ core_mounts_image() {
     # Every core bind passes the same path rule as agent mounts (M7).
     for core_path in "$workspace_mount" "${writable_state[@]}" "${guest_writable_paths[@]}" \
         ${agents_dir_source:+"$agents_dir_source"} ${toolchain_library:+"$toolchain_library"} \
-        ${ca_bundle:+"$ca_bundle"}; do
+        ${ca_bundle:+"$ca_bundle"} ${mirror_cache_dir:+"$mirror_cache_dir"}; do
         [[ "$core_path" == /* && "$core_path" != *[:$'\n'$'\r']* ]] \
             || die "bind paths must be absolute and contain no colon, CR or LF: $core_path"
     done

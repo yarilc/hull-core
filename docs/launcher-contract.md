@@ -537,7 +537,10 @@ size.
   exist; owner and privacy checks are skipped, and they are not writable inputs
   of restricted preparation. The isolated home itself is not mounted. `/hull-cache`
   and any declared profile `cache_dirs` substitute per-session guest scratch instead
-  of the persistent project cache.
+  of the persistent project cache, and the trusted mirror cache
+  (`${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror`) is never created (if it already
+  exists and passes validation, it is mounted `/cache:ro,nosuid,nodev,noexec` in the
+  egress proxy only; otherwise the proxy uses disposable `/logs/cache`).
 - **Isolated home children (M4).** Every child and the CA mount parent is
   resolved before creation, must stay inside the home, and must be private.
 - **Four-class storage, guest cache/scratch, and mount ordering (`storage-classes`).**
@@ -566,10 +569,18 @@ size.
   and Windows sandbox symlink safety before any engine query without creating the
   directory. Non-egress `session_dir` resides at `<scratch>/session`, while egress
   `session_dir` stays under `<P>_NETWORK_RUNTIME_DIR` and `release_stage` stays
-  beside the installation. On SELinux engines, agent-exclusive scratch mounts and
-  qualification probe caches carry `,Z`, whereas persistent project cache mounts use
-  the shared `container_file_t:s0` label (`label_new_directory` on newly created
-  directories, `require_container_label` fail-closed on pre-existing ones).
+  beside the installation. Outside qualification probes (`--probe`), mirror- and
+  provider-mode launches also prepare `${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror`
+  on native guest storage (`0700`, symlink-free, validated by `control.py` outside all
+  agent-writable and protected paths, and bound into `/config/manifest.json` as
+  `mirror_cache: "rw" | "ro" | ""`) and pass `--mirror-cache` (plus
+  `--mirror-cache-readonly` under `READONLY_STATE=1`) exclusively to `session.py`,
+  which mounts `/cache:<rw|ro>,nosuid,nodev,noexec` into the egress proxy container
+  only (never into the agent or session container engine). On SELinux engines,
+  agent-exclusive scratch mounts and qualification probe caches carry `,Z`, whereas
+  persistent project cache mounts and the trusted mirror cache use the shared
+  `container_file_t:s0` label (`label_new_directory` on newly created directories,
+  `require_container_label` fail-closed on pre-existing ones).
 
 - **Session container engine (`session-container-engine`).** When
   `toolchains.py launch-env` reports a `store` line (the library holds image

@@ -750,15 +750,30 @@ class MacOSLauncherTests(unittest.TestCase):
         execve.assert_called_once()
         self.assertEqual(execve.call_args.args[2]['WRAPPER_HOST_SANDBOX_DIR'], str(host_root.resolve()))
         # Control files and sibling wrappers under host_root are rejected by guest.consume().
-        for bad_cfg in (host_root, host_root / 'shared' / 'mirrors', host_root / 'other-wrapper' / 'config',
+        for bad_cfg in (host_root, host_root / 'shared' / 'mirrors', host_root / 'shared' / 'acl',
+                        host_root / 'shared' / '.agents', host_root / 'other-wrapper' / 'config',
                         host_root / PROFILE.name / 'preferences.json'):
+            (project / ('.hull-macos-share-' + 'c' * 32)).write_bytes(b'hull-macos-share\n')
             setup_json.write_text(json.dumps(setup_data | {'config_dir': str(bad_cfg)}))
             (lease_dir / 'request').write_text(json.dumps(req))
             with self.subTest(bad_cfg=bad_cfg), \
                     patch.object(staged_guest, 'mount_at', side_effect=fake_mount), \
                     patch.object(staged_guest.Path, 'home', return_value=guest_home), \
-                    self.assertRaises(staged_guest.GuestError):
+                    self.assertRaisesRegex(staged_guest.GuestError, 'protected host sandbox'):
                 staged_guest.consume(lease_dir)
+        # Guest cache/scratch roots redirected onto virtiofs are rejected by guest.consume().
+        (project / ('.hull-macos-share-' + 'c' * 32)).write_bytes(b'hull-macos-share\n')
+        setup_json.write_text(json.dumps(setup_data))
+        (lease_dir / 'request').write_text(json.dumps(req))
+        def virtiofs_cache_mount(path):
+            p = Path(path).resolve()
+            if p == guest_home / '.cache' or (guest_home / '.cache') in p.parents:
+                return {'fstype': 'virtiofs', 'options': 'rw,nosuid', 'target': str(guest_home / '.cache')}
+            return fake_mount(path)
+        with patch.object(staged_guest, 'mount_at', side_effect=virtiofs_cache_mount), \
+                patch.object(staged_guest.Path, 'home', return_value=guest_home), \
+                self.assertRaisesRegex(staged_guest.GuestError, 'native guest storage'):
+            staged_guest.consume(lease_dir)
 
 
 class MacOSMachineTests(unittest.TestCase):
@@ -1089,10 +1104,12 @@ class MacOSMachineTests(unittest.TestCase):
             'CDPATH': '/tmp', 'GLOBIGNORE': '*', 'TMPDIR': '/tmp/evil',
             'CONTAINERS_CONF': '/tmp/c.conf', 'PODMAN_CONNECTIONS_CONF': '/tmp/p.conf',
             'SAFE_USER_VAR': 'ok',
+            PROFILE.env('AGENTS_DIR'): '1',
             env_var: 'SHELLOPTS BASHOPTS PS4 CDPATH GLOBIGNORE TMPDIR CONTAINERS_CONF PODMAN_CONNECTIONS_CONF SAFE_USER_VAR',
         }
         forwarded = entry.host_overrides(blocked)
         self.assertEqual(forwarded.get('SAFE_USER_VAR'), 'ok')
+        self.assertEqual(forwarded.get(PROFILE.env('AGENTS_DIR')), '1')
         for name in ('SHELLOPTS', 'BASHOPTS', 'PS4', 'CDPATH', 'GLOBIGNORE', 'TMPDIR',
                      'CONTAINERS_CONF', 'PODMAN_CONNECTIONS_CONF'):
             self.assertNotIn(name, forwarded)

@@ -7,11 +7,15 @@ Lets toolchains in the operator library keep their own configuration and data be
 ## Requirements
 
 ### Requirement: Recipes declare state paths
-A schema 3 recipe SHALL be able to declare `state`: a list of 1 to 16 distinct home-relative directory paths. Each path SHALL be normalized, SHALL lie strictly below `.config/`, `.local/share/`, `.local/state/` or `.cache/`, and SHALL contain no empty, `.` or `..` segment, no leading `/`, and no colon, CR, LF or NUL. Recipes with schema 1 or 2 SHALL NOT declare `state`, and image-only recipes SHALL NOT declare it.
+A schema 3 recipe SHALL be able to declare `state`: 1 to 16 distinct normalized home-relative directory paths strictly below `.config/`, `.local/share/`, or `.local/state/`, with no empty, `.`, or `..` segments, no leading `/`, and no colon, CR, LF, or NUL. Paths below `.cache/` SHALL be rejected with guidance to use `HULL_CACHE_DIR` (`/hull-cache`). Schema 1/2 and image-only recipes SHALL NOT declare `state`.
 
 #### Scenario: Valid declaration
 - **WHEN** a schema 3 recipe declares `state` as `.config/openspec`, `.local/share/openspec` and `.local/state/openspec`
 - **THEN** validation accepts it
+
+#### Scenario: Cache path rejected from persistent toolchain state
+- **WHEN** a schema 3 recipe declares `.cache/tool` in `state`
+- **THEN** validation fails naming `.cache/tool`, stating that `.cache/` is excluded from host persistent `state`, and directing caches to `HULL_CACHE_DIR` (`/hull-cache`)
 
 #### Scenario: Path outside the allowed prefixes
 - **WHEN** a recipe declares `.ssh/keys`, `.gitconfig`, `.config` or `/hull-home/.config/x`
@@ -26,19 +30,23 @@ A schema 3 recipe SHALL be able to declare `state`: a list of 1 to 16 distinct h
 - **THEN** validation fails, stating that `state` requires schema 3
 
 ### Requirement: Declared state avoids reserved paths
-A declared state path SHALL NOT equal, contain or lie inside a reserved path:
-- any `.config/hull-*` path;
-- the running wrapper's configuration directory, shared directories and `agent_mounts` destinations below the home;
-- any path in the family reserved-path table;
-- a state path of another installed toolchain, whether default or not.
+A declared state path SHALL NOT equal, contain, or lie inside `.config/hull-*`, `.agents`, `.cache`, `.npm`, the running wrapper's config, shared, `cache_dirs`, `scratch_dirs`, or `agent_mounts` home paths, any path in the family reserved-path table (including `cache_dirs` and `scratch_dirs`), or another installed toolchain's state path.
 
 #### Scenario: Wrapper configuration directory
 - **WHEN** a recipe declares `.config/hull-core/cache`
 - **THEN** validation fails naming `.config/hull-*` as the reserved owner
 
+#### Scenario: Reserved global skills path
+- **WHEN** a recipe declares `.agents` or `.agents/skills` in `state`
+- **THEN** validation fails naming `.agents` as reserved
+
 #### Scenario: Another product's shared directory
 - **WHEN** a recipe declares `.local/share/opencode` and the family table lists it as a hull-slate shared directory
 - **THEN** validation fails naming hull-slate and that directory
+
+#### Scenario: Another product's cache or scratch directory
+- **WHEN** a recipe declares a path listed in a family product's `cache_dirs` or `scratch_dirs`
+- **THEN** validation fails naming the owning product and that directory
 
 #### Scenario: Overlap with another toolchain
 - **WHEN** toolchain `a` is installed with state `.config/tool` and a recipe for `b` declares `.config/tool/sub`
@@ -133,7 +141,7 @@ The launch-time conflict error SHALL carry the wrapper prefix and SHALL give, fo
 - **THEN** the command exits 0 and prints the declared state paths
 
 #### Scenario: Recipe that conflicts with one product
-- **WHEN** `check` runs on a recipe that declares `.cache/opencode`
+- **WHEN** `check` runs on a recipe that declares `.local/share/opencode`
 - **THEN** it exits non-zero, naming hull-slate as the owner, even when run from another wrapper
 
 #### Scenario: Nothing fetched
@@ -141,14 +149,18 @@ The launch-time conflict error SHALL carry the wrapper prefix and SHALL give, fo
 - **THEN** no network request is made, no library or lock is created, no container starts, and only the recipe content is judged
 
 ### Requirement: Family reserved-path table
-The shared code SHALL list every family product's configuration directory, shared directories and possible `agent_mounts` destinations, including `hull-opal` with its ACLI shared directories and optional skill mount. A reference test SHALL compare the table with every present sibling and SHALL fail on a difference, an unlisted sibling, or an adoption-pending entry whose owning sibling no longer pins the release that created the overlap.
+The shared code SHALL list every family product's configuration directory, shared directories, `cache_dirs`, `scratch_dirs`, and possible `agent_mounts` destinations, including `hull-opal` and `hull-slate`. A reference test SHALL compare the table with every present sibling and fail on a difference, an unlisted sibling, or a stale adoption-pending entry.
 
 #### Scenario: Wrapper adds a shared directory
 - **WHEN** a sibling wrapper's profile gains a shared directory that the table does not list
 - **THEN** the reference test fails, naming the product and the path
 
+#### Scenario: Wrapper adds a cache or scratch directory
+- **WHEN** a sibling wrapper's profile gains a `cache_dirs` or `scratch_dirs` entry that the table does not list
+- **THEN** the reference test fails, naming the product and the path
+
 #### Scenario: Rovo Dev paths are reserved
-- **WHEN** a schema 3 recipe from any wrapper declares a state path overlapping one of Rovo Dev's configuration, shared or mount paths
+- **WHEN** a schema 3 recipe from any wrapper declares a state path overlapping one of Rovo Dev's configuration, shared, cache, or mount paths
 - **THEN** the recipe check fails naming Rovo Dev and that path
 
 #### Scenario: Unlisted sibling

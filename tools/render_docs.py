@@ -342,14 +342,31 @@ def _state_and_approval_details(profile):
             if profile.shared_dirs
             else 'No additional host shared directories are mounted.'
         ),
-        f'- **Ephemeral home & tmpfs:** the rest of `{profile.home}` is a 512 MiB ephemeral tmpfs; '
-        '`/tmp` (512 MiB), `/run` (32 MiB), and `/var/tmp` (512 MiB) are bounded ephemeral tmpfs mounts. '
+        f'- **Ephemeral home, guest scratch & tmpfs:** in shared and read-only state modes, the rest of `{profile.home}` '
+        'is backed by a fresh per-session native Linux guest scratch directory (removed on exit and crash-reconciled); '
+        '`/tmp` (128 MiB), `/run` (32 MiB), and `/var/tmp` (64 MiB) remain bounded RAM-backed `tmpfs` mounts. '
         + (
             '`/tmp` and the ephemeral home allow execution for native runtime components, while `/var/tmp` and `/run` remain `noexec`.'
             if profile.exec_tmp
-            else 'All four mounts use `nosuid,nodev,noexec`.'
+            else '`/tmp`, `/var/tmp`, `/run`, and the ephemeral home all use `nosuid,nodev,noexec`.'
         ),
     ]
+    if profile.cache_dirs:
+        lines.append(
+            '- **Profile guest cache directories:** '
+            + ', '.join(
+                f'`{profile.home}/{item["path"]}` (`{"exec" if item["exec"] else "noexec"}`)'
+                for item in profile.cache_dirs
+            )
+            + ' — isolated per project and state scope on native Linux guest storage (substituted with scratch under '
+            f'`{profile.env("READONLY_STATE")}=1`).'
+        )
+    if profile.scratch_dirs:
+        lines.append(
+            '- **Profile guest scratch directories:** '
+            + ', '.join(f'`{profile.home}/{item}` (`noexec`)' for item in profile.scratch_dirs)
+            + ' — ephemeral per-session native Linux guest scratch removed on exit.'
+        )
     if profile.approval_bypass_env:
         lines.append(
             f'- **Application approval bypass:** `{profile.approval_bypass_env}` controls only '

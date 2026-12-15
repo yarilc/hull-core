@@ -63,6 +63,8 @@ Environment:
                                    the launch and reserved names are skipped
   {{ENV_PREFIX}}_READONLY_STATE 1, true, or yes mounts the existing configuration and
                                    shared directories read-only (default: disabled)
+  {{ENV_PREFIX}}_AGENTS_DIR     exact 1 mounts global skills read-only at
+                                   {{NATIVE_HOME}}/.agents (default: unmounted)
 {{HELP_PROVIDER}}{{HELP_AGENT}}
 Restricted use needs a protected installation: new users first run
   bash ./{{WRAPPER_SH}} --hull-setup
@@ -83,9 +85,11 @@ Host Podman delegation was removed: {{ENV_PREFIX}}_PODMAN=1 stops startup. Workt
 exposes the entire parent read/write.
 State directories must belong to the caller and deny group/other access.
 Unset {{CONFIG_DIR_ENV}} when selecting an isolated home; no state is imported.
-Temporary /tmp, /run and /var/tmp mounts, and the ephemeral home of sessions
-without a writable isolated home, are limited to 512/32/512/512 MiB and noexec;
-a profile may allow execution in /tmp and the home for native runtime parts.
+Temporary /tmp, /run and /var/tmp tmpfs mounts are limited to 128/32/64 MiB and
+noexec; a profile may allow execution in /tmp and the per-session guest-scratch
+ephemeral home for native runtime parts. Every session also mounts native guest
+storage at /hull-cache (HULL_CACHE_DIR, noexec, project-isolated) and
+/hull-scratch (HULL_SCRATCH_DIR, per-session executable scratch).
 Host GNU timeout is required. Shutdown is bounded to 20 seconds, with at most
 5 seconds for graceful exit before forced owned-container removal. Cleanup
 failures are reported without changing the session or first signal status.

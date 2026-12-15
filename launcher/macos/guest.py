@@ -330,6 +330,10 @@ def consume(directory):
     for path in [saved['command'], *(derived.get(PROFILE.env(k)) for k in protected)]:
         if path:
             native_path(path)
+    guest_cache = Path(derived.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'hull' / 'projects'
+    guest_scratch = Path(derived.get('XDG_STATE_HOME') or Path.home() / '.local/state') / 'hull' / 'scratch'
+    for path in (guest_cache, guest_scratch):
+        native_path(path)
     command = trusted(saved['command'])
     launch = trusted(source / 'setup/launch.py')
     os.execve(sys.executable,

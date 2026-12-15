@@ -118,7 +118,7 @@
      "unit": ["test_image_pins", "test_launcher", "test_setup"],
      "modes": ["", "--wrapper"]},
     {"name": "macos",
-     "paths": ["launcher/macos/"],
+     "paths": ["launcher/macos/", "tests/smoke-macos.sh"],
      "unit": ["test_macos_launcher"],
      "manual": ["macos"]},
     {"name": "windows",

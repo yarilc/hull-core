@@ -354,12 +354,12 @@ harness can import it; it rejects unknown commands (Pi's
 | `launcher/core.sh` | shared, reference copy | the whole launcher: phases 1-7 of this document |
 | `agent/launcher.sh` | wrapper | the profile data the core needs and the agent hooks |
 | `agent/help.txt`, `help/*.txt` | wrapper | the static agent part of the help (replaces the removed `agent_help` hook) and the rendered help files that every entry prints; rendered by the reference's `tools/render_docs.py` from `docs/templates/help/`; both are in `MANIFEST` |
-| `agent/profile.json` | wrapper | unchanged role; new fields `native.exec_tmp` (U7) and `native.exec` (H2); `install.runtime_build` removed (U8); validated by `network/agent_profile.py` |
+| `agent/profile.json` | wrapper | unchanged role; fields `native.exec_tmp` (U7), `native.exec` (H2), `native.cache_dirs` and `native.scratch_dirs` (`storage-classes`); `install.runtime_build` removed (U8); validated by `network/agent_profile.py` |
 | `setup/common.py` `MANIFEST` | shared | adds `launcher/core.sh` and `agent/launcher.sh`, so installations contain the core (H1) |
 | `network/qualification_records.py` `code_files` | shared | binds `launcher/core.sh` (in `SHARED_CODE`) and `agent/launcher.sh`, so a core or agent-part change invalidates qualification (H1) |
 | `network/control.py` preflight, `setup/launch.py` trust checks | shared | also require `launcher/core.sh` and `agent/launcher.sh` to be protected files (H-e) |
 | `network/qualify.py`, `network/qualification_records.py`, `setup/common.py` | shared | derive a missing `<P>_NETWORK` from the profile (`provider` with authentication methods, otherwise `offline`); the core also exports the resolved mode to every Python helper it starts (H-a) |
-| `network/agent_profile.py` `SUFFIXES`, `setup/common.py` `runtime_environment` | shared | know `ENV_VARS` and `READONLY_STATE`; setup and smoke runs drop host values of both (M3) |
+| `network/agent_profile.py` `SUFFIXES`, `setup/common.py` `runtime_environment` | shared | know `ENV_VARS`, `READONLY_STATE`, and `AGENTS_DIR`; setup and smoke runs drop host values of them (M3) |
 | `tests/test_alignment.py`, `tests/test_setup.py`, `tests/test_agent_profile.py` | shared | follow the thin entry script, `agent/launcher.sh`, the new profile fields and the removed `runtime_build` (see `docs/launcher-test-map.md`) |
 | `tests/fake_podman.py` | shared | the fake engine |
 | `tests/test_launcher.py` | shared | the shared launcher tests, run with a fixture `agent/launcher.sh` |
@@ -388,6 +388,8 @@ ShellCheck cannot see when it checks the file alone
 | `AGENT_EXEC` | `native.exec`: absolute in-container application path for restricted agent sessions (default `/usr/local/bin/<command>`; A: `/usr/local/bin/hull-cobalt-entrypoint`) |
 | `AGENT_CONFIG_DIR_ENV`, `AGENT_CONFIG_HOME` | `native.config_dir_env`, `native.config_home` |
 | `AGENT_SHARED_DIRS` (array), `AGENT_PRIVATE_SHARED_DIRS` | `native.shared_dirs`, `native.private_shared_dirs` |
+| `AGENT_CACHE_DIRS` (array of `<rel>:exec` or `<rel>:noexec`) | `native.cache_dirs` (`storage-classes`, empty when absent) |
+| `AGENT_SCRATCH_DIRS` (array of `<rel>`) | `native.scratch_dirs` (`storage-classes`, empty when absent) |
 | `AGENT_APPROVAL_BYPASS_ENV` | `native.approval_bypass_env` (empty when absent) |
 | `AGENT_EXEC_TMP` | `native.exec_tmp` (U7) |
 | `AGENT_CREDENTIALS` (array of `policy_profile=credential_env`, empty value for account methods) | every policy profile in `agent/policies/default.json`, through its `authentication` method's `credential_env` (X `openai-api-docs` included) |
@@ -432,8 +434,8 @@ may read the core state listed below and must not change any other variable.
 | `agent_validate` | after the common settings, before any engine or state operation (phase 2) | mode | none; may print notices or `die` | - | nothing |
 | `agent_approval_bypass` | when `AGENT_APPROVAL_BYPASS_ENV` is enabled, not in shell mode | mode | `agent_bypass_args`, `agent_bypass_env` | `NAME` reserved by the core | bypass ignored with a notice |
 | `agent_command_args` | when the application command is built, not in shell mode | mode | `agent_mode_args`, placed before the user's arguments | - | none |
-| `agent_environment` | when the session environment is built (phase 5) | mode | `agent_env` (`NAME` or `NAME=VALUE`) | names the core sets (`HOME`, `USER`, `TERM`, `EDITOR`, `VISUAL`, `PATH`, the CA variables, `CONTAINER_HOST`, `CONTAINER_NAME`, the config variable); the proxy variables in restricted modes (U11); another method's credential in provider mode (U13) | none |
-| `agent_mounts` | after the state mounts (phase 5) | mode, home | `agent_mount_specs` entries `ro:<source>:<destination>` or `tmpfs:<destination>:<size>` | writable binds; relative paths; colon, CR or LF; a destination equal to, or containing, `/tmp`, `/var/tmp`, `/run`, the workspace, `/toolchains`, the home, the CA file or another mount (destinations below the home are allowed, M7); a missing source; a size not matching `[1-9][0-9]{0,5}[kmgKMG]` | none |
+| `agent_environment` | when the session environment is built (phase 5) | mode | `agent_env` (`NAME` or `NAME=VALUE`) | names the core sets (`HOME`, `USER`, `TERM`, `EDITOR`, `VISUAL`, `PATH`, `HULL_CACHE_DIR`, `HULL_SCRATCH_DIR`, the CA variables, `CONTAINER_HOST`, `CONTAINER_NAME`, the config variable); the proxy variables in restricted modes (U11); another method's credential in provider mode (U13) | none |
+| `agent_mounts` | after the state mounts (phase 5) | mode, home | `agent_mount_specs` entries `ro:<source>:<destination>` or `tmpfs:<destination>:<size>` | writable binds; relative paths; colon, CR or LF; a destination equal to, containing, or inside `/tmp`, `/var/tmp`, `/run`, `/hull-cache`, `/hull-scratch`, `<home>/.agents`, declared profile `cache_dirs` or `scratch_dirs` destinations, isolated `.cache`/`.npm`, the workspace, `/toolchains`, the CA file or another mount, or equal to/containing the home (other destinations below the home are allowed, M7); a missing source; a size not matching `[1-9][0-9]{0,5}[kmgKMG]` | none |
 | `agent_build_args` | before every build and before the freshness check (U8) | - | `agent_build_args` (`NAME=VALUE`), `agent_build_inputs` (files inside the installation, added to `build-inputs-hash`) | values with CR or LF; inputs outside the installation | none |
 
 Core state a hook may read: `network_mode`, `network_profile` (selected policy profile, empty outside provider mode), `shell_mode`, `restricted`, `podman_access`, `qualification_probe`,
@@ -529,18 +531,45 @@ size.
   `inspect`, the session engine's readiness query) runs under `timeout --kill-after=1s
   10s`. `create`, `start`, `build` and `pull` are not bounded; shutdown calls
   follow U9.
-- **Read-only state (U6, M9).** With `<P>_READONLY_STATE=1` the core mounts
+- **Read-only state (U6, M9, `storage-classes`).** With `<P>_READONLY_STATE=1` the core mounts
   the configuration directory and every shared directory read-only below the
-  tmpfs home, from shared state or from the isolated home. They must already
+  guest-scratch ephemeral home, from shared state or from the isolated home. They must already
   exist; owner and privacy checks are skipped, and they are not writable inputs
-  of restricted preparation. The isolated home itself is not mounted.
+  of restricted preparation. The isolated home itself is not mounted. `/hull-cache`
+  and any declared profile `cache_dirs` substitute per-session guest scratch instead
+  of the persistent project cache.
 - **Isolated home children (M4).** Every child and the CA mount parent is
   resolved before creation, must stay inside the home, and must be private.
-- **Temporary mount modes (L7).** `/tmp`, `/var/tmp` and the ephemeral home are
-  `mode=1777`; `/run` is `noexec` in every wrapper (X's executable `/run` ends).
-  The ephemeral home tmpfs is mounted with `notmpcopyup`, so it starts empty
-  instead of copying files or root-owned directories from the image layer below
-  nested state mounts.
+- **Four-class storage, guest cache/scratch, and mount ordering (`storage-classes`).**
+  `/tmp` (128 MiB), `/var/tmp` (64 MiB, `noexec`), and `/run` (32 MiB, `noexec`)
+  stay `tmpfs` (`guard.c` invariant); `TMPDIR` stays on `/tmp`. Ephemeral home
+  (shared and read-only modes) uses a fresh empty per-session native Linux guest
+  scratch directory (`<scratch>/home`) preserving `AGENT_EXEC_TMP`, rather than `tmpfs`.
+  Every session allocates an owner-tagged private directory under
+  `${XDG_STATE_HOME:-$HOME/.local/state}/hull/scratch/session.<token>/` (reconciling
+  dead same-namespace launchers before creation and deleting on shutdown), mounts
+  `<scratch>/work` executable at `/hull-scratch` (`HULL_SCRATCH_DIR=/hull-scratch`,
+  warning if the backing mount is `noexec`), and mounts a project- and state-scoped
+  native guest cache at `/hull-cache` (`HULL_CACHE_DIR=/hull-cache`, `noexec`, keyed
+  by `sha256(canonical_project_path)` with verified linked Git worktrees in pure Bash
+  and `shared` vs `isolated-<sha256(state_dir)>`). Both guest roots refuse host-share
+  filesystems (`virtiofs`, `drvfs`, `9p`, `vboxsf`, `fuse.osxfs`) and overlaps with
+  workspace, persistent state, or installation. Isolated writable mode overlays
+  `<home>/.cache` and `<home>/.npm` (`noexec`) with guest cache subdirectories.
+  Profile-declared `AGENT_CACHE_DIRS` (`<rel>:exec|noexec`) and `AGENT_SCRATCH_DIRS`
+  (`<rel>`, `noexec`) mount at `<home>/<rel>`. All home and nested binds are stably
+  sorted by ascending target depth and checked for duplicates before `create`; under a
+  read-only parent (`READONLY_STATE=1`), missing child mountpoints are skipped with a
+  notice without mutating the read-only source. Exact `<P>_AGENTS_DIR=1` mounts
+  `<host_root>/shared/.agents` (or `$HOME/.agents` on native Linux) strictly
+  read-only at `<home>/.agents:ro,nosuid,nodev`, validating existence, accessibility,
+  and Windows sandbox symlink safety before any engine query without creating the
+  directory. Non-egress `session_dir` resides at `<scratch>/session`, while egress
+  `session_dir` stays under `<P>_NETWORK_RUNTIME_DIR` and `release_stage` stays
+  beside the installation. On SELinux engines, agent-exclusive scratch mounts and
+  qualification probe caches carry `,Z`, whereas persistent project cache mounts use
+  the shared `container_file_t:s0` label (`label_new_directory` on newly created
+  directories, `require_container_label` fail-closed on pre-existing ones).
 
 - **Session container engine (`session-container-engine`).** When
   `toolchains.py launch-env` reports a `store` line (the library holds image
@@ -620,7 +649,8 @@ which wrappers without toolchain state regenerate without them; it validates
 the paths again and refuses two toolchains whose state overlaps.
 
 - **Conflicts first.** `core_toolchain_state` runs after `core_agent_mounts`.
-  It checks every path against `AGENT_CONFIG_HOME`, `AGENT_SHARED_DIRS` and
+  It checks every path against `AGENT_CONFIG_HOME`, `AGENT_SHARED_DIRS`,
+  `.agents`, `.cache`, `.npm`, `AGENT_CACHE_DIRS`, `AGENT_SCRATCH_DIRS`, and
   the `agent_mounts` destinations of this launch. Any conflict stops the
   launch with one prefixed error that lists every conflict, its owner, the
   host and container paths, the reason and the remedies, before any toolchain

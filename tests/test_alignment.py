@@ -176,6 +176,8 @@ def product_paths(root):
     """The (kind, home path) pairs a wrapper checkout declares: profile paths and agent_mounts destinations."""
     native = json.loads((root / agent_profile.PROFILE).read_text())['native']
     found = {('config', native['config_home'])} | {('shared_dirs', path) for path in native['shared_dirs']}
+    found |= {('cache_dirs', item['path']) for item in native.get('cache_dirs', ())}
+    found |= {('scratch_dirs', path) for path in native.get('scratch_dirs', ())}
     for line in (root / 'agent/launcher.sh').read_text().splitlines():
         if 'agent_mount_specs' in line:
             found |= {('agent_mounts', path) for path in MOUNT_DESTINATION.findall(line)}
@@ -193,8 +195,10 @@ def family_differences(root, own_name, table, pending):
         if not (checkout / agent_profile.PROFILE).is_file():
             skipped.append(product)
             continue
-        expected = {('config', listed['config'])} | {(kind, path) for kind in ('shared_dirs', 'agent_mounts')
-                                                      for path in listed[kind]}
+        expected = {('config', listed['config'])} | {
+            (kind, path) for kind in ('shared_dirs', 'cache_dirs', 'scratch_dirs', 'agent_mounts')
+            for path in listed.get(kind, ())
+        }
         declared = product_paths(checkout)
         for kind, path in sorted(expected ^ declared):
             entry = (product, kind, path)
@@ -246,16 +250,21 @@ class FamilyTableAlignment(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory)
 
-            def checkout(name, config, shared=(), mounts=()):
-                (base / name / 'agent').mkdir(parents=True)
-                (base / name / agent_profile.PROFILE).write_text(json.dumps(
-                    {'name': name, 'native': {'config_home': config, 'shared_dirs': list(shared)}}))
+            def checkout(name, config, shared=(), mounts=(), cache=(), scratch=()):
+                (base / name / 'agent').mkdir(parents=True, exist_ok=True)
+                native = {'config_home': config, 'shared_dirs': list(shared)}
+                if cache:
+                    native['cache_dirs'] = [{'path': item, 'exec': False} for item in cache]
+                if scratch:
+                    native['scratch_dirs'] = list(scratch)
+                (base / name / agent_profile.PROFILE).write_text(json.dumps({'name': name, 'native': native}))
                 specs = ' '.join(f'"ro:/src:$home/{path}"' for path in mounts)
                 (base / name / 'agent/launcher.sh').write_text(f'agent_mounts() {{\n    agent_mount_specs=({specs})\n}}\n')
-            table = {'one': {'config': '.one', 'shared_dirs': ['.cache/one'], 'agent_mounts': ['.npm']},
-                     'two': {'config': '.two', 'shared_dirs': [], 'agent_mounts': []},
-                     'three': {'config': '.three', 'shared_dirs': [], 'agent_mounts': []}}
-            checkout('one', '.one', ['.cache/one'], ['.npm'])
+            table = {'one': {'config': '.one', 'shared_dirs': ['.cache/one'], 'cache_dirs': ['.local/share/one-cache'],
+                             'scratch_dirs': ['.local/share/one/log'], 'agent_mounts': ['.npm']},
+                     'two': {'config': '.two', 'shared_dirs': [], 'cache_dirs': [], 'scratch_dirs': [], 'agent_mounts': []},
+                     'three': {'config': '.three', 'shared_dirs': [], 'cache_dirs': [], 'scratch_dirs': [], 'agent_mounts': []}}
+            checkout('one', '.one', ['.cache/one'], ['.npm'], ['.local/share/one-cache'], ['.local/share/one/log'])
             checkout('two', '.two', ['.local/share/two'])
             differences, skipped, used = family_differences(base / 'one', 'one', table, {})
             self.assertEqual(skipped, ['three'])
@@ -265,6 +274,13 @@ class FamilyTableAlignment(unittest.TestCase):
             pending = {('two', 'shared_dirs', '.local/share/two'): 'pending adoption'}
             self.assertEqual(family_differences(base / 'one', 'one', table, pending)[0::2],
                              ([], set(pending)))
+            checkout('two', '.two', ['.local/share/two'], cache=['.cache/two'], scratch=['.local/state/two-tmp'])
+            guest_diffs = family_differences(base / 'one', 'one', table, pending)[0]
+            self.assertEqual(guest_diffs, [
+                f'two: cache_dirs .cache/two is declared by the checkout but missing from {FAMILY_TABLE}',
+                f'two: scratch_dirs .local/state/two-tmp is declared by the checkout but missing from {FAMILY_TABLE}',
+            ])
+            checkout('two', '.two', ['.local/share/two'])
             table['one']['agent_mounts'] = []
             self.assertIn('one: agent_mounts .npm is declared by the checkout',
                           family_differences(base / 'one', 'one', table, pending)[0][0])
@@ -336,7 +352,8 @@ class FamilyTableAlignment(unittest.TestCase):
         shared = ['.config/' + 'acli', '.local/share/' + 'acli']
         mounts = ['.agents']
         table = json.loads((ROOT / FAMILY_TABLE).read_text())['products']
-        self.assertEqual(table[opal], {'config': config, 'shared_dirs': shared, 'agent_mounts': mounts})
+        self.assertEqual(table[opal], {'config': config, 'shared_dirs': shared, 'cache_dirs': [],
+                                       'scratch_dirs': [], 'agent_mounts': mounts})
         setup_dir = str(ROOT / 'setup')
         sys.path.insert(0, setup_dir)
         try:
@@ -465,7 +482,8 @@ POWERSHELL_SHARED = ('launcher/windows/core.ps1', 'launcher/windows/install.ps1'
 SCALARS = ('AGENT_NAME', 'AGENT_DISPLAY_NAME', 'AGENT_WRAPPER', 'AGENT_ENV_PREFIX', 'AGENT_LABEL_NAMESPACE',
            'AGENT_IMAGE', 'AGENT_PROXY_IMAGE', 'AGENT_HOME', 'AGENT_COMMAND', 'AGENT_EXEC', 'AGENT_CONFIG_DIR_ENV',
            'AGENT_CONFIG_HOME', 'AGENT_PRIVATE_SHARED_DIRS', 'AGENT_APPROVAL_BYPASS_ENV', 'AGENT_EXEC_TMP')
-ARRAYS = ('AGENT_SHARED_DIRS', 'AGENT_INSTALL_FILES', 'AGENT_CREDENTIALS', 'AGENT_POLICY_HOSTS', 'AGENT_SESSION_ENV', 'AGENT_RESTRICTED_ENV',
+ARRAYS = ('AGENT_SHARED_DIRS', 'AGENT_CACHE_DIRS', 'AGENT_SCRATCH_DIRS', 'AGENT_INSTALL_FILES',
+          'AGENT_CREDENTIALS', 'AGENT_POLICY_HOSTS', 'AGENT_SESSION_ENV', 'AGENT_RESTRICTED_ENV',
           'AGENT_PROVIDER_ENV', 'AGENT_UNSET_ENV', 'AGENT_RESERVED_ENV')
 DUMP = (r'''source "$1"; for name in ''' + ' '.join(SCALARS) + r'''; do printf '%s=%s\n' "$name" "${!name}"; done
 for name in ''' + ' '.join(ARRAYS) + r'''; do declare -n items=$name; printf '%s=' "$name"
@@ -490,7 +508,10 @@ def expected_agent_part(profile, policy):
             'AGENT_PRIVATE_SHARED_DIRS': '1' if profile.private_shared_dirs else '0',
             'AGENT_APPROVAL_BYPASS_ENV': profile.approval_bypass_env or '',
             'AGENT_EXEC_TMP': '1' if profile.exec_tmp else '0',
-            'AGENT_SHARED_DIRS': list(profile.shared_dirs), 'AGENT_INSTALL_FILES': list(profile.install_files),
+            'AGENT_SHARED_DIRS': list(profile.shared_dirs),
+            'AGENT_CACHE_DIRS': [item['path'] + (':exec' if item['exec'] else ':noexec') for item in profile.cache_dirs],
+            'AGENT_SCRATCH_DIRS': list(profile.scratch_dirs),
+            'AGENT_INSTALL_FILES': list(profile.install_files),
             'AGENT_CREDENTIALS': credentials,
             'AGENT_POLICY_HOSTS': sorted(item['policy_profile'] + '=' + ' '.join(item['hosts'])
                                          for item in profile.auth.values())}
@@ -622,6 +643,23 @@ class LauncherConsistency(unittest.TestCase):
             part = copy / 'agent/launcher.sh'
             part.write_text(part.read_text().replace('AGENT_HOME=' + PROFILE.home, 'AGENT_HOME=/elsewhere'))
             self.assertEqual(agent_part_mismatches(copy), ['AGENT_HOME'])
+        # Guest cache_dirs (including exec flag) and scratch_dirs must also match profile.json.
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            shutil.copytree(ROOT / 'agent', copy / 'agent')
+            profile_path = copy / agent_profile.PROFILE
+            raw = json.loads(profile_path.read_text())
+            raw['native']['cache_dirs'] = [{'path': '.local/share/tool', 'exec': True}, {'path': '.cache/tool-data'}]
+            raw['native']['scratch_dirs'] = ['.local/state/tool-log']
+            profile_path.write_text(json.dumps(raw))
+            self.assertEqual(sorted(agent_part_mismatches(copy)), ['AGENT_CACHE_DIRS', 'AGENT_SCRATCH_DIRS'])
+            part = copy / 'agent/launcher.sh'
+            part.write_text(part.read_text()
+                            .replace('AGENT_CACHE_DIRS=()', 'AGENT_CACHE_DIRS=(.local/share/tool:exec .cache/tool-data:noexec)')
+                            .replace('AGENT_SCRATCH_DIRS=()', 'AGENT_SCRATCH_DIRS=(.local/state/tool-log)'))
+            self.assertEqual(agent_part_mismatches(copy), [])
+            part.write_text(part.read_text().replace('.local/share/tool:exec', '.local/share/tool:noexec'))
+            self.assertEqual(agent_part_mismatches(copy), ['AGENT_CACHE_DIRS'])
 
     def test_core_reads_every_profile_setting(self):
         self.assertEqual(unread_settings(self.core), [])

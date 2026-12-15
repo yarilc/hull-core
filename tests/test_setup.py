@@ -1891,6 +1891,49 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         self.assertTrue(smoke.call_args.args[2])
         self.assertFalse([line for line in printed if str(self.workspace) in line or str(Path.cwd()) in line])
 
+    def test_selinux_setup_labels_existing_toolchain_state_and_guest_project_cache(self):
+        state = self.base / 'state'
+        library = self.home / '.local/share/hull-toolchains'
+        tc_area = self.home / '.config/hull-toolchain-state'
+        tc_tool = tc_area / 'tool-a'
+        tc_tool.mkdir(parents=True, mode=0o700)
+        outside = self.base / 'outside-dir'
+        outside.mkdir(mode=0o700)
+        (tc_area / 'symlink-tool').symlink_to(outside, target_is_directory=True)
+        xdg_cache = self.base / 'xdg-cache'
+        project_cache = xdg_cache / 'hull/projects'
+        project_cache.mkdir(parents=True, mode=0o700)
+        printed, labeled, smoke, events, error = self.selinux_main(
+            extra_env={'XDG_CACHE_HOME': str(xdg_cache),
+                       common.PROFILE.env('AGENTS_DIR'): '1'})
+        self.assertIsNone(error)
+        for path in (state, library, tc_tool, project_cache):
+            self.assertIn('  label for container use (SELinux, container_file_t:s0, recursive): ' + str(path), printed)
+            self.assertIn('  Labeled for container use (SELinux): ' + str(path), printed)
+        self.assertEqual(labeled, [(state, True), (library, True), (tc_tool, True), (project_cache, True)])
+        self.assertEqual(events, ['label', 'label', 'label', 'label', 'smoke'])
+        # Symlinked child in toolchain state is never listed or labeled.
+        self.assertFalse([line for line in printed if 'symlink-tool' in line or str(outside) in line])
+        # Already container-accessible directories are skipped.
+        printed2, labeled2, _, _, error2 = self.selinux_main(
+            accessible=(state, library, tc_tool, project_cache),
+            extra_env={'XDG_CACHE_HOME': str(xdg_cache)})
+        self.assertIsNone(error2)
+        self.assertEqual(labeled2, [])
+        self.assertFalse([line for line in printed2 if 'label' in line.lower()])
+        # With WRAPPER_HOST_SANDBOX_DIR active, toolchain state resolves under <host_root>/shared.
+        host_root = self.base / 'host-sandbox'
+        host_tc = host_root / 'shared/.config/hull-toolchain-state/tool-b'
+        host_tc.mkdir(parents=True, mode=0o700)
+        value = self.value | {'state_dir': str(host_root / common.PROFILE.name / 'state'), 'config_dir': ''}
+        with patch.dict(os.environ, self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root),
+                                                'XDG_CACHE_HOME': str(xdg_cache)}, clear=True), \
+                patch.object(setup, 'container_accessible', return_value=False):
+            found = setup.container_labels(value, self.base / 'install')
+        self.assertIn(host_tc, found)
+        self.assertIn(project_cache, found)
+        self.assertNotIn(tc_tool, found)
+
     def test_selinux_setup_leaves_usable_directories_and_other_engines_unchanged(self):
         state = self.base / 'state'
         library = self.home / '.local/share/hull-toolchains'
@@ -2986,6 +3029,18 @@ exec python3 -c 'import os,signal; print(os.getpid(),flush=True); signal.pause()
         self.assertFalse(common.allowed_host_sandbox_mount(
             '/mnt/C/Users/me/.config/hull/shared/Mirrors',
             '/mnt/c/Users/me/.config/hull', is_shared_dir=True))
+        self.assertFalse(common.allowed_host_sandbox_mount(
+            '/mnt/C/Users/me/.config/hull/shared/ACL',
+            '/mnt/c/Users/me/.config/hull', is_shared_dir=True))
+        self.assertFalse(common.allowed_host_sandbox_mount(
+            '/mnt/C/Users/me/.config/hull/shared/.Agents',
+            '/mnt/c/Users/me/.config/hull', is_shared_dir=True))
+        self.assertFalse(common.allowed_host_sandbox_mount(
+            '/mnt/c/Users/me/.config/hull/shared/.agents/skills',
+            '/mnt/c/Users/me/.config/hull', is_shared_dir=True))
+        self.assertFalse(common.allowed_host_sandbox_mount(
+            '/mnt/c/Users/me/.config/hull/shared/.agents',
+            '/mnt/c/Users/me/.config/hull', is_shared_dir=False))
 
     def test_host_verified_drvfs_privacy_admission_and_fail_closed(self):
         host_root = self.base / 'drvfs-hull'

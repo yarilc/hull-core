@@ -1111,3 +1111,78 @@ echo acl-runtime-ok
         self.assertIn('bootstrap digest mismatch', result.stderr)
         self.assertFalse((self.project / 'agent-started').exists())
         self.assertFalse(list(self.sessions()))
+
+    def test_guarded_storage_classes_landlock_and_readonly_agents(self):
+        # Verify reduced tmpfs caps, guest-backed /hull-home, /hull-scratch execution vs
+        # /hull-cache noexec, Landlock/seccomp Unix socket denial on guest mounts,
+        # isolated .cache/.npm overlays, and HULL_CORE_AGENTS_DIR=1 read-only mount.
+        agents = Path(self.env['HOME']) / '.agents'
+        agents.mkdir(mode=0o700, exist_ok=True)
+        (agents / 'skill.md').write_text('guarded-skill')
+        probe = r'''python3 - <<'CHECK'
+import errno, json, os, pathlib, shutil, socket, subprocess
+assert os.environ.get('HULL_CACHE_DIR') == '/hull-cache'
+assert os.environ.get('HULL_SCRATCH_DIR') == '/hull-scratch'
+for path, size in (('/tmp', 128 << 20), ('/run', 32 << 20), ('/var/tmp', 64 << 20)):
+    m = json.loads(subprocess.check_output([
+        'findmnt', '--json', '--bytes', '--output', 'TARGET,FSTYPE,OPTIONS,SIZE', '--target', path
+    ]))['filesystems'][0]
+    assert m['target'] == path and m['fstype'] == 'tmpfs' and int(m['size']) == size, m
+for path in ('/hull-cache', '/hull-scratch'):
+    m = json.loads(subprocess.check_output([
+        'findmnt', '--json', '--output', 'TARGET,FSTYPE,OPTIONS', '--target', path
+    ]))['filesystems'][0]
+    assert m['fstype'] != 'tmpfs', m
+    if path == '/hull-cache':
+        assert 'noexec' in m['options'].split(','), m
+    try:
+        sock = socket.socket(socket.AF_UNIX)
+        try:
+            sock.bind(path + '/guard-denied.sock')
+        finally:
+            sock.close()
+    except OSError as error:
+        assert error.errno in (errno.EPERM, errno.EACCES), error
+    else:
+        raise AssertionError('Unix socket allowed on ' + path)
+cache_bin = pathlib.Path('/hull-cache/denied-bin')
+shutil.copy('/bin/true', cache_bin)
+cache_bin.chmod(0o755)
+try:
+    subprocess.run([str(cache_bin)], check=True)
+except PermissionError as error:
+    assert error.errno == errno.EACCES
+else:
+    raise AssertionError('execution allowed from /hull-cache')
+cache_bin.unlink()
+scratch_bin = pathlib.Path('/hull-scratch/run-bin')
+shutil.copy('/bin/true', scratch_bin)
+scratch_bin.chmod(0o755)
+scratch_opts = json.loads(subprocess.check_output([
+    'findmnt', '--json', '--output', 'OPTIONS', '--target', '/hull-scratch']))['filesystems'][0]['options']
+if 'noexec' not in scratch_opts.split(','):
+    subprocess.run([str(scratch_bin)], check=True)
+assert pathlib.Path('/hull-home/.agents/skill.md').read_text() == 'guarded-skill'
+try:
+    pathlib.Path('/hull-home/.agents/escape').write_text('x')
+except OSError as error:
+    assert error.errno in (errno.EROFS, errno.EACCES, errno.EPERM), error
+else:
+    raise AssertionError('.agents is writable')
+print('GUARDED_STORAGE_OK')
+CHECK
+'''
+        for isolated_state in ('', self.env[real_env('STATE_DIR')]):
+            with self.subTest(isolated=bool(isolated_state)):
+                extra = {real_env('STATE_DIR'): isolated_state, real_env('AGENTS_DIR'): '1'}
+                script = probe
+                if not isolated_state:
+                    script += 'test "$(findmnt -n -o FSTYPE -T /hull-home)" != tmpfs\n'
+                else:
+                    script += 'printf iso > "$HOME/.cache/overlay-marker"\nprintf npm > "$HOME/.npm/overlay-marker"\n'
+                result = self.shell(script, **extra)
+                self.assert_success(result)
+                self.assertIn('GUARDED_STORAGE_OK', result.stdout)
+                if isolated_state:
+                    self.assertFalse((Path(isolated_state) / '.cache/overlay-marker').exists())
+                    self.assertFalse((Path(isolated_state) / '.npm/overlay-marker').exists())

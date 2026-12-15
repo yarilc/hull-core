@@ -31,7 +31,11 @@ User-owned data persists on the Windows host under `%USERPROFILE%\.config\hull\`
 - `%USERPROFILE%\.config\hull\shared\<relative>` — cross-wrapper shared directories that a wrapper profile declares.
 - `%USERPROFILE%\.config\hull\shared\.config\hull-toolchain-state\` — persistent [toolchain state](toolchains.md#toolchain-state), kept when a toolchain is removed.
 - `%USERPROFILE%\.config\hull\shared\mirrors\` — operator dependency mirror profiles shared across wrappers.
+- `%USERPROFILE%\.config\hull\shared\acl\` — read-only project egress ACLs shared across wrappers.
 - `%USERPROFILE%\.config\hull\shared\toolchains\` — normalized toolchain recipe snapshots (schema 2, or 3 with `state`) for recovery (`--hull-toolchain restore`).
+- `%USERPROFILE%\.config\hull\shared\.agents\` — optional operator-managed global skills directory, mounted strictly read-only at `{{NATIVE_HOME}}/.agents` only when exact `{{ENV_PREFIX}}_AGENTS_DIR=1` is set (excluded from writable state mounts, never auto-created, and symlinks/reparse points are rejected).
+
+Guest-native project caches (`${XDG_CACHE_HOME:-~/.cache}/hull/projects/` -> `/hull-cache`, isolated `{{NATIVE_HOME}}/.cache`/`.npm`, profile `cache_dirs`) and per-session scratch (`${XDG_STATE_HOME:-~/.local/state}/hull/scratch/` -> `/hull-scratch`, ephemeral `{{NATIVE_HOME}}`, profile `scratch_dirs`) always reside on native Linux ext4 storage inside the WSL Podman Machine (Windows `drvfs`/`9p` shares are refused for guest cache and scratch roots) and reset cleanly if the machine is recreated.
 
 Because WSL `drvfs` does not expose Linux POSIX mode bits by default, the Windows entry verifies strict user-only Windows NTFS permissions and non-reparse-point safety on `%USERPROFILE%\.config\hull` **before** entering WSL:
 - When setup creates `%USERPROFILE%\.config\hull`, it disables inheritance and grants `FullControl` only to your Windows user SID, `SYSTEM`, and `Administrators`.
@@ -41,7 +45,7 @@ Because WSL `drvfs` does not expose Linux POSIX mode bits by default, the Window
 icacls "%USERPROFILE%\.config\hull" /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" "SYSTEM:(OI)(CI)F" "Administrators:(OI)(CI)F"
 ```
 
-Only paths strictly inside that host-verified root on a confirmed `drvfs`/`9p` mount are admitted without Linux POSIX mode bits; arbitrary `drvfs` paths and native Linux paths remain strictly `0700`. Workspaces still cannot overlap `%USERPROFILE%\.config\hull`, and each wrapper's state mounts stay isolated from `machine.json`, `preferences.json`, `shared\mirrors\`, `shared\toolchains\`, and sibling wrappers.
+Only paths strictly inside that host-verified root on a confirmed `drvfs`/`9p` mount are admitted without Linux POSIX mode bits; arbitrary `drvfs` paths and native Linux paths remain strictly `0700`. Workspaces still cannot overlap `%USERPROFILE%\.config\hull`, and each wrapper's state mounts stay isolated from `machine.json`, `preferences.json`, `shared\mirrors\`, `shared\acl\`, `shared\toolchains\`, `shared\.agents`, and sibling wrappers.
 
 ### Machine lease for host tools
 
@@ -138,7 +142,7 @@ Set variables with `$env:NAME = 'value'`:
 | `{{ENV_PREFIX}}_WSL_USER` | User inside the distribution (default: resolved from the machine, typically `user`) |
 | `{{ENV_PREFIX}}_WSL_INSTALLATION` | Absolute installation path in the distribution (if non-default) |
 
-The entry forwards valid `{{ENV_PREFIX}}_*` variables (except `{{ENV_PREFIX}}_WSL_*` and `{{ENV_PREFIX}}_WINDOWS_*`), `{{CONFIG_DIR_ENV}}` when it holds a Linux distribution path starting with `/` (Windows paths are skipped with a notice), and names listed in `{{ENV_PREFIX}}_ENV_VARS`. {{WINDOWS_FORWARDED_CREDS}} No other Windows environment variable is forwarded.
+The entry forwards valid `{{ENV_PREFIX}}_*` variables (including `{{ENV_PREFIX}}_AGENTS_DIR=1` and `{{ENV_PREFIX}}_READONLY_STATE`, excluding `{{ENV_PREFIX}}_WSL_*` and `{{ENV_PREFIX}}_WINDOWS_*`), `{{CONFIG_DIR_ENV}}` when it holds a Linux distribution path starting with `/` (Windows paths are skipped with a notice), and names listed in `{{ENV_PREFIX}}_ENV_VARS`. {{WINDOWS_FORWARDED_CREDS}} No other Windows environment variable is forwarded.
 
 ## Trusting a Host CA on Windows
 

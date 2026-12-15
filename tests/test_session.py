@@ -845,13 +845,115 @@ class SessionHelper(unittest.TestCase):
                 probe, writable = self.offline_fixture(layout)
                 prepared = self.prepare('offline', *probe, writable=writable)
                 self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                # Disposable probe guest cache and scratch directories strictly inside
+                # phase/home/.cache/hull/projects and phase/home/.local/state/hull/scratch are admitted.
+                phase = Path(probe[2]).parent
+                home = phase / 'home'
+                home.mkdir(mode=0o700, exist_ok=True)
+                home.chmod(0o700)
+                cache_dir = home / '.cache' / 'hull' / 'projects' / ('a' * 64) / layout / 'shared'
+                scratch_work = home / '.local' / 'state' / 'hull' / 'scratch' / 'session.probe1234567' / 'work'
+                for path in (cache_dir, scratch_work):
+                    cur = home
+                    for part in path.relative_to(home).parts:
+                        cur = cur / part
+                        cur.mkdir(mode=0o700, exist_ok=True)
+                        cur.chmod(0o700)
+                # Owner metadata file inside session.<token> (parent of work/) must not reject work/.
+                owner_file = scratch_work.parent / 'owner'
+                owner_file.write_text('12345-67890\n')
+                owner_file.chmod(0o600)
+                prepared = self.prepare('offline', *probe, writable=[*writable, scratch_work, cache_dir])
+                self.assertEqual(prepared.returncode, 0, prepared.stderr)
+                # Duplicate guest paths are rejected.
+                rejected = self.prepare('offline', *probe, writable=[*writable, scratch_work, scratch_work])
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn(b'duplicate guest paths', rejected.stderr)
+                # Root directories themselves or paths outside hull/projects and hull/scratch are rejected.
+                for bad_extra in (home / '.cache' / 'hull' / 'projects',
+                                  home / '.local' / 'state' / 'hull' / 'scratch',
+                                  home / '.cache' / 'other'):
+                    bad_extra.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    rejected = self.prepare('offline', *probe, writable=[*writable, bad_extra])
+                    self.assertNotEqual(rejected.returncode, 0)
+                    self.assertIn(b'state must belong to the current fixture', rejected.stderr)
+                # Non-empty regular file or non-private directory inside probe guest cache is rejected.
+                (cache_dir / 'stale').write_text('x')
+                rejected = self.prepare('offline', *probe, writable=[*writable, cache_dir])
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn(b'fresh private directories', rejected.stderr)
+                (cache_dir / 'stale').unlink()
+                cache_dir.chmod(0o755)
+                rejected = self.prepare('offline', *probe, writable=[*writable, cache_dir])
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn(b'fresh private directories', rejected.stderr)
+                cache_dir.chmod(0o700)
+                # Symlink inside probe guest root pointing elsewhere is rejected.
                 unrelated = self.base / 'persistent-state'
                 unrelated.mkdir(mode=0o700, exist_ok=True)
+                link_cache = home / '.cache' / 'hull' / 'projects' / 'escape'
+                link_cache.symlink_to(unrelated, target_is_directory=True)
+                rejected = self.prepare('offline', *probe, writable=[*writable, link_cache])
+                self.assertNotEqual(rejected.returncode, 0)
+                self.assertIn(b'canonical scratch paths', rejected.stderr)
+                link_cache.unlink()
                 rejected = self.prepare('offline', *probe, writable=[*writable[:-1], unrelated])
                 self.assertIn(b'state must belong to the current fixture', rejected.stderr)
                 (writable[-1] / 'alias').symlink_to(unrelated, target_is_directory=True)
                 rejected = self.prepare('offline', *probe, writable=writable)
                 self.assertIn(b'fresh private directories', rejected.stderr)
+
+    def test_offline_fixture_state_admits_probe_guest_cache_and_scratch_only(self):
+        import session as session_mod
+        for layout in ('shared', 'isolated'):
+            with self.subTest(layout=layout):
+                probe, writable = self.offline_fixture(layout)
+                phase = Path(probe[2]).parent
+                home = phase / 'home'
+                home.mkdir(mode=0o700, exist_ok=True)
+                home.chmod(0o700)
+                base_writable = [str(p) for p in writable]
+                # Base state alone passes.
+                session_mod.offline_fixture_state(phase, base_writable)
+                # Disposable probe guest cache and scratch directories pass.
+                cache_shared = home / '.cache' / 'hull' / 'projects' / ('a' * 64) / layout / 'shared'
+                scratch_work = home / '.local' / 'state' / 'hull' / 'scratch' / 'session.probe1234567' / 'work'
+                for path in (cache_shared, scratch_work):
+                    cur = home
+                    for part in path.relative_to(home).parts:
+                        cur = cur / part
+                        cur.mkdir(mode=0o700, exist_ok=True)
+                        cur.chmod(0o700)
+                (scratch_work.parent / 'owner').write_text('12345-67890\n')
+                (scratch_work.parent / 'owner').chmod(0o600)
+                session_mod.offline_fixture_state(phase, [*base_writable, str(scratch_work), str(cache_shared)])
+                # Duplicate guest path is refused.
+                with self.assertRaisesRegex(session_mod.Exit, 'duplicate guest paths'):
+                    session_mod.offline_fixture_state(phase, [*base_writable, str(scratch_work), str(scratch_work)])
+                # Root directories or paths outside hull/projects and hull/scratch are refused.
+                for bad in (home / '.cache' / 'hull' / 'projects',
+                            home / '.local' / 'state' / 'hull' / 'scratch',
+                            home / '.cache' / 'other'):
+                    bad.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    with self.assertRaisesRegex(session_mod.Exit, 'state must belong to the current fixture'):
+                        session_mod.offline_fixture_state(phase, [*base_writable, str(bad)])
+                # Regular file or group/world permissions inside guest cache are refused.
+                (cache_shared / 'file').write_text('x')
+                with self.assertRaisesRegex(session_mod.Exit, 'fresh private directories'):
+                    session_mod.offline_fixture_state(phase, [*base_writable, str(cache_shared)])
+                (cache_shared / 'file').unlink()
+                cache_shared.chmod(0o755)
+                with self.assertRaisesRegex(session_mod.Exit, 'fresh private directories'):
+                    session_mod.offline_fixture_state(phase, [*base_writable, str(cache_shared)])
+                cache_shared.chmod(0o700)
+                # Symlink inside probe guest cache root is refused.
+                outside = self.base / f'outside-{layout}'
+                outside.mkdir(mode=0o700, exist_ok=True)
+                escape = home / '.cache' / 'hull' / 'projects' / 'escape'
+                escape.symlink_to(outside, target_is_directory=True)
+                with self.assertRaisesRegex(session_mod.Exit, 'canonical scratch paths'):
+                    session_mod.offline_fixture_state(phase, [*base_writable, str(escape)])
+                escape.unlink()
 
     def test_restricted_sessions_require_an_application(self):
         result = self.helper('agent-args', '--installation', str(self.install), '--mode', 'offline',

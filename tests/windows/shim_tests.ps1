@@ -1387,15 +1387,23 @@ try {
             }
             $env:PODMAN_CONNECTIONS_CONF = '/tmp/evil.conf'
             $env:FIXTURE_AGENT_ENV_VARS = 'PODMAN_CONNECTIONS_CONF'
+            $env:FIXTURE_AGENT_AGENTS_DIR = '1'
             $r = Invoke-Entry { & $Entry -c true }
-            Assert-Equal 0 $r.Code ('launch with blocked PODMAN_*: ' + $r.Err)
+            Assert-Equal 0 $r.Code ('launch with blocked PODMAN_* and AGENTS_DIR=1: ' + $r.Err)
             $call = Get-LaunchCall $r
             Assert-True (-not (($call.WslEnv -split ':') -contains 'PODMAN_CONNECTIONS_CONF/u')) 'PODMAN_* not forwarded'
+            Assert-Equal '1' $call.Env['FIXTURE_AGENT_AGENTS_DIR'] 'AGENTS_DIR=1 forwarded'
+            $env:FIXTURE_AGENT_AGENTS_DIR = ''
+            $rEmpty = Invoke-Entry { & $Entry -c true }
+            Assert-Equal 0 $rEmpty.Code ('launch with empty AGENTS_DIR: ' + $rEmpty.Err)
+            $callEmpty = Get-LaunchCall $rEmpty
+            Assert-True (-not $callEmpty.Env.ContainsKey('FIXTURE_AGENT_AGENTS_DIR')) 'empty AGENTS_DIR treated as unset'
         } finally {
             Clear-Setting 'FIXTURE_AGENT_WINDOWS_MACHINE'
             Clear-Setting 'FIXTURE_AGENT_WSL_INSTALLATION'
             Clear-Setting 'PODMAN_CONNECTIONS_CONF'
             Clear-Setting 'FIXTURE_AGENT_ENV_VARS'
+            Clear-Setting 'FIXTURE_AGENT_AGENTS_DIR'
         }
     }
 } finally {

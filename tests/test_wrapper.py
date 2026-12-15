@@ -8,6 +8,7 @@ shell mode, the Bash history location and symlink invocation.
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import subprocess
 import tempfile
@@ -42,6 +43,16 @@ class WrapperTests(unittest.TestCase):
         self.env.update(PATH=str(self.bin) + ':' + self.env['PATH'],
                         FAKE_LOG=str(self.log),
                         HULL_CORE_STATE_DIR=str(self.state))
+        fstype = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
+                                text=True, capture_output=True).stdout.strip()
+        if fstype in ('virtiofs', 'drvfs', '9p', 'vboxsf', 'fuse.osxfs'):
+            native_tmp = tempfile.TemporaryDirectory(prefix='hull-core-native-')
+            self.addCleanup(native_tmp.cleanup)
+            native_base = Path(native_tmp.name)
+            (native_base / 'cache').mkdir(mode=0o700)
+            (native_base / 'state').mkdir(mode=0o700)
+            self.env['XDG_CACHE_HOME'] = str(native_base / 'cache')
+            self.env['XDG_STATE_HOME'] = str(native_base / 'state')
         self.library = self.base / 'host-home/.local/share/hull-toolchains'
 
     def run_wrapper(self, *args, cwd=None, caller_umask=-1, **env):
@@ -65,6 +76,9 @@ class WrapperTests(unittest.TestCase):
             text=True, capture_output=True)
         self.assertEqual(result.returncode, 0)
         self.assertIn('Host Podman delegation was removed: HULL_CORE_PODMAN=1 stops startup.', result.stdout)
+        self.assertIn('HULL_CORE_AGENTS_DIR', result.stdout)
+        self.assertIn('HULL_CACHE_DIR', result.stdout)
+        self.assertIn('HULL_SCRATCH_DIR', result.stdout)
         self.assertFalse(self.calls())
         self.assertFalse(self.state.exists())
 
@@ -108,8 +122,10 @@ class WrapperTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('stdin:input payload', result.stdout)
             create = self.create()
-            # The cidfile and the ownership label name the per-session directory.
-            creates.append([a for i, a in enumerate(create) if i == 0 or create[i - 1] not in ('--cidfile', '--label')])
+            # The cidfile, ownership label and per-session scratch paths carry the session token.
+            normalized = [re.sub(r'/session\.[A-Za-z0-9]+', '/session.<token>', a)
+                          for i, a in enumerate(create) if i == 0 or create[i - 1] not in ('--cidfile', '--label')]
+            creates.append(normalized)
         self.assertEqual(creates[0], creates[1])
         self.assertEqual(creates[0][creates[0].index('--entrypoint'):creates[0].index('--entrypoint') + 2],
                          ['--entrypoint', '/bin/bash'])
@@ -135,10 +151,16 @@ class WrapperTests(unittest.TestCase):
                 environment = self.environment()
                 self.assertIn('HOME=/hull-home', environment)
                 self.assertIn('HULL_CORE_CONFIG_DIR=/hull-home/.config/hull-core', environment)
+                self.assertIn('HULL_CACHE_DIR=/hull-cache', environment)
+                self.assertIn('HULL_SCRATCH_DIR=/hull-scratch', environment)
                 self.assertIn('HISTFILE=/hull-home/.config/hull-core/bash_history', environment)
                 volumes = self.volumes()
+                self.assertTrue(any(v.endswith(':/hull-cache:rw,nosuid,nodev,noexec') for v in volumes), volumes)
+                self.assertTrue(any(v.endswith(':/hull-scratch:rw,nosuid,nodev') for v in volumes), volumes)
                 if isolated:
                     self.assertIn(f'{self.state}:/hull-home:rw', volumes)
+                    self.assertTrue(any(v.endswith(':/hull-home/.cache:rw,nosuid,nodev,noexec') for v in volumes), volumes)
+                    self.assertTrue(any(v.endswith(':/hull-home/.npm:rw,nosuid,nodev,noexec') for v in volumes), volumes)
                 else:
                     home = Path(self.env['HOME'])
                     self.assertIn(f'{home}/.config/hull-core:/hull-home/.config/hull-core:rw',
@@ -146,6 +168,17 @@ class WrapperTests(unittest.TestCase):
                     # The reference shares no host directory besides its configuration:
                     # host OpenSpec configuration stays out of the session.
                     self.assertFalse([volume for volume in volumes if '.config/openspec' in volume], volumes)
+
+    def test_agents_dir_opt_in_mounts_read_only(self):
+        agents = Path(self.env['HOME']) / '.agents'
+        result = self.run_wrapper(HULL_CORE_AGENTS_DIR='1')
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('HULL_CORE_AGENTS_DIR', result.stderr)
+        self.assertFalse(self.calls())
+        agents.mkdir(parents=True, mode=0o700)
+        result = self.run_wrapper(HULL_CORE_AGENTS_DIR='1')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(f'{agents.resolve()}:/hull-home/.agents:ro,nosuid,nodev', self.volumes())
 
     def test_symlink_invocation_and_native_permissions(self):
         alias = self.base / 'claude'

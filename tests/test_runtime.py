@@ -274,7 +274,10 @@ git --version >/dev/null && ! command -v openspec >/dev/null && ! command -v cla
     def test_explicit_temporary_mounts_and_lifecycle(self):
         script = '''python3 - <<'CHECK'
 import errno, json, os, pathlib, shutil, stat, subprocess
-for path, size in (('/tmp', 512 << 20), ('/run', 32 << 20), ('/var/tmp', 512 << 20)):
+assert os.environ.get('HULL_CACHE_DIR') == '/hull-cache', os.environ.get('HULL_CACHE_DIR')
+assert os.environ.get('HULL_SCRATCH_DIR') == '/hull-scratch', os.environ.get('HULL_SCRATCH_DIR')
+assert 'TMPDIR' not in os.environ, os.environ.get('TMPDIR')
+for path, size in (('/tmp', 128 << 20), ('/run', 32 << 20), ('/var/tmp', 64 << 20)):
     mount = json.loads(subprocess.check_output([
         'findmnt', '--json', '--bytes', '--output', 'TARGET,FSTYPE,OPTIONS,SIZE',
         '--target', path]))['filesystems'][0]
@@ -500,10 +503,9 @@ RUN test -f /hull-build-context/Containerfile \\
                 self.assertEqual(source.stat().st_mode & 0o777, 0o700)
 
     def test_shared_state_ephemeral_home_ignores_image_layer_leftovers(self):
-        # notmpcopyup: a root-owned 0700 /hull-home/.config left in an image layer
-        # (for example by a build-time CLI check) must not be copied into the
-        # session tmpfs, so the non-root caller can traverse to the nested
-        # writable config mount below the ephemeral home.
+        # storage-classes: ephemeral /hull-home is backed by a fresh empty per-session
+        # guest scratch directory (not tmpfs), so root-owned image leftovers never leak
+        # into the session and non-root callers can traverse to nested state mounts.
         context = self.base / 'image-leftover-context'
         context.mkdir()
         image = self.build_fixture(context,
@@ -512,15 +514,97 @@ RUN test -f /hull-build-context/Containerfile \\
                                    "&& printf 'image leftover' > /hull-home/.config/baked-sentinel\n")
         script = f'''test "$(id -u)" != 0
         test "$HOME" = /hull-home
+        test "$(findmnt -n -o FSTYPE -T /hull-home)" != tmpfs
         test ! -e "$HOME/.config/baked-sentinel"
         test -x "$HOME/.config"
         test -d "$HULL_CORE_CONFIG_DIR"
         test -w "$HULL_CORE_CONFIG_DIR"
         printf writable > "$HULL_CORE_CONFIG_DIR/nested-write"
         test "$(cat "$HULL_CORE_CONFIG_DIR/nested-write")" = writable
+        printf ephemeral > "$HOME/ephemeral-home-file"
         '''
         result = self.shell(script, HULL_CORE_IMAGE=image, HULL_CORE_STATE_DIR='')
         self.assert_success(result)
+        self.assert_success(self.shell('test ! -e "$HOME/ephemeral-home-file"\n',
+                                       HULL_CORE_IMAGE=image, HULL_CORE_STATE_DIR=''))
+
+    def test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir(self):
+        # 1) /hull-scratch executes ephemeral binaries and cleans up on exit;
+        #    /hull-cache enforces noexec and persists per canonical project.
+        check_exec = '''python3 - <<'CHECK'
+import errno, json, pathlib, shutil, subprocess
+cache_mount = json.loads(subprocess.check_output([
+    'findmnt', '--json', '--output', 'TARGET,FSTYPE,OPTIONS', '--target', '/hull-cache']))['filesystems'][0]
+scratch_mount = json.loads(subprocess.check_output([
+    'findmnt', '--json', '--output', 'TARGET,FSTYPE,OPTIONS', '--target', '/hull-scratch']))['filesystems'][0]
+assert cache_mount['fstype'] != 'tmpfs' and 'noexec' in cache_mount['options'].split(','), cache_mount
+assert scratch_mount['fstype'] != 'tmpfs', scratch_mount
+cache_bin = pathlib.Path('/hull-cache/denied-bin')
+shutil.copy('/bin/true', cache_bin)
+cache_bin.chmod(0o755)
+try:
+    subprocess.run([str(cache_bin)], check=True)
+except PermissionError as error:
+    assert error.errno == errno.EACCES
+else:
+    raise AssertionError('execution allowed from /hull-cache')
+cache_bin.unlink()
+pathlib.Path('/hull-cache/project-sentinel').write_text('project-a')
+scratch_bin = pathlib.Path('/hull-scratch/run-bin')
+shutil.copy('/bin/true', scratch_bin)
+scratch_bin.chmod(0o755)
+if 'noexec' not in scratch_mount['options'].split(','):
+    subprocess.run([str(scratch_bin)], check=True)
+pathlib.Path('/hull-scratch/ephemeral').write_text('gone')
+print('STORAGE_EXEC_OK')
+CHECK
+'''
+        res_a1 = self.shell(check_exec, HULL_CORE_STATE_DIR='')
+        self.assert_success(res_a1)
+        self.assertIn('STORAGE_EXEC_OK', res_a1.stdout)
+        scratch_root = self.host_home / '.local/state/hull/scratch'
+        self.assertEqual(list(scratch_root.glob('session.*')), [])
+        # Same project reuses warm /hull-cache while /hull-scratch starts clean.
+        res_a2 = self.shell('test "$(cat /hull-cache/project-sentinel)" = project-a\n'
+                            'test ! -e /hull-scratch/ephemeral\n', HULL_CORE_STATE_DIR='')
+        self.assert_success(res_a2)
+        # Different project never sees project A's /hull-cache.
+        other_project = self.base / f'other-project-{secrets.token_hex(3)}'
+        other_project.mkdir()
+        res_b = subprocess.run([str(WRAPPER), '--hull-shell'], cwd=other_project,
+                               env=self.env | {'HULL_CORE_STATE_DIR': ''},
+                               input='set -Eeuo pipefail\ntest ! -e /hull-cache/project-sentinel\n',
+                               text=True, capture_output=True, timeout=90)
+        self.assert_success(res_b)
+        # 2) Isolated mode overlays /hull-home/.cache and /hull-home/.npm on guest cache
+        #    without writing into host STATE_DIR and without sharing with shared mode.
+        res_iso1 = self.shell('test ! -e /hull-cache/project-sentinel\n'
+                              'printf iso-cache > "$HOME/.cache/probe"\n'
+                              'printf iso-npm > "$HOME/.npm/probe"\n')
+        self.assert_success(res_iso1)
+        self.assertFalse((self.state / '.cache/probe').exists())
+        self.assertFalse((self.state / '.npm/probe').exists())
+        res_iso2 = self.shell('test "$(cat "$HOME/.cache/probe")" = iso-cache\n'
+                              'test "$(cat "$HOME/.npm/probe")" = iso-npm\n')
+        self.assert_success(res_iso2)
+        # 3) READONLY_STATE=1 substitutes scratch for /hull-cache without mutating project cache.
+        res_ro = self.shell('test ! -e /hull-cache/project-sentinel\n'
+                            'printf ro-scratch > /hull-cache/ro-temp\n',
+                            HULL_CORE_STATE_DIR='', HULL_CORE_READONLY_STATE='1')
+        self.assert_success(res_ro)
+        res_after_ro = self.shell('test "$(cat /hull-cache/project-sentinel)" = project-a\n'
+                                  'test ! -e /hull-cache/ro-temp\n', HULL_CORE_STATE_DIR='')
+        self.assert_success(res_after_ro)
+        # 4) Centralized HULL_CORE_AGENTS_DIR=1 mounts ~/.agents strictly read-only.
+        agents = self.host_home / '.agents'
+        agents.mkdir(mode=0o700)
+        (agents / 'skill.md').write_text('global-skill')
+        self.assert_success(self.shell('test ! -e "$HOME/.agents/skill.md"\n', HULL_CORE_STATE_DIR=''))
+        res_agents = self.shell('test "$(cat "$HOME/.agents/skill.md")" = global-skill\n'
+                                '! printf denied > "$HOME/.agents/escape" 2>/dev/null\n',
+                                HULL_CORE_STATE_DIR='', HULL_CORE_AGENTS_DIR='1')
+        self.assert_success(res_agents)
+        self.assertFalse((agents / 'escape').exists())
 
     def test_isolated_profiles_do_not_import_or_merge(self):
         shared = self.host_home / '.config/hull-core'

@@ -151,9 +151,30 @@ def offline_fixture_state(phase, writable):
     home = phase / 'home'
     state = [phase / 'state'] if phase.name == 'isolated' else [
         home / name for name in (PROFILE.config_home, *PROFILE.shared_dirs)]
-    if writable != [str(path) for path in (phase / 'project', *state)]:
+    expected_prefix = [str(path) for path in (phase / 'project', *state)]
+    if len(writable) < len(expected_prefix) or writable[:len(expected_prefix)] != expected_prefix:
         die('offline qualification state must belong to the current fixture')
-    for directory in state:
+    extra = writable[len(expected_prefix):]
+    if len(set(extra)) != len(extra):
+        die('offline qualification state must not contain duplicate guest paths')
+    cache_root = home / '.cache' / 'hull' / 'projects'
+    scratch_root = home / '.local' / 'state' / 'hull' / 'scratch'
+    guest_dirs = []
+    for raw in extra:
+        candidate = Path(raw)
+        if not ((candidate != cache_root and cache_root in candidate.parents)
+                or (candidate != scratch_root and scratch_root in candidate.parents)):
+            die('offline qualification state must belong to the current fixture')
+        if trusted_path(candidate, directory=True) != candidate:
+            die('offline qualification state must use canonical scratch paths')
+        current = candidate
+        while current != home:
+            info = current.lstat()
+            if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                die('offline qualification state must contain only fresh private directories')
+            current = current.parent
+        guest_dirs.append(candidate)
+    for directory in (*state, *guest_dirs):
         if trusted_path(directory, directory=True) != directory:
             die('offline qualification state must use canonical scratch paths')
         for path in (directory, *directory.rglob('*')):

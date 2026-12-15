@@ -927,10 +927,17 @@ class LauncherHostStateTests(LauncherCase):
     def test_selinux_launch_labels_only_the_directories_it_creates(self):
         selinux = self.selinux_tools()
         home = self.base / 'host-home'
+        cache_base = Path(self.env.get('XDG_CACHE_HOME', str(home / '.cache')))
+        proj_hash = hashlib.sha256(os.path.realpath(self.project).encode()).hexdigest()
+        iso_scope = 'isolated-' + hashlib.sha256(os.path.realpath(self.state).encode()).hexdigest()
+        iso_cache = cache_base / 'hull/projects' / proj_hash / iso_scope
+        shared_cache = cache_base / 'hull/projects' / proj_hash / 'shared'
         shared = {'FIXTURE_SHELL_STATE_DIR': ''}
         for layout, values, created in (
-                ('isolated', {}, [self.state, self.library]),
-                ('shared', shared, [home / '.config/fixture-shell', home / '.config/fixture-shared'])):
+                ('isolated', {}, [self.state, iso_cache / 'shared', iso_cache / 'home-cache',
+                                  iso_cache / 'home-npm', self.library]),
+                ('shared', shared, [home / '.config/fixture-shell', home / '.config/fixture-shared',
+                                    shared_cache / 'shared'])):
             with self.subTest(layout=layout):
                 for run in ('first', 'second'):
                     self.log.unlink(missing_ok=True)
@@ -1076,10 +1083,14 @@ class LauncherHostStateTests(LauncherCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([value.rsplit(':', 2)[0] for value in self.create() if value.endswith(':rw,Z')],
                          [str(phase / 'state')])
-        self.assertEqual(self.session_label(self.selinux_calls('chcon')), [])
-        # Every label query and change concerns the session directory alone.
+        self.assertEqual(self.session_label(self.selinux_calls('chcon'),
+                                            parent=home / '.local/state/hull/scratch'), [])
+        # Every label query/change concerns the session directory alone; mount-option checks stay inside its scratch dir.
         session = self.selinux_calls('chcon')[0][-2]
-        self.assertEqual({call[-2] if call[0] == 'chcon' else call[1] for call in self.selinux_calls()}, {session})
+        work = str(Path(session).parent / 'work')
+        self.assertEqual({call[-2] if call[0] == 'chcon' else call[1]
+                          for call in self.selinux_calls() if call[0] != 'findmnt'}, {session})
+        self.assertLessEqual({call[1] for call in self.selinux_calls('findmnt')}, {session, work})
 
     def test_selinux_launch_stops_when_a_new_directory_cannot_be_labeled(self):
         selinux = self.selinux_tools()
@@ -1492,7 +1503,9 @@ class LauncherHostStateTests(LauncherCase):
                 self.assertIn(f'{source}:/fixture-shell-home/.config/fixture-shell:rw', self.create())
                 self.assertIn(f'{home}/.config/fixture-shared:/fixture-shell-home/.config/fixture-shared:rw', self.create())
                 self.assertNotIn(f'{self.state}:/fixture-shell-home:rw', self.create())
-                self.assertFalse((home / '.cache').exists())
+                self.assertNotIn(f'{home}/.cache:/fixture-shell-home/.cache:rw', self.create())
+                if (home / '.cache').exists():
+                    self.assertEqual([p.name for p in (home / '.cache').iterdir()], ['hull'])
                 # Only the toolchain library is created below ~/.local/share.
                 self.assertEqual([p.name for p in (home / '.local/share').iterdir()], ['hull-toolchains'])
 

@@ -508,7 +508,11 @@ class ToolchainTests(unittest.TestCase):
                     for path in item['shared_dirs'] if path.startswith(prefix))
 
     def test_state_conflicts_name_every_owner(self):
-        product, shared = self.family_shared('.local/share/')
+        table = json.loads(toolchains.FAMILY_PATHS.read_text())['products']
+        product, shared, scratch = next(
+            (product, shared, scratch) for product, item in table.items()
+            for shared in item['shared_dirs'] for scratch in item['scratch_dirs']
+            if scratch.startswith(shared + '/'))
         recipe = toolchains.validate_recipe({'schema': 3, 'name': 'b', 'version': '2', 'check': ['tool'],
                                              'default': False, 'sources': [self.archive_source(tool_archive())],
                                              'state': ['.config/hull-x/cache', shared, '.config/tool/sub',
@@ -518,6 +522,7 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(conflicts, [
             ('.config/hull-x/cache', '.config/hull-x', 'the hull family (.config/hull-*)'),
             (shared, shared, 'a shared directory of ' + product),
+            (shared, scratch, 'a guest scratch directory of ' + product),
             ('.config/tool/sub', '.config/tool', 'the state of toolchain a 1'),
         ])
         # Profile cache_dirs/scratch_dirs and family cache_dirs/scratch_dirs are reserved too.
@@ -1597,28 +1602,29 @@ class ToolchainTests(unittest.TestCase):
         (tools / 'chcon').chmod(0o755)
         env = {'HOME': self.env['HOME'], 'PATH': f'{tools}:{os.environ["PATH"]}', 'CHCON_LOG': str(log)}
 
-        def launch(library, *options, **extra):
-            return subprocess.run([sys.executable, '-I', str(ROOT / 'setup/toolchains.py'), 'launch-env',
-                                   '--library', str(library), '--avoid', str(self.base / 'workspace'), *options],
-                                  capture_output=True, text=True, env=env | extra)
+        def launch(library, *options, accessible=False, **extra):
+            # A fixed-context workspace is already accessible. Control this one
+            # filesystem probe so both labeling paths run on every host.
+            with patch.object(toolchains, 'container_accessible', return_value=accessible):
+                return self.run_main('launch-env', '--library', str(library), '--avoid',
+                                     str(self.base / 'workspace'), *options, env=env | extra)
 
         def labeled():
             return log.read_text().splitlines() if log.exists() else []
 
-        result = launch(self.library, '--selinux')
-        self.assertEqual(result.returncode, 0, result.stderr)
+        status, _, errors = launch(self.library, '--selinux')
+        self.assertEqual(status, 0, errors)
         self.assertEqual(labeled(), [f'-t container_file_t -l s0 -- {self.library} empty'])
         self.assertTrue((self.library / 'index.json').is_file())
-        self.assertEqual(launch(self.library, '--selinux').returncode, 0)
-        self.assertEqual(len(labeled()), 1)
-        unlabeled = self.base / 'unlabeled'
-        self.assertEqual(launch(unlabeled).returncode, 0)
+        self.assertEqual(launch(self.library, '--selinux')[0], 0)
+        self.assertEqual(launch(self.base / 'fixed-context', '--selinux', accessible=True)[0], 0)
+        self.assertEqual(launch(self.base / 'unlabeled')[0], 0)
         self.assertEqual(len(labeled()), 1)
         refused = self.base / 'refused'
-        result = launch(refused, '--selinux', CHCON_FAIL='1')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('Operation not supported', result.stderr)
-        self.assertEqual(result.stdout, '')
+        status, output, errors = launch(refused, '--selinux', CHCON_FAIL='1')
+        self.assertNotEqual(status, 0)
+        self.assertIn('Operation not supported', errors)
+        self.assertEqual(output, '')
         self.assertFalse((refused / 'index.json').exists())
 
     def test_add_and_verify_respect_selinux_labels(self):

@@ -1,5 +1,84 @@
 # Validation record
 
+## Release `hull-ref-18` (2026-12-15)
+
+**Candidate.** Branch `release-hull-ref-18` from `main`
+`cc8302d90832f306294ecce0a8337dee142ca5f2`. The release covers `hull-ref-18`
+since `hull-ref-17` (`6d60f4a`), with no intermediate tags. It contains:
+
+- `storage-classes-foundation` (merge `0b0ef65`): four storage classes
+  (persistent, guest cache, guest scratch and bounded memory), profile
+  `cache_dirs` and `scratch_dirs`, and the read-only `<P>_AGENTS_DIR=1` opt-in;
+- `trusted-mirror-cache` (merge `8f7489d`): the proxy-only mirror cache on
+  native guest storage;
+- `guest-storage-hygiene` (merge `79e93b4`): `--hull-cache list|prune`;
+- the fixes `60331bc` (ShellCheck SC2088 in `tests/smoke-macos.sh`) and
+  `cc8302d` (four-class assertions in `tests/test_launcher.py`);
+- the pre-tag preparation on this branch: the migrated wrapper paths in
+  `setup/family-paths.json`, ten `ADOPTION_PENDING` entries in
+  `tests/test_alignment.py` gated on `hull-ref-17` (three for `hull-opal`,
+  three for `hull-quartz`, four for `hull-slate`), the updated state-conflict
+  and SELinux library cases in `tests/test_toolchains.py`, the storage
+  migration notes in `tools/propagate.py` with `tests/test_propagate.py`, and
+  the adoption steps in `docs/propagation.md`.
+
+**Environment.** Linux `aarch64` session, Python 3.11.2, a private `0700`
+`HULL_TEST_TMPDIR` on the workspace mount, `/usr/local/bin` removed from
+`PATH` for unit runs, and a shared rootless TCP Podman service (client 4.3.1,
+server 6.2.0). Python 3.12.3 ran in `localhost/docgen:1.0.0` and Python 3.9.25
+in `localhost/al2023-systemd:1.0.0`, both with `--network=none`, the workspace
+at its host path, a private `0700` `/hull-unit` on the container's root
+filesystem and a portable copy of the session's Git 2.39.5.
+
+**How the checks ran.** Haiku subagents ran a prepared script per group. The
+full unit suite ran as two groups, `test_launcher` and the other modules, with
+two workers each, on the candidate working tree and on a detached `hull-ref-17`
+baseline worktree. The four host groups ran together, then the four Docgen
+groups with the Python 3.9 and PowerShell groups, all on the same Podman
+service. Static checks, OpenSpec validation, the packaging dry-run and the
+serial runner-mode probes ran in the main session. Every reported result was
+checked against its raw log. A first Docgen attempt put `HULL_TEST_TMPDIR`
+below the container's sticky `/tmp`, which the protected-path checks refuse
+(`Unsafe protected path: /tmp`). It was stopped, and the results below come
+from the rerun on `/hull-unit`.
+
+**Selector** (`python3 -I tools/select-tests.py --tag hull-ref-17`, 127 changed
+paths since `hull-ref-17` in the working tree): the full unit suite, the ten
+runner modes, the engine image build, ShellCheck, `bash tools/powershell.sh .`,
+Python 3.9 compilation of 35 files, `git diff --check`, `render_docs.py
+--check`, `legacy-names.py`, `package_release.py --report-smoke`, actionlint,
+strict validation of the change and of 12 capabilities, and the manual macOS
+and Windows PowerShell 5.1 steps. Seven fixture files select everything.
+`map sha256 df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`.
+
+| Check | Result |
+| --- | --- |
+| Full unit suite, host Python 3.11.2 | Candidate: 40 modules, 1101 tests, 23 failures, 26 errors, 146 skipped (35 failing test IDs). `hull-ref-17` baseline: 39 modules, 1065 tests, 48 failures, 26 errors, 143 skipped (50 failing IDs). 33 IDs fail on both, all for session reasons: `AF_UNIX` binds are denied, the TCP-connected engine fails the restricted-platform rules, the workspace mount refuses SELinux labels, pinned images are absent, `/tmp` is `noexec`, and cgroup controllers are not delegated. Two IDs fail only on the candidate, and both are new since `hull-ref-17`. `test_sensitive_workspaces_refused_before_engine` gets the warning `/hull-scratch inherited noexec`, because the test guest storage lies on the session's `noexec` `/tmp`. `test_trusted_mirror_cache_wiring_readonly_selinux_and_agent_isolation` gets the same warning and a denied `AF_UNIX` bind. Both pass in Docgen. 17 baseline failures pass on the candidate. |
+| Full unit suite, Docgen Python 3.12.3 | Candidate: 1101 tests, 26 failures, 7 errors, 94 skipped (19 failing IDs). Baseline: 1065 tests, 54 failures, 7 errors, 92 skipped (38 failing IDs). Every candidate failure also fails on the baseline. The container runs as root. Setup refuses a root caller (the `test_setup_wrapper` cases and one `test_setup` diagnosis), the macOS guest refuses a root guest user, and `test_inaccessible_state_and_ignored_permissions` can still read `0000` directories. The session cases fail the restricted-platform rules on the TCP-connected engine, and two setup cases lack verified aarch64 variants of pinned images. 19 baseline failures pass on the candidate. |
+| Python 3.9.25 (AL2023) | All 35 selected files compiled from a read-only checkout. `test_alignment`, `test_toolchains`, `test_propagate`, `test_cache`, `test_areas` and `test_render_docs`: 209 tests OK, 5 skipped. |
+| Family table | `test_alignment` passed with the six siblings beside the checkout, all pinned to `hull-ref-17`, on both Python versions; the ten gated entries cover the pending migrations. |
+| PowerShell (`bash tools/powershell.sh .`, `localhost/powershell:1.0.0`) | PSScriptAnalyzer reported nothing, and the 78 shim cases passed (exit 0). |
+| Static checks | `git diff --check`, `render_docs.py --check` and `legacy-names.py` exited 0. `bash -n` passed on the five shell scripts changed since `hull-ref-17`. `package_release.py --report-smoke` exited 0 and noted the missing `release-smoke.json`, because this is no product release. |
+| Strict OpenSpec (CLI 2.3.0) | `release-hull-ref-18` is valid. `guest-cache-management`, `shared-launcher`, `storage-classes`, `toolchain-state`, `wrapper-help` and `reference-release-adoption` are valid. `container-isolation` (1), `container-setup` (4: requirements 1, 4, 7 and 34), `dependency-mirror` (1), `macos-launcher` (1), `network-egress` (5), `persistent-state` (2) and `windows-launcher` (3) exit 1 with 17 requirement-length warnings only. These are main specs that this change does not touch. |
+| Core packaging dry-run | `SOURCE_DATE_EPOCH` from `cc8302d`, the candidate working tree, `--source-repository yarilc/hull-core` and `--source-revision cc8302d90832f306294ecce0a8337dee142ca5f2`: `hull-core-v1.1.0.tar.gz` and `.zip` were packaged, `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees with a complete manifest and passing `--hull-version` and `--hull-help`. The scratch directory was removed. |
+| Runner modes (serial) | Unavailable in the session. The nine modes that use `localhost/hull-core:latest` exited 125 before test discovery: the image is absent and the localhost registry refused the connection. `--guard` exited 125 because `localhost/hull-core-guard-toolchain:development` is not known. |
+| Engine build, ShellCheck and actionlint | Unavailable in the session: the pinned base `quay.io/podman/stable:v6.2.0-immutable@sha256:e0da0a3a...` is not in the store, `koalaman/shellcheck@sha256:b9389b73...` is not cached and the registry name does not resolve, and `docker.io/rhysd/actionlint:1.7.7` is not known. |
+| Real macOS and Windows hosts | Not run in this session. The release plan cites the `guest-storage-hygiene` smoke results as 31/0/1 on macOS and 34/0/0 on Windows (pass/fail/skip), which this file does not record. The records below hold 28/0/1 and 31/0/0 for `trusted-mirror-cache`, and 26/0/1 and 29/0/0 for `storage-classes-foundation`. The release plan also reports green hosted CI on `cc8302d`. |
+
+Follow-up after closure:
+
+- Confirm the historical `hull-ref-12` inventory on `origin` (pending). SSH is
+  unavailable in the session. The historical tag peels locally to
+  `48fa126e3ee389b7012e8659591aa3aa975ce750`.
+- Push `hull-core` (including `hull-ref-18`) and the six wrappers, and check
+  their hosted CI (pending).
+- Release host runs (pending): every mode of `python3 -I
+  tools/select-tests.py --full`, in full, on WSL and on the native Linux host,
+  with the prepared runtime and guard images, ShellCheck, actionlint and the
+  engine image build.
+- Manual steps (pending): the `docs/macos.md` checklist on Apple Silicon, and
+  `.\tools\windows-validate.ps1` on Windows PowerShell 5.1.
+
 ## Change `trusted-mirror-cache` (2026-12-15)
 
 **Candidate.** Branch `trusted-mirror-cache` on top of `0b0ef65` (`main` after `storage-classes-foundation`). Implements OpenSpec change `trusted-mirror-cache` (Change 2 of the four-class storage refactor):

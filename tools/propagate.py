@@ -455,13 +455,13 @@ def qualified_code(tag):
     return ()
 
 
-def profile_images(target):
-    """The images of the target's profile, read as data; {} when it names none."""
+def profile_section(target, key):
+    """Read an optional object from the wrapper profile without executing wrapper code."""
     try:
-        images = json.loads((target / PROFILE_FILE).read_text()).get('images')
+        section = json.loads((target / PROFILE_FILE).read_text()).get(key)
     except (OSError, ValueError, AttributeError):
         return {}
-    return images if isinstance(images, dict) else {}
+    return section if isinstance(section, dict) else {}
 
 
 def naming_modules(target, helper):
@@ -496,9 +496,26 @@ def migration_notes(target):
     """The manual adoption steps the wrapper has not done yet (docs/propagation.md)."""
     notes = []
     part = target / 'agent/launcher.sh'
-    if part.is_file() and re.search(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', part.read_text(errors='replace'), re.M):
+    launcher = part.read_text(errors='replace') if part.is_file() else ''
+    if re.search(r'^\s*(?:function\s+)?agent_help\b\s*(?:\(\s*\))?\s*\{?', launcher, re.M):
         notes.append('agent/launcher.sh still defines agent_help: move the agent_help text verbatim to '
                      'agent/help.txt (LF, ASCII), remove the hook, and render help/ again with tools/render_docs.py')
+    if '.agents' in profile_section(target, 'native').get('shared_dirs', ()):
+        notes.append(f'{PROFILE_FILE}: remove .agents from native.shared_dirs and use the read-only AGENTS_DIR opt-in')
+    # Inspect literal mount destinations, including arrays spread over several lines.
+    arrays = re.findall(r'^[^#\n]*?\bagent_mount_specs\+?=\(([^)]*)\)', launcher, re.M)
+    destinations = set()
+    for array in arrays:
+        for line in array.splitlines():
+            for kind, destination in re.findall(
+                    r"""\b(ro:[^:\s]+|tmpfs):([^:\s"'\)]+)""", line.partition('#')[0]):
+                destinations.add((kind == 'tmpfs', destination.rsplit('/', 1)[-1]))
+    for path, action in (('.agents', 'use the read-only AGENTS_DIR opt-in'),
+                         ('.gitconfig', 'keep repository Git settings in .git/config')):
+        if any(name == path for _, name in destinations):
+            notes.append(f'agent/launcher.sh: remove the /{path} mount and {action}')
+    if (True, '.npm') in destinations:
+        notes.append('agent/launcher.sh: remove the /.npm tmpfs and use the launcher-managed home and cache')
     guide = target / SETUP_GUIDE
     text = guide.read_text(errors='replace') if guide.is_file() else None
     if text is not None and UNSAFE_TAG_RULE in text:
@@ -552,7 +569,7 @@ def checklist(target, changed, shared_code=()):
     # The shared modules that read the wrapper's real profile; fixture-only modules are the reference's.
     unit = ['tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile']
     modes, selections, prepare, manual = set(), {}, [], []
-    images = profile_images(target)
+    images = profile_section(target, 'images')
     for path in changed:
         kind = areas.classify(amap, path)
         if kind in ('unmapped', 'full'):

@@ -1103,6 +1103,7 @@ class LauncherHostStateTests(LauncherCase):
                   'FIXTURE_SHELL_EGRESS_IMAGE': 'sha256:' + 'e' * 64}
         scratch_parent = Path(self.env.get('XDG_STATE_HOME', str(self.base / 'host-home/.local/state'))) / 'hull/scratch'
         cache_root = Path(self.env.get('XDG_CACHE_HOME', str(self.base / 'host-home/.cache'))) / 'hull/projects'
+        mirror_cache_root = Path(self.env.get('XDG_CACHE_HOME', str(self.base / 'host-home/.cache'))) / 'hull/mirror'
         for mode, values, parent in (('unrestricted', {'FIXTURE_SHELL_NETWORK': 'unrestricted'}, scratch_parent),
                                      ('offline', {}, scratch_parent), ('mirror', mirror, runtime)):
             with self.subTest(mode=mode):
@@ -1114,7 +1115,8 @@ class LauncherHostStateTests(LauncherCase):
                 remaining = self.session_label(self.selinux_calls('chcon'), parent)
                 for call in remaining:
                     self.assertTrue(call[-2].startswith(os.path.realpath(cache_root) + '/')
-                                    or call[-2].startswith(os.path.realpath(self.state) + '/'), call)
+                                    or call[-2].startswith(os.path.realpath(self.state) + '/')
+                                    or (mode == 'mirror' and call[-2] == os.path.realpath(mirror_cache_root)), call)
                 self.create()
                 # The project's traffic logs stay in netlog/, which no container mounts.
                 self.assertEqual([path for path in parent.iterdir() if path.name != 'netlog'], [])
@@ -1982,6 +1984,82 @@ class LauncherHostStateTests(LauncherCase):
         expected_hash = hashlib.sha256(str(repo.resolve()).encode()).hexdigest()
         self.assertTrue((cache_base / 'hull/projects' / expected_hash / 'shared').is_dir())
         self.assertEqual(list((state_base / 'hull/scratch').iterdir()), [])
+
+    def test_trusted_mirror_cache_wiring_readonly_selinux_and_agent_isolation(self):
+        cache_base = Path(self.env.get('XDG_CACHE_HOME', str(self.base / 'host-home/.cache'))) / 'mirror-test'
+        state_base = Path(self.env.get('XDG_STATE_HOME', str(self.base / 'host-home/.local/state'))) / 'mirror-test'
+        mirror_dir = cache_base / 'hull/mirror'
+        mirror_vals = self.mirror_values()
+        offline_vals = mirror_vals | {'FIXTURE_SHELL_NETWORK': 'offline'}
+        # Offline mode does not create hull/mirror and passes no --mirror-cache.
+        offline_res = self.run_wrapper('-c', 'true', **offline_vals,
+                                       XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(offline_res.returncode, 0, offline_res.stderr)
+        self.assertFalse(mirror_dir.exists())
+        # READONLY_STATE=1 with absent hull/mirror does not create it and omits /cache.
+        self.log.unlink(missing_ok=True)
+        Path(str(self.log) + '.control').unlink(missing_ok=True)
+        self.state.mkdir(mode=0o700, exist_ok=True)
+        ro_absent = self.run_wrapper('-c', 'true', **mirror_vals,
+                                     FIXTURE_SHELL_READONLY_STATE='1',
+                                     XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(ro_absent.returncode, 0, ro_absent.stderr)
+        self.assertFalse(mirror_dir.exists())
+        control_lines = [json.loads(line) for line in Path(str(self.log) + '.control').read_text().splitlines()]
+        self.assertFalse(any('--mirror-cache' in call for call in control_lines))
+        # Normal mirror mode creates 0700 hull/mirror and mounts /cache:rw ONLY in the proxy container.
+        self.log.unlink(missing_ok=True)
+        Path(str(self.log) + '.control').unlink(missing_ok=True)
+        rw_res = self.run_wrapper('-c', 'true', **mirror_vals,
+                                  XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(rw_res.returncode, 0, rw_res.stderr)
+        self.assertTrue(mirror_dir.is_dir())
+        self.assertEqual(mirror_dir.stat().st_mode & 0o777, 0o700)
+        creates = [call for call in self.calls() if call[0] == 'create']
+        proxy_create = next(call for call in creates if 'EGRESS_MODE=mirror' in call)
+        agent_create = self.agent_create()
+        proxy_vols = [proxy_create[i + 1] for i, v in enumerate(proxy_create) if v == '--volume']
+        agent_vols = [agent_create[i + 1] for i, v in enumerate(agent_create) if v == '--volume']
+        self.assertIn(f'{mirror_dir}:/cache:rw,nosuid,nodev,noexec', proxy_vols)
+        self.assertIn('EGRESS_MIRROR_CACHE=/cache', proxy_create)
+        self.assertNotIn('EGRESS_MIRROR_CACHE_RO=1', proxy_create)
+        self.assertFalse(any('hull/mirror' in vol or ':/cache' in vol for vol in agent_vols))
+        # READONLY_STATE=1 with existing hull/mirror mounts /cache:ro and sets EGRESS_MIRROR_CACHE_RO=1.
+        self.log.unlink(missing_ok=True)
+        ro_present = self.run_wrapper('-c', 'true', **mirror_vals,
+                                      FIXTURE_SHELL_READONLY_STATE='1',
+                                      XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(ro_present.returncode, 0, ro_present.stderr)
+        proxy_ro = next(call for call in self.calls() if call[0] == 'create' and 'EGRESS_MODE=mirror' in call)
+        proxy_ro_vols = [proxy_ro[i + 1] for i, v in enumerate(proxy_ro) if v == '--volume']
+        self.assertIn(f'{mirror_dir}:/cache:ro,nosuid,nodev,noexec', proxy_ro_vols)
+        self.assertIn('EGRESS_MIRROR_CACHE=/cache', proxy_ro)
+        self.assertIn('EGRESS_MIRROR_CACHE_RO=1', proxy_ro)
+        # SELinux refuses existing unlabeled hull/mirror without relabeling in both rw and ro modes.
+        selinux = self.selinux_tools()
+        self.set_context(self.state)
+        self.library.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.set_context(self.library)
+        for ro_flag in ('0', '1'):
+            self.log.unlink(missing_ok=True)
+            Path(str(self.log) + '.selinux').unlink(missing_ok=True)
+            res_se = self.run_wrapper('-c', 'true', **(mirror_vals | selinux),
+                                      FIXTURE_SHELL_READONLY_STATE=ro_flag,
+                                      XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+            self.assertEqual(res_se.returncode, 1, f'ro={ro_flag}: {res_se.stderr}')
+            self.assertIn('trusted mirror cache directory', res_se.stderr)
+            self.assertEqual(self.selinux_calls('chcon'), [])
+        # Symlink hull/mirror is refused in both rw and ro modes.
+        shutil.rmtree(mirror_dir)
+        target = self.base / 'mirror-symlink-target'
+        target.mkdir(mode=0o700)
+        mirror_dir.symlink_to(target)
+        for ro_flag in ('0', '1'):
+            res_link = self.run_wrapper('-c', 'true', **mirror_vals,
+                                        FIXTURE_SHELL_READONLY_STATE=ro_flag,
+                                        XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+            self.assertEqual(res_link.returncode, 1)
+            self.assertIn('symbolic link', res_link.stderr)
 
 
 class LauncherMountImageTests(LauncherCase):

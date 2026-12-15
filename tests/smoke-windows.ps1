@@ -50,6 +50,8 @@ $installedEntry = if (-not [string]::IsNullOrEmpty($localData)) {
 if ([string]::IsNullOrEmpty($Output)) {
     $Output = [IO.Path]::Combine([IO.Path]::GetTempPath(),
         'hull-core-smoke-windows-' + $PSVersionTable.PSEdition + '.txt')
+} else {
+    $Output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Output)
 }
 
 $script:ReportLines = New-Object 'System.Collections.Generic.List[string]'
@@ -669,6 +671,56 @@ print('READONLY_OK')
         }
     } else {
         Add-Result 'FAIL' 'storage-readonly-state' ('status ' + $r.Code + '; out=' + (Get-FirstLine $r.Out) + '; err=' + (Get-FirstLine $r.Err) + (Get-LastLine $r.Err))
+    }
+
+    if ($savedNetwork -ceq 'mirror' -or $savedNetwork -ceq 'provider') {
+        $rMc = Invoke-Case '& $E -c ''test ! -e /cache && test -z "${EGRESS_MIRROR_CACHE:-}" && echo AGENT_NO_MIRROR_CACHE''' $projectA
+        if ($rMc.Code -eq 0 -and $rMc.Out.Contains('AGENT_NO_MIRROR_CACHE')) {
+            $mcCheckScript = @'
+m="${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror"
+if [ ! -d "$m" ] || [ -L "$m" ]; then
+    printf 'ERR=missing_or_symlink\n'
+    exit 1
+fi
+fs=$(findmnt -n -o FSTYPE -T "$m" 2>/dev/null || true)
+mode=$(stat -c '%a' -- "$m" 2>/dev/null || true)
+uid=$(stat -c '%u' -- "$m" 2>/dev/null || true)
+self_uid=$(id -u)
+printf 'FS=%s\nMODE=%s\nUID_OK=%s\n' "$fs" "$mode" "$([ "$uid" = "$self_uid" ] && printf yes || printf no)"
+'@
+            $mcRes = Invoke-WslBash $distro $wslUser $mcCheckScript
+            $mcMap = @{}
+            foreach ($line in ($mcRes.Text -split "`r?`n")) {
+                $eq = $line.IndexOf('=')
+                if ($eq -gt 0) { $mcMap[$line.Substring(0, $eq)] = $line.Substring($eq + 1) }
+            }
+            $mcFs = [string]$mcMap['FS']
+            $mcMode = [string]$mcMap['MODE']
+            $mcUid = [string]$mcMap['UID_OK']
+            $badFs = @('', 'tmpfs', 'virtiofs', '9p', 'drvfs', 'v9fs', 'fuse.osxfs', 'vboxsf')
+            if ($mcRes.Code -eq 0 -and ($badFs -cnotcontains $mcFs) -and $mcMode -ceq '700' -and $mcUid -ceq 'yes') {
+                Add-Result 'PASS' 'trusted-mirror-cache-native-and-isolated' ('guest ~/.cache/hull/mirror is private 0700 on native ' + $mcFs + ' and invisible inside agent container')
+            } else {
+                Add-Result 'FAIL' 'trusted-mirror-cache-native-and-isolated' ('code=' + $mcRes.Code + ' fs=' + $mcFs + ' mode=' + $mcMode + ' uid_ok=' + $mcUid)
+            }
+        } else {
+            Add-Result 'FAIL' 'trusted-mirror-cache-native-and-isolated' ('agent saw /cache or EGRESS_MIRROR_CACHE (status ' + $rMc.Code + '; err=' + (Get-FirstLine $rMc.Err) + ')')
+        }
+
+        $mcHashScript = 'm="${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror"; find "$m" -printf "%P:%T@:%s\n" 2>/dev/null | sort | sha256sum | awk ''{print $1}'''
+        $mcBeforeRes = Invoke-WslBash $distro $wslUser $mcHashScript
+        $mcBefore = (Get-FirstLine $mcBeforeRes.Text).Trim()
+        $rMcRo = Invoke-Case '$env:HULL_CORE_READONLY_STATE = ''1''; & $E -c ''test ! -e /cache && echo RO_MIRROR_OK''' $projectA
+        $mcAfterRes = Invoke-WslBash $distro $wslUser $mcHashScript
+        $mcAfter = (Get-FirstLine $mcAfterRes.Text).Trim()
+        if ($rMcRo.Code -eq 0 -and $rMcRo.Out.Contains('RO_MIRROR_OK') -and -not [string]::IsNullOrEmpty($mcBefore) -and $mcBefore -ceq $mcAfter) {
+            Add-Result 'PASS' 'trusted-mirror-cache-readonly-nonmutating' 'READONLY_STATE=1 launched cleanly without mutating guest ~/.cache/hull/mirror'
+        } else {
+            Add-Result 'FAIL' 'trusted-mirror-cache-readonly-nonmutating' ('status ' + $rMcRo.Code + '; err=' + (Get-FirstLine $rMcRo.Err) + '; before=' + $mcBefore + '; after=' + $mcAfter)
+        }
+    } else {
+        Add-Result 'SKIP' 'trusted-mirror-cache-native-and-isolated' ('saved network mode is ' + $savedNetwork + ' (requires mirror or provider)')
+        Add-Result 'SKIP' 'trusted-mirror-cache-readonly-nonmutating' ('saved network mode is ' + $savedNetwork + ' (requires mirror or provider)')
     }
 
     # Isolated-mode overlay test (~/.cache and ~/.npm on guest native noexec cache, not Windows host).

@@ -1089,6 +1089,71 @@ class SessionHelper(unittest.TestCase):
         self.assertNotEqual(missing.returncode, 0)
         self.assertEqual(missing.stdout, b'')
 
+    def test_trusted_mirror_cache_mounts_proxy_only(self):
+        (self.session / 'mirror.json').write_text('{"schema": 1, "profiles": {}}')
+        cache_dir = self.base / 'mirror-cache'
+        cache_dir.mkdir(mode=0o700)
+        # Normal rw mirror cache mounts only in proxy container.
+        result = self.helper('start', *self.network(), '--mode', 'mirror', '--proxy-image', 'd' * 64,
+                             '--runtime', str(self.runtime), '--session', str(self.session),
+                             '--guard-digest', DIGEST, '--mirror-cache', str(cache_dir),
+                             env=self.ready_env(), text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        control = [call for call in self.calls() if call[:2] == ['control', 'snapshot']][0]
+        self.assertEqual(control[control.index('--mirror-cache') + 1], str(cache_dir))
+        self.assertNotIn('--mirror-cache-readonly', control)
+        create = next(call for call in self.engine_calls() if call[0] == 'create')
+        volumes = [create[i + 1] for i, value in enumerate(create) if value == '--volume']
+        envs = [create[i + 1] for i, value in enumerate(create) if value == '--env']
+        self.assertIn(f'{cache_dir}:/cache:rw,nosuid,nodev,noexec', volumes)
+        self.assertIn('EGRESS_MIRROR_CACHE=/cache', envs)
+        self.assertNotIn('EGRESS_MIRROR_CACHE_RO=1', envs)
+        # Read-only mirror cache passes :ro and EGRESS_MIRROR_CACHE_RO=1.
+        self.log.unlink()
+        session_ro = self.runtime / 'session.fixture67890'
+        session_ro.mkdir(mode=0o700)
+        (session_ro / 'mirror.json').write_text('{"schema": 1, "profiles": {}}')
+        ro_env = self.ready_env() | {'FAKE_OWNER': session_ro.name}
+        result_ro = self.helper('start', *self.network(), '--mode', 'mirror', '--proxy-image', 'd' * 64,
+                                '--runtime', str(self.runtime), '--session', str(session_ro),
+                                '--guard-digest', DIGEST, '--mirror-cache', str(cache_dir),
+                                '--mirror-cache-readonly', env=ro_env, text=True)
+        self.assertEqual(result_ro.returncode, 0, result_ro.stderr)
+        control_ro = [call for call in self.calls() if call[:2] == ['control', 'snapshot']][0]
+        self.assertIn('--mirror-cache-readonly', control_ro)
+        create_ro = next(call for call in self.engine_calls() if call[0] == 'create')
+        volumes_ro = [create_ro[i + 1] for i, value in enumerate(create_ro) if value == '--volume']
+        envs_ro = [create_ro[i + 1] for i, value in enumerate(create_ro) if value == '--env']
+        self.assertIn(f'{cache_dir}:/cache:ro,nosuid,nodev,noexec', volumes_ro)
+        self.assertIn('EGRESS_MIRROR_CACHE=/cache', envs_ro)
+        self.assertIn('EGRESS_MIRROR_CACHE_RO=1', envs_ro)
+
+    def test_trusted_mirror_cache_rejects_probes_offline_and_agent_exposure(self):
+        (self.session / 'mirror.json').write_text('{"schema": 1, "profiles": {}}')
+        cache_dir = self.base / 'mirror-cache'
+        cache_dir.mkdir(mode=0o700)
+        # agent-args never exposes /cache or EGRESS_MIRROR_CACHE.
+        agent_options, _, _ = self.agent_args('mirror')
+        self.assertFalse(any('/cache' in opt or 'EGRESS_MIRROR_CACHE' in opt for opt in agent_options))
+        # Probes, offline mode, and standalone --mirror-cache-readonly are refused.
+        for bad_args in (
+            ('prepare', *self.network(), '--mode', 'mirror', '--proxy-image', 'd' * 64,
+             '--runtime', str(self.runtime), '--server-version', '4.9.3', '--backend', 'netavark',
+             '--endpoint', 'unix:///run/podman.sock', '--engine', 'podman',
+             '--probe', '--qualification-input', str(self.base / 'input/input.json'),
+             '--workspace', str(self.base / 'workspace'), '--mirror-cache', str(cache_dir)),
+            ('prepare', *self.network(), '--mode', 'offline',
+             '--server-version', '4.9.3', '--backend', 'netavark',
+             '--endpoint', 'unix:///run/podman.sock', '--engine', 'podman',
+             '--mirror-cache', str(cache_dir)),
+            ('prepare', *self.network(), '--mode', 'mirror', '--proxy-image', 'd' * 64,
+             '--runtime', str(self.runtime), '--server-version', '4.9.3', '--backend', 'netavark',
+             '--endpoint', 'unix:///run/podman.sock', '--engine', 'podman',
+             '--mirror-cache-readonly'),
+        ):
+            bad = self.helper(*bad_args)
+            self.assertNotEqual(bad.returncode, 0, bad_args)
+
 
 class ProfileWithoutMethodsTests(unittest.TestCase):
     """Provider mode is refused before any engine operation without authentication methods."""

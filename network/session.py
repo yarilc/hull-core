@@ -121,6 +121,10 @@ def control_command(installation, operation, args, *extra):
         command += ['--policy', args.policy, '--profile', args.profile]
     if args.ca_bundle:
         command += ['--ca-bundle', args.ca_bundle]
+    if getattr(args, 'mirror_cache', ''):
+        command += ['--mirror-cache', args.mirror_cache]
+    if getattr(args, 'mirror_cache_readonly', False):
+        command += ['--mirror-cache-readonly']
     return command + list(extra)
 
 
@@ -408,6 +412,13 @@ def start(args):
     elif process == 'none':
         note('proxy process budget not enforced: ' + agent_budgets.cgroup_reason('pids', manager) + '; '
              + agent_budgets.fallback_reason(kernel))
+    cache_mounts = []
+    if not args.probe and args.mirror_cache:
+        cache_mode = 'ro' if args.mirror_cache_readonly else 'rw'
+        cache_mounts += ['--volume', f'{args.mirror_cache}:/cache:{cache_mode},nosuid,nodev,noexec',
+                         '--env', 'EGRESS_MIRROR_CACHE=/cache']
+        if args.mirror_cache_readonly:
+            cache_mounts += ['--env', 'EGRESS_MIRROR_CACHE_RO=1']
     (session / 'proxy.pending').touch()
     with open(session / 'proxy.stdout', 'w') as output:
         run(['podman', 'create', '--name', PROFILE.state_name + '-' + token,
@@ -423,6 +434,7 @@ def start(args):
              '--volume', f'{session}/logs:/logs:rw',
              '--env', 'EGRESS_PROFILE=' + args.profile, '--env', 'EGRESS_SESSION=' + token,
              '--env', 'EGRESS_MODE=' + args.mode,
+             *cache_mounts,
              *fixture, *entry, args.proxy_image, *command], stdout=output)
     proxy_id = read(session / 'proxy.stdout')
     if not IDENTITY.fullmatch(proxy_id):
@@ -653,6 +665,8 @@ def parser():
         command.add_argument('--proxy-image', default='')
         command.add_argument('--runtime', default='')
         command.add_argument('--ca-bundle', default='')
+        command.add_argument('--mirror-cache', default='')
+        command.add_argument('--mirror-cache-readonly', action='store_true')
 
     def probe(command):
         command.add_argument('--probe', action='store_true')
@@ -704,6 +718,13 @@ def validate(args):
         die('invalid fixed qualification input')
     if getattr(args, 'tls', False) and not args.probe:
         die('controlled TLS fixtures require the fixed qualification probe')
+    if getattr(args, 'mirror_cache_readonly', False) and not getattr(args, 'mirror_cache', ''):
+        die('read-only mirror cache requires --mirror-cache')
+    if getattr(args, 'mirror_cache', ''):
+        if getattr(args, 'probe', False):
+            die('qualification probes must not mount the persistent mirror cache')
+        if getattr(args, 'mode', None) not in ('mirror', 'provider'):
+            die('trusted mirror cache requires mirror or provider mode')
 
 
 def main(argv=None):

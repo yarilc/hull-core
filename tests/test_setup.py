@@ -1903,20 +1903,23 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         xdg_cache = self.base / 'xdg-cache'
         project_cache = xdg_cache / 'hull/projects'
         project_cache.mkdir(parents=True, mode=0o700)
+        mirror_cache = xdg_cache / 'hull/mirror'
+        mirror_cache.mkdir(parents=True, mode=0o700)
         printed, labeled, smoke, events, error = self.selinux_main(
             extra_env={'XDG_CACHE_HOME': str(xdg_cache),
                        common.PROFILE.env('AGENTS_DIR'): '1'})
         self.assertIsNone(error)
-        for path in (state, library, tc_tool, project_cache):
+        for path in (state, library, tc_tool, project_cache, mirror_cache):
             self.assertIn('  label for container use (SELinux, container_file_t:s0, recursive): ' + str(path), printed)
             self.assertIn('  Labeled for container use (SELinux): ' + str(path), printed)
-        self.assertEqual(labeled, [(state, True), (library, True), (tc_tool, True), (project_cache, True)])
-        self.assertEqual(events, ['label', 'label', 'label', 'label', 'smoke'])
+        self.assertEqual(labeled, [(state, True), (library, True), (tc_tool, True),
+                                   (project_cache, True), (mirror_cache, True)])
+        self.assertEqual(events, ['label', 'label', 'label', 'label', 'label', 'smoke'])
         # Symlinked child in toolchain state is never listed or labeled.
         self.assertFalse([line for line in printed if 'symlink-tool' in line or str(outside) in line])
         # Already container-accessible directories are skipped.
         printed2, labeled2, _, _, error2 = self.selinux_main(
-            accessible=(state, library, tc_tool, project_cache),
+            accessible=(state, library, tc_tool, project_cache, mirror_cache),
             extra_env={'XDG_CACHE_HOME': str(xdg_cache)})
         self.assertIsNone(error2)
         self.assertEqual(labeled2, [])
@@ -1932,6 +1935,7 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
             found = setup.container_labels(value, self.base / 'install')
         self.assertIn(host_tc, found)
         self.assertIn(project_cache, found)
+        self.assertIn(mirror_cache, found)
         self.assertNotIn(tc_tool, found)
 
     def test_selinux_setup_leaves_usable_directories_and_other_engines_unchanged(self):

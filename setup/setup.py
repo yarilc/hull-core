@@ -1023,8 +1023,10 @@ def container_labels(value, root):
 
     These are the planned state directories, the toolchain library, existing
     toolchain state subdirectories under ``<shared_dirs_base>/.config/hull-toolchain-state``,
-    and any existing guest project cache root ``${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects``
-    (design D4 of support-enforcing-selinux-sessions, D6 of storage-classes-foundation);
+    and any existing guest cache roots ``${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects``
+    and ``${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror``
+    (design D4 of support-enforcing-selinux-sessions, D6 of storage-classes-foundation,
+    D5 of trusted-mirror-cache);
     operator workspaces are never listed. A missing planned directory is listed
     unless its filesystem has a fixed context.
     """
@@ -1037,10 +1039,11 @@ def container_labels(value, root):
                 paths.append(child)
     cache_base = Path(env.get('XDG_CACHE_HOME') or Path(env['HOME']) / '.cache')
     hull_cache = cache_base / 'hull'
-    project_cache = hull_cache / 'projects'
-    if (not cache_base.is_symlink() and not hull_cache.is_symlink()
-            and project_cache.is_dir() and not project_cache.is_symlink()):
-        paths.append(project_cache)
+    if not cache_base.is_symlink() and not hull_cache.is_symlink():
+        for name in ('projects', 'mirror'):
+            guest_cache = hull_cache / name
+            if guest_cache.is_dir() and not guest_cache.is_symlink():
+                paths.append(guest_cache)
     return [path for path in dict.fromkeys(paths) if not container_accessible(path)]
 
 

@@ -145,7 +145,8 @@ When the verified engine reports SELinux enabled
 (`podman info --format '{{.Host.Security.SELinuxEnabled}}'`), the plan lists each
 planned state directory, the toolchain library, existing toolchain state
 subdirectories under `<shared_dirs_base>/.config/hull-toolchain-state`, and any
-existing guest project cache root (`${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects`)
+existing guest cache roots (`${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects` and
+`${XDG_CACHE_HOME:-$HOME/.cache}/hull/mirror`)
 that confined containers cannot use yet:
 `label for container use (SELinux, container_file_t:s0, recursive): <path>`.
 A directory needs no label when it already has the shared container label or
@@ -156,7 +157,7 @@ and reports `Labeled for container use (SELinux): <path>` among the persistent
 preparation effects. Per-session guest scratch mounts (`/hull-scratch`, ephemeral
 home, profile `scratch_dirs`, and `READONLY_STATE=1` scratch caches) use private
 `:Z` labels at launch without touching host state, while shared project caches
-use `container_file_t:s0`. A failing `chcon` stops setup with its error. Setup also
+and the trusted proxy-only mirror cache use `container_file_t:s0`. A failing `chcon` stops setup with its error. Setup also
 labels its disposable smoke workspace, which it removes afterwards, and stages
 any opted-in host CA bundle as a private `0400` copy in a labeled temporary
 directory for `build-ca` image build secrets without relabeling the operator's

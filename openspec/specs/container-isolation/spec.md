@@ -274,7 +274,7 @@ Every shell container SHALL drop all Linux capabilities and enable container-lev
 - **AND** the limitation is recorded in the validation record
 
 ### Requirement: Launch inputs on SELinux hosts
-Restricted launches SHALL mount staged copies of release files with private labels (`:Z`), and host CA trust SHALL stage a `0400` copy from a labeled directory. On SELinux engines, launches SHALL apply `:Z` to agent-exclusive scratch binds (`/hull-home`, `/hull-scratch`, `scratch_dirs`), label newly created session and project cache directories with `container_file_t:s0`, and fail closed without relabeling when any mounted existing wrapper-owned directory lacks a container label.
+Restricted launches SHALL mount staged release files with `:Z`, and host CA trust SHALL stage a `0400` copy from a labeled directory. On SELinux engines, launches SHALL apply `:Z` to agent-exclusive scratch binds (`/hull-home`, `/hull-scratch`, `scratch_dirs`), label newly created session, project cache, and trusted mirror cache directories with `container_file_t:s0`, and fail closed without relabeling when any mounted existing wrapper-owned directory lacks a container label.
 
 #### Scenario: Guard from a release that containers cannot map
 - **WHEN** SELinux is enforcing and the release lives where confined containers cannot map or read its files
@@ -282,17 +282,17 @@ Restricted launches SHALL mount staged copies of release files with private labe
 - **AND** the release files keep their labels and the copies are removed with the session
 
 #### Scenario: Existing directory without a container label
-- **WHEN** SELinux is enabled and an existing state directory, toolchain library, toolchain state directory, or project cache directory that the launch mounts has neither the shared container label nor a fixed filesystem context
+- **WHEN** SELinux is enabled and an existing state directory, toolchain library, toolchain state directory, project cache directory, or trusted mirror cache directory (`~/.cache/hull/mirror`) that the launch mounts has neither the shared container label nor a fixed filesystem context
 - **THEN** the launch stops before creating the container, names the directory and directs the operator to rerun setup or to label that directory
 - **AND** the launch does not relabel the directory
 
 #### Scenario: Directory created by the launch
-- **WHEN** SELinux is enabled and the launch creates a new state directory, toolchain library, or project cache directory
+- **WHEN** SELinux is enabled and the launch creates a new state directory, toolchain library, project cache directory, or trusted mirror cache directory
 - **THEN** it gives that new empty directory the shared container label (`container_file_t:s0`) before mounting it
 
 #### Scenario: Per-session scratch directories receive private container isolation on SELinux
 - **WHEN** SELinux is enforcing and a session starts with guest scratch `/hull-home` and `/hull-scratch`
-- **THEN** those agent-exclusive scratch bind mounts receive private per-container SELinux MCS labels (`:Z`) while the shared proxy/agent egress session directory keeps the shared `container_file_t:s0` label
+- **THEN** those agent-exclusive scratch bind mounts receive private per-container SELinux MCS labels (`:Z`) while the shared proxy/agent egress session directory and trusted mirror cache keep the shared `container_file_t:s0` label
 
 #### Scenario: Session directory on an SELinux engine
 - **WHEN** SELinux is enforcing and a launch creates its private session directory, in the egress runtime directory or the scratch directory

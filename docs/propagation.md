@@ -633,6 +633,32 @@ afterward.
   reminder and link to the reference's "Managed installation and launch"
   section at the adopted commit.
 
+### First adoption after `storage-classes-foundation`, `trusted-mirror-cache` and `guest-storage-hygiene`
+
+Declare `AGENT_CACHE_DIRS` and `AGENT_SCRATCH_DIRS` in each wrapper's
+`agent/launcher.sh`. Keep them aligned with the native profile, including
+empty arrays and the `:exec` suffix for an executable cache. The reference
+reserves the migrated paths in `setup/family-paths.json` before tagging.
+
+- In Opal, keep `.config/acli` persistent and move `.local/share/acli` to an
+  executable guest cache. Document the first-run plugin download.
+- In Slate, keep the configuration, data, and state directories persistent.
+  Move `.cache/opencode` to an executable guest cache and the nested
+  `.local/share/opencode/log` to per-session scratch. Keep the system
+  configuration mount and executable temporary storage.
+- Remove wrapper hooks for home `.agents` and duplicate help entries.
+  Quartz also removes `.agents` from its shared directories, its host
+  `.gitconfig` hook and its npm tmpfs override. Document the centralized
+  read-only `<PREFIX>_AGENTS_DIR=1` opt-in and repository Git configuration.
+
+Copy the SELinux preparation guidance from the reference setup guide, including
+private scratch labels and guest cache roots. Update runtime and smoke checks
+for guest-scratch home, the isolated guest npm cache, and the 128/64/32 MiB
+limits on `/tmp`, `/var/tmp`, and `/run`. Sync the applicable storage, mirror
+and cache-management specifications. Render docs and help from the adopted
+tag after changing wrapper-owned profile or help text. Check that the migration
+notes are empty and run the printed checklist and archive verification.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

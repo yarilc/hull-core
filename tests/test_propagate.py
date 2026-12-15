@@ -522,6 +522,29 @@ class Propagation(unittest.TestCase):
             'if [[ "${1:-}" == --wrapper ]]; then\n    project_mode=ro\n    pattern=test_wrapper.py\nfi\n')
         self.assertEqual(tool.migration_notes(self.target), [])
 
+    def test_storage_migration_notes_identify_each_leftover(self):
+        tool = self.claude_like({})
+        profile_path = self.target / tool.PROFILE_FILE
+        profile = json.loads(profile_path.read_text())
+        profile['native'] = {'shared_dirs': ['.agents']}
+        profile_path.write_text(json.dumps(profile))
+        part = self.target / 'agent/launcher.sh'
+        part.parent.mkdir(exist_ok=True)
+        allowed = ('# agent_mount_specs=("tmpfs:$home/.npm:256M")\n'
+                   'agent_mount_specs=("ro:/src/.agents:/etc/other" "ro:/src:$home/.gitconfig-extra")\n'
+                   'agent_mount_specs+=("ro:/src:$home/.npm")\n')
+        part.write_text(allowed + 'agent_mount_specs+=(\n  "ro:/src:${home}/.agents"\n'
+                        '  "tmpfs:$home/.npm:256M"\n)\n'
+                        '[[ -z $config ]] || agent_mount_specs+=("ro:$config:$home/.gitconfig")\n')
+        notes = tool.migration_notes(self.target)
+        self.assertEqual(len(notes), 4, notes)
+        for marker in ('native.shared_dirs', '/.agents mount', '/.gitconfig mount', '/.npm tmpfs'):
+            self.assertTrue(any(marker in note for note in notes), marker)
+        profile['native']['shared_dirs'] = []
+        profile_path.write_text(json.dumps(profile))
+        part.write_text(allowed)
+        self.assertEqual(tool.migration_notes(self.target), [])
+
     def test_setup_guide_with_the_old_tag_removal_is_a_migration_step(self):
         # isolate-wrapper-setup-images: each wrapper owns docs/setup.md, so the adoption copies the updated steps.
         tool = load_tool(self.areas_map)

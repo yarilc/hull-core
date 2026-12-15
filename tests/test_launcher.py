@@ -167,9 +167,10 @@ def synthetic_install(base, root, wrapper_name):
     shutil.copyfile(root / 'network/proxy_hardening.py', install / 'network/proxy_hardening.py')
     shutil.copyfile(root / 'network/platform_check.py', install / 'network/platform_check.py')
     for name in ('network/session.py', 'network/agent_profile.py', 'network/agent_budgets.py', 'network/policy.py',
-                 'network/revisions.py', 'network/mirror_policy.py', 'network/mirror.py', 'network/mirror_settings.py',
-                 'network/mirror_metadata.py', 'agent/profile.json', 'setup/common.py',
-                 'setup/toolchains.py', 'setup/mirrors.py', 'setup/acl.py', 'setup/netlog.py', 'setup/engine.py',
+                 'network/revisions.py', 'network/mirror_policy.py', 'network/mirror.py', 'network/mirror_cache.py',
+                 'network/mirror_settings.py', 'network/mirror_metadata.py', 'agent/profile.json', 'setup/common.py',
+                 'setup/toolchains.py', 'setup/mirrors.py', 'setup/acl.py', 'setup/netlog.py', 'setup/cache.py',
+                 'setup/engine.py',
                  'Containerfile', '.containerignore', 'VERSION', 'network/relay.py', 'network/mux.py',
                  'network/resolv.conf', 'network/hull-fetch', 'launcher/core.sh', 'agent/launcher.sh'):
         (install / name).parent.mkdir(parents=True, exist_ok=True)
@@ -527,7 +528,7 @@ class LauncherArgumentTests(LauncherCase):
         self.assertIn('help file missing', result.stderr)
 
     def test_management_command_help_needs_no_python_engine_or_state(self):
-        for topic in ('toolchain', 'mirror', 'acl', 'netlog'):
+        for topic in ('toolchain', 'mirror', 'acl', 'netlog', 'cache'):
             expected = (ROOT / f'help/{topic}.txt').read_text(encoding='ascii')
             for form in ('help', '--help'):
                 for env in ({}, {'FIXTURE_SHELL_PODMAN': '1'}):
@@ -544,7 +545,8 @@ class LauncherArgumentTests(LauncherCase):
         for args, usage in ((('--hull-acl', 'help', 'list'), 'usage: --hull-acl'),
                             (('--hull-mirror', 'help', 'npm'), 'usage: --hull-mirror'),
                             (('--hull-toolchain', 'help', 'list'), 'usage: --hull-toolchain'),
-                            (('--hull-netlog', 'help', 'extra'), 'usage: --hull-netlog')):
+                            (('--hull-netlog', 'help', 'extra'), 'usage: --hull-netlog'),
+                            (('--hull-cache', 'help', 'list'), 'usage: --hull-cache')):
             with self.subTest(args=args):
                 result = self.run_wrapper(*args)
                 self.assertEqual(result.returncode, 1)
@@ -1983,6 +1985,12 @@ class LauncherHostStateTests(LauncherCase):
         self.assertEqual(res.returncode, 0, res.stderr)
         expected_hash = hashlib.sha256(str(repo.resolve()).encode()).hexdigest()
         self.assertTrue((cache_base / 'hull/projects' / expected_hash / 'shared').is_dir())
+        meta = cache_base / 'hull/projects' / expected_hash / '.project'
+        self.assertTrue(meta.is_file())
+        self.assertEqual(meta.stat().st_mode & 0o777, 0o600)
+        ts_line, path_line = meta.read_text(encoding='utf-8').splitlines()
+        self.assertTrue(ts_line.isdigit())
+        self.assertEqual(path_line, str(repo.resolve()))
         self.assertEqual(list((state_base / 'hull/scratch').iterdir()), [])
 
     def test_trusted_mirror_cache_wiring_readonly_selinux_and_agent_isolation(self):
@@ -2921,6 +2929,59 @@ subprocess.run([{str(self.wrapper)!r}, '--hull-acl', 'add', 'https://docs.test/v
         self.assertIn('/hull-scratch inherited noexec', res_warn.stderr)
         # Scratch directory cleaned up after every run.
         self.assertEqual(list((state_base / 'hull/scratch').iterdir()), [])
+        # Writable sessions record 0600 launcher-only .project metadata outside container mounts.
+        proj_a_dir = Path(src_a_shared).parents[1]
+        meta_a = proj_a_dir / '.project'
+        self.assertTrue(meta_a.is_file())
+        self.assertEqual(meta_a.stat().st_mode & 0o777, 0o600)
+        ts_line, path_line = meta_a.read_text(encoding='utf-8').splitlines()
+        self.assertTrue(ts_line.isdigit())
+        self.assertEqual(path_line, str(proj_a.resolve()))
+        # Verify cache-ref exists outside work/ and home/ during a running session, and is omitted under READONLY_STATE=1.
+        ref_record = self.base / 'cache-ref-observed.txt'
+        hook = self.base / 'check_cache_ref.py'
+        hook.write_text(
+            'import pathlib, sys\n'
+            f'sroot = pathlib.Path({str(state_base / "hull/scratch")!r})\n'
+            'refs = [p.read_text().strip() for p in sorted(sroot.glob("session.*/cache-ref"))]\n'
+            f'pathlib.Path({str(ref_record)!r}).write_text("\\n".join(refs))\n'
+        )
+        self.log.unlink()
+        res_ref = self.run_wrapper('-c', 'true', cwd=proj_a, FIXTURE_SHELL_STATE_DIR='',
+                                   XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base),
+                                   FAKE_START_HOOK=str(hook))
+        self.assertEqual(res_ref.returncode, 0, res_ref.stderr)
+        self.assertEqual(ref_record.read_text(), f'{proj_a_dir.name} shared')
+        # None of the container volume mounts expose .project or cache-ref.
+        ref_vols = [self.create()[i + 1] for i, a in enumerate(self.create()) if a == '--volume']
+        for vol in ref_vols:
+            src = vol.split(':', 1)[0]
+            self.assertNotEqual(src, str(proj_a_dir))
+            self.assertFalse(src.endswith('/cache-ref'))
+            self.assertFalse(src.endswith('/.project'))
+        # Under READONLY_STATE=1, cache-ref is not written and .project is not touched.
+        before_meta_mtime = meta_a.stat().st_mtime_ns
+        ref_record.unlink()
+        self.log.unlink()
+        res_ro_ref = self.run_wrapper('-c', 'true', cwd=proj_a, FIXTURE_SHELL_STATE_DIR='',
+                                      FIXTURE_SHELL_READONLY_STATE='1',
+                                      XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base),
+                                      FAKE_START_HOOK=str(hook))
+        self.assertEqual(res_ro_ref.returncode, 0, res_ro_ref.stderr)
+        self.assertEqual(ref_record.read_text(), '')
+        self.assertEqual(meta_a.stat().st_mtime_ns, before_meta_mtime)
+        # --hull-cache dispatch as first argument succeeds and non-first position fails closed.
+        self.wrapper = synthetic_install(self.base, ROOT, 'fixture-shell.sh')
+        listed = self.run_wrapper('--hull-cache', 'list', '--json', cwd=proj_a,
+                                  XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(listed.returncode, 0, listed.stderr)
+        data = json.loads(listed.stdout)
+        self.assertEqual(data['schema'], 1)
+        self.assertGreaterEqual(data['buckets']['projects']['count'], 2)
+        bad_pos = self.run_wrapper('--hull-shell', '--hull-cache', 'list', cwd=proj_a,
+                                   XDG_CACHE_HOME=str(cache_base), XDG_STATE_HOME=str(state_base))
+        self.assertEqual(bad_pos.returncode, 1)
+        self.assertIn('--hull-cache must be the first argument', bad_pos.stderr)
 
 
 class LauncherEngineTests(LauncherCase):

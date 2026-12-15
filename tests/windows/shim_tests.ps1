@@ -256,7 +256,7 @@ function Build-Checkout([string]$Root, [string]$Fixture) {
     }
     # The rendered help files of the checkout, with a marker per topic.
     [void](New-Item -ItemType Directory -Force -Path (Join-Path $Root 'help'))
-    foreach ($topic in @('main', 'toolchain', 'mirror', 'acl', 'netlog')) {
+    foreach ($topic in @('main', 'toolchain', 'mirror', 'acl', 'netlog', 'cache')) {
         [IO.File]::WriteAllText((Join-Path $Root ('help/' + $topic + '.txt')), ('HELP-' + $topic.ToUpperInvariant() + "`nsecond line`n"))
     }
     return (Join-Path $Root ($fixtureProfile.name + '.ps1'))
@@ -428,7 +428,7 @@ function Initialize-Case {
 
 # Installer helpers: the payload of the synthetic checkout and the installed copy.
 $Payload = @($agentProfile.wrapper, 'VERSION', 'launcher/core.sh', 'agent/launcher.sh', 'launcher/windows/enter.sh', 'agent/profile.json',
-    'help/main.txt', 'help/toolchain.txt', 'help/mirror.txt', 'help/acl.txt', 'help/netlog.txt')
+    'help/main.txt', 'help/toolchain.txt', 'help/mirror.txt', 'help/acl.txt', 'help/netlog.txt', 'help/cache.txt')
 function Get-Target { return (Join-Path (Join-Path $env:LOCALAPPDATA 'Programs') $Name) }
 function Invoke-Install([string]$InputText = "`n") {
     $env:FAKE_WSL_MANIFEST = $Payload -join ' '
@@ -594,7 +594,8 @@ try {
     Test-Case 'Arguments reach Bash unchanged / Host data commands' {
         foreach ($arguments in @(@('--hull-mirror', 'list'), @('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
                 @('--hull-acl', 'remove', '4985b2a3'), @('--hull-netlog', '--follow'),
-                @('--hull-netlog', '--session', '2', '--json'))) {
+                @('--hull-netlog', '--session', '2', '--json'), @('--hull-cache', 'list', '--json'),
+                @('--hull-cache', 'prune', '--project', '--dry-run'))) {
             Assert-Equal $arguments (Get-Argument (Invoke-Entry { & $Entry @arguments })) ('arguments ' + $arguments[0])
         }
     }
@@ -779,7 +780,7 @@ try {
     }
     Test-Case 'Windows entry help / Management command help is local' {
         Write-FakeMachineState 'hull' '' 'podman-hull' ''
-        foreach ($topic in @('toolchain', 'mirror', 'acl', 'netlog')) {
+        foreach ($topic in @('toolchain', 'mirror', 'acl', 'netlog', 'cache')) {
             foreach ($form in @('help', '--help')) {
                 $r = Invoke-Entry { & $Core -EntryDirectory $WinEntry -Arguments @(('--hull-' + $topic), $form) }
                 Assert-Equal 0 $r.Code ($topic + ' ' + $form + ' status')

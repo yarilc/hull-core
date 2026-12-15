@@ -382,6 +382,244 @@ class Cache:
         finally:
             os.close(lock_fd)
 
+    def _classify_obj(self, path, uid, now, max_horizon):
+        try:
+            ofd = os.open(path, os.O_RDONLY | O_NOFOLLOW)
+        except OSError:
+            return None
+        try:
+            info = os.fstat(ofd)
+            parsed = _read_header(ofd) if (stat.S_ISREG(info.st_mode) and info.st_uid == uid) else None
+        except OSError:
+            parsed = None
+            info = None
+        finally:
+            os.close(ofd)
+        if info is None:
+            return None
+        if parsed is None:
+            return ('corrupt', info.st_size, info.st_mtime)
+        header, body_offset = parsed
+        if (info.st_size == body_offset + header['content_length']
+                and now < header['expires_at'] <= now + max_horizon):
+            return ('live', info.st_size, info.st_mtime)
+        return ('expired', info.st_size, info.st_mtime)
+
+    def inspect(self, *, now=None):
+        """Read-only inspection of the mirror cache without creating files or locks."""
+        if self.directory.is_symlink():
+            raise OSError('refusing symlink cache directory')
+        exists = self.directory.exists()
+        result = {
+            'exists': exists,
+            'live_count': 0,
+            'live_bytes': 0,
+            'expired_count': 0,
+            'expired_bytes': 0,
+            'partial_count': 0,
+            'partial_bytes': 0,
+            'total_bytes': 0,
+            'capacity_bytes': self.capacity,
+            'entry_limit': self.entry_limit,
+            'ttl_seconds': self.ttl,
+        }
+        if not exists:
+            return result
+        if not self.directory.is_dir():
+            raise OSError('cache path is not a directory')
+        entries_dir = self.directory / 'entries'
+        if entries_dir.is_symlink():
+            raise OSError('refusing symlink cache entries directory')
+        if not entries_dir.is_dir():
+            return result
+        now = time.time() if now is None else float(now)
+        max_horizon = self._max_horizon()
+        uid = os.getuid()
+        try:
+            shards = list(os.scandir(entries_dir))
+        except OSError:
+            return result
+        for shard in shards:
+            if shard.is_symlink() or not shard.is_dir(follow_symlinks=False):
+                try:
+                    size = os.lstat(shard.path).st_size
+                except OSError:
+                    size = 0
+                result['expired_count'] += 1
+                result['expired_bytes'] += size
+                continue
+            try:
+                items = list(os.scandir(shard.path))
+            except OSError:
+                continue
+            for item in items:
+                if item.is_symlink():
+                    try:
+                        size = os.lstat(item.path).st_size
+                    except OSError:
+                        size = 0
+                    result['expired_count'] += 1
+                    result['expired_bytes'] += size
+                    continue
+                if item.name.startswith('.partial-'):
+                    try:
+                        info = os.lstat(item.path)
+                    except OSError:
+                        continue
+                    result['partial_count'] += 1
+                    result['partial_bytes'] += info.st_size
+                    continue
+                if not item.name.endswith('.obj'):
+                    try:
+                        info = os.lstat(item.path)
+                    except OSError:
+                        continue
+                    result['expired_count'] += 1
+                    result['expired_bytes'] += info.st_size
+                    continue
+                classified = self._classify_obj(item.path, uid, now, max_horizon)
+                if classified is None:
+                    continue
+                kind, size, _ = classified
+                if kind == 'live':
+                    result['live_count'] += 1
+                    result['live_bytes'] += size
+                else:
+                    result['expired_count'] += 1
+                    result['expired_bytes'] += size
+        result['total_bytes'] = result['live_bytes'] + result['expired_bytes'] + result['partial_bytes']
+        return result
+
+    def prune(self, *, older_than_seconds=None, dry_run=False, now=None, lock_timeout=2.0):
+        """Remove cached mirror entries under .gc.lock while preserving locked partials and the root directory."""
+        if self.read_only and not dry_run:
+            raise PermissionError('mirror cache is read-only')
+        if self.directory.is_symlink():
+            raise OSError('refusing symlink cache directory')
+        summary = {
+            'removed_count': 0,
+            'removed_bytes': 0,
+            'skipped_locked': 0,
+            'dry_run': bool(dry_run),
+        }
+        if not self.directory.exists():
+            return summary
+        if not self.directory.is_dir():
+            raise OSError('cache path is not a directory')
+        entries_dir = self.directory / 'entries'
+        if entries_dir.is_symlink():
+            raise OSError('refusing symlink cache entries directory')
+        if not entries_dir.is_dir():
+            return summary
+        now = time.time() if now is None else float(now)
+        cutoff = None if older_than_seconds is None else now - float(older_than_seconds)
+        max_horizon = self._max_horizon()
+        uid = os.getuid()
+        lock_fd = -1
+        if not dry_run:
+            lock_path = self.directory / '.gc.lock'
+            lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | O_NOFOLLOW, 0o600)
+            deadline = time.monotonic() + max(0.0, float(lock_timeout))
+            acquired = False
+            try:
+                while True:
+                    try:
+                        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        acquired = True
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            raise BlockingIOError('mirror cache is busy (.gc.lock held by another process)') from None
+                        time.sleep(0.05)
+            except BaseException:
+                if not acquired:
+                    os.close(lock_fd)
+                    lock_fd = -1
+                raise
+        try:
+            try:
+                shards = list(os.scandir(entries_dir))
+            except OSError:
+                return summary
+            for shard in shards:
+                if shard.is_symlink() or not shard.is_dir(follow_symlinks=False):
+                    try:
+                        size = os.lstat(shard.path).st_size
+                    except OSError:
+                        size = 0
+                    if not dry_run:
+                        _safe_unlink(shard.path)
+                    summary['removed_count'] += 1
+                    summary['removed_bytes'] += size
+                    continue
+                try:
+                    items = list(os.scandir(shard.path))
+                except OSError:
+                    continue
+                for item in items:
+                    if item.is_symlink():
+                        try:
+                            size = os.lstat(item.path).st_size
+                        except OSError:
+                            size = 0
+                        if not dry_run:
+                            _safe_unlink(item.path)
+                        summary['removed_count'] += 1
+                        summary['removed_bytes'] += size
+                        continue
+                    if item.name.startswith('.partial-'):
+                        flags = (os.O_RDONLY if dry_run else os.O_RDWR) | O_NOFOLLOW
+                        lock_op = (fcntl.LOCK_SH if dry_run else fcntl.LOCK_EX) | fcntl.LOCK_NB
+                        try:
+                            pfd = os.open(item.path, flags)
+                        except OSError:
+                            continue
+                        try:
+                            try:
+                                fcntl.flock(pfd, lock_op)
+                            except OSError:
+                                summary['skipped_locked'] += 1
+                                continue
+                            size = os.fstat(pfd).st_size
+                            if not dry_run:
+                                _safe_unlink(item.path)
+                            summary['removed_count'] += 1
+                            summary['removed_bytes'] += size
+                        finally:
+                            os.close(pfd)
+                        continue
+                    if not item.name.endswith('.obj'):
+                        try:
+                            size = os.lstat(item.path).st_size
+                        except OSError:
+                            size = 0
+                        if not dry_run:
+                            _safe_unlink(item.path)
+                        summary['removed_count'] += 1
+                        summary['removed_bytes'] += size
+                        continue
+                    classified = self._classify_obj(item.path, uid, now, max_horizon)
+                    if classified is None:
+                        continue
+                    kind, size, mtime = classified
+                    eligible = (kind != 'live') or (cutoff is None) or (mtime < cutoff)
+                    if eligible:
+                        if not dry_run:
+                            _safe_unlink(item.path)
+                        summary['removed_count'] += 1
+                        summary['removed_bytes'] += size
+                if not dry_run:
+                    try:
+                        with os.scandir(shard.path) as remaining:
+                            if next(remaining, None) is None:
+                                os.rmdir(shard.path)
+                    except OSError:
+                        pass
+            return summary
+        finally:
+            if lock_fd >= 0:
+                os.close(lock_fd)
+
     def stats(self):
         entries_dir = self.directory / 'entries'
         if not entries_dir.is_dir() or entries_dir.is_symlink():

@@ -295,6 +295,13 @@ else
     record_result FAIL toolchain-help-offline "status $run_rc; err=$(first_line "$ctrl_dir/run.err")"
 fi
 
+run_hull "$project_a" -- --hull-cache help
+if [ "$run_rc" -eq 0 ] && grep -q -- '--hull-cache' "$ctrl_dir/run.out" && grep -q -- '--older-than' "$ctrl_dir/run.out"; then
+    record_result PASS cache-help-offline "status 0; $(first_line "$ctrl_dir/run.out")"
+else
+    record_result FAIL cache-help-offline "status $run_rc; err=$(first_line "$ctrl_dir/run.err")"
+fi
+
 if [ -x "$installed_cmd" ]; then
     inst_ver=$("$installed_cmd" --hull-version </dev/null 2>/dev/null | tr -d '\r\n' || true)
     if [ "$inst_ver" = "$expected_version" ]; then
@@ -707,8 +714,8 @@ if [ "$saved_network" = "mirror" ] || [ "$saved_network" = "provider" ]; then
         mc_fs=$(sed -n 's/^FS=//p' "$ctrl_dir/vm.out" | head -n 1)
         mc_mode=$(sed -n 's/^MODE=//p' "$ctrl_dir/vm.out" | head -n 1)
         mc_uid=$(sed -n 's/^UID_OK=//p' "$ctrl_dir/vm.out" | head -n 1)
-        case ",$mc_fs," in
-            ,|,tmpfs,|,virtiofs,|,9p,|,drvfs,|,v9fs,|,fuse.osxfs,|,vboxsf,) mc_native=0 ;;
+        case "$mc_fs" in
+            ''|tmpfs|virtiofs|9p|drvfs|v9fs|fuse.osxfs|vboxsf) mc_native=0 ;;
             *) mc_native=1 ;;
         esac
         if [ "$vm_rc" -eq 0 ] && [ "$mc_native" -eq 1 ] && [ "$mc_mode" = "700" ] && [ "$mc_uid" = "yes" ]; then
@@ -765,7 +772,7 @@ if [ "$run_rc" -eq 0 ] && grep -q 'ISO_S1_OK' "$ctrl_dir/run.out"; then
         run_hull "$project_a" "HULL_CORE_CONFIG_DIR=" "HULL_CORE_STATE_DIR=$iso_state_dir" -- \
             -c "test \"\$(cat ~/.cache/iso-probe)\" = '$iso_token' && test \"\$(cat ~/.npm/iso-probe)\" = '$iso_token' && echo ISO_S2_OK"
         if [ "$run_rc" -eq 0 ] && grep -q 'ISO_S2_OK' "$ctrl_dir/run.out"; then
-            record_result PASS storage-isolated-overlays "~/.cache & ~/.npm on native guest noexec cache (not on Mac host), warm across isolated sessions, isolated from shared /hull-cache"
+            record_result PASS storage-isolated-overlays '~/.cache & ~/.npm on native guest noexec cache (not on Mac host), warm across isolated sessions, isolated from shared /hull-cache'
         else
             record_result FAIL storage-isolated-overlays "isolated session 2 did not preserve guest overlays (status $run_rc; err=$(first_line "$ctrl_dir/run.err"))"
         fi
@@ -774,6 +781,77 @@ if [ "$run_rc" -eq 0 ] && grep -q 'ISO_S1_OK' "$ctrl_dir/run.out"; then
     fi
 else
     record_result FAIL storage-isolated-overlays "status $run_rc; out=$(first_line "$ctrl_dir/run.out"); err=$(first_line "$ctrl_dir/run.err") | last=$(last_line "$ctrl_dir/run.err")"
+fi
+
+# --- Phase 8.5: Guest storage hygiene (--hull-cache) ---
+
+run_hull "$project_a" -- --hull-cache list --json
+if [ "$run_rc" -eq 0 ]; then
+    cache_list_ok=0
+    python3 - "$ctrl_dir/run.out" "$project_a" <<'PY' >/dev/null 2>"$ctrl_dir/cache_list.err" || cache_list_ok=1
+import json, pathlib, sys
+data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+assert data['schema'] == 1, data
+cur_key = data['current_project_key']
+assert cur_key, data
+entries = {e['key']: e for e in data['buckets']['projects']['entries']}
+assert cur_key in entries, (cur_key, list(entries))
+cur = entries[cur_key]
+assert cur['current'] is True and cur['bytes'] > 0, cur
+assert cur['path'] == str(pathlib.Path(sys.argv[2]).resolve()), cur
+PY
+    if [ "$cache_list_ok" -eq 0 ]; then
+        record_result PASS cache-list-guest "--hull-cache list --json reported current project_a with .project breadcrumb and non-zero usage"
+    else
+        record_result FAIL cache-list-guest "invalid JSON report: $(first_line "$ctrl_dir/cache_list.err")"
+    fi
+else
+    record_result FAIL cache-list-guest "status $run_rc; err=$(first_line "$ctrl_dir/run.err")"
+fi
+
+run_hull "$project_a" -- --hull-cache prune
+bare_prune_rc=$run_rc
+bare_prune_err=$(first_line "$ctrl_dir/run.err")
+run_hull "$project_a" -- --hull-cache prune --project --dry-run --json
+dry_rc=$run_rc
+dry_out=$(cat "$ctrl_dir/run.out")
+run_hull "$project_a" -- --hull-cache prune --project --json
+prune_rc=$run_rc
+prune_out=$(cat "$ctrl_dir/run.out")
+run_hull "$project_a" -- --hull-cache list --json
+after_rc=$run_rc
+after_out=$(cat "$ctrl_dir/run.out")
+vm_ssh '
+p="${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects"
+test -d "$p" && mode=$(stat -c "%a" -- "$p") || mode=missing
+lbl=$(stat -c "%C" -- "$p" 2>/dev/null || printf unknown)
+printf "ROOT_MODE=%s\nROOT_LABEL=%s\n" "$mode" "$lbl"
+'
+root_mode=$(sed -n 's/^ROOT_MODE=//p' "$ctrl_dir/vm.out" | head -n 1)
+root_label=$(sed -n 's/^ROOT_LABEL=//p' "$ctrl_dir/vm.out" | head -n 1)
+cache_prune_ok=0
+python3 - "$bare_prune_rc" "$bare_prune_err" "$dry_rc" "$dry_out" "$prune_rc" "$prune_out" "$after_rc" "$after_out" "$root_mode" "$root_label" "$guest_selinux" <<'PY' >/dev/null 2>"$ctrl_dir/cache_prune.err" || cache_prune_ok=1
+import json, sys
+bare_rc, bare_err, dry_rc, dry_out, prune_rc, prune_out, after_rc, after_out, root_mode, root_label, selinux = sys.argv[1:]
+assert int(bare_rc) != 0 and 'help' in bare_err, (bare_rc, bare_err)
+assert int(dry_rc) == 0, dry_rc
+dry = json.loads(dry_out)
+assert dry['dry_run'] is True and dry['buckets']['projects']['removed_projects'] == 1, dry
+assert int(prune_rc) == 0, prune_rc
+pruned = json.loads(prune_out)
+assert pruned['dry_run'] is False and pruned['buckets']['projects']['removed_projects'] == 1 and pruned['reclaimed_bytes'] > 0, pruned
+assert int(after_rc) == 0, after_rc
+after = json.loads(after_out)
+cur_key = after['current_project_key']
+assert all(e['key'] != cur_key for e in after['buckets']['projects']['entries']), after
+assert root_mode == '700', root_mode
+if selinux == 'Enforcing':
+    assert 'container_file_t:s0' in root_label, root_label
+PY
+if [ "$cache_prune_ok" -eq 0 ]; then
+    record_result PASS cache-prune-project-and-root-preserved "bare prune refused, --dry-run previewed, --project reclaimed cache while preserving 0700 hull/projects root (SELinux=$root_label)"
+else
+    record_result FAIL cache-prune-project-and-root-preserved "check failed: $(first_line "$ctrl_dir/cache_prune.err")"
 fi
 
 # --- Phase 9: Global skills opt-in (HULL_CORE_AGENTS_DIR=1) ---

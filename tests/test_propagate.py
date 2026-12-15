@@ -960,7 +960,7 @@ class RealSharedInventory(unittest.TestCase):
         self.assertEqual(set(values), {'SHARED_DIRECTORIES', 'SHARED_TESTS'})
         help_paths = [name for name in values['SHARED_TESTS']
                       if name.endswith('help.txt') or '/help/' in name]
-        self.assertEqual(len(help_paths), 12)
+        self.assertEqual(len(help_paths), 14)
         for name in help_paths:
             self.assertTrue((ROOT / name).is_file(), name)
         files = {str(path.relative_to(ROOT)) for path in ROOT.rglob('*') if path.is_file()

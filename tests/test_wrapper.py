@@ -79,6 +79,14 @@ class WrapperTests(unittest.TestCase):
         self.assertIn('HULL_CORE_AGENTS_DIR', result.stdout)
         self.assertIn('HULL_CACHE_DIR', result.stdout)
         self.assertIn('HULL_SCRATCH_DIR', result.stdout)
+        self.assertIn('--hull-cache', result.stdout)
+        self.assertIn('details: --hull-cache help', result.stdout)
+        cache_help = subprocess.run(
+            ['/bin/bash', str(WRAPPER), '--hull-cache', 'help'],
+            env=self.env | {'PATH': str(help_bin)},
+            text=True, capture_output=True)
+        self.assertEqual(cache_help.returncode, 0, cache_help.stderr)
+        self.assertIn('Usage: <wrapper> --hull-cache', cache_help.stdout)
         self.assertFalse(self.calls())
         self.assertFalse(self.state.exists())
 

@@ -102,7 +102,7 @@ def main():
         except PolicyError as error:
             raise PolicyError(f'{name}: {error}') from None
     for optional in ('setup/diagnostics.py', 'setup/toolchains.py', 'setup/mirrors.py', 'setup/acl.py', 'setup/netlog.py',
-                     'network/hull-fetch'):
+                     'setup/cache.py', 'network/hull-fetch'):
         if (installation / optional).exists() or (installation / optional).is_symlink():
             trusted_path(installation / optional, args.writable)
     for target in args.mount_target:

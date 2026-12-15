@@ -14,6 +14,7 @@ import ssl
 import subprocess
 import tarfile
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from urllib.parse import urljoin
@@ -733,6 +734,102 @@ class CacheTests(unittest.IsolatedAsyncioTestCase):
                             'sumdb/sum.golang.org/lookup/golang.org/x/text@v0.14.0'):
             dest = route('/mirror/gomod/proxy/' + uncached_go, go_profiles)
             self.assertIsNone(mirror.cache_key(req, dest), uncached_go)
+
+    def test_inspect_and_prune_respect_age_dry_run_locks_and_symlinks(self):
+        import fcntl
+        absent = Cache(self.directory / 'absent', capacity=1024, object_limit=512, entries=4, ttl=60)
+        empty = absent.inspect()
+        self.assertFalse(empty['exists'])
+        self.assertEqual((empty['live_count'], empty['total_bytes']), (0, 0))
+        self.assertFalse((self.directory / 'absent').exists())
+        self.assertEqual(absent.prune(dry_run=True)['removed_count'], 0)
+        self.assertFalse((self.directory / 'absent').exists())
+
+        cache = Cache(self.directory / 'managed', capacity=4096, object_limit=512, entries=8, ttl=3600)
+        k_old = ('p', 'r1', '', 'https://repo.test/old.rpm', '')
+        k_new = ('p', 'r1', '', 'https://repo.test/new.rpm', '')
+        k_exp = ('p', 'r1', '', 'https://repo.test/exp.rpm', '')
+        with cache.write(k_old, (200, {}, 4, False), ttl=3600) as w:
+            w.write(b'old!')
+        with cache.write(k_new, (200, {}, 4, False), ttl=3600) as w:
+            w.write(b'new!')
+        with cache.write(k_exp, (200, {}, 4, False), ttl=1) as w:
+            w.write(b'exp!')
+        entries_dir = cache.directory / 'entries'
+        old_obj = cache._entry_path(mirror_cache_key_id(k_old))
+        new_obj = cache._entry_path(mirror_cache_key_id(k_new))
+        exp_obj = cache._entry_path(mirror_cache_key_id(k_exp))
+        now = time.time() + 10
+        os.utime(old_obj, (now - 10 * 86400, now - 10 * 86400))
+        os.utime(new_obj, (now - 60, now - 60))
+        shard = old_obj.parent
+        dead_partial = shard / '.partial-1-dead'
+        dead_partial.write_bytes(b'dead')
+        live_partial = shard / '.partial-1-live'
+        live_fd = os.open(live_partial, os.O_CREAT | os.O_EXCL | os.O_RDWR, 0o600)
+        try:
+            fcntl.flock(live_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            os.write(live_fd, b'live')
+            info = cache.inspect(now=now)
+            self.assertTrue(info['exists'])
+            self.assertEqual(info['live_count'], 2)
+            self.assertEqual(info['expired_count'], 1)
+            self.assertEqual(info['partial_count'], 2)
+            self.assertEqual(info['total_bytes'], info['live_bytes'] + info['expired_bytes'] + info['partial_bytes'])
+
+            preview = cache.prune(older_than_seconds=5 * 86400, dry_run=True, now=now)
+            self.assertTrue(preview['dry_run'])
+            self.assertEqual(preview['removed_count'], 3)  # old_obj, exp_obj, dead_partial
+            self.assertEqual(preview['skipped_locked'], 1)
+            self.assertTrue(old_obj.exists() and exp_obj.exists() and dead_partial.exists() and live_partial.exists())
+
+            aged = cache.prune(older_than_seconds=5 * 86400, dry_run=False, now=now)
+            self.assertFalse(aged['dry_run'])
+            self.assertEqual(aged['removed_count'], 3)
+            self.assertEqual(aged['skipped_locked'], 1)
+            self.assertFalse(old_obj.exists())
+            self.assertFalse(exp_obj.exists())
+            self.assertFalse(dead_partial.exists())
+            self.assertTrue(new_obj.exists())
+            self.assertTrue(live_partial.exists())
+
+            # Busy .gc.lock raises BlockingIOError without unlinking remaining entries.
+            gc_fd = os.open(cache.directory / '.gc.lock', os.O_RDWR | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(gc_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with self.assertRaises(BlockingIOError):
+                    cache.prune(dry_run=False, now=now, lock_timeout=0.05)
+                self.assertTrue(new_obj.exists())
+            finally:
+                os.close(gc_fd)
+
+            # Full prune clears remaining live object while keeping locked partial and root dir.
+            cleared = cache.prune(dry_run=False, now=now)
+            self.assertEqual(cleared['removed_count'], 1)
+            self.assertEqual(cleared['skipped_locked'], 1)
+            self.assertFalse(new_obj.exists())
+            self.assertTrue(live_partial.exists())
+            self.assertTrue(cache.directory.is_dir())
+        finally:
+            os.close(live_fd)
+        final = cache.prune(dry_run=False, now=now)
+        self.assertEqual(final['removed_count'], 1)
+        self.assertFalse(live_partial.exists())
+        self.assertEqual(list(entries_dir.iterdir()), [])
+        self.assertTrue(cache.directory.is_dir())
+
+        # Symlinked cache root is refused on both inspect() and prune().
+        link = self.directory / 'symlinked'
+        link.symlink_to(cache.directory)
+        with self.assertRaises(OSError):
+            Cache(link).inspect()
+        with self.assertRaises(OSError):
+            Cache(link).prune(dry_run=True)
+
+
+def mirror_cache_key_id(key):
+    import mirror_cache
+    return mirror_cache._key_id(list(key))
 
 
 class ConfinedTransportTests(unittest.IsolatedAsyncioTestCase):

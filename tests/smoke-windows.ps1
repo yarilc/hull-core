@@ -292,6 +292,13 @@ try {
         Add-Result 'FAIL' 'toolchain-help-offline' ('status ' + $r.Code + '; err=' + (Get-FirstLine $r.Err))
     }
 
+    $r = Invoke-Case '& $E --hull-cache help' $projectA
+    if ($r.Code -eq 0 -and $r.Out.Contains('--hull-cache') -and $r.Out.Contains('--older-than')) {
+        Add-Result 'PASS' 'cache-help-offline' ('status 0; ' + (Get-FirstLine $r.Out))
+    } else {
+        Add-Result 'FAIL' 'cache-help-offline' ('status ' + $r.Code + '; err=' + (Get-FirstLine $r.Err))
+    }
+
     if (-not [string]::IsNullOrEmpty($installedEntry) -and [IO.File]::Exists($installedEntry)) {
         $rInst = Invoke-Case ('& ' + (ConvertTo-Literal $installedEntry) + ' --hull-version') $projectA
         $instVer = $rInst.Out.Trim()
@@ -775,6 +782,53 @@ print('ISO_S1_OK')
         }
     } else {
         Add-Result 'FAIL' 'storage-isolated-overlays' ('isolated session 1 failed (code ' + $isoS1.Code + '): ' + (Get-FirstLine $isoS1.Text) + (Get-LastLine $isoS1.Text))
+    }
+
+    # --- Phase 8.5: Guest storage hygiene (--hull-cache) ---
+
+    $rList = Invoke-Case '& $E --hull-cache list --json' $projectA
+    if ($rList.Code -eq 0) {
+        try {
+            $listData = $rList.Out | ConvertFrom-Json
+            $curKey = [string]$listData.current_project_key
+            $curEntry = @($listData.buckets.projects.entries | Where-Object { [string]$_.key -ceq $curKey }) | Select-Object -First 1
+            if ($listData.schema -eq 1 -and -not [string]::IsNullOrEmpty($curKey) -and $null -ne $curEntry -and
+                $curEntry.current -eq $true -and [int64]$curEntry.bytes -gt 0 -and
+                [string]$curEntry.path -ceq $projectAWsl) {
+                Add-Result 'PASS' 'cache-list-guest' '--hull-cache list --json reported current projectA with .project breadcrumb and non-zero usage'
+            } else {
+                Add-Result 'FAIL' 'cache-list-guest' ('unexpected JSON payload: ' + (Get-FirstLine $rList.Out))
+            }
+        } catch {
+            Add-Result 'FAIL' 'cache-list-guest' ('JSON parse failed: ' + $_.Exception.Message)
+        }
+    } else {
+        Add-Result 'FAIL' 'cache-list-guest' ('status ' + $rList.Code + '; err=' + (Get-FirstLine $rList.Err))
+    }
+
+    $rBarePrune = Invoke-Case '& $E --hull-cache prune' $projectA
+    $rDryPrune = Invoke-Case '& $E --hull-cache prune --project --dry-run --json' $projectA
+    $rRealPrune = Invoke-Case '& $E --hull-cache prune --project --json' $projectA
+    $rAfterList = Invoke-Case '& $E --hull-cache list --json' $projectA
+    $rootProbe = Invoke-WslBash $distro $wslUser 'p="${XDG_CACHE_HOME:-$HOME/.cache}/hull/projects"; test -d "$p" && stat -c "%a" -- "$p" || printf missing'
+    $rootMode = $rootProbe.Text.Trim()
+    try {
+        $dryData = $rDryPrune.Out | ConvertFrom-Json
+        $pruneData = $rRealPrune.Out | ConvertFrom-Json
+        $afterData = $rAfterList.Out | ConvertFrom-Json
+        $afterKey = [string]$afterData.current_project_key
+        $remaining = @($afterData.buckets.projects.entries | Where-Object { [string]$_.key -ceq $afterKey }).Count
+        if ($rBarePrune.Code -ne 0 -and ($rBarePrune.Err.Contains('help') -or $rBarePrune.Out.Contains('help')) -and
+            $rDryPrune.Code -eq 0 -and $dryData.dry_run -eq $true -and $dryData.buckets.projects.removed_projects -eq 1 -and
+            $rRealPrune.Code -eq 0 -and $pruneData.dry_run -eq $false -and $pruneData.buckets.projects.removed_projects -eq 1 -and
+            [int64]$pruneData.reclaimed_bytes -gt 0 -and $rAfterList.Code -eq 0 -and $remaining -eq 0 -and $rootMode -ceq '700') {
+            Add-Result 'PASS' 'cache-prune-project-and-root-preserved' 'bare prune refused, --dry-run previewed, --project reclaimed cache while preserving 0700 hull/projects root'
+        } else {
+            Add-Result 'FAIL' 'cache-prune-project-and-root-preserved' ('bare=' + $rBarePrune.Code + ' dry=' + $rDryPrune.Code +
+                ' prune=' + $rRealPrune.Code + ' after=' + $rAfterList.Code + ' rem=' + $remaining + ' mode=' + $rootMode)
+        }
+    } catch {
+        Add-Result 'FAIL' 'cache-prune-project-and-root-preserved' ('parse error: ' + $_.Exception.Message)
     }
 
     # --- Phase 9: Global skills opt-in (HULL_CORE_AGENTS_DIR=1) ---

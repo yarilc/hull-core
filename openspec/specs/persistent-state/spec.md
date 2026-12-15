@@ -7,11 +7,12 @@ Preserve compatible shared Claude state while offering explicit application-home
 ## Requirements
 
 ### Requirement: Explicit isolated application home
-A nonempty `HULL_CORE_STATE_DIR` SHALL select a dedicated writable home at `/hull-home`, containing shell state, toolchain state, caches, and other home data. The wrapper SHALL NOT add shared host shell configuration or toolchain state mounts in this mode. A simultaneous nonempty host `HULL_CORE_CONFIG_DIR` SHALL fail with an actionable conflict error before image operations or launch. When running through the macOS or Windows Podman Machine entry with a host sandbox data root active, the default isolated home path proposed by setup SHALL be `<host_root>/<wrapper>/state`.
+A nonempty `HULL_CORE_STATE_DIR` SHALL select a dedicated writable `/hull-home`, while overlaying `/hull-home/.cache` and `/hull-home/.npm` with `noexec` guest project-cache subdirectories so caches stay off host storage. No shared host config or shared toolchain state mounts SHALL be added. A simultaneous nonempty host `HULL_CORE_CONFIG_DIR` SHALL fail before launch. With a host sandbox root active, setup's default isolated path SHALL be `<host_root>/<wrapper>/state`.
 
 #### Scenario: Fresh isolated profile
 - **WHEN** a dedicated state directory is selected and host `HULL_CORE_CONFIG_DIR` is unset or empty
 - **THEN** the container uses `HOME=/hull-home` and `HULL_CORE_CONFIG_DIR=/hull-home/.config/hull-core` with configuration persisted under the selected directory
+- **AND** writes to `/hull-home/.cache` and `/hull-home/.npm` land on guest cache storage rather than the host state directory
 - **AND** the wrapper adds no shared host configuration mounts or automatic imports
 
 #### Scenario: Conflicting profile controls
@@ -125,7 +126,7 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **THEN** the managed launcher refuses it before starting the wrapper
 
 ### Requirement: Shared shell state by default
-With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox data directory is active and no override is set) read/write at `/hull-home/.config/hull-core`, below an ephemeral tmpfs home. The shell SHALL keep its Bash history there. Other home content, except toolchain state, SHALL disappear with the session, and the wrapper SHALL NOT create unused host cache or share directories.
+With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox root is active) read/write at `/hull-home/.config/hull-core` below a fresh per-session guest scratch `/hull-home`. Other home content, except toolchain state, profile `cache_dirs`, and opted-in read-only `.agents`, SHALL disappear with the session, without creating unused host cache or share directories.
 
 #### Scenario: Existing default profile
 - **WHEN** no state or configuration-directory override is selected on native Linux
@@ -148,18 +149,19 @@ With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_
 
 #### Scenario: Ephemeral home content
 - **WHEN** a shared-state session writes a file directly in `/hull-home`
-- **THEN** the write succeeds and the file is absent in the next session
+- **THEN** the write lands on per-session guest scratch (not host storage and not RAM `tmpfs`) and the file is absent in the next session
 
 ### Requirement: Read-only state
-`HULL_CORE_READONLY_STATE`, a boolean (`1`, `true`, `yes`; empty, `0`, `false`, `no`), SHALL mount the configuration directory and every shared directory read-only below the ephemeral home, taken from shared state (including host-backed `<host_root>/shared/<relative>` when active) or from the isolated home. Those directories SHALL already exist and be accessible to the caller; the launcher SHALL NOT create them, check their owner or privacy, or pass them to restricted preparation as writable. The isolated home itself SHALL NOT be mounted.
+`HULL_CORE_READONLY_STATE` (`1`/`true`/`yes` vs empty/`0`/`false`/`no`) SHALL mount existing accessible config and shared directories read-only below the guest scratch `/hull-home`, without creating them, checking privacy, or marking them writable. The isolated home itself SHALL NOT be mounted. In read-only state mode, `/hull-cache` and profile `cache_dirs` SHALL use per-session guest scratch instead of persistent project caches.
 
 #### Scenario: Read-only shared state
 - **WHEN** `HULL_CORE_READONLY_STATE=1` is set and the shared configuration directories exist
 - **THEN** the session sees them read-only and writes there fail
+- **AND** `/hull-cache` is backed by ephemeral per-session scratch without mutating persistent project cache
 
 #### Scenario: Read-only host-backed shared state on Podman Machine
 - **WHEN** `HULL_CORE_READONLY_STATE=1` is set on a macOS or Windows Podman Machine launch with `<host_root>` active and `<host_root>/<wrapper>/config` and `<host_root>/shared/<relative>` exist
-- **THEN** the launcher mounts both host-backed directories read-only below `/hull-home` without creating missing directories or treating them as writable
+- **THEN** the launcher mounts both host-backed directories read-only below the guest scratch `/hull-home` without creating missing directories or treating them as writable
 
 #### Scenario: Missing state
 - **WHEN** read-only state is selected and a configuration directory does not exist

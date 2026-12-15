@@ -1,5 +1,76 @@
 # Validation record
 
+## Change `storage-classes-foundation` (2026-12-15)
+
+**Candidate.** Working tree on top of `43f9748ed6e9dc615458ec13fbec0a10c2cee3bd` (`main` after `release-hull-ref-17`). Implements OpenSpec change `storage-classes-foundation`:
+
+- Four-class storage architecture (`persistent`, `cache`, `scratch`, `memory`) with `network/guard.c`, `network/guard_landlock.h`, and `network/guard_seccomp.h` unchanged (`git diff` empty);
+- Profile schema (`network/agent_profile.py`), `agent/launcher.sh`, `setup/family-paths.json`, and alignment checks (`tests/test_alignment.py`) extended with `AGENTS_DIR`, `native.cache_dirs` (`{path, exec=false}`), and `native.scratch_dirs`;
+- Host sandbox exclusions (`setup/common.py`, `launcher/macos/guest.py`, `launcher/windows/core.ps1`) excluding `<host_root>/shared/.agents` alongside `shared/acl/`, `shared/mirrors/`, and `shared/toolchains/`, and refusing host shares for guest cache/scratch roots;
+- Schema-3 `toolchain-state` breaking update (`setup/toolchains.py`) removing `.cache/` from `STATE_PREFIXES` and reserving `.agents`, `.cache`, `.npm`, and profile/family `cache_dirs`/`scratch_dirs`;
+- Shared launcher (`launcher/core.sh`) pure-Bash native-storage checks, canonical project path resolution (matching `setup/acl.py` linked Git worktrees without executing `git` or host Python 3), SHA-256 project/state-scope cache keying, owner-tagged per-session scratch root with `scratch_reconcile()`, reduced `tmpfs` caps (`/tmp` 128 MiB, `/var/tmp` 64 MiB, `/run` 32 MiB), guest-scratch ephemeral home, executable `/hull-scratch` (`HULL_SCRATCH_DIR`) and `noexec` `/hull-cache` (`HULL_CACHE_DIR`), isolated-mode `.cache`/`.npm` overlays, `READONLY_STATE=1` scratch substitution, ascending target-depth mount sorting, read-only parent missing-child skip, centralized exact `<P>_AGENTS_DIR=1` read-only mounting, expanded `agent_mounts`/`agent_environment` collision refusals, and SELinux `:Z` vs `container_file_t:s0` handling;
+- Restricted preflight `--writable`/`--mount-target` forwarding (`launcher/core.sh`), disposable probe cache/scratch admission (`network/session.py:offline_fixture_state()`), host-sandbox-aware `network/qualify.py:writable(env)`, guided setup SELinux labeling coverage (`setup/setup.py:container_labels()` for existing toolchain state subdirectories and `~/.cache/hull/projects`), pre-created ephemeral scratch home mountpoints (`prepare_scratch_home_mountpoints()` in `launcher/core.sh` preventing rootless `crun` mapped-root ownership inside `$scratch_dir/home`), rendered documentation/help templates, real-container runtime integration tests (`tests/test_runtime.py`, `tests/test_network_runtime.py`), and end-to-end macOS/Windows host smoke scripts (`tests/smoke-macos.sh`, `tests/smoke-windows.ps1`, mapped in `tools/test-areas.json`).
+
+**Environment.** Linux `aarch64`, Python 3.11.2, private `0700` workspace-mounted `HULL_TEST_TMPDIR` outside `hull-core`, `PATH=/usr/bin:/bin` for the 38-module candidate run (skipping the `npm` relay test whose `127.0.0.1:18081` bind collides with this container's egress relay), rootless session Podman service (cached `localhost/powershell:1.0.0` and Rocky Linux 9 `b8e4494df188`; `koalaman/shellcheck`, `rhysd/actionlint`, `localhost/hull-core:latest`, and `localhost/hull-core-guard-toolchain:development` absent offline).
+
+**How the checks ran.** Five parallel Gemini Hydrogen (`flash`) sub-agents executed: `test_launcher` (`-j 3`) and the 38 remaining modules (`-j 2`) on both the candidate and a detached `HEAD` (`43f9748`) baseline worktree, plus a 5th sub-agent for PowerShell analysis/tests, Rocky Linux 9 Python 3.9 compilation, static checks, strict OpenSpec validation, and offline container probes.
+
+**Selector** (`python3 -I tools/select-tests.py`):
+
+```text
+55 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): launcher/macos/guest.py network/agent_profile.py network/qualify.py network/session.py setup/common.py setup/setup.py setup/toolchains.py tests/test_agent_profile.py tests/test_alignment.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_network_runtime.py tests/test_qualification.py tests/test_runtime.py tests/test_session.py tests/test_setup.py tests/test_toolchains.py tests/test_windows_bootstrap.py tests/test_wrapper.py tools/render_docs.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  python3 -I -B .github/scripts/package_release.py --report-smoke
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate storage-classes-foundation --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+map sha256 0ef556f5255e45fa60e794d8efad6eff0e90dae73c8b413eccfaff527ed5096e
+```
+
+| Check | Result |
+| --- | --- |
+| Full unit suite (`test_launcher` `-j 3` + 38 remaining modules `-j 2`) | Candidate: 39 modules, 1080 tests (+15 new), 36 failures, 24 errors, 145 skipped (`test_launcher`: 168 tests, 29 failures, 0 errors, 34 skipped; remaining 38 modules: 912 tests, 7 failures, 24 errors, 111 skipped). `HEAD` (`43f9748`) baseline: 39 modules, 1064 (+1 deadlocked `npm` relay test) tests, 46 failures, 24 errors (`test_launcher`: 160 tests, 39 failures, 0 errors, 34 skipped; remaining 38 modules: 904/905 tests, 7 failures, 24 errors, 108 skipped). Every failing/erroring test ID in the candidate is a strict subset of the baseline (zero regressions; 10 prior `mkfifo`-on-`virtiofs` failures in `test_launcher` were eliminated by moving non-egress `session_dir` onto native guest scratch). |
+| Targeted new unit suites | All new tests across `test_agent_profile`, `test_alignment` (30/30), `test_wrapper` (7/7), `test_render_docs` (14/14), `test_macos_launcher` + `test_windows_bootstrap` (49/49), `test_setup_wrapper` (11/11), `test_setup` (new SELinux & `.agents` exclusion cases), `test_toolchains` (Schema-3 `.cache/` & reserved path cases), `test_session` (in-process `offline_fixture_state` probe guest cache/scratch cases), `test_qualification` (`writable(env)` host sandbox resolution), `test_launcher` (pure-Bash canonical project keying parity with `setup/acl.py`, scratch reconciliation, Python-free unrestricted launch, storage classes/isolated overlays/`READONLY_STATE=1`, profile `cache_dirs`/`scratch_dirs` depth sorting & read-only parent skip & SELinux `:Z` vs `container_file_t:s0`, `<P>_AGENTS_DIR=1` early validation, restricted preflight `--writable`/`--mount-target`, and `test_ephemeral_scratch_home_precreates_nested_mountpoints_before_create` preventing rootless `crun` mapped-root mountpoint ownership inside `$scratch_dir/home`), and `test_network_runtime` (`NetworkRuntimeInstallation` 2/2) passed. |
+| PowerShell lint & shim tests (`bash tools/powershell.sh .`) | Passed (exit 0; PSScriptAnalyzer clean on all `.ps1` files including `tests/smoke-windows.ps1`, 78/78 shim test cases passed on cached `localhost/powershell:1.0.0`). |
+| Python 3.9 compilation | Passed (exit 0; all 20 modified `.py` files compiled cleanly with `py_compile.compile(..., doraise=True)` on Python 3.9.25 in cached Rocky Linux 9 image `b8e4494df188` with `--network=none --pull=never`). |
+| Static & Bash syntax checks | `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, `python3 -I -B .github/scripts/package_release.py --report-smoke`, `bash -n` on all shell scripts (including `tests/smoke-macos.sh`), `test_areas`/`test_alignment`/`test_propagate` (101/101 tests, `guard_problems=[]` with updated `tools/test-areas.json` sha256 `43b5586317ef861f7939b0b3e64eaac222eb00b865bb14b42596e97930b330f0`), and empty `git diff -- network/guard.c network/guard_landlock.h network/guard_seccomp.h` all passed (exit 0). |
+| OpenSpec validation & sync | `openspec validate storage-classes-foundation --strict` passed before archive (0 errors, 0 warnings); 9 delta specs synced to `openspec/specs/` (`storage-classes` created + 8 updated; 30/30 requirements verified); `openspec validate --specs` passed (34/34 specs); archived at `openspec/changes/archive/2026-12-15-storage-classes-foundation/`. |
+| Real macOS Apple Silicon host (`./hull-core.sh --hull-setup` + `bash tests/smoke-macos.sh`) | Passed on macOS 27.2.1 (`Darwin arm64`, Podman 6.2.1, `hull` libkrun VM running Linux `7.2.11-300.fc45.aarch64`, `SELinux=Enforcing`, `network=mirror`, `mode=shared`): `--hull-setup` + mirror qualification passed; `tests/smoke-macos.sh` passed **26/26** executed checks (**0 FAIL**, **1 SKIP** preserving existing `~/.config/hull/shared/.agents`), covering offline help/version, single machine lease, `tmpfs` 128/64/32 MiB caps, native `xfs` ephemeral `/hull-home` (`noexec`) and executable `/hull-scratch` with 0 leftover `session.*` directories, native `xfs` `noexec` `/hull-cache` (`EACCES`) + warm reuse + project isolation + linked Git worktree canonical keying, `virtiofs` persistent config, `READONLY_STATE=1`, isolated `~/.cache`/`.npm` guest overlays without host leaks, read-only `HULL_CORE_AGENTS_DIR=1`, and `virtiofs` `XDG_CACHE_HOME`/`XDG_STATE_HOME`, `HULL_CORE_PODMAN=1`, and host-sandbox workspace refusals. |
+| Real Windows 11 host (`.\tests\smoke-windows.ps1`) | Passed on Microsoft Windows NT `10.0.26300.0`, PowerShell `7.7.0 Core`, WSL `2.5.10.0`, kernel `6.6.87.2-microsoft-standard-WSL2 x86_64`, `podman-hull` 6.1.4, `network=mirror`, `mode=shared`: **29/29 PASS** (**0 FAIL**, **0 SKIP**), covering offline help/version, installed command parity, strict user-only NTFS ACL check on `%USERPROFILE%\.config\hull`, single machine lease, drive workspace with spaces, `tmpfs` 128/64/32 MiB caps, native `ext4` ephemeral `/hull-home` (`noexec`) and executable `/hull-scratch` with 0 leftover `session.*` directories, native `ext4` `noexec` `/hull-cache` (`EACCES`) + warm reuse + project isolation + linked Git worktree canonical keying, `9p` persistent config, `READONLY_STATE=1`, isolated `~/.cache`/`.npm` guest overlays without Windows host leaks, `HULL_CORE_AGENTS_DIR=1` missing refusal (without auto-creation) and read-only mount, `9p` `XDG_CACHE_HOME`/`XDG_STATE_HOME` refusal, `HULL_CORE_PODMAN=1` refusal, host-sandbox workspace refusal, and PowerShell pipeline refusal. |
+| ShellCheck (`bash tools/shellcheck.sh .`) | Unavailable offline in this session (exit 125; `koalaman/shellcheck@sha256:b9389b73...` not cached locally and registry DNS unavailable). Run on host/CI. |
+| `actionlint` | Unavailable offline in this session (`docker.io/rhysd/actionlint:1.7.7` not cached locally). Run on host/CI. |
+| Runtime runner modes (`tests/run-runtime.sh --wrapper`, `""`, `--setup`, `--setup-runtime`, `--qualification`, `--network`, etc.) | Unavailable offline in this session (`--wrapper` probed and exited 125 because `localhost/hull-core:latest` is absent from the session container engine and registry access is blocked). |
+
+Follow-up after closure (remaining host/CI checks outside this offline container):
+
+- Run `bash tools/shellcheck.sh .` and all selected `tests/run-runtime.sh` modes (`--wrapper`, `""`, `--setup`, `--setup-runtime`, `--qualification`, `--network`, etc.) on native Linux (including SELinux-enforcing) and WSL2 with prepared `localhost/hull-core:latest`, `localhost/hull-core-guard-toolchain:development`, and `localhost/hull-core-engine:latest` images.
+- Run `.\tools\windows-validate.ps1 -Checkout <checkout>` and `.\tests\smoke-windows.ps1` on Windows PowerShell 5.1 (PowerShell 7.7 Core smoke passed 29/29 above).
+- Verify clean guest cache reset on `hull` VM recreation on Apple Silicon macOS (remaining items from `docs/macos.md` checklist passed 26/26 above).
+
 ## Release `hull-ref-17` (2026-12-14)
 
 **Candidate.** `42711efae166a51d77b2bcb6d6d19ef2fccec7ed` (`release-hull-ref-17` branched from `main` `42711ef`). The release covers `hull-ref-17` since `hull-ref-16` (`86ad198`); there are no intermediate tags. It contains:

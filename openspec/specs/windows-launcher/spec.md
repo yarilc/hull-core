@@ -381,12 +381,12 @@ The Windows entry SHALL coordinate dedicated Podman Machine startup and shutdown
 - **AND** when the remaining wrapper exits, it detects no active locks and stops the dedicated machine
 
 ### Requirement: Host-verified Windows NTFS sandbox data directory
-Before setup or launch enters WSL, the Windows entry SHALL ensure `%USERPROFILE%\.config\hull` has no reparse-point ancestors, is not a reparse point, is owned by the current user or `Administrators`, and uses an NTFS DACL with inheritance disabled granting access only to the current user SID, `SYSTEM`, and `Administrators`. Only after passing this check SHALL it forward the trusted host sandbox root into WSL for `drvfs` admission.
+Before entering WSL, the Windows entry SHALL verify `%USERPROFILE%\.config\hull` has no reparse points, is owned by the current user or `Administrators`, and uses a non-inherited NTFS DACL allowing only the user SID, `SYSTEM`, and `Administrators`, then forward it for `drvfs` admission (including `shared/acl/` and read-only `shared/.agents`). Guest cache and scratch roots SHALL stay on native WSL Linux storage, refusing `drvfs`/`9p`.
 
 #### Scenario: New Windows sandbox root created with user-only NTFS ACL
 - **WHEN** `%USERPROFILE%\.config\hull` does not yet exist and the operator runs `--hull-setup` or `--hull-install` on Windows
 - **THEN** the Windows entry creates the directory with inheritance disabled and an explicit NTFS DACL permitting only the current user SID, `SYSTEM`, and `Administrators`
-- **AND** it forwards the trusted host sandbox root into WSL so wrapper config, state, shared directories, mirror profiles, preferences, and toolchain recipes persist on the Windows host
+- **AND** it forwards the trusted host sandbox root into WSL so wrapper config, state, shared directories, mirror profiles, project ACLs, preferences, toolchain recipes, and optional read-only global skills persist on the Windows host
 
 #### Scenario: Existing Windows sandbox root with foreign principal or inherited ACL refused
 - **WHEN** `%USERPROFILE%\.config\hull` already exists on Windows with inherited permissions or an access rule granting access to a principal outside the current user SID, `SYSTEM`, and `Administrators` (such as `Users`, `Authenticated Users`, or `Everyone`)
@@ -401,6 +401,14 @@ Before setup or launch enters WSL, the Windows entry SHALL ensure `%USERPROFILE%
 - **WHEN** the Windows sandbox root passes host NTFS ACL and reparse-point checks during setup, install, or ordinary launch
 - **THEN** the Windows entry forwards the reserved host-verified sandbox markers into WSL (stripping any caller-supplied `WRAPPER_WINDOWS_*` or `WRAPPER_HOST_*` variables)
 - **AND** the WSL side translates the path via `wslpath` and admits `drvfs` privacy only for paths strictly inside that root on a confirmed `drvfs`/`9p` mount
+
+#### Scenario: Read-only global skills admitted on Windows host root
+- **WHEN** `$env:<P>_AGENTS_DIR='1'` is set in PowerShell and `%USERPROFILE%\.config\hull\shared\.agents` exists as a non-symlink directory
+- **THEN** the Windows entry forwards `<P>_AGENTS_DIR=1` and the guest launcher mounts `<host_root>/shared/.agents` read-only at `/hull-home/.agents`
+
+#### Scenario: Guest cache or scratch redirected onto drvfs refused
+- **WHEN** `XDG_CACHE_HOME` or `XDG_STATE_HOME` inside WSL points onto `/mnt/...` (`drvfs`/`9p`)
+- **THEN** the guest launcher refuses the launch before container creation naming the non-native storage path
 
 ### Requirement: Entry directory stays outside the writable mounts
 The entry SHALL refuse a launch with status 1, before any engine query, when the workspace mount, after worktree parent selection from the argument or the saved preference, contains or lies inside the entry's directory, `%USERPROFILE%\.config\hull` or `%LOCALAPPDATA%\hull`. Paths on drive mounts SHALL be compared case-insensitively.
@@ -426,10 +434,10 @@ The entry SHALL refuse a launch with status 1, before any engine query, when the
 - **THEN** the launch is refused before any engine query
 
 ### Requirement: State mounts stay clear of machine and shared data
-The entry SHALL refuse a launch with status 1, before any engine query, when any writable state mount overlaps the entry's directory, `%LOCALAPPDATA%\hull`, `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/` or another wrapper's subtree under `%USERPROFILE%\.config\hull`. Paths on drive mounts SHALL be compared case-insensitively.
+The entry SHALL refuse a launch with status 1, before any engine query, when any writable state mount overlaps the entry's directory, `%LOCALAPPDATA%\hull`, `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, `shared/acl/`, `shared/.agents`, or another wrapper's subtree under `%USERPROFILE%\.config\hull`. Paths on drive mounts SHALL be compared case-insensitively.
 
 #### Scenario: Wrapper state mount reaches control or sibling paths under %USERPROFILE%\.config\hull
-- **WHEN** a state mount targets `%USERPROFILE%\.config\hull`, `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, or another wrapper's directory (in any letter case)
+- **WHEN** a writable state mount targets `%USERPROFILE%\.config\hull`, `machine.json`, `preferences.json`, `shared/mirrors/`, `shared/toolchains/`, `shared/acl/`, `shared/.agents`, or another wrapper's directory (in any letter case)
 - **THEN** the launch is refused before any engine query
 
 ### Requirement: Machine lease contract on Windows

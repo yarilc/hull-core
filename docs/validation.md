@@ -99,6 +99,10 @@ Follow-up after closure:
   engine image build.
 - Manual steps (pending): the `docs/macos.md` checklist on Apple Silicon, and
   `.\tools\windows-validate.ps1` on Windows PowerShell 5.1.
+- Operator smoke check after the six adoptions: passed (operator-reported on
+  2026-12-16: a setup smoke test and verification sessions with the agents
+  found no problems). It does not replace the host runs and manual steps
+  above, which stay pending.
 
 ## Change `trusted-mirror-cache` (2026-12-15)
 

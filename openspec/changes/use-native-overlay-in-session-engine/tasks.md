@@ -4,22 +4,22 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
 
 ## 1. Preparation
 
-- [ ] 1.1 Create the branch `use-native-overlay-in-session-engine` from a clean local `main` in `hull-core`, and create the scratch directory with a `logs/` subdirectory. Verify that `git status --short` is empty on the new branch.
+- [x] 1.1 Create the branch `use-native-overlay-in-session-engine` from a clean local `main` in `hull-core`, and create the scratch directory with a `logs/` subdirectory. Verify that `git status --short` is empty on the new branch.
 
 ## 2. Engine on kernel overlay
 
-- [ ] 2.1 First add tests to `tests/test_engine.py` and confirm that they fail:
+- [x] 2.1 First add tests to `tests/test_engine.py` and confirm that they fail:
   - `container_options()` has no `/dev/fuse` and keeps `--device=/dev/net/tun`. The existing expected list at line ~434 changes.
   - `launcher/engine/storage.conf` sets `mount_program = ""` and `mountopt = "nodev"` under `[storage.options.overlay]` (design D1).
   - The Containerfile runs `chown -R -h podman:podman /opt/hull-engine/probe-rootfs` after creating the skeleton (design D3).
 
   Then change the three files, and update the `container_options()` docstring and the Containerfile comments. Verify that `python3 -I -m unittest tests.test_engine` passes.
-- [ ] 2.2 In `setup/toolchains.py`, drop `--device /dev/fuse` from `store_command()`, with a test in `tests/test_toolchains.py` that the helper command has no `--device` option. Verify that `python3 -I -m unittest tests.test_toolchains` passes.
-- [ ] 2.3 In `network/qualify.py`, `ENGINE_STATE` reports `fuse=absent` or `fuse=present`, and the gate expects `fuse=absent` (design D2). Update the fake engine state in `tests/test_qualification.py` (line ~314), and add a case where `fuse=present` fails the gate with the hardening message. Verify that `python3 -I -m unittest tests.test_qualification` passes.
+- [x] 2.2 In `setup/toolchains.py`, drop `--device /dev/fuse` from `store_command()`, with a test in `tests/test_toolchains.py` that the helper command has no `--device` option. Verify that `python3 -I -m unittest tests.test_toolchains` passes.
+- [x] 2.3 In `network/qualify.py`, `ENGINE_STATE` reports `fuse=absent` or `fuse=present`, and the gate expects `fuse=absent` (design D2). Update the fake engine state in `tests/test_qualification.py` (line ~314), and add a case where `fuse=present` fails the gate with the hardening message. Verify that `python3 -I -m unittest tests.test_qualification` passes.
 
 ## 3. Old-format store guard
 
-- [ ] 3.1 Add `store_format_old(library)` to `setup/toolchains.py` (design D4). First add tests for each case and confirm that they fail:
+- [x] 3.1 Add `store_format_old(library)` to `setup/toolchains.py` (design D4). First add tests for each case and confirm that they fail:
   - no store, or no marker file, gives false;
   - `false` gives false;
   - `true` and `true\n` give true;
@@ -27,7 +27,7 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
   - a symlink, a file over 64 bytes and an unreadable file give true.
 
   Verify that the tests pass.
-- [ ] 3.2 Guard `add` and `restore` through `_install_recipe()`, and guard `verify`, for toolchains that list images (design D6). Share one guidance message with setup, depending on the platform (design D5). Test each case:
+- [x] 3.2 Guard `add` and `restore` through `_install_recipe()`, and guard `verify`, for toolchains that list images (design D6). Share one guidance message with setup, depending on the platform (design D5). Test each case:
   - **`add` with images:** it fails before any fetch or helper call, and the library is unchanged.
   - **`add` and `verify` of a file-only toolchain:** they proceed.
   - **`restore`:** it skips the image recipe with the guidance, restores an independent file recipe, and exits nonzero.
@@ -35,11 +35,11 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
   - **`remove`:** it still calls the helper's `rmi`, and leaves the marker alone.
 
   Verify that `python3 -I -m unittest tests.test_toolchains` passes.
-- [ ] 3.3 In `launch_env()`, leave out the `store` line and add the guidance warning when the store is old-format. Test that `launch-env` then prints no `store` line, prints the warning on stderr, and keeps the `path`, `env` and `state` lines. Verify that `python3 -I -m unittest tests.test_toolchains` passes.
+- [x] 3.3 In `launch_env()`, leave out the `store` line and add the guidance warning when the store is old-format. Test that `launch-env` then prints no `store` line, prints the warning on stderr, and keeps the `path`, `env` and `state` lines. Verify that `python3 -I -m unittest tests.test_toolchains` passes.
 
 ## 4. Setup
 
-- [ ] 4.1 In `setup/setup.py`, check the store as design D5 describes, and test each branch in `tests/test_setup.py`:
+- [x] 4.1 In `setup/setup.py`, check the store as design D5 describes, and test each branch in `tests/test_setup.py`:
   - **Image toolchains, macOS entry:** setup stops before the review prompt. The message names the toolchains, `podman machine rm` with the default machine name, and the restore offer.
   - **Image toolchains, Windows entry:** the same.
   - **Image toolchains, native Linux:** setup stops before the review prompt. The message names the toolchains with the remove, rerun and add steps.

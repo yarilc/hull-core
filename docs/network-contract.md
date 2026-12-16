@@ -302,8 +302,8 @@ A session whose toolchain library holds images gets a private container engine
   probe engine configured like a session's must show its documented hardening
   (PID 1 as the engine user with `cap_setuid,cap_setgid,cap_sys_chroot` and the
   bounding set with `cap_chown` as well, no root process, no-new-privileges, the
-  derived seccomp profile, the keep-id mapping, the FUSE and TUN devices) and a
-  read-only store; a nested container started with `--network=host` must see its
+  derived seccomp profile, the keep-id mapping, the TUN device and no FUSE
+  device) and a read-only store; a nested container started with `--network=host` must see its
   own procfs and host name, no secrets, no route and no TCP path out. Every limit
   file of the engine's cgroup root must refuse a write, both from the engine user
   without capabilities and from a nested root that mounts the engine's cgroup

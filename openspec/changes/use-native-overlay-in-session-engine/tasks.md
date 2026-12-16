@@ -73,7 +73,7 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
   - as unavailable in the session, with their reasons: the macOS upgrade end to end (setup stop, machine removal and restore), a Windows WSL machine, and a native Linux host.
 
   Commit it, and verify that `git status --short` is empty.
-- [ ] 6.3 Remove `.scratch/use-native-overlay-in-session-engine/` after checking its contents. Verify that the directory no longer exists.
+- [x] 6.3 Remove `.scratch/use-native-overlay-in-session-engine/` after checking its contents. Verify that the directory no longer exists.
 
 ## Workflow follow-up
 

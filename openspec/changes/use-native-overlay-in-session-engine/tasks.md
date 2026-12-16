@@ -51,12 +51,12 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
 
 ## 5. Documentation
 
-- [ ] 5.1 Update `docs/templates/toolchains.md.tmpl` (design D7):
+- [x] 5.1 Update `docs/templates/toolchains.md.tmpl` (design D7):
   - the hardening exceptions without FUSE;
   - in the container-tests section, the kernel overlay storage and the keep-id cost, measured at about 1.5 s per nested container start against about 60 ms in the default user namespace.
 
   Render with `python3 -I tools/render_docs.py`. Verify that `python3 -I tools/render_docs.py --check` passes, and that `grep -n -i fuse docs/toolchains.md` finds no engine device.
-- [ ] 5.2 Update:
+- [x] 5.2 Update:
   - `docs/network-contract.md`: the engine exceptions without FUSE;
   - `docs/setup.md`: the upgrade note gains the one-time store rebuild, the machine-host and native Linux paths, and the rollback effect;
   - `CHANGELOG.md`: an `[Unreleased]` entry marked breaking.
@@ -65,7 +65,7 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
 
 ## 6. Validation
 
-- [ ] 6.1 Commit the work on the branch. Run `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its output and `map sha256` for the record. Write one script per independent check under the scratch directory, each with its own log. Run them in parallel through Haiku subagents, and check each report against its log. The runtime checks must include the qualification through the real wrapper, which covers design D3 and the `fuse=absent` state, and a session engine that runs a library systemd image. Fix every failure the change causes. Record a failure caused by the session's nesting (design D8) as unavailable, with its reason. Verify that every selected check passes or is recorded as unavailable.
+- [x] 6.1 Commit the work on the branch. Run `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its output and `map sha256` for the record. Write one script per independent check under the scratch directory, each with its own log. Run them in parallel through Haiku subagents, and check each report against its log. The runtime checks must include the qualification through the real wrapper, which covers design D3 and the `fuse=absent` state, and a session engine that runs a library systemd image. Fix every failure the change causes. Record a failure caused by the session's nesting (design D8) as unavailable, with its reason. Verify that every selected check passes or is recorded as unavailable.
 - [ ] 6.2 Add the change's record to `docs/validation.md`:
   - the selection and its `map sha256`;
   - each check with its result, naming the checks that shared an engine;
@@ -79,5 +79,8 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
 
 - Archive the change, syncing its delta specs into `session-container-engine`, `toolchain-library` and `container-setup`, then merge the branch into the local `main`. Push only when the user asks.
 - The next reference release carries the change to the six wrappers, through its own adoption change.
-- Follow-up: the unavailable checks of 6.2 on a real macOS upgrade, a Windows WSL machine and a native Linux host.
 - Separate changes from the same exploration: the engine's task budget, where the engine API stopped answering at about six parallel systemd targets, and its CPU budget.
+
+## Follow-up after closure
+
+- The checks of 6.2 that the session cannot run: the runtime modes with a freshly built engine image, the macOS upgrade end to end, a Windows WSL machine and a native Linux host.

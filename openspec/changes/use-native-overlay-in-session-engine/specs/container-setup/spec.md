@@ -18,11 +18,7 @@ Before it prepares the images of a new release, setup SHALL read the marker of t
 - **THEN** setup neither deletes nor refuses the store
 
 ### Requirement: Setup stops on an old-format store with image toolchains
-When the store marker reads `true` and an installed toolchain lists an image, setup SHALL stop before preparing anything and keep the current release. It SHALL convert no store and rebuild no image. Its message SHALL name those toolchains and give the platform's rebuild guidance:
-- **macOS and Windows:** close the wrapper sessions, remove the dedicated Podman machine, and rerun setup, which recreates the machine and offers to restore the toolchains saved on the host;
-- **native Linux:** remove the image toolchains with `--hull-toolchain remove`, which the current release still runs, rerun setup, and add them again.
-
-The upgrade guidance in `docs/setup.md` SHALL describe this one-time rebuild.
+When the store marker reads `true` and an installed toolchain lists an image, setup SHALL stop before preparing anything, keep the current release, and convert or rebuild nothing. Its message SHALL name those toolchains and the platform's rebuild steps: on macOS and Windows, remove the dedicated Podman machine, rerun setup and restore; on native Linux, remove the image toolchains, rerun setup and add them again. `docs/setup.md` SHALL describe this one-time rebuild.
 
 #### Scenario: Machine host with image toolchains
 - **GIVEN** a macOS or Windows installation whose store marker reads `true` and whose library lists an image toolchain

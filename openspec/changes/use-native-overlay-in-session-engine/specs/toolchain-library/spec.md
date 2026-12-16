@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Old-format image store is refused
-A store whose `overlay/.has-mount-program` marker reads `true` is an old-format store: an earlier Hull's store helper wrote it for fuse-overlayfs. `--hull-toolchain add` and `restore` of a recipe that lists images, and `verify` of a toolchain that lists images, SHALL refuse an old-format store before they fetch, store or check anything, and SHALL leave the library unchanged. Their message SHALL name the store and give the platform's rebuild guidance, the same as setup's. Toolchains without images SHALL be added, restored and verified as before, since they never use the store. `remove` SHALL keep working on an old-format store, deleting the images no other toolchain lists. A store without the marker, or with any other content, SHALL NOT be refused.
+A store whose `overlay/.has-mount-program` marker reads `true` is old-format: an earlier Hull wrote it for fuse-overlayfs. `--hull-toolchain add`, `restore` and `verify` SHALL refuse an old-format store for a toolchain that lists images, before they fetch, store or check anything, with the store's name and setup's rebuild guidance. Toolchains without images and `remove` SHALL work as before. A store without that marker content SHALL NOT be refused.
 
 #### Scenario: Add on an old-format store
 - **GIVEN** the library's store marker reads `true`
@@ -33,7 +33,7 @@ A store whose `overlay/.has-mount-program` marker reads `true` is an old-format 
 ## MODIFIED Requirements
 
 ### Requirement: Read-only image store in the library
-The library SHALL keep recipe images in one image store inside it, written only by `--hull-toolchain`. The command SHALL write the store through a helper container of the installed engine image, using the host's network and the host CA trust saved by setup. The helper SHALL get no FUSE device and SHALL write layers in the kernel overlay format that session engines read. The store SHALL keep each image's registry digests. An image shared by several toolchains SHALL be stored once and kept until no toolchain lists it.
+The library SHALL keep recipe images in one image store inside it, written only by `--hull-toolchain`. The command SHALL write the store through a helper container of the installed engine image, using the host's network and the host CA trust saved by setup. The helper, without a FUSE device, SHALL write the kernel overlay format. The store SHALL keep each image's registry digests. An image shared by several toolchains SHALL be stored once and kept until no toolchain lists it.
 
 #### Scenario: Digests kept
 - **WHEN** `add` pulls an image by the digest of a multi-platform index

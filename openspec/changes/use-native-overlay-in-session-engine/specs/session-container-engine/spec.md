@@ -18,7 +18,7 @@ The engine SHALL mount the root file systems of nested containers and image buil
 ## MODIFIED Requirements
 
 ### Requirement: Engine for sessions with library images
-A session SHALL get a private container engine when the toolchain library is mounted and its image store holds at least one image. This SHALL apply in every network mode, to application and `--hull-shell` sessions alike. Otherwise the launcher SHALL create no engine, and `CONTAINER_HOST` and `DOCKER_HOST` SHALL be absent from the session. A store that an earlier Hull wrote for fuse-overlayfs SHALL give the session no engine either: the launcher SHALL warn, naming the store and how to rebuild it, and the session SHALL still start.
+A session SHALL get a private container engine when the toolchain library is mounted and its image store holds at least one image. This SHALL apply in every network mode, to application and `--hull-shell` sessions alike. Otherwise, or when an earlier Hull wrote the store for fuse-overlayfs, the launcher SHALL create no engine, and `CONTAINER_HOST` and `DOCKER_HOST` SHALL be absent from the session.
 
 #### Scenario: Library with an image
 - **GIVEN** the operator added a toolchain with an image
@@ -78,8 +78,7 @@ The wrapper SHALL NOT widen these for a nested tool.
 ### Requirement: Engine documentation
 `docs/toolchains.md` (linked from `README.md`) SHALL describe:
 - when a session has an engine, its endpoint and how images reach it;
-- its storage lifecycle, budgets and hardening exceptions;
-- its storage driver, and the measured start cost of nested containers run with `--userns=keep-id`;
+- its storage lifecycle and driver, budgets and hardening exceptions;
 - that a session with an engine sees the host's `/sys` read-only;
 - systemd containers and explicit nested limits: the engines where they work, the delegation exception, and what a test cannot exercise on an engine without controllers.
 

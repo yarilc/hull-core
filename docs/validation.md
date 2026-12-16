@@ -1,5 +1,68 @@
 # Validation record
 
+## PowerShell tool test storage (`powershell-test-tmpdir`, 2026-12-16)
+
+`tests/test_powershell_tool.py` wrote its stub `podman` and `curl` into
+`tempfile.TemporaryDirectory()` and ignored `HULL_TEST_TMPDIR`. In a session
+whose `/tmp` is `noexec`, `tools/powershell.sh` could not run the stubs, and
+four tests failed for the session's reasons. Both `setUp` methods now create
+their temporary directory under `HULL_TEST_TMPDIR` when it is set, and under
+the default temporary directory otherwise. This resolves the observation on
+`tests/test_powershell_tool.py` in the `hull-ref-16` record. The test is
+reference-only, so the change needs no tag and no adoption. The
+`unit-test-runner` spec gains the requirement that host unit test stubs run
+from the test temporary directory.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and a `noexec` `/tmp`.
+Unit runs had `/usr/local/bin` removed from `PATH` and a new `0700` test
+directory on the workspace mount, removed afterwards. Haiku sub-agents ran
+every check from a prepared script, and each report was checked against its
+log. The unit tests, the Python 3.9 compile and the static check ran in
+parallel. The compile was the only check on the session engine.
+
+- **Reproduction before the fix.** On `8930f96`, with `HULL_TEST_TMPDIR` on
+  the workspace mount, 12 tests ran in 46.3 s with 2 failures and 2 errors:
+  - `test_explicit_override_missing_fails_closed` and
+    `test_toolchain_index_discovery_present` raised `FileNotFoundError` on the
+    stub's `calls.log` under `/tmp`, because the stub never ran;
+  - `test_explicit_override_present` exited 1 with
+    `HULL_POWERSHELL_IMAGE is not available locally in podman: localhost/custom-pwsh:1.0.0`;
+  - `test_toolchain_index_missing_image_falls_back_and_fails_offline` exited
+    0 instead of failing.
+
+  The two toolchain index tests took about 46 s each. Bash skipped the stubs
+  it could not execute and found the real `podman`, which ran the registered
+  `localhost/powershell:1.0.0` image.
+- **Same run with the fix.** All 12 tests passed in 1.2 s. With
+  `HULL_TEST_TMPDIR` unset and `TMPDIR` on a new workspace directory, all 12
+  passed in 1.18 s, so the default temporary directory still works. No
+  `tempfile.TemporaryDirectory()` without `dir=` is left in the module.
+- **Unit tests.** `python3 -B tools/parallel_tests.py test_powershell_tool` on
+  `e1108de`: 12 tests passed in 1.14 s. A first run also passed (12 tests,
+  runner exit 0), but the check script wrote its summary and the runner log to
+  the same file, which overwrote the log's head. The run was repeated alone
+  with its own log.
+- **Python 3.9.25** compiled `tests/test_powershell_tool.py` in the local
+  `docker.io/rockylinux/rockylinux` image, with `--network=none` and a
+  read-only checkout.
+- **Static checks.** `git diff --check` and `legacy-names.py` exited 0, and
+  `openspec validate powershell-test-tmpdir --strict` passed.
+- **Unavailable in the session:** the `verify` job, which runs after the push.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `e1108de`, map
+SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`)
+printed these checks:
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_powershell_tool
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_powershell_tool.py
+Checks: git diff --check
+```
+
+Follow-up after closure:
+- Push hull-core and check that its `verify` job is green, including the
+  "Host unit tests" step (pending).
+
 ## Parity history commits in propagation (`keep-parity-history-commits`, 2026-12-16)
 
 `tools/propagate.py --apply` replaced the old tag's commit everywhere in a

@@ -703,14 +703,22 @@ test checks, is fixed in the wrapper on the same branch.
 Commit in each wrapper with the printed message and the co-author trailer, then
 merge `adopt-hull-ref-N` into `main`. The tool already moved the "Contract
 adoption" cells of that wrapper's row and of the reference row. Before the
-merge, update the parity table in the wrapper's `docs/network-contract.md`:
-- add the adoption's results to the wrapper's "Real enforcement" cell, beside
-  the earlier entries, which keep their tags;
-- copy the reference row from `hull-core`.
+merge, add the adoption's results to the wrapper's "Real enforcement" cell in
+its `docs/network-contract.md`, beside the earlier entries, which keep their
+tags. Then align the parity tables from `hull-core`
+([Family alignment](#family-alignment)):
 
-Then copy the wrapper's row into `hull-core` and the other wrappers,
-so that the reference row and the six wrapper rows are identical across the
-repositories. The user pushes the branches and the tag.
+```bash
+python3 -I tools/parity.py sync
+python3 -I tools/parity.py check table
+```
+
+`sync` takes the reference row from `hull-core` and each wrapper's row from
+that wrapper. The wrapper's new row therefore reaches `hull-core` and the other
+wrappers, and the reference row reaches the wrapper. `check table` must print
+`table: aligned`. Commit the contract in each repository that `sync` wrote,
+the wrapper's on `adopt-hull-ref-N` before its merge. The user pushes the
+branches and the tag.
 
 ## 5. Follow-up after closure
 
@@ -801,6 +809,10 @@ bash tools/mirror-validate.sh --no-live .
 `tools/propagate.py --checklist` (`kind`, `name`, `command`); a new entry kind or
 name is added to both, with `tests/test_adoption_run.py`.
 
+`tools/parity.py` loads the parity table format (`row_cells`, `PARITY_HEADER`,
+`REFERENCE_ROW` and `display_name`) from `tools/propagate.py`, so a change to
+that format also runs `tests/test_parity.py`.
+
 `tools/propagate.py` parses the wrappers' `tests/test_reference_copy.py` as text
 (`REFERENCE_TAG`, `REFERENCE_COMMIT` and one `'path': 'sha256',` line per
 `MANIFEST` entry). If that file's format changes, update the tool and
@@ -851,3 +863,55 @@ A kit release follows these steps:
    packages, attests and publishes.
 5. Download the assets, run `sha256sum -c SHA256SUMS`, and verify the
    attestations with `gh attestation verify <file> --repo <owner>/<kit>`.
+
+## Family alignment
+
+Three texts must be identical across the family. `tools/parity.py` checks them
+in the checkouts beside this one, and copies each from its source:
+
+| Item | Text | Repositories | Source |
+| --- | --- | --- | --- |
+| `table` | the parity table of `docs/network-contract.md` | the seven Hull repositories of `setup/family-paths.json` | each row from its owner: the reference row from `hull-core`, a wrapper's row from that wrapper, found by the `display_name` of its `agent/profile.json` |
+| `block` | the "Family workspace" block of `AGENTS.md`, from `<!-- family-workspace:start -->` to `<!-- family-workspace:end -->` | the seven, the ten kits above and the workspace root | `hull-core` |
+| `section` | the body of the "Change workflow and validation environments" section of `AGENTS.md` | the seven | `hull-core`; each repository keeps its own heading level |
+
+With the block, every `CLAUDE.md` of those repositories and of the root must
+hold exactly `@AGENTS.md`. The tool reports one that does not, and never
+writes it.
+
+```bash
+python3 -I tools/parity.py check                  # all three texts
+python3 -I tools/parity.py check block section    # the check the selector prints for AGENTS.md
+python3 -I tools/parity.py sync                   # write each source into the copies that differ
+python3 -I tools/parity.py sync --from hull-core  # take every parity row from one repository
+```
+
+`check` prints one line for each copy that differs, then `<item>: aligned` or
+the number of copies that differ per item. It exits 1 when anything differs.
+`sync` writes only the working tree and prints each file it wrote. It never
+stages, commits or switches branches.
+
+Both commands read and parse every file first. They exit 2 and write nothing
+when any of these is wrong:
+
+- a checkout is missing;
+- an `AGENTS.md` lacks the block markers, or a Hull `AGENTS.md` lacks the
+  section;
+- a contract has no parity table, or more than one;
+- a row lacks a cell or has an extra one;
+- a table lacks a repository's row, or has a row whose label belongs to no
+  repository.
+
+To change the block or the section, edit it in `hull-core/AGENTS.md`, run
+`sync`, and commit the same edit in every repository that it wrote, in the
+same change.
+
+Use `sync --from` only when one repository holds edits to rows that other
+repositories own. An example is a release that updates every wrapper's row in
+`hull-core`.
+
+The selector never prints the table check: between a tag and the last
+adoption the tables differ, and step 4 checks them when an adoption completes.
+A new kit joins the list in [Toolchain kits](#toolchain-kits) and `KITS` in
+`tools/parity.py` in the same change. `tests/test_parity.py` checks that the
+two lists match.

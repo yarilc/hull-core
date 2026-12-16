@@ -601,7 +601,12 @@ library. Before it prepares anything, setup checks that marker:
   wrapper sessions, remove the dedicated machine (`podman machine stop hull`,
   then `podman machine rm hull` for the default machine name), and rerun setup:
   it recreates the machine and offers to restore the toolchains saved on the
-  host. Everything inside the machine can be recreated this way.
+  host. Everything inside the machine can be recreated this way, except local
+  images: setup names the toolchains that use one, and the restore reports
+  them. Build each of those images again in the new machine, for example with
+  the kit that built it, and add the recipe that build writes with
+  `--hull-toolchain add <recipe.json>`; then run `--hull-toolchain restore`
+  again for the toolchains that require them.
 - On native Linux, with image toolchains installed, setup stops and names them.
   Remove them with `--hull-toolchain remove <name>`, which the installed release
   still runs, rerun setup, and add them again with

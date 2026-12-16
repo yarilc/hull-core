@@ -4,11 +4,11 @@ Scratch for this change goes under `.scratch/rebuild-local-images-after-machine-
 
 ## 1. Preparation
 
-- [ ] 1.1 Create the branch `rebuild-local-images-after-machine-recreation` from a clean local `main` in `hull-core`, and create the scratch directory with a `logs/` subdirectory. Verify that `git status --short` is empty on the new branch.
+- [x] 1.1 Create the branch `rebuild-local-images-after-machine-recreation` from a clean local `main` in `hull-core`, and create the scratch directory with a `logs/` subdirectory. Verify that `git status --short` is empty on the new branch.
 
 ## 2. Guidance names local-image toolchains
 
-- [ ] 2.1 First add tests to `tests/test_toolchains.py` and confirm that they fail:
+- [x] 2.1 First add tests to `tests/test_toolchains.py` and confirm that they fail:
   - `local_image_toolchains()` returns the sorted names whose manifest `images` hold a record with a `local` key, and leaves out file-only and digest-pinned toolchains.
   - On a machine host, with an old-format store, the message from `add`, `verify`, `launch-env` and `old_store_check()` names a local-image toolchain with the rebuild step: build it again in the new machine, for example with its kit, then add the recipe it writes. It does not name a digest-pinned toolchain that way.
   - On a machine host with no local-image toolchain, the message is unchanged.
@@ -18,7 +18,7 @@ Scratch for this change goes under `.scratch/rebuild-local-images-after-machine-
 
 ## 3. Restore reports a lost local image
 
-- [ ] 3.1 First add a test to `tests/test_toolchains.py` and confirm that it fails. On a machine host, a saved recipe `db` lists a local image the fake engine does not have, and a saved recipe `solo` is file-only. `restore`:
+- [x] 3.1 First add a test to `tests/test_toolchains.py` and confirm that it fails. On a machine host, a saved recipe `db` lists a local image the fake engine does not have, and a saved recipe `solo` is file-only. `restore`:
   - fails `db` with its image ID and the rebuild step, before any source fetch or helper call;
   - restores `solo`;
   - exits 1.
@@ -27,7 +27,7 @@ Scratch for this change goes under `.scratch/rebuild-local-images-after-machine-
 
 ## 4. Documentation
 
-- [ ] 4.1 Update `docs/templates/toolchains.md.tmpl` (design D3):
+- [x] 4.1 Update `docs/templates/toolchains.md.tmpl` (design D3):
   - the restore bullet says that recipes with local images are not restored after a machine recreation, and that their dependents are restored by a second `restore` once the rebuilt toolchains are added;
   - the "Local images on macOS and Windows" section gains a "Machine recreated" bullet.
 

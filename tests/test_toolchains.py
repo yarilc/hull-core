@@ -840,6 +840,51 @@ class ToolchainTests(unittest.TestCase):
         self.assertIn('podman machine rm hull', err.getvalue())
         self.assertEqual(self.engine.store, {})
 
+    def test_old_format_store_guidance_names_local_image_toolchains(self):
+        # container-setup: Machine host with local-image toolchains; the same guidance from add, verify
+        # and launch-env (rebuild-local-images-after-machine-recreation, design D1).
+        identity = 'sha256:' + 'e' * 64
+        self.engine.local_images[identity] = 'e' * 64
+        host_root = self.base / 'host-local'
+        host_root.mkdir(mode=0o700)
+        machine = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root)}
+        toolchains.add(self.library, self.recipe(), machine)
+        toolchains.add(self.library, self.image_recipe(), machine)
+        toolchains.add(self.library, self.image_recipe(name='dev', images=[{'local': identity,
+                                                                            'name': 'localhost/runtime:dev'}]), machine)
+        self.assertEqual(toolchains.local_image_toolchains(toolchains.installed(self.library)), ['dev'])
+        self.old_store()
+        rebuild = ('lived only in the machine: dev. Build each image again in the new machine, for example with '
+                   'the kit that built it, then add the recipe that build writes with --hull-toolchain add')
+        base = toolchains.base_reference(toolchains.INSTALLATION)
+
+        def messages(env):
+            found = []
+            for call in (lambda: toolchains.add(self.library, self.image_recipe(name='db2'), env),
+                         lambda: toolchains.verify(self.library, None, env),
+                         lambda: toolchains.old_store_check(self.library, env)):
+                with self.assertRaises(common.SetupError) as raised:
+                    call()
+                found.append(str(raised.exception))
+            found += toolchains.launch_env(self.library, base, env=env)[1]
+            return found
+
+        on_machine = messages(machine)
+        self.assertEqual(len(on_machine), 4)
+        for message in on_machine:
+            self.assertIn('podman machine rm hull', message)
+            self.assertIn(rebuild, message)
+        # Native Linux keeps its images in the host engine: no rebuild step.
+        for message in messages(self.env):
+            self.assertIn('Remove the image toolchains db, dev with --hull-toolchain remove', message)
+            self.assertNotIn('lived only in the machine', message)
+        # A machine host with no local-image toolchain gets the restore steps only.
+        toolchains.remove(self.library, 'dev', machine)
+        with self.assertRaises(common.SetupError) as raised:
+            toolchains.old_store_check(self.library, machine)
+        self.assertIn('podman machine rm hull', str(raised.exception))
+        self.assertNotIn('lived only in the machine', str(raised.exception))
+
     def test_setup_store_check_on_an_old_format_store(self):
         # container-setup: Setup deletes an empty old-format image store / Setup stops on an
         # old-format store with image toolchains (use-native-overlay-in-session-engine, design D5).
@@ -2009,6 +2054,49 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual(sorted(toolchains.installed(self.library)), ['solo'])
         self.assertIn('local archive not found', err.getvalue())
         self.assertIn('required toolchain failed to restore: java', err.getvalue())
+
+    def test_restore_reports_a_local_image_lost_with_the_machine(self):
+        # toolchain-library: Restore reports local images lost with the machine
+        # (rebuild-local-images-after-machine-recreation, design D2).
+        identity = 'sha256:' + 'e' * 64
+        self.engine.local_images[identity] = 'e' * 64
+        host_root = self.base / 'host-local-restore'
+        host_root.mkdir(mode=0o700)
+        env = self.env | {'WRAPPER_HOST_SANDBOX_DIR': str(host_root)}
+        db = self.recipe(schema=2, name='db', env={}, check=['db'], default=False,
+                         sources=[self.archive_source(tool_archive(command='db'), label='db-part', strip_components=1)],
+                         images=[{'local': identity, 'name': 'localhost/runtime:dev'}])
+        solo = self.recipe(name='solo', env={}, archive_bytes=tool_archive(command='solo'), check=['solo'])
+        toolchains.add(self.library, db, env)
+        toolchains.add(self.library, solo, env)
+        # The machine is recreated: the library, the store and the local image are gone.
+        shutil.rmtree(self.library)
+        self.engine.store.clear()
+        del self.engine.local_images[identity]
+        helpers, pipelines = len(self.store_helpers()), len(self.engine.pipelines)
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(toolchains, 'extract_sources', wraps=toolchains.extract_sources) as extract, \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = toolchains.restore(self.library, None, env)
+        self.assertEqual(status, 1)
+        self.assertEqual(sorted(toolchains.installed(self.library)), ['solo'])
+        self.assertIn('restore db failed: local image ' + identity + ' (localhost/runtime:dev) is not in the '
+                      "machine's engine: recreating the machine loses local images; build it again there, for "
+                      'example with the kit that built it, and add the recipe that build writes', err.getvalue())
+        self.assertIn('Restored toolchain solo', out.getvalue())
+        # Nothing of db was fetched, copied or stored.
+        self.assertEqual([call.args[0]['name'] for call in extract.call_args_list], ['solo'])
+        self.assertEqual(len(self.store_helpers()), helpers)
+        self.assertEqual(len(self.engine.pipelines), pipelines)
+        self.assertEqual(self.engine.store, {})
+        # With the image still in the machine's engine, the saved recipe is restored.
+        self.engine.local_images[identity] = 'e' * 64
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = toolchains.restore(self.library, None, env)
+        self.assertEqual(status, 0)
+        self.assertEqual(sorted(toolchains.installed(self.library)), ['db', 'solo'])
+        self.assertEqual(self.engine.store['localhost/runtime:dev'], 'e' * 64)
 
     def test_restore_rejects_untrusted_symlink_or_mismatched_saved_recipes(self):
         host_root = self.base / 'host-bad-recipes'

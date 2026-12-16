@@ -793,9 +793,11 @@ class Propagation(unittest.TestCase):
     def test_reference_changes_of_the_range(self):
         write(self.reference, {'openspec/changes/alpha/specs/cap-a/spec.md': 'alpha\n',
                                'openspec/changes/beta/specs/reference-propagation/spec.md': 'beta\n',
-                               'openspec/changes/gamma/proposal.md': 'gamma\n'})
+                               'openspec/changes/gamma/proposal.md': 'gamma\n',
+                               # Workspace history in the range is not a reference change.
+                               'openspec/workspace-history/changes/2026-11-20-delta/proposal.md': 'delta\n'})
         git(self.reference, 'add', '-A')
-        git(self.reference, 'commit', '-qm', 'three changes')
+        git(self.reference, 'commit', '-qm', 'three changes and workspace history')
         (self.reference / 'openspec/changes/archive').mkdir()
         git(self.reference, 'mv', 'openspec/changes/beta', 'openspec/changes/archive/2026-11-25-beta')
         git(self.reference, 'commit', '-qm', 'archive beta')

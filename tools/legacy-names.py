@@ -7,11 +7,11 @@ Usage:
 Reference-only: this tool lives in hull-core and is never copied. It checks
 hull-core itself (the default), a wrapper checkout (the adoption checklist runs
 it) or a toolchain checkout. It scans the files Git tracks, skips history
-(planning changes, the validation record, released changelog sections and the
-parity table, whose adoption cells name each wrapper's current pin) and the
-citations listed in CITATIONS, and prints one `path:line: name` line for every
-old name it finds. It exits 1 when it finds one, 0 when it finds none and 2 when
-the checkout cannot be read.
+(planning changes, the workspace history, the validation record, released
+changelog sections and the parity table, whose adoption cells name each
+wrapper's current pin) and the citations listed in CITATIONS, and prints one
+`path:line: name` line for every old name it finds. It exits 1 when it finds
+one, 0 when it finds none and 2 when the checkout cannot be read.
 """
 import re
 import subprocess
@@ -37,7 +37,7 @@ OLD_NAMES = re.compile('|'.join((
 )))
 # The workspace directory keeps its name, so example paths below it are not product names.
 WORKSPACE_PATH = re.compile(r'[Ww]orkspace[\\/]$')
-SKIPPED_PREFIXES = ('openspec/changes/',)
+SKIPPED_PREFIXES = ('openspec/changes/', 'openspec/workspace-history/')
 SKIPPED_FILES = ('docs/validation.md', 'tools/legacy-names.py', 'tests/test_legacy_names.py')
 PARITY_HEADER = '| Wrapper | Contract adoption |'
 # Deliberate citations: (path, old name, text the line must contain). The same

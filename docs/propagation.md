@@ -127,12 +127,71 @@ at, and keep it.
 
 Host verification runs once per release, not after every tag. A release is the
 tag the operator picks for the wrappers' next adoption; the tags since the
-previous release are batched into it. After the release tag, as follow-up, run
-every mode of `python3 -I tools/select-tests.py --full` in full, without `-k`,
-on WSL and on the native Linux host. Record them under a section
+previous release are batched into it. After the release tag, as follow-up,
+`tools/release-run.sh` runs every entry of
+`python3 -I tools/select-tests.py --full` at the tag, modes in full and without
+`-k`, on WSL and on the native Linux host. Record the release under a section
 ``## Release `hull-ref-N` (date)`` in `docs/validation.md`, which names the
-tags it covers and lists each mode as pending until its result per host is
-added there.
+tags it covers and lists one pending entry per host:
+
+```text
+- `bash tools/release-run.sh hull-ref-N` on WSL: pending.
+- `bash tools/release-run.sh hull-ref-N` on the native Linux host: pending.
+```
+
+After the user pushes `main` and the tag, run the same lines on each host, in
+that host's hull-core clone:
+
+```bash
+git fetch origin --tags
+git switch --detach hull-ref-N
+bash tools/release-run.sh hull-ref-N
+```
+
+The runner refuses, with exit status 2 and before it writes anything, unless
+`hull-ref-N` is an annotated tag, `HEAD` is its commit and
+`git status --porcelain` is empty: an untracked change directory would add a
+check to the full tier. Then it:
+
+- records the commit and tag, the kernel, Podman, the cgroup manager and
+  controllers, the OCI runtime and the free space, and builds and runs nothing
+  when less than 1 GiB is free in the home or temporary directory;
+- builds from the tag, without pulling base images, the runtime image
+  (`--hull-build` under maintenance), the guard toolchain image from
+  `network/guard-build.Containerfile` and the engine image, and records each
+  ID; when a build fails, no entry runs;
+- runs the unit tests with `HULL_TEST_TMPDIR` on a new private directory: on
+  the host's Python when it is 3.11 or later, otherwise in the runtime image
+  it built (the Rocky 9 lab host has Python 3.9);
+- runs every lint, check and runner mode to its own full log, also after a
+  failure, and records the image tags around `--setup-runtime`;
+- lists the manual steps and the workspace checks as not run. A workspace
+  check, such as `python3 -I tools/parity.py check block section`, needs every
+  sibling checkout (`workspace_checks` in `tools/test-areas.json`), so the
+  session that changes a shared text runs it instead;
+- writes `summary.txt`: each build and entry with its exit status and result
+  line, then every skipped test with its reason. A skip that asks to prepare an
+  image is marked `NOT PREPARED` and fails the run;
+- packs the logs, `summary.txt`, `checklist.txt`, `env.txt` and the image lists
+  into `~/sbx-logs-hull-core-hull-ref-N-<host>-<time>.tar.gz`, a new archive
+  for each run, beside the directory of the same name.
+
+Its exit status is zero only when every build and entry passed. It never
+commits, switches branches, fetches, pushes or removes images. To rerun only
+some entries, for example after fixing a host problem, name them as
+`checklist.txt` does: `unit`, a lint or check name, or a mode without `--`
+(`runtime` for the default mode). The preflight and the builds run again, into
+a new archive:
+
+```bash
+bash tools/release-run.sh --only mux,network hull-ref-N
+```
+
+For each host, replace its pending entry in the release section with the
+result: the archive's name, then the build, entry and skip lines of its
+`summary.txt`, and its `result:` line. When a rerun with `--only` passes an
+entry that failed, record both archives. Keep the archives with the operator's
+records; the repository holds only the summaries.
 
 A tag that is not a release records only the session's checks. Its host
 follow-up line reads `resolved by the next release`, and names the release once

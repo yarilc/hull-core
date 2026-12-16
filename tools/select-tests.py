@@ -3,7 +3,7 @@
 
 Usage (from the repository root):
 
-    python3 -I tools/select-tests.py [--tag | --full] [--json] [BASE [HEAD]]
+    python3 -I tools/select-tests.py [--tag | --full] [--json | --checklist] [BASE [HEAD]]
 
 Without HEAD, the changed files are the working tree's against BASE (default
 HEAD), untracked files included; with HEAD, the files changed between the two
@@ -11,6 +11,14 @@ commits. The default tier keeps the map's -k selections; --tag prints the modes
 in full and the whole unit discovery, as required before a reference tag;
 --full prints everything. A changed file the map does not cover selects
 everything and is named. Git and the Python standard library only; Python 3.9+.
+
+--checklist prints the same entries, in the same order, as tab-separated kind,
+name and command lines for tools/release-run.sh, without the digest line. The
+kinds are image, prepare, unit, lint, check, workspace (a check of the map's
+workspace_checks, which needs every sibling checkout), mode and manual (the
+Python 3.9 compile is the manual entry py39). A mode is named without its
+leading --, or runtime for the default mode; a -k selection keeps its map name;
+an OpenSpec validation is named openspec-change-<name> or openspec-spec-<name>.
 """
 import argparse
 import ast
@@ -83,8 +91,8 @@ def mode_command(mode, selection=''):
     return ' '.join(part for part in ('bash', RUNNER, mode, selection) if part)
 
 
-def commands(selection, amap=None, images=None):
-    """[(group, command)] in output order."""
+def entries(selection, amap=None, images=None):
+    """[(group, kind, name, command)] in output order; see --checklist for the kinds and names."""
     amap = amap if amap is not None else areas.load()
     images = images if images is not None else profile_images()
     lines = []
@@ -95,32 +103,42 @@ def commands(selection, amap=None, images=None):
             needed += amap['images']['modes'].get(mode, [])
         for role in dict.fromkeys(needed):
             if images.get(role):
-                lines.append(('Images', f"{images[role]}:{amap['images']['tags'][role]}"))
+                lines.append(('Images', 'image', 'runtime' if role == 'agent' else role,
+                              f"{images[role]}:{amap['images']['tags'][role]}"))
     for name in selection['prepare']:
-        lines.append(('Prepare', amap['prepare'][name].format(**images)))
+        lines.append(('Prepare', 'prepare', name, amap['prepare'][name].format(**images)))
     unit = 'python3 -B tools/parallel_tests.py'
     if selection['whole_discovery']:
-        lines.append(('Unit tests', unit))
+        lines.append(('Unit tests', 'unit', 'unit', unit))
     elif selection['unit']:
-        lines.append(('Unit tests', unit + ' ' + ' '.join(selection['unit'])))
+        lines.append(('Unit tests', 'unit', 'unit', unit + ' ' + ' '.join(selection['unit'])))
     for name in selection['lint']:
-        lines.append(('Lint', amap['lint'][name]))
+        lines.append(('Lint', 'lint', name, amap['lint'][name]))
     if selection['py39']:
-        lines.append(('Lint', 'compile with Python 3.9 (Rocky 9 image): ' + ' '.join(selection['py39'])))
+        lines.append(('Lint', 'manual', 'py39',
+                      'compile with Python 3.9 (Rocky 9 image): ' + ' '.join(selection['py39'])))
+    workspace = amap.get('workspace_checks', [])
     for name in selection['checks']:
-        lines.append(('Checks', amap['checks'][name]))
+        lines.append(('Checks', 'workspace' if name in workspace else 'check', name, amap['checks'][name]))
     for item in selection['openspec']:
         kind, name = item.split(' ', 1)
-        lines.append(('Checks', f'openspec validate {name} --strict' + (' --type spec' if kind == 'spec' else '')))
+        lines.append(('Checks', 'check', f'openspec-{kind}-{name}',
+                      f'openspec validate {name} --strict' + (' --type spec' if kind == 'spec' else '')))
     for mode in amap['mode_order']:
         if mode in selection['modes']:
-            lines.append(('Runner modes', mode_command(mode)))
+            lines.append(('Runner modes', 'mode', mode[2:] if mode.startswith('--') else mode or 'runtime',
+                          mode_command(mode)))
         for item in selection['selections']:
             if item['mode'] == mode:
-                lines.append(('Runner modes', mode_command(mode, item['selection'])))
+                lines.append(('Runner modes', 'mode', item['name'], mode_command(mode, item['selection'])))
     for name in selection['manual']:
-        lines.append(('Manual', amap['manual'][name]))
+        lines.append(('Manual', 'manual', name, amap['manual'][name]))
     return list(dict.fromkeys(lines))
+
+
+def commands(selection, amap=None, images=None):
+    """[(group, command)] in output order."""
+    return list(dict.fromkeys((group, command) for group, _, _, command in entries(selection, amap, images)))
 
 
 def main(argv=None):
@@ -128,13 +146,20 @@ def main(argv=None):
     tier = parser.add_mutually_exclusive_group()
     tier.add_argument('--tag', action='store_const', const='tag', dest='tier', help='modes in full, whole discovery')
     tier.add_argument('--full', action='store_const', const='full', dest='tier', help='everything')
-    parser.add_argument('--json', action='store_true', help='print the selection as JSON')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--json', action='store_true', help='print the selection as JSON')
+    output.add_argument('--checklist', action='store_true',
+                        help='print tab-separated kind, name and command lines for the release runner')
     parser.add_argument('base', nargs='?', default='HEAD')
     parser.add_argument('head', nargs='?')
     args = parser.parse_args(argv)
     amap = areas.load()
     changed = changed_files(args.base, args.head)
     selection = select_paths(changed, args.tier or 'default', amap)
+    if args.checklist:
+        for _, kind, name, command in entries(selection, amap):
+            print(f'{kind}\t{name}\t{command}')
+        return 0
     lines = commands(selection, amap)
     if args.json:
         print(json.dumps({'changed': changed, 'selection': selection,

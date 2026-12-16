@@ -73,6 +73,10 @@ def validate(value):
     # The modes a wrapper's checklist keeps: its own image, profile and tests.
     for name in _strings(value.get('wrapper_modes'), 'wrapper_modes', empty=True):
         mode(name, 'wrapper_modes')
+    # The checks that need every sibling checkout: --checklist marks them for the host runners.
+    for name in _strings(value.get('workspace_checks', []), 'workspace_checks'):
+        if name not in value['checks']:
+            raise MapError(f'workspace_checks names the unknown check {name!r}')
     for pattern, lint in lint_rules:
         if lint not in value['lint']:
             raise MapError(f'lint_rules names the unknown lint {lint!r}')

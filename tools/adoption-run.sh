@@ -23,6 +23,9 @@
 # containers, or changes the checkout; besides its logs, archive and private
 # temporary directory it only rebuilds the engine image tag.
 #
+# The common runner code is in tools/run-common.sh, shared with
+# tools/release-run.sh.
+#
 # Test-only variables: HULL_ADOPTION_REFERENCE (the reference checkout that
 # tools/propagate.py reads, through its --reference option),
 # HULL_ADOPTION_HOST_PYTHON (the Python of the host unit tests) and
@@ -30,9 +33,13 @@
 set -Euo pipefail
 
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
+# shellcheck source=tools/run-common.sh
+source "$here/run-common.sh"
 reference=${HULL_ADOPTION_REFERENCE:-$(cd -- "$here/.." && pwd -P)}
-min_free_kib=${HULL_ADOPTION_MIN_FREE_KIB:-1048576}
-host_python=${HULL_ADOPTION_HOST_PYTHON:-python3}
+run_min_free_kib=${HULL_ADOPTION_MIN_FREE_KIB:-1048576}
+run_host_python=${HULL_ADOPTION_HOST_PYTHON:-python3}
+run_unit_args=(-v)
+run_unit_volumes=(--volume "$reference:$reference:ro")
 
 usage() {
     printf 'Usage: bash tools/adoption-run.sh [--only <name>[,<name>...]] <wrapper-checkout> <old-tag> <new-tag>\n' >&2
@@ -53,91 +60,26 @@ new=$3
 propagate=(python3 -I "$here/propagate.py" "$checkout" "$old" "$new" --checklist)
 [[ -z "${HULL_ADOPTION_REFERENCE:-}" ]] || propagate+=(--reference "$HULL_ADOPTION_REFERENCE")
 checklist=$("${propagate[@]}") || exit 1
+run_read_checklist "$checklist"
+run_select_only adoption-run "$only"
+run_open_logs "$(basename -- "$checkout")-$new" "$checklist"
 
-kinds=()
-names=()
-commands=()
-while IFS=$'\t' read -r kind name command; do
-    [[ -n "$kind" ]] || continue
-    kinds+=("$kind")
-    names+=("$name")
-    commands+=("$command")
-done <<< "$checklist"
-
-entry_names=()
-for i in "${!kinds[@]}"; do
-    [[ "${kinds[$i]}" == unit || "${kinds[$i]}" == check || "${kinds[$i]}" == mode ]] && entry_names+=("${names[$i]}")
-done
-selected=" ${entry_names[*]} "
-if [[ -n "$only" ]]; then
-    selected=' '
-    IFS=',' read -ra wanted <<< "$only"
-    for name in "${wanted[@]}"; do
-        if [[ " ${entry_names[*]} " != *" $name "* ]]; then
-            printf 'adoption-run: no checklist entry %s; the entries are: %s\n' "$name" "${entry_names[*]}" >&2
-            exit 2
-        fi
-        selected+="$name "
-    done
-fi
-
-host=$(hostname -s 2>/dev/null || printf '%s' "${HOSTNAME%%.*}")
-base="$HOME/sbx-logs-$(basename -- "$checkout")-$new-$host-$(date +%Y%m%d-%H%M%S)"
-logs=$base
-count=1
-while [[ -e "$logs" || -e "$logs.tar.gz" ]]; do
-    count=$((count + 1))
-    logs="$base-$count"
-done
-mkdir -- "$logs" || exit 1
-summary="$logs/summary.txt"
-note() {
-    printf '%s\n' "$*" | tee -a "$summary"
-}
-printf '%s\n' "$checklist" > "$logs/checklist.txt"
-
-image_of() {
-    local i
-    for i in "${!kinds[@]}"; do
-        [[ "${kinds[$i]}" == image && "${names[$i]}" == "$1" ]] && printf '%s' "${commands[$i]}"
-    done
-    return 0
-}
-
-tags() {
-    podman images --format '{{.Repository}}:{{.Tag}}' | sort > "$1"
-}
-
-finish() {
-    podman images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | sort > "$logs/images-after.txt" 2>&1
-    note "result: $1"
-    note "archive: $logs.tar.gz"
-    tar -czf "$logs.tar.gz" -C "$(dirname -- "$logs")" "$(basename -- "$logs")"
-    [[ "$1" == passed ]]
-    exit $?
+# run_command <kind> <command> <log>, called by run_entries.
+run_command() {
+    local words
+    read -ra words <<< "$2"
+    if [[ "$1" == check ]]; then
+        # The printed command names the hull-core sibling; run this reference's own copy of the tool instead.
+        where="reference $(basename -- "${words[2]}")"
+        (cd -- "$checkout" && "${words[0]}" "${words[1]}" "$here/$(basename -- "${words[2]}")" "${words[@]:3}") > "$3" 2>&1
+    else
+        (cd -- "$checkout" && "${words[@]}") > "$3" 2>&1
+    fi
 }
 
 # Preflight.
-{
-    printf 'checkout: %s\n' "$checkout"
-    git -C "$checkout" log -1 --format='commit: %H %d'
-    git -C "$checkout" status --porcelain | sed 's/^/status: /'
-    printf 'range: %s -> %s; only: %s\n' "$old" "$new" "${only:-all}"
-    uname -srm
-    podman version
-    podman info --format 'cgroups: {{.Host.CgroupManager}} {{.Host.CgroupControllers}}; runtime: {{.Host.OCIRuntime.Name}} {{.Host.OCIRuntime.Version}}'
-    df -Pk "$HOME" /tmp
-    "$host_python" --version
-} > "$logs/env.txt" 2>&1
-podman images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | sort > "$logs/images-before.txt" 2>&1
 preflight=passed
-for path in "$HOME" /tmp; do
-    free=$(df -Pk -- "$path" | awk 'NR == 2 {print $4}')
-    if [[ ! "$free" =~ ^[0-9]+$ ]] || (( free < min_free_kib )); then
-        note "preflight: ${free:-unknown} KiB free in $path, below $min_free_kib KiB"
-        preflight=failed
-    fi
-done
+run_preflight "$checkout" "range: $old -> $new; only: ${only:-all}" || preflight=failed
 for i in "${!kinds[@]}"; do
     [[ "${kinds[$i]}" == image ]] || continue
     if ! podman image exists "${commands[$i]}"; then
@@ -166,66 +108,5 @@ for i in "${!kinds[@]}"; do
 done
 
 # Entries.
-not_prepared=0
-for i in "${!kinds[@]}"; do
-    kind=${kinds[$i]}
-    name=${names[$i]}
-    if [[ "$kind" == manual ]]; then
-        note "manual: ${commands[$i]}"
-        continue
-    fi
-    [[ "$kind" == unit || "$kind" == check || "$kind" == mode ]] || continue
-    [[ "$selected" == *" $name "* ]] || continue
-    log="$logs/$name.log"
-    read -ra words <<< "${commands[$i]}"
-    where=''
-    [[ "$name" != setup-runtime ]] || tags "$logs/tags-before.txt"
-    if [[ "$kind" == unit ]]; then
-        if "$host_python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
-            private=$(mktemp -d "$HOME/.sbx-test-XXXXXX")
-            where="host $("$host_python" --version 2>&1)"
-            (cd -- "$checkout" && HULL_TEST_TMPDIR="$private" "$host_python" "${words[@]:1}" -v) > "$log" 2>&1
-            status=$?
-            [[ "$private" == "$HOME"/.sbx-test-* ]] && rm -rf -- "$private"
-        else
-            runtime=$(image_of runtime)
-            where="runtime image $runtime (host $("$host_python" --version 2>&1) is older than 3.11)"
-            podman run --rm --network=none --userns=keep-id --user "$(id -u):$(id -g)" \
-                --volume "$checkout:$checkout" --volume "$reference:$reference:ro" --workdir "$checkout" \
-                --mount type=tmpfs,destination=/hull-test-tmp,tmpfs-mode=0700,U=true,tmpfs-size=1g \
-                --env HULL_TEST_TMPDIR=/hull-test-tmp --entrypoint python3 "$runtime" \
-                "${words[@]:1}" -v > "$log" 2>&1
-            status=$?
-        fi
-    elif [[ "$kind" == check ]]; then
-        # The printed command names the hull-core sibling; run this reference's own copy of the tool instead.
-        where="reference $(basename -- "${words[2]}")"
-        (cd -- "$checkout" && "${words[0]}" "${words[1]}" "$here/$(basename -- "${words[2]}")" "${words[@]:3}") > "$log" 2>&1
-        status=$?
-    else
-        (cd -- "$checkout" && "${words[@]}") > "$log" 2>&1
-        status=$?
-    fi
-    line=$(grep -E '^(OK|FAILED)' "$log" | tail -n 1)
-    note "$name exit=$status ${line:-no result line}${where:+ ($where)}"
-    (( status == 0 )) || result=failed
-    if [[ "$name" == setup-runtime ]]; then
-        tags "$logs/tags-after.txt"
-        if diff "$logs/tags-before.txt" "$logs/tags-after.txt" > "$logs/tags-diff.txt"; then
-            note 'setup-runtime tags: equal before and after'
-        else
-            note 'setup-runtime tags: different, see tags-diff.txt'
-        fi
-    fi
-    while IFS=$'\t' read -r test reason; do
-        [[ -n "$test" ]] || continue
-        if [[ "$reason" == prepare\ * ]]; then
-            note "  NOT PREPARED: $test: $reason"
-            not_prepared=1
-        else
-            note "  skipped: $test: $reason"
-        fi
-    done < <(sed -nE "s/^ *(.*) \.\.\. skipped '(.*)'\$/\1\t\2/p" "$log")
-done
-(( not_prepared == 0 )) || result=failed
+run_entries "$checkout" || result=failed
 finish "$result"

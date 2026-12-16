@@ -1,5 +1,106 @@
 # Validation record
 
+## Workspace history and family workspace block (`version-workspace-openspec-history`, 2026-12-16)
+
+The eleven OpenSpec changes archived in the unversioned workspace root's
+`openspec/` (2026-12-06 to 2026-12-11) now live, unchanged, in
+`openspec/workspace-history/changes/`, with a README for the directory.
+`tools/legacy-names.py` skips that directory as history. The root `openspec/`
+keeps only `config.yaml` and a README that points there. Every repository of
+the family, and the workspace root, now carry the same "Family workspace"
+block in `AGENTS.md`, between `<!-- family-workspace:start -->` and
+`<!-- family-workspace:end -->`. The ten kits gain `AGENTS.md` and a
+`CLAUDE.md` that imports it. `hull-opal` now has the shared "Change workflow
+and validation environments" section. The legacy-name tool and both tests are
+reference-only, so the change needs no tag and no adoption.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and a `noexec` `/tmp`.
+Unit runs had `/usr/local/bin` removed from `PATH` and a new `0700`
+`HULL_TEST_TMPDIR` under `.scratch/version-workspace-openspec-history/` in the
+workspace root, removed afterwards. Haiku sub-agents ran every unit run and
+every selected check from a prepared script with its own log, and each report
+was checked against its log. The unit tests, the Python 3.9 compile and the
+static checks ran in parallel. The compile was the only check on the session
+engine.
+
+- **History move.** `diff -r` between the root archive and the new
+  `changes/` reported only the root `.gitkeep`. The new directory holds 60
+  files plus the README. `openspec list` showed no new change, and
+  `openspec validate --specs` passed 35 of 35. After commit `7e4f437`, a
+  `git worktree` of that commit compared byte for byte with the root archive,
+  again apart from the `.gitkeep`. Only then were the root `openspec/changes/`
+  removed and the root README rewritten. The worktree was removed.
+- **Legacy-name check, before and after the fix.** With the history staged
+  and the tool unchanged, `python3 -I tools/legacy-names.py` exited 1 with 140
+  lines under `openspec/workspace-history/`: 138 in the four
+  `2026-12-06-rename-to-hull` files and 2 in
+  `2026-12-09-release-and-align-hull-wrappers`. In
+  `python3 -B tools/parallel_tests.py test_legacy_names test_propagate`, 53
+  tests passed and the extended `test_history_is_not_scanned` failed.
+  `test_reference_changes_of_the_range`, a regression guard with a history
+  file inside its tag range, already passed. After the fix, the tool exited 0
+  and all 54 tests passed.
+- **Block.** `hull-core` committed it as `bd28a07`. Each sibling has it on a
+  branch `version-workspace-openspec-history`:
+
+  | Repository | Commit | Repository | Commit |
+  | --- | --- | --- | --- |
+  | `hull-amber` | `7d8d108` | `go-toolchain` | `32bcc7f` |
+  | `hull-cobalt` | `6ebabb3` | `jvm-toolchain` | `bd2ac55` |
+  | `hull-jade` | `ef82b51` | `node-toolchain` | `3bb642f` |
+  | `hull-opal` | `01ded73` | `openspec-toolchain` | `1c74fec` |
+  | `hull-quartz` | `1ae3923` | `powershell-toolchain` | `19046d6` |
+  | `hull-slate` | `1b67345` | `python-toolchain` | `4fede74` |
+  | `al2023-systemd-toolchain` | `8f2e25c` | `rocky9-systemd-toolchain` | `e5e4e92` |
+  | `docgen-toolchain` | `46113cb` | `rust-toolchain` | `e9d2761` |
+
+  A check script read all 17 repositories and the unversioned root
+  `AGENTS.md`:
+  - the block bodies have one SHA-256,
+    `22b0b04acae7f1dd62e109ff9f87c2234bada710f824c0b5423e269810f57da0`;
+  - the seven "Change workflow and validation environments" bodies have one
+    SHA-256, `bf00e6ec44e71c5cc06fdfde8e23aaeff438566732ac51ef32b07e0e498d3300`;
+  - every `CLAUDE.md` is `@AGENTS.md`;
+  - the wrapper branches change only `AGENTS.md`, and the kit branches only
+    `AGENTS.md` and `CLAUDE.md`;
+  - no tracked file has a CRLF line ending;
+  - `git diff --check main` and `tools/legacy-names.py` passed in each
+    repository.
+
+  The only lines removed are the ones the design names:
+  - `hull-cobalt`'s `# Language conventions` section;
+  - `hull-quartz`'s sentence "Communicate with the user in the language and
+    style the user asks for.";
+  - `hull-opal`'s short `## Change workflow` section.
+- **Unit tests.** `python3 -B tools/parallel_tests.py test_adoption_run
+  test_legacy_names test_propagate` on `bd28a07`: 62 tests passed.
+- **Python 3.9.25** compiled `tests/test_legacy_names.py`,
+  `tests/test_propagate.py` and `tools/legacy-names.py` in the local
+  `docker.io/rockylinux/rockylinux` image, with `--network=none` and a
+  read-only checkout.
+- **Static checks.** `git diff --check`, `render_docs.py --check` and
+  `legacy-names.py` exited 0. The family check above passed again on the final
+  state, and `openspec validate version-workspace-openspec-history --strict`
+  passed.
+- **Unavailable in the session:** the hosted CI of the 17 repositories, which
+  runs after the push.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `bd28a07`, map
+SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`)
+printed these checks:
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_adoption_run test_legacy_names test_propagate
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_legacy_names.py tests/test_propagate.py tools/legacy-names.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        python3 -I tools/legacy-names.py
+```
+
+Follow-up after closure:
+- Push `hull-core`, the six wrappers and the ten kits, and check that their
+  hosted CI is green (pending).
+
 ## PowerShell tool test storage (`powershell-test-tmpdir`, 2026-12-16)
 
 `tests/test_powershell_tool.py` wrote its stub `podman` and `curl` into

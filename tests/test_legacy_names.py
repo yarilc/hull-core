@@ -69,6 +69,7 @@ class LegacyNames(unittest.TestCase):
         tag = OLD['tag']
         self.write('openspec/changes/archive/2026-01-01-old/proposal.md', tag + '\n')
         self.write('openspec/changes/active-change/design.md', tag + '\n')
+        self.write('openspec/workspace-history/changes/2026-01-01-workspace-old/proposal.md', tag + '\n')
         self.write('docs/validation.md', tag + '\n')
         self.write('CHANGELOG.md', '# Changelog\n\n## [Unreleased]\n\n- hull names\n\n## [0.1.0] - 2026-06-30\n\n- '
                    + tag + '\n')

@@ -1,5 +1,166 @@
 # Validation record
 
+## Kit caches on the session storage classes (`move-kit-caches-to-hull-cache`, 2026-12-16)
+
+The five language kits now keep their caches on the storage classes of
+`hull-ref-18`, not on the 128 MiB `noexec` `/tmp`:
+
+| Kit | Recipe variables |
+|---|---|
+| go | `GOPATH=/hull-cache/go`, `GOCACHE=/hull-scratch/go-build`, `GOTMPDIR=/hull-scratch` |
+| jvm | `maven3.9`: `MAVEN_OPTS=-Dmaven.repo.local=/hull-cache/maven/repository -Djava.io.tmpdir=/hull-scratch`; `java21` unchanged |
+| node | `npm_config_cache=/hull-cache/npm` |
+| python | `PIP_CACHE_DIR=/hull-cache/pip` |
+| rust | `CARGO_HOME=/hull-cache/cargo` |
+
+Each kit's smoke tests now stop first, naming `HULL_CACHE_DIR`,
+`HULL_SCRATCH_DIR` and the README prerequisites, in a session of an older
+Hull. The README prerequisites state that requirement and how to check it in a
+session, and name no `hull-ref-N` tag. The kits' specs and the `[Unreleased]`
+changelog sections follow. The node, rust and rocky9-systemd specs lose the
+`hull-ref-1+` / `hull-ref-1+` pairs that the rename left. hull-core gains the
+capability `toolchain-kit-storage` only. Its shared code, rendered documents
+and parity table do not change, so there is no tag and no propagation.
+
+Kit commits, each on the branch `move-kit-caches-to-hull-cache` of its
+checkout:
+
+| Kit | `main` | Commit |
+|---|---|---|
+| go | `40f7959` | `8dcb7bc` |
+| jvm | `d2aff80` | `8de6d19` |
+| node | `0f8f759` | `8fa2246` |
+| python | `6976def` | `02ad764` |
+| rust | `94ac99c` | `094b960` |
+| rocky9-systemd | `a9c7913` | `d99e7a9` |
+
+All checks ran on 2026-12-16 in a `hull-core` session at `hull-ref-18`, on
+Linux `aarch64` with host Python 3.11.2. In that session, `/tmp` was a 128 MiB
+`noexec` `tmpfs`, `/hull-cache` and `/hull-scratch` were on the guest disk,
+and the v1.0.0 kits were installed in `/toolchains`.
+
+Scripts, logs and unit test temporary directories were under
+`.scratch/move-kit-caches/` in the workspace root, and were removed
+afterwards. Each unit run set the kit's `<KIT>_TOOLCHAIN_TEST_TMPDIR` (and, for
+rocky9-systemd, `HULL_TEST_TMPDIR`) to a new `0700` directory there. Haiku
+sub-agents ran every unit and smoke run in parallel, each from a prepared
+script with its own log. Each report was checked against its log. None of
+these runs used the session container engine.
+
+**Spikes** (design S1 to S4):
+
+- S1: with `GOCACHE` on `/tmp` or `/hull-cache`, the second `go run .` failed
+  with `fork/exec <GOCACHE>/...: permission denied`, because Go 1.24 and later
+  executes the cached binary. On `/hull-scratch`, both runs and `go test`
+  passed. The build cache was 33 MiB after two runs, and 63 MiB after
+  `go test`.
+- S2: `go version`, `mvn -v` and `cargo --version` exit `0` with every cache
+  and temporary path missing, so the recipe check commands need neither
+  mount.
+- S3: with `java.io.tmpdir` on the `noexec` `/tmp`, jansi failed to load its
+  native library (`UnsatisfiedLinkError`). With
+  `-Djava.io.tmpdir=/hull-scratch`, it loaded.
+- S4: `setup/toolchains.py check` refuses any recipe that a session could
+  write. Importing `toolchains.validate_recipe` works, and the scratch
+  `validate-recipes.sh` uses it.
+
+**Red and green.** The `x.1` tasks first changed `tests/test_build_sh.py`
+and then the recipes. For this record, the red half was reproduced on a
+disposable clone of each committed branch, with `recipes/` restored from
+`main`. The clones skip `test_sibling_reference_tag`, which needs a sibling
+hull-core checkout. Each run failed on recipe values only:
+
+| Kit | Red: branch tests, `main` recipes | Failing tests | Green: branch |
+|---|---|---|---|
+| go | `FAILED (failures=5, skipped=1)` of 29 | the storage test for `GOCACHE` and `GOPATH` in both recipes; the x86_64 pinned-recipe test | 29 OK |
+| jvm | `FAILED (failures=3, skipped=1)` of 28 | the storage test for `MAVEN_OPTS` in both `maven3.9` recipes; the pinned-recipe test | 28 OK |
+| node | `FAILED (failures=4, skipped=1)` of 28 | the storage test for `npm_config_cache` and the pinned-recipe test, for both recipes | 28 OK |
+| python | `FAILED (failures=3, skipped=1)` of 29 | the storage test for `PIP_CACHE_DIR` in both recipes; the pinned-recipe test | 29 OK |
+| rust | `FAILED (failures=4, skipped=1)` of 28 | the storage test for `CARGO_HOME` in both recipes; both pinned-recipe tests | 28 OK |
+
+**Kit checks** (tasks `x.2` and 8.1). `kit-check.sh <kit>` ran twice for each
+language kit: once on the uncommitted branch, and once more, in 8.1, on the
+commits above. Both runs passed every step:
+
+- the unit tests;
+- `bash -n` on every `tests/smoke-*.sh`;
+- `validate-recipes.sh` on both recipes of each toolchain: `validate_recipe`
+  accepts them, and no `env` value names `/tmp`, `/var/tmp` or `/hull-home`,
+  or sets `TMPDIR`;
+- the offline smoke test, with `HULL_TOOLCHAINS_MOUNT` pointing at a scratch
+  library of `env.sh` files generated from the new recipes by `env_script`.
+  The tested versions were go1.27.5, java21 21.0.13.1 with maven3.9 3.9.16,
+  node24 24.24.0, python3.13 3.13.18+20261210, and rust 1.100.1. The go smoke
+  test ran `go run .` twice. The rust smoke test created `/hull-cache/cargo`
+  without operator action. The jvm smoke test found no native-library
+  failure in `mvn -v`;
+- the same smoke test under `env -u HULL_CACHE_DIR`, which exited `1` with
+  the guard's message.
+
+In each of the six kits, the 8.1 run also passed:
+
+- `git diff --check main`;
+- `python3 -I tools/legacy-names.py <kit>` from hull-core;
+- the search for the old cache paths, which found nothing. Task 8.1 now names
+  the pattern
+  `/tmp/(go|go-build|m2|npm-cache|pip-cache|cargo)([^A-Za-z0-9_-]|$)`. The
+  original pattern `/tmp/(go|m2|npm-cache|pip-cache|cargo)` also matched the
+  go test path `/tmp/go-toolchain-untrusted-test`, a recipe directory
+  argument. A positive control matched all five old values.
+
+**rocky9-systemd.** The commit changes only the spec. `grep -c 'hull-ref-1+'`
+prints `1`: the single mention in the first scenario. On the branch and on a
+clean clone of `main` (`a9c7913`), the unit tests give the same
+`FAILED (failures=2)` of 31 on this host. The two failures are:
+
+- `test_smoke_dnf_mirror_passes_default_and_custom_package_and_cleans_up`,
+  which expects the x86_64 image digest while the script picks the aarch64 one;
+- `SandboxCrossValidationTests.test_installed_files_pass_sandbox_container_validation`,
+  which compares with the x86_64 digest and runs only with a sibling hull-core
+  checkout.
+
+Both are failures of this session's host, recorded before at the `kit-ref-1`
+adoption. The x86_64 GitHub runner is the reference for them. The other 29
+tests pass.
+
+**hull-core.** `python3 -I tools/select-tests.py main` printed, for the six
+changed paths (the map ignores `docs/validation.md`):
+
+```
+6 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate move-kit-caches-to-hull-cache --strict
+map sha256 0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4
+```
+
+All three passed, as did `git diff --check main`.
+
+**Unavailable in the session:**
+
+- ShellCheck: the pinned image is not in the session engine's store, the
+  session is offline, and no local image ships `shellcheck`. Kit CI runs it on
+  the changed smoke scripts.
+- PSScriptAnalyzer: no `.ps1` file changed. Kit CI runs it.
+- Mirror smoke tests: they need a mirror-mode session.
+- `--hull-toolchain add` with the new recipes: it runs on the host.
+
+**Follow-up after closure (pending):**
+
+- Push hull-core and the six kits when the operator asks, and check that
+  every hosted CI is green, including ShellCheck and PSScriptAnalyzer in kit
+  CI.
+- On a host whose Hull wrapper is at `hull-ref-18` or later, on x86_64 and
+  aarch64:
+  - register the new recipes with `--hull-toolchain add`;
+  - run each kit's offline smoke test and, in a mirror-mode session, its
+    mirror smoke test;
+  - record the results for the kits' `release-smoke.json`.
+- At the next Hull product release, its changelog tells operators to update
+  the five language kits. The kits then release v1.1.0, naming that Hull
+  release as the minimum in the README and changelog.
+
 ## Release runner (`add-release-runner`, 2026-12-16)
 
 The new reference tool `tools/release-run.sh` runs a release's host

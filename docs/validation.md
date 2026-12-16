@@ -1,5 +1,87 @@
 # Validation record
 
+## Family alignment tool (`add-family-parity-tool`, 2026-12-16)
+
+The new reference tool `tools/parity.py` keeps three texts aligned across the
+checkouts beside `hull-core`:
+
+- the parity table of `docs/network-contract.md`, in the seven Hull
+  repositories;
+- the "Family workspace" block of `AGENTS.md`, in those seven, the ten kits
+  and the workspace root;
+- the "Change workflow and validation environments" section, in the seven.
+
+`check` reports each copy that differs, and every `CLAUDE.md` that holds more
+than `@AGENTS.md`. `sync` writes each source into the differing copies, in the
+working tree only. Each parity row comes from its owner, or every row from
+one repository with `sync --from`. A change to `AGENTS.md` or `CLAUDE.md` now
+selects `python3 -I tools/parity.py check block section`. `docs/propagation.md`
+step 4 uses `sync` and `check table` instead of copying rows by hand. The tool
+and its test are reference-only, so the change needs no tag and no adoption.
+The block's text is unchanged, so no sibling repository changed.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and a `noexec` `/tmp`.
+Unit runs had `/usr/local/bin` removed from `PATH` and a new `0700`
+`HULL_TEST_TMPDIR` under `.scratch/add-family-parity-tool/` in the workspace
+root, removed afterwards. Haiku sub-agents ran the final unit run, the Python
+3.9 compile and the static checks in parallel, each from a prepared script
+with its own log, and each report was checked against its log. The compile
+was the only check on the session engine.
+
+- **Tests first.** `tests/test_parity.py` builds a disposable workspace with
+  the seven Hull checkouts, the ten kits and the root files. Before the tool
+  existed, all 10 of its tests failed (`FAILED (failures=17, errors=1)`,
+  counting subtests). With `tools/parity.py` (`b08d17e`), all 10 passed, and
+  `test_parity test_propagate` passed 56 tests.
+- **Real workspace.** `python3 -I tools/parity.py check` printed
+  `table: aligned`, `block: aligned`, `section: aligned` and
+  `claude: aligned`, and exited 0. `sync` printed `nothing to write` and
+  exited 0. `git status --porcelain` was the same before and after in all 17
+  repositories, and the root `AGENTS.md` and `CLAUDE.md` were unchanged.
+- **Selection** (`285dae0`). With a scratch edit of `AGENTS.md`, later
+  reverted, the selector printed
+  `python3 -I tools/parity.py check block section` beside the render and
+  legacy checks. The branch range prints `test_parity`. No tier prints a
+  table check. `test_areas` passed 27 tests, with 1 skip for the missing
+  `hull-ref-52` and `hull-ref-53` tags, as before.
+- **Procedure** (`1f3c04c`). Each command in the new text ran as written on
+  the workspace and exited 0, the tables being aligned:
+  - `check`;
+  - `check block section`;
+  - `check table`;
+  - `sync`;
+  - `sync --from hull-core`.
+
+  The unversioned root `AGENTS.md` now names `sync` for changes to the block.
+  After that edit, `check block` printed `block: aligned`.
+- **Unit tests.** `python3 -B tools/parallel_tests.py test_areas test_parity
+  test_propagate` on `1f3c04c`: 83 tests passed, 1 skipped (the same tags).
+- **Python 3.9.25** compiled `tests/test_parity.py` and `tools/parity.py` in
+  the local `docker.io/rockylinux/rockylinux` image, with `--network=none` and
+  a read-only checkout.
+- **Static checks.** These all exited 0:
+  - `git diff --check main HEAD`;
+  - `render_docs.py --check`;
+  - `legacy-names.py`;
+  - `openspec validate add-family-parity-tool --strict`;
+  - `parity.py check`.
+- **Unavailable in the session:** the hosted CI, which runs after the push.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `1f3c04c`, map
+SHA-256 `c92df6e17a27b601cd227c5fc81409552d4b62c964c158f98541b931a35e23e2`)
+printed these checks:
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_areas test_parity test_propagate
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_parity.py tools/parity.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        python3 -I tools/legacy-names.py
+```
+
+Follow-up after closure:
+- Push `hull-core`, and check that its hosted CI is green (pending).
+
 ## Workspace history and family workspace block (`version-workspace-openspec-history`, 2026-12-16)
 
 The eleven OpenSpec changes archived in the unversioned workspace root's

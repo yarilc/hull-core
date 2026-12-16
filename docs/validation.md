@@ -1,5 +1,127 @@
 # Validation record
 
+## Release runner (`add-release-runner`, 2026-12-16)
+
+The new reference tool `tools/release-run.sh` runs a release's host
+verification in one step, on WSL or on the native Linux host. It refuses,
+with exit status 2 and before it writes anything, unless the clean checkout's
+`HEAD` is the commit of the annotated tag `hull-ref-N`. It then:
+
+- records the environment;
+- builds the runtime, guard toolchain and engine images from the tag;
+- runs every unit, lint, check and mode entry of the full tier, each with its
+  own log;
+- lists the manual steps and the workspace checks as not run;
+- packs one new archive per run.
+
+Supporting changes:
+
+- `tools/select-tests.py --checklist` prints the selection as `kind`, `name`
+  and `command` lines for the runner.
+- The map's optional `workspace_checks` gives `guidelines` the kind
+  `workspace`, because it needs every sibling checkout.
+- The code shared with `tools/adoption-run.sh` moved to `tools/run-common.sh`.
+  Its skip parser also reads the parallel runner's `skip '<reason>'` lines.
+- `docs/propagation.md` "Releases" names the runner line for each host.
+
+The tools and tests are reference-only, so the change needs no tag and no
+adoption.
+
+Two details changed in the planning artifacts during the apply:
+
+- **Name uniqueness.** The checklist's names are unique among the `image` and
+  `prepare` entries, which name the builds, and among the other entries,
+  which `--only` takes. The image `runtime` and the default mode `runtime`
+  share a name, as they do in `tools/propagate.py --checklist`.
+- **Fixture files.** The runner's test fixture holds the build inputs and a
+  stub `tools/shellcheck.sh` instead of `network/agent_profile.py`, which the
+  runner does not read.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and a `noexec` `/tmp`.
+Unit runs had `/usr/local/bin` removed from `PATH` and a new `0700`
+`HULL_TEST_TMPDIR` under `.scratch/add-release-runner/` in the workspace root,
+removed afterwards. Haiku sub-agents ran the final unit run, the container
+checks and the static checks in parallel, each from a prepared script with
+its own log, and each report was checked against its log. The container
+checks (ShellCheck and the Python 3.9 compile) were the only ones on the
+session engine.
+
+- **Selector checklist** (`8d805cc`). Before the edit, the new `test_areas`
+  cases failed (`FAILED (failures=5, errors=2, skipped=1)`, counting
+  subtests). They covered:
+  - the full tier's three fields, names, unit entry and modes;
+  - a `-k` selection's map name;
+  - `py39` as `manual`;
+  - `guidelines` as `workspace` while the grouped output keeps it under
+    "Checks";
+  - the refusal of an unknown or malformed `workspace_checks`;
+  - an `openspec-change-<name>` check;
+  - the refusal of `--checklist` with `--json`.
+
+  After the edit, `test_areas test_propagate` passed 78 tests, with 1 skip
+  for the missing `hull-ref-52` and `hull-ref-53` tags, as before.
+  `--full --checklist` printed the same 26 commands, in the same order, as
+  `--full`.
+- **Common runner file** (`0cba6ee`). `test_adoption_run` passed 8 of 8
+  tests before the refactor, on `8d805cc`, and 8 of 8 after it.
+  `tests/test_adoption_run.py` is unchanged from `main`. The common skip
+  parser read a unittest skip, a parallel-runner skip, and a parallel-runner
+  skip whose reason `repr` quotes with double quotes.
+- **Release runner** (`88ac197`). Before the runner existed, all 9 tests of
+  `tests/test_release_run.py` failed (`FAILED (failures=14)`, counting
+  subtests). After it was added, `test_release_run test_adoption_run` passed
+  17 tests. On the session checkout:
+  - `bash tools/release-run.sh` printed the usage and exited 2;
+  - `bash tools/release-run.sh hull-ref-18` exited 2 naming `HEAD`
+    `0cba6ee41eaa9dd0d96e63a565c9dde2798a400b` and the tag's commit
+    `93259e4095c57536d51be6c6b385d43907f9dd48`. It created nothing in the
+    home directory.
+- **Selection** (`50ca792`). The branch range prints `test_adoption_run`,
+  `test_areas`, `test_release_run`, `test_parity` and `test_propagate`.
+  `test_areas` passed 32 tests, with the same 1 skip.
+- **Procedure** (`538a105`). Each `release-run.sh` line in the new text
+  matches the runner's usage line. `render_docs.py --check` and
+  `legacy-names.py` exited 0.
+- **Unit tests.** `python3 -B tools/parallel_tests.py test_adoption_run
+  test_areas test_parity test_propagate test_release_run` on `538a105`: 105
+  tests passed, 1 skipped (the same tags).
+- **Python 3.9.25** compiled the four changed Python files in the local Rocky
+  Linux 9 image, with `--network=none` and a read-only checkout.
+- **Static checks.** These all exited 0:
+  - `git diff --check main HEAD`;
+  - `render_docs.py --check`;
+  - `legacy-names.py`;
+  - `openspec validate add-release-runner --strict`;
+  - `openspec validate --specs` (37 passed).
+- **Unavailable in the session:**
+  - ShellCheck (`bash tools/shellcheck.sh .`, exit 125): the pinned
+    `koalaman/shellcheck` image is not local, and the registry name does not
+    resolve. `bash -n` passed on the three shell files. The hosted CI runs
+    ShellCheck on every tracked `*.sh` file after the push.
+  - The runner on a real host, where it builds real images. WSL and the native
+    Linux host are not reachable from the session. The stubbed tests cover the
+    control flow.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `538a105`, map
+SHA-256 `0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4`)
+printed these checks:
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_adoption_run test_areas test_parity test_propagate test_release_run
+Lint: bash tools/shellcheck.sh .
+      compile with Python 3.9 (Rocky 9 image): tests/test_areas.py tests/test_release_run.py tools/areas.py tools/select-tests.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        python3 -I tools/legacy-names.py
+```
+
+Follow-up after closure:
+- Push `hull-core`, and check that its hosted CI is green, ShellCheck included
+  (pending).
+- At the next release, run `bash tools/release-run.sh hull-ref-N` on WSL and
+  on the native Linux host, and record both archives in the release section
+  (pending).
+
 ## Family alignment tool (`add-family-parity-tool`, 2026-12-16)
 
 The new reference tool `tools/parity.py` keeps three texts aligned across the

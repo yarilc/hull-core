@@ -36,6 +36,7 @@ SYNTHETIC = {
     'modes': {'test_alpha': '--alpha', 'test_gamma': ''},
     'mode_order': ['--alpha', '', '--beta'],
     'wrapper_modes': ['', '--beta'],
+    'workspace_checks': ['render'],
     'unselected_modes': {},
     'images': {'always': ['agent'], 'modes': {'--beta': ['toolchain']},
                'tags': {'agent': 'latest', 'toolchain': 'development'}},
@@ -202,6 +203,9 @@ class Library(unittest.TestCase):
             (lambda m: m['modes'].update(test_x='--missing'), 'unknown mode'),
             (lambda m: m['wrapper_modes'].append('--gamma'), 'wrapper_modes names the unknown mode'),
             (lambda m: m.pop('wrapper_modes'), 'wrapper_modes must be a list'),
+            (lambda m: m['workspace_checks'].append('nothing'), "workspace_checks names the unknown check 'nothing'"),
+            (lambda m: m.update(workspace_checks='render'), 'workspace_checks must be a list'),
+            (lambda m: m.update(workspace_checks=[1]), 'workspace_checks must be a list'),
         )
         for mutate, message in cases:
             with self.subTest(message=message):
@@ -209,6 +213,11 @@ class Library(unittest.TestCase):
                 mutate(amap)
                 with self.assertRaisesRegex(areas.MapError, message):
                     areas.validate(amap)
+
+    def test_workspace_checks_are_optional(self):
+        amap = copy.deepcopy(SYNTHETIC)
+        amap.pop('workspace_checks')
+        areas.validate(amap)
 
 
 
@@ -394,6 +403,94 @@ class Scenarios(unittest.TestCase):
         modes = self.select(['network/session.py'])['modes']
         self.assertLessEqual({'--network', '--qualification'}, set(modes))
         self.assertNotIn('--guard', modes)
+
+
+class Checklist(unittest.TestCase):
+    """The --checklist entries: kind, name and command, in the grouped output's order."""
+
+    IMAGES = {'agent': 'img/agent', 'toolchain': 'img/toolchain'}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='checklist-', dir=os.environ.get('HULL_TEST_TMPDIR'))
+        self.addCleanup(self.tmp.cleanup)
+        self.root = Path(self.tmp.name)
+        for path, text in TREE.items():
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / path).write_text(text)
+        amap = copy.deepcopy(SYNTHETIC)
+        amap['areas'].append({'name': 'specs', 'paths': ['openspec/']})
+        self.amap = areas.validate(amap)
+
+    def test_synthetic_selection(self):
+        changed = ['core/util.py', 'bin/run.sh', 'engine/start.sh', 'docs/guide.md',
+                   'openspec/changes/add-x/tasks.md']
+        selection = areas.select(self.amap, self.root, sorted(TREE), changed)
+        entries = selector.entries(selection, self.amap, self.IMAGES)
+        self.assertEqual([entry[1:] for entry in entries], [
+            ('image', 'runtime', 'img/agent:latest'),
+            ('image', 'toolchain', 'img/toolchain:development'),
+            ('prepare', 'thing', 'build img/agent-thing'),
+            ('unit', 'unit', 'python3 -B tools/parallel_tests.py test_alpha test_delta'),
+            ('lint', 'shellcheck', 'bash tools/shellcheck.sh .'),
+            ('manual', 'py39', 'compile with Python 3.9 (Rocky 9 image): core/util.py'),
+            ('check', 'diff', 'git diff --check'),
+            ('workspace', 'render', 'render --check'),
+            ('check', 'openspec-change-add-x', 'openspec validate add-x --strict'),
+            ('mode', 'alpha', 'bash tests/run-runtime.sh --alpha'),
+            # A -k selection keeps its map name.
+            ('mode', 'gamma-engine', 'bash tests/run-runtime.sh -k EngineTests'),
+            ('mode', 'beta', 'bash tests/run-runtime.sh --beta'),
+            ('manual', 'step', 'do it by hand'),
+        ])
+        # The grouped output still lists the workspace check under Checks.
+        commands = selector.commands(selection, self.amap, self.IMAGES)
+        self.assertIn(('Checks', 'render --check'), commands)
+        self.assertEqual(commands, [(group, command) for group, _, _, command in entries])
+
+    def test_default_mode_is_named_runtime(self):
+        selection = areas.select(self.amap, self.root, sorted(TREE), ['tests/test_gamma.py'])
+        modes = [entry[2:] for entry in selector.entries(selection, self.amap, self.IMAGES) if entry[1] == 'mode']
+        self.assertEqual(modes, [('runtime', 'bash tests/run-runtime.sh')])
+
+    def run_selector(self, *args):
+        return subprocess.run([sys.executable, '-I', str(SELECTOR), *args], cwd=ROOT, capture_output=True,
+                              text=True, timeout=60)
+
+    @unittest.skipUnless(shutil.which('git') and (ROOT / '.git').exists(), 'needs this checkout and git')
+    def test_full_tier_of_this_checkout(self):
+        result = self.run_selector('--full', '--checklist')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        lines = [line.split('\t') for line in result.stdout.splitlines()]
+        self.assertTrue(lines)
+        self.assertTrue(all(len(fields) == 3 and all(fields) for fields in lines), result.stdout)
+        # Images and preparations name the builds; the other names are what --only takes.
+        for builds in (True, False):
+            names = [name for kind, name, _ in lines if (kind in ('image', 'prepare')) == builds]
+            self.assertEqual(len(names), len(set(names)), names)
+        self.assertEqual([name for kind, name, _ in lines if kind in ('image', 'prepare')],
+                         ['runtime', 'toolchain', 'engine'])
+        kinds = {name: kind for kind, name, _ in lines if kind not in ('image', 'prepare')}
+        self.assertLessEqual({kind for kind, _, _ in lines},
+                             {'image', 'prepare', 'unit', 'lint', 'check', 'workspace', 'mode', 'manual'})
+        self.assertEqual([fields for fields in lines if fields[0] == 'unit'],
+                         [['unit', 'unit', 'python3 -B tools/parallel_tests.py']])
+        modes = [name for kind, name, _ in lines if kind == 'mode']
+        self.assertEqual(modes, [mode[2:] if mode else 'runtime' for mode in MAP['mode_order']])
+        self.assertEqual((modes[0], modes[-1]), ('setup', 'network'))
+        self.assertIn('runtime', modes)
+        self.assertEqual(kinds['windows'], 'manual')
+        self.assertEqual(kinds['macos'], 'manual')
+        self.assertEqual(kinds['guidelines'], 'workspace')
+        self.assertEqual({name for name in MAP['checks'] if kinds.get(name) == 'check'},
+                         set(MAP['checks']) - {'guidelines'})
+        # The same commands, in the same order, as the grouped output.
+        full = json.loads(self.run_selector('--full', '--json').stdout)
+        self.assertEqual([command for _, _, command in lines], [item['command'] for item in full['commands']])
+
+    def test_checklist_excludes_json(self):
+        result = self.run_selector('--checklist', '--json')
+        self.assertEqual(result.returncode, 2)
+        self.assertIn('not allowed with argument', result.stderr)
 
 
 @unittest.skipUnless(shutil.which('git'), 'needs git')

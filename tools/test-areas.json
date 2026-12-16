@@ -16,6 +16,7 @@
   "mode_order": ["--setup", "--setup-runtime", "--qualification", "--wrapper", "", "--network-feasibility",
                  "--network-policy", "--mux", "--guard", "--network"],
   "wrapper_modes": ["--setup-runtime", "--qualification", "--wrapper", "", "--network"],
+  "workspace_checks": ["guidelines"],
   "unselected_modes": {
     "--guard-idle": "the opt-in idle-resume case of --guard, run on request"
   },
@@ -134,8 +135,9 @@
     {"name": "network-docs",
      "paths": ["network/README.md"]},
     {"name": "propagation",
-     "paths": ["tools/propagate.py", "tools/adoption-run.sh"],
-     "unit": ["test_propagate", "test_adoption_run", "test_parity"]},
+     "paths": ["tools/propagate.py", "tools/adoption-run.sh", "tools/run-common.sh"],
+     "unit": ["test_propagate", "test_adoption_run", "test_release_run", "test_parity"]},
+    {"name": "release-runner", "paths": ["tools/release-run.sh"], "unit": ["test_release_run"]},
     {"name": "help",
      "paths": ["help/", "agent/help.txt", "docs/templates/help/"],
      "unit": ["test_render_docs", "test_launcher", "test_wrapper", "test_macos_launcher", "test_setup_wrapper",

@@ -350,7 +350,7 @@ The procedure SHALL state that a wrapper validates an adoption in its working se
 - **THEN** the validation runs at least one `--network` case that uses that setup in the session, or records it as unavailable there and lists it in the follow-up, and the record names it
 
 ### Requirement: Native hosts verify a tag after it is created
-A release is the reference tag that the operator picks for the wrappers' next adoption. After a release tag, every mode of the full tier SHALL run without `-k` on WSL and on a native Linux host as follow-up, and the release's section SHALL record each result per host and name the tags it covers. Tags between releases SHALL NOT need their own host runs. A failure caused by shared code SHALL be fixed by a new change under a new tag.
+A release is the reference tag that the operator picks for the wrappers' next adoption. After a release tag, every mode of the full tier SHALL run without `-k` on WSL and on a native Linux host as follow-up, through `tools/release-run.sh` at the tag, and the release's section SHALL record each result per host and name the tags it covers. Tags between releases SHALL NOT need their own host runs. A failure caused by shared code SHALL be fixed by a new change under a new tag.
 
 #### Scenario: Host results under the tag's section
 - **WHEN** `hull-ref-55` is a release after `hull-ref-50`
@@ -367,6 +367,10 @@ A release is the reference tag that the operator picks for the wrappers' next ad
 #### Scenario: Adoption before the host runs
 - **WHEN** a wrapper adopts a release whose follow-up runs are still pending
 - **THEN** the adoption proceeds, and its record cites the release's pending follow-up
+
+#### Scenario: Runner line in the release follow-up
+- **WHEN** a release section lists its host follow-up as pending
+- **THEN** it names `bash tools/release-run.sh hull-ref-N` for WSL and for the native Linux host, and the archive of each run holds the results that replace the pending entry
 
 ### Requirement: Report separates the follow-up after closure
 The report SHALL list the follow-up after closure apart from the session commands: the `tools/adoption-run.sh` line for WSL or a native Linux host and every manual step. The record template SHALL have one table row per session command and list each follow-up entry as pending. The report SHALL also print the follow-up as plain bullets for `tasks.md`, without checkboxes.

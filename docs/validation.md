@@ -1,5 +1,148 @@
 # Validation record
 
+## Session engine on kernel overlay (`use-native-overlay-in-session-engine`, 2026-12-16)
+
+The session engine and the toolchain store helper run nested containers and
+image builds on the kernel's overlay file system instead of fuse-overlayfs:
+
+- `launcher/engine/storage.conf` sets `mount_program = ""` and
+  `mountopt = "nodev"`;
+- `container_options()` and the store helper drop `/dev/fuse`;
+- the qualification probe root belongs to the engine user;
+- qualification expects `fuse=absent`.
+
+An image store that an earlier release wrote for fuse-overlayfs, marked `true`
+in `.images/storage/overlay/.has-mount-program`, is never used:
+
+- setup deletes it when no toolchain lists an image, and otherwise stops with
+  the platform's rebuild steps;
+- `--hull-toolchain add`, `restore` and `verify` refuse it for image
+  toolchains;
+- `launch-env` gives the session no engine and a warning.
+
+The shared modules and the engine recipe change, so the next reference
+release carries the change to the wrappers.
+
+The two spikes in the change's design measured the engine on the macOS Podman
+Machine (kernel 7.2, Podman 6.2.1) with the session budgets: two parallel
+`al2023-systemd` targets ran in 3.0 s instead of 8.3 s, and the rebuilt engine
+passed both nested qualification probes. The design records their commands
+and results.
+
+Commits on the branch `use-native-overlay-in-session-engine`:
+- `fee042c`: the planning artifacts;
+- `1c88f4e`: the implementation, tests and documents;
+- `73866a8`: requirement texts shortened for `openspec validate --strict`.
+
+Checks ran on Linux `aarch64`, with host Python 3.11.2 and a `noexec` `/tmp`,
+in a session whose engine has only the library images (`powershell`,
+`docgen`, `al2023-systemd`, `rockylinux`) and no registry access. Unit runs
+had `/usr/local/bin` removed from `PATH` and a new `0700` `HULL_TEST_TMPDIR`
+under `.scratch/use-native-overlay-in-session-engine/`, removed afterwards.
+
+Haiku sub-agents ran four jobs in parallel, each from a prepared script with
+its own log, and each report was checked against its log:
+- the unit suite on the branch;
+- the same suite on a worktree of `main`;
+- the static checks with the Python 3.9 compile;
+- the runtime mode probes.
+
+The Python 3.9 compile and the mode probes shared the session engine.
+
+- **New tests first.** Each new or changed test failed before its code
+  change:
+  - **`test_engine`:** the options without `/dev/fuse`, the kernel overlay
+    drop-in, and the probe root `chown`;
+  - **`test_toolchains`:**
+    - the helper without devices;
+    - `store_format_old()` for missing, `true`, `false`, other content,
+      oversize, symlink, directory and unreadable markers;
+    - the `add`, `restore`, `verify` and `remove` cases;
+    - `launch_env()` and the `launch-env` command;
+    - `old_store_check()` and `delete_old_store()`;
+  - **`test_qualification`:** the `fuse=absent` state, plus `fuse=present` as
+    a hardening failure;
+  - **`test_setup`:** `setup.main()` stops before any preparation when image
+    toolchains use an old-format store. It lists and deletes an empty one
+    after consent and before the artifacts, and leaves a kernel-format store
+    alone. This test also failed against the unchanged `setup/setup.py`.
+- **Unit suite.** `python3 -B tools/parallel_tests.py` with the 23 selected
+  modules:
+  - on `1c88f4e`: 823 tests, 21 failures, 24 errors and 111 skipped;
+  - on `main` (`d6652c5`): 812 tests, with the same 21 failures and 24
+    errors, by name and count, and 113 skipped.
+
+  The two extra skips on `main` are the sibling-wrapper checks of
+  `test_render_docs` and `test_alignment`, because the worktree has no
+  wrappers beside it. Both ran and passed on the branch. The shared failures
+  have the session causes of the earlier records:
+  - denied `AF_UNIX` sockets (`test_qualification`'s Unix fixtures);
+  - `amd64` fixtures and restricted-platform rules on an `aarch64`
+    TCP-connected engine;
+  - SELinux labels refused on the workspace mount;
+  - undelegated controllers for the process rlimit cases;
+  - the `noexec` session storage.
+- **Static checks.** These all exited 0:
+  - `git diff --check main HEAD`;
+  - `render_docs.py --check`;
+  - `legacy-names.py`;
+  - `openspec validate --specs` (39 passed);
+  - `bash -n tests/run-runtime.sh`.
+
+  `openspec validate use-native-overlay-in-session-engine --strict` first
+  failed on five requirement texts over 500 characters. After `73866a8` it
+  reports the change valid.
+- **Python 3.9.25** compiled the eight changed Python files in the local
+  Rocky Linux image (`b8e4494df188`), with `--network=none` and a read-only
+  checkout.
+- **Unavailable in the session:**
+  - **Runtime modes:** `--setup`, `--setup-runtime`, `--qualification`,
+    `--wrapper`, `-k SessionEngineTests` and
+    `--network -k test_offline_session_engine_has_no_external_path` each
+    exited 125. `localhost/hull-core:latest` is absent from the session
+    engine, and its registry name does not resolve.
+  - **Engine image:** `podman build --pull=never launcher/engine` exited 125,
+    because the pinned `quay.io/podman/stable` base is not local and
+    `quay.io` does not resolve. No image built from this branch has run here.
+    The spikes ran the same storage drop-in and probe-root ownership on the
+    macOS machine.
+  - **Real upgrades:** the macOS upgrade end to end, with the setup stop,
+    machine removal and restore, a Windows WSL machine, and a native Linux
+    host are host operations that the session cannot reach.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `1c88f4e`, map
+SHA-256 `0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4`)
+printed these checks:
+
+```text
+image	runtime	localhost/hull-core:latest
+image	toolchain	localhost/hull-core-guard-toolchain:development
+prepare	engine	podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+unit	unit	python3 -B tools/parallel_tests.py test_acl test_alignment test_cache test_engine test_guard test_image_pins test_launcher test_macos_launcher test_mirror_profiles test_netlog test_network_runtime test_platform test_propagate test_qualification test_release_packaging test_render_docs test_session test_setup test_setup_runtime test_setup_wrapper test_toolchains test_verify_published_release test_wrapper
+manual	py39	compile with Python 3.9 (Rocky 9 image): network/qualify.py setup/engine.py setup/setup.py setup/toolchains.py tests/test_engine.py tests/test_qualification.py tests/test_setup.py tests/test_toolchains.py
+check	diff	git diff --check
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-use-native-overlay-in-session-engine	openspec validate use-native-overlay-in-session-engine --strict
+mode	setup	bash tests/run-runtime.sh --setup
+mode	setup-runtime	bash tests/run-runtime.sh --setup-runtime
+mode	qualification	bash tests/run-runtime.sh --qualification
+mode	wrapper	bash tests/run-runtime.sh --wrapper
+mode	runtime-engine	bash tests/run-runtime.sh -k SessionEngineTests
+mode	network-engine	bash tests/run-runtime.sh --network -k test_offline_session_engine_has_no_external_path
+```
+
+Follow-up after closure:
+- **Runtime modes:** at the next release, run them with an engine image built
+  from the tag, on WSL and on the native Linux host
+  (`bash tools/release-run.sh hull-ref-N`). They cover the qualification
+  probes on the new probe root and a systemd target on kernel overlay
+  (pending).
+- **macOS upgrade:** setup stops on the old-format store, and the operator
+  removes the machine, reruns setup and restores the toolchains (pending).
+- **Windows WSL machine:** the same upgrade path, and a session engine on the
+  WSL kernel (pending).
+
 ## Kit caches on the session storage classes (`move-kit-caches-to-hull-cache`, 2026-12-16)
 
 The five language kits now keep their caches on the storage classes of

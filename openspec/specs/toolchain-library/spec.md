@@ -317,7 +317,7 @@ Each image a recipe lists SHALL be an OCI reference pinned by `@sha256:` digest,
 - **THEN** `add` fails naming the field
 
 ### Requirement: Read-only image store in the library
-The library SHALL keep recipe images in one image store inside it, written only by `--hull-toolchain`. The command SHALL write the store through a helper container of the installed engine image, using the host's network and the host CA trust saved by setup. The store SHALL keep each image's registry digests. An image shared by several toolchains SHALL be stored once and kept until no toolchain lists it.
+The library SHALL keep recipe images in one image store inside it, written only by `--hull-toolchain`. The command SHALL write the store through a helper container of the installed engine image, using the host's network and the host CA trust saved by setup. The helper, without a FUSE device, SHALL write the kernel overlay format. The store SHALL keep each image's registry digests. An image shared by several toolchains SHALL be stored once and kept until no toolchain lists it.
 
 #### Scenario: Digests kept
 - **WHEN** `add` pulls an image by the digest of a multi-platform index
@@ -330,6 +330,10 @@ The library SHALL keep recipe images in one image store inside it, written only 
 #### Scenario: Helper container scope
 - **WHEN** `add` writes the store
 - **THEN** its helper container mounts only the store and, when host CA trust is enabled, the CA bundle, and no workspace, state or installation path
+
+#### Scenario: Store in the kernel overlay format
+- **WHEN** `add` stores an image whose layers delete or replace files of lower layers
+- **THEN** the store's layers hold no `.wh.` whiteout files, its marker reads `false`, and a session engine lists the same files in a container of that image as the host engine does
 
 ### Requirement: Image removal waits for idle engines
 `remove`, or an `add` that replaces a toolchain, SHALL delete images from the store only while no session engine is running. Otherwise it SHALL fail naming the running sessions, and the library SHALL stay unchanged. A change that deletes no image SHALL proceed while engines run.
@@ -462,3 +466,33 @@ Recipes SHALL accept `"schema": 3`, which allows everything schema 2 allows plus
 #### Scenario: Check from a Podman Machine host
 - **WHEN** the operator runs `--hull-toolchain check <recipe.json>` through the macOS or Windows entry
 - **THEN** the entry forwards the command, translating a Windows drive path as it does for `add`, and prints the same report
+
+### Requirement: Old-format image store is refused
+A store whose `overlay/.has-mount-program` marker reads `true` is old-format: an earlier Hull wrote it for fuse-overlayfs. `--hull-toolchain add`, `restore` and `verify` SHALL refuse an old-format store for a toolchain that lists images, before they fetch, store or check anything, with the store's name and setup's rebuild guidance. Toolchains without images and `remove` SHALL work as before. A store without that marker content SHALL NOT be refused.
+
+#### Scenario: Add on an old-format store
+- **GIVEN** the library's store marker reads `true`
+- **WHEN** the operator runs `--hull-toolchain add` with a recipe that lists an image
+- **THEN** the command fails with the rebuild guidance before fetching, and the library, its index and the store are unchanged
+
+#### Scenario: File toolchain beside an old-format store
+- **GIVEN** the library's store marker reads `true`
+- **WHEN** the operator adds or verifies a toolchain that lists no image
+- **THEN** the command proceeds as before and leaves the store unchanged
+
+#### Scenario: Restore on an old-format store
+- **GIVEN** the library's store marker reads `true`, and a saved recipe that lists an image is missing from the library
+- **WHEN** the operator runs `--hull-toolchain restore`
+- **THEN** that recipe fails with the rebuild guidance before it is fetched, independent saved recipes are still restored, and the command exits nonzero
+
+#### Scenario: Verify on an old-format store
+- **WHEN** the operator runs `--hull-toolchain verify` for a toolchain that lists an image, on a library whose store marker reads `true`
+- **THEN** the command fails with the rebuild guidance and starts no check engine
+
+#### Scenario: Remove from an old-format store
+- **WHEN** the operator removes an image toolchain from a library whose store marker reads `true` and no session engine runs
+- **THEN** the toolchain and the images no other toolchain lists are deleted, the index is regenerated, and the marker still reads `true`
+
+#### Scenario: New store
+- **WHEN** the library has no store yet, or its store marker reads `false`
+- **THEN** the commands proceed as before

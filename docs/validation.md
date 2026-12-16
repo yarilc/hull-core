@@ -146,20 +146,21 @@ All three passed, as did `git diff --check main`.
 - Mirror smoke tests: they need a mirror-mode session.
 - `--hull-toolchain add` with the new recipes: it runs on the host.
 
-**Follow-up after closure (pending):**
+**Follow-up after closure:**
 
-- Push hull-core and the six kits when the operator asks, and check that
-  every hosted CI is green, including ShellCheck and PSScriptAnalyzer in kit
-  CI.
+- Push and hosted CI of hull-core and the six kits, including ShellCheck on
+  the changed smoke scripts and PSScriptAnalyzer in kit CI: passed. The
+  operator pushed the seven `main` branches (hull-core `e55435b`) and
+  confirmed every hosted CI green on 2026-12-16.
 - On a host whose Hull wrapper is at `hull-ref-18` or later, on x86_64 and
-  aarch64:
+  aarch64 (pending):
   - register the new recipes with `--hull-toolchain add`;
   - run each kit's offline smoke test and, in a mirror-mode session, its
     mirror smoke test;
   - record the results for the kits' `release-smoke.json`.
 - At the next Hull product release, its changelog tells operators to update
   the five language kits. The kits then release v1.1.0, naming that Hull
-  release as the minimum in the README and changelog.
+  release as the minimum in the README and changelog (pending).
 
 ## Release runner (`add-release-runner`, 2026-12-16)
 

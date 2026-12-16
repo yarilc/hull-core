@@ -66,7 +66,7 @@ Scratch for this change goes under `.scratch/use-native-overlay-in-session-engin
 ## 6. Validation
 
 - [x] 6.1 Commit the work on the branch. Run `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its output and `map sha256` for the record. Write one script per independent check under the scratch directory, each with its own log. Run them in parallel through Haiku subagents, and check each report against its log. The runtime checks must include the qualification through the real wrapper, which covers design D3 and the `fuse=absent` state, and a session engine that runs a library systemd image. Fix every failure the change causes. Record a failure caused by the session's nesting (design D8) as unavailable, with its reason. Verify that every selected check passes or is recorded as unavailable.
-- [ ] 6.2 Add the change's record to `docs/validation.md`:
+- [x] 6.2 Add the change's record to `docs/validation.md`:
   - the selection and its `map sha256`;
   - each check with its result, naming the checks that shared an engine;
   - the spikes, by reference to the design;

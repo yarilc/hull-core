@@ -171,6 +171,11 @@ The shared code SHALL list every family product's configuration directory, share
 - **WHEN** Amber's manifest no longer pins the release that bundled OpenSpec
 - **THEN** the legacy exception for `.config/openspec` no longer suppresses the table difference and is no longer treated as pending
 
+#### Scenario: Siblings transition off hull-ref-17 onto four-class storage paths
+- **WHEN** `setup/family-paths.json` records the migrated `cache_dirs`, `scratch_dirs`, `shared_dirs`, and `agent_mounts` entries for `hull-opal`, `hull-quartz`, and `hull-slate`
+- **THEN** the adoption-pending exceptions suppress table differences for a sibling only while that sibling's manifest still pins `hull-ref-17`
+- **AND** once a sibling adopts `hull-ref-18`, any unmigrated path difference fails the alignment test immediately and the legacy pin exception is no longer treated as pending
+
 #### Scenario: Sibling checkout absent
 - **WHEN** the reference test runs without a sibling checkout
 - **THEN** it skips that product with a message and still checks the others

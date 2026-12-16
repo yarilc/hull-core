@@ -54,3 +54,11 @@ Every wrapper SHALL complete the runtime, image and operator documentation migra
 - **THEN** the adoption evidence identifies the exact adopted commit verified in each affected repository and records a passing dry-run for its `.tar.gz` and `.zip` archives and their `SHA256SUMS`
 - **AND** both archives contain the linked wrapper guides and resolve local document paths and anchors
 - **AND** repository-only links identify the repository and revision that contain their destinations
+
+#### Scenario: Wrappers migrate to the four-class storage model
+
+- **WHEN** the six sibling wrappers adopt the reference release carrying `storage-classes-foundation`, `trusted-mirror-cache`, and `guest-storage-hygiene`
+- **THEN** `hull-opal` moves `.local/share/acli` from `native.shared_dirs` to `native.cache_dirs` with `exec: true` and removes its wrapper-local `.agents` mount hook and duplicate help lines in favor of centralized read-only `HULL_OPAL_AGENTS_DIR=1`
+- **AND** `hull-slate` moves `.cache/opencode` from `native.shared_dirs` to `native.cache_dirs` with `exec: true`, adds `.local/share/opencode/log` to `native.scratch_dirs`, and removes its wrapper-local `.agents` mount hook and duplicate help lines while keeping `HULL_SLATE_SYSTEM_CONFIG`
+- **AND** `hull-quartz` removes `.agents` from `native.shared_dirs` in favor of centralized read-only `HULL_QUARTZ_AGENTS_DIR=1`, removes `HULL_QUARTZ_GITCONFIG` and all host `~/.gitconfig` mounting, and removes `HULL_QUARTZ_NPM_CACHE_SIZE` and its `/hull-home/.npm` `tmpfs` mount
+- **AND** every wrapper declares matching `AGENT_CACHE_DIRS` and `AGENT_SCRATCH_DIRS` in `agent/launcher.sh`, updates its `docs/setup.md`, wrapper guides, runtime tests, and rendered docs/help, and reports zero pending propagation migration notes

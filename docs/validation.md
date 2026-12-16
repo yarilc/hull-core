@@ -1,5 +1,81 @@
 # Validation record
 
+## Parity history commits in propagation (`keep-parity-history-commits`, 2026-12-16)
+
+`tools/propagate.py --apply` replaced the old tag's commit everywhere in a
+wrapper's `docs/network-contract.md`. The hull-core row of the parity table
+links its release records at each tag's commit, so every adoption moved the
+link to the previous release's record to the new tag's commit. The
+`hull-ref-18` adoptions did this in all six wrappers, and the parity
+synchronization restored the links. Now the old commit moves only outside the
+parity table and in the contract adoption cells of the target's row and of the
+reference row, as the old tag already did. The dry run counts the kept commits
+with the kept tags. The change touches only the reference-only
+`tools/propagate.py` and `tests/test_propagate.py`, and `docs/propagation.md`,
+so it needs no tag and no adoption.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and workspace-mounted
+test storage. Haiku sub-agents ran the unit tests, the two Python 3.9 compiles
+and the static checks from a prepared script, and each report was checked
+against its log. The unit tests, the AL2023 compile and the static checks ran
+in parallel, and the Rocky compile ran after them. The two compiles were the
+only checks on the session engine.
+
+- **Reproduction before the fix.** The clones of `hull-core`, `hull-jade` and
+  `hull-amber` were disposable and sat side by side. The `hull-core` clone had
+  the scratch tag `hull-ref-19` at its `main` (`29d0286`), and the command was
+  `tools/propagate.py <target> hull-ref-18 hull-ref-19 --apply`. In both
+  targets, the hull-core row's link to the `hull-ref-18` record moved from
+  `blob/93259e4…` to `blob/29d0286…`. The dry runs printed
+  `docs/network-contract.md (5, 12 kept)` for `hull-jade` and
+  `docs/network-contract.md (3, 12 kept)` for `hull-amber`.
+- **Same clones with the fix.** The scratch tag moved to the fix commit
+  `e261f55`, and the dry runs printed `(4, 13 kept)` for `hull-jade` and
+  `(2, 13 kept)` for `hull-amber`:
+  - The four hull-core record links (`c16ab0d…`, `2beb1b8…`, `6d60f4a…` and
+    `93259e4…`) are byte-identical.
+  - In the table, only the "Contract adoption" cells of the target's row and
+    of the reference row changed, to `hull-ref-19`.
+  - Outside the table, only `hull-jade`'s reference line changed, to
+    `` `hull-ref-19` (commit `e261f55…`) ``.
+
+  The clones and the scratch tag were removed. The real checkouts stayed clean
+  and have no `hull-ref-19` tag.
+- **Unit tests.** `python3 -B tools/parallel_tests.py test_adoption_run test_propagate`: 54
+  tests passed. Before the fix in `tools/propagate.py`, three of the 46
+  `test_propagate` tests failed:
+  - the new `test_contract_keeps_commit_pinned_parity_history`;
+  - the updated `test_apply_copies_rewrites_and_keeps_history`;
+  - the updated `test_dry_run_plans_without_writing`, whose dry run printed
+    `(7, 5 kept)` instead of `(5, 7 kept)`.
+- **Python 3.9.25** compiled `tests/test_propagate.py` and
+  `tools/propagate.py` in the local `docker.io/rockylinux/rockylinux` image and
+  in `localhost/al2023-systemd:1.0.0`. Both runs used `--network=none` and a
+  read-only checkout.
+- **Static checks.** `git diff --check`, `render_docs.py --check` and
+  `legacy-names.py` exited 0, and
+  `openspec validate keep-parity-history-commits --strict` passed.
+- **Unavailable in the session:** the `verify` job, which runs after the push.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `e261f55`, map
+SHA-256 `df93ba54c90bc8562e50f4a050d9ea60c9992c1de0c859f469f8743b954051a3`)
+printed these checks:
+
+```text
+Unit tests: python3 -B tools/parallel_tests.py test_adoption_run test_propagate
+Lint: compile with Python 3.9 (Rocky 9 image): tests/test_propagate.py tools/propagate.py
+Checks: git diff --check
+        python3 -I tools/render_docs.py --check
+        python3 -I tools/legacy-names.py
+```
+
+Follow-up after closure:
+- Push hull-core and check that its `verify` job is green (pending).
+- At the next reference adoption, check that the dry run's kept count for
+  `docs/network-contract.md` includes the hull-core row's record link to the
+  previous release, and that the applied run leaves the links unchanged in all
+  six wrappers (pending).
+
 ## Release `hull-ref-18` (2026-12-15)
 
 **Candidate.** Branch `release-hull-ref-18` from `main`

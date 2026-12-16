@@ -320,8 +320,8 @@ The dry run prints:
   a shared directory that the new tag introduces, such as `launcher/`, is
   adopted with the tag and listed under the added files;
 - the documents and the number of references to update. For the network
-  contract it also counts the old-tag mentions it keeps, for example
-  `docs/network-contract.md (3, 8 kept)`. When the new tag ships
+  contract it also counts the old-tag and old-commit mentions it keeps, for
+  example `docs/network-contract.md (3, 8 kept)`. When the new tag ships
   `docs/templates/*.md.tmpl`, the plan also prints `rendered docs:` listing
   `README.md` and the six user guides rendered from the target's
   `agent/profile.json` and optional `agent/readme-notes.md` (templates stay
@@ -395,13 +395,14 @@ only in current-state documents:
 - in `docs/network-contract.md`:
   - the old tag where the reference line names it with its commit,
     `` `hull-ref-M` (commit `<full commit>`) ``;
-  - the old commit wherever it appears;
-  - in the parity table, the old tag in the "Contract adoption" cell of the
-    wrapper's row and of the reference row.
+  - the old commit outside the parity table;
+  - in the parity table, the old tag and the old commit in the "Contract
+    adoption" cell of the wrapper's row and of the reference row.
 
-  The rest of the contract keeps the old tag: the "Real enforcement" cells,
-  the other wrappers' rows (which may hold the same tag), and prose that names
-  it without its commit.
+  The rest of the contract keeps the old tag and the old commit: the "Real
+  enforcement" cells, whose release-record links pin the commit each record
+  was written at, the other wrappers' rows (which may hold the same tag), and
+  prose that names the tag without its commit.
 
 When the new tag carries `docs/templates/*.md.tmpl`, `--apply` also renders
 `README.md` and `docs/{linux,macos,windows,toolchains,mirrors,security}.md`

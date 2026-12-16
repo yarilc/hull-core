@@ -39,7 +39,9 @@ def skip():
 '''
 # Same structure as a wrapper's docs/network-contract.md: the reference line, a
 # prose line naming the tag as history, and the parity table, whose target row
-# is the profile's display_name (Pi).
+# is the profile's display_name (Pi). As in the real tables, real enforcement
+# cells link release records at the tag's commit.
+RECORD_LINK = 'https://github.com/yarilc/hull-core/blob/{commit}/docs/validation.md#release-{tag}-2026-11-01'
 CONTRACT = """The shared components come from `hull-core` at tag
 `{tag}` (commit `{commit}`).
 
@@ -47,8 +49,8 @@ The guard fix arrived in `{tag}`, as recorded below.
 
 | Wrapper | Contract adoption | Implementation | Real enforcement | Auth compatibility |
 | --- | --- | --- | --- | --- |
-| Sandbox (reference) | Reference (`{tag}`, shared core) | Guard integrated | WSL: `{tag}` modes passed (2026-11-01) | Not applicable |
-| Codex | Adopted `{tag}`: shared core | Guard integrated | WSL: all modes passed on `{tag}` (2026-11-02) | Pending |
+| Sandbox (reference) | Reference (`{tag}`, shared core) | Guard integrated | WSL: `{tag}` modes passed (2026-11-01, [record](""" + RECORD_LINK + """)) | Not applicable |
+| Codex | Adopted `{tag}`: shared core | Guard integrated | WSL: all modes passed on `{tag}` (2026-11-02; reference [record](""" + RECORD_LINK + """)) | Pending |
 | Pi | Adopted `{tag}`: shared core | Guard integrated | WSL: all modes passed on `{tag}` (2026-11-03) | Pending |
 
 Commit `{commit}` is the copied state.
@@ -239,8 +241,9 @@ class Propagation(unittest.TestCase):
         self.assertIn('removed: network/gone.py\n', result.stdout)
         self.assertIn('not adopted: setup/common.py\n', result.stdout)
         # The contract: the tag and the commit of the reference line, the Pi and
-        # reference adoption cells, and the last commit; five history mentions stay.
-        self.assertIn('documents: README.md (1), docs/network-contract.md (5, 5 kept)\n', result.stdout)
+        # reference adoption cells, and the last commit. Seven history mentions
+        # stay: five of the tag, and the commit of the two record links.
+        self.assertIn('documents: README.md (1), docs/network-contract.md (5, 7 kept)\n', result.stdout)
         self.assertEqual(self.snapshot(), before)
         self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
 
@@ -301,12 +304,14 @@ class Propagation(unittest.TestCase):
         self.assertTrue((self.target / 'network').is_dir())
 
     def adopted_contract(self):
-        """The fixture contract after adopting hull-ref-2: only its current references moved."""
-        return (CONTRACT.format(tag='hull-ref-1', commit=self.old_commit)
+        """The fixture contract after adopting hull-ref-2: only its current references moved.
+        The old commit moves outside the parity table; the table's record links keep it."""
+        text = (CONTRACT.format(tag='hull-ref-1', commit=self.old_commit)
                 .replace('`hull-ref-1` (commit', '`hull-ref-2` (commit')
                 .replace('| Reference (`hull-ref-1`,', '| Reference (`hull-ref-2`,')
-                .replace('| Pi | Adopted `hull-ref-1`:', '| Pi | Adopted `hull-ref-2`:')
-                .replace(self.old_commit, self.new_commit))
+                .replace('| Pi | Adopted `hull-ref-1`:', '| Pi | Adopted `hull-ref-2`:'))
+        return ''.join(line if line.startswith('|') else line.replace(self.old_commit, self.new_commit)
+                       for line in text.splitlines(keepends=True))
 
     def test_contract_keeps_parity_history_and_other_rows(self):
         result = self.run_tool('--apply')
@@ -321,6 +326,19 @@ class Propagation(unittest.TestCase):
         self.assertEqual(rows['Codex'][1], 'Adopted `hull-ref-1`: shared core')
         self.assertEqual(rows['Pi'][1], 'Adopted `hull-ref-2`: shared core')
         self.assertEqual(rows['Sandbox (reference)'][1], 'Reference (`hull-ref-2`, shared core)')
+
+    def test_contract_keeps_commit_pinned_parity_history(self):
+        result = self.run_tool('--apply')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        text = (self.target / 'docs/network-contract.md').read_text()
+        rows = {line.split(' | ')[0][2:]: line for line in text.splitlines() if line.startswith('| ')}
+        link = RECORD_LINK.format(commit=self.old_commit, tag='hull-ref-1')
+        # The reference row is one of the two rows whose adoption cell moves; Codex is another wrapper.
+        for label in ('Sandbox (reference)', 'Codex'):
+            self.assertIn(link, rows[label], label)
+        self.assertEqual(text.count(self.old_commit), 2)
+        self.assertIn(f'`hull-ref-2` (commit `{self.new_commit}`)', text)
+        self.assertIn(f'Commit `{self.new_commit}` is the copied state.', text)
 
     def test_contract_without_parity_table_moves_its_reference_line(self):
         contract = self.target / 'docs/network-contract.md'

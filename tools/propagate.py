@@ -339,7 +339,7 @@ def tag_pattern(tag):
 
 
 def rewrite(target, name, text, old, new, old_commit, new_commit):
-    """(new text, references replaced, old-tag mentions kept or None) for a current-state document."""
+    """(new text, references replaced, old-tag and old-commit mentions kept or None) for a current-state document."""
     if name == CONTRACT:
         return rewrite_contract(target, text, old, new, old_commit, new_commit)
     tag = tag_pattern(old)
@@ -400,29 +400,35 @@ def parity_table(target, lines):
 def rewrite_contract(target, text, old, new, old_commit, new_commit):
     """Replace only the current references of the network contract.
 
-    In the parity table, the old tag moves only in the contract adoption cell of
-    the target's row and of the reference row: the other cells, such as real
-    enforcement, record the tag each result ran at. Elsewhere it moves only where
-    the reference line names it with its commit. The old commit moves anywhere."""
+    In the parity table, the old tag and the old commit move only in the contract
+    adoption cell of the target's row and of the reference row: the other cells,
+    such as real enforcement, record the tag each result ran at and link records
+    at the commit they were made from. Outside the table, the old tag moves only
+    where the reference line names it with its commit, and the old commit moves
+    anywhere. Kept counts the old-tag and old-commit mentions left in place."""
     lines = text.splitlines(keepends=True)
     table = parity_table(target, lines)
     tag = tag_pattern(old)
     pair = re.compile('`' + re.escape(old) + r'`(?= \(commit `' + re.escape(old_commit) + r'`\))')
-    replaced = 0
+    tags = commits = kept_commits = 0
     for index, line in enumerate(lines):
         if table and index in table[1]:
             cells = row_cells(line)
-            cells[table[0]], count = tag.subn(new, cells[table[0]])
+            cell, count = tag.subn(new, cells[table[0]])
+            kept_commits += line.count(old_commit) - cell.count(old_commit)
+            commits += cell.count(old_commit)
+            cells[table[0]] = cell.replace(old_commit, new_commit)
             lines[index] = '| ' + ' | '.join(cells) + ' |' + line[len(line.rstrip('\r\n')):]
         elif table and index in table[2]:
+            kept_commits += line.count(old_commit)
             continue
         else:
-            lines[index], count = pair.subn(f'`{new}`', line)
-        replaced += count
-    kept = len(tag.findall(text)) - replaced
-    result = ''.join(lines)
-    replaced += result.count(old_commit)
-    return result.replace(old_commit, new_commit), replaced, kept
+            moved, count = pair.subn(f'`{new}`', line)
+            commits += moved.count(old_commit)
+            lines[index] = moved.replace(old_commit, new_commit)
+        tags += count
+    kept = len(tag.findall(text)) - tags + kept_commits
+    return ''.join(lines), tags + commits, kept
 
 
 def runner_modes(target):

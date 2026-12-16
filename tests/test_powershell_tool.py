@@ -61,7 +61,7 @@ def make_executable(path: Path, content: str) -> None:
 
 class TestPowerShellTool(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(prefix="powershell-tool-", dir=os.environ.get("HULL_TEST_TMPDIR"))
         self.root = Path(self.tmp.name)
         self.bin_dir = self.root / "bin"
         self.bin_dir.mkdir()
@@ -191,7 +191,7 @@ class TestAnalyzerPin(unittest.TestCase):
     """The analyzer pin is one value and follows the powershell toolchain kit."""
 
     def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory()
+        self.tmp = tempfile.TemporaryDirectory(prefix="analyzer-pin-", dir=os.environ.get("HULL_TEST_TMPDIR"))
         self.root = Path(self.tmp.name)
 
     def tearDown(self) -> None:

@@ -19,3 +19,8 @@ Each kind of artifact has its own subdirectory:
   longer exist. `rename-to-hull` exists twice with different dates and content:
   the umbrella change here (`2026-12-06-rename-to-hull`) and the `hull-core`
   change in `openspec/changes/archive/2026-12-05-rename-to-hull/`.
+- `memory/` is the shared agent memory: what every agent of the family should
+  know about the workspace and no repository records. It holds the current
+  state, open items, working practices and the session environment. Unlike
+  `changes/`, it is kept current: its `README.md` states the rules for reading
+  and updating it, and indexes its files.

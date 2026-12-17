@@ -1,5 +1,84 @@
 # Validation record
 
+## Shared agent memory (`share-agent-memory`, 2026-12-17)
+
+The family now keeps one agent memory in
+`openspec/workspace-history/memory/`: a `README.md` with the rules and the
+index, and four topic files (`status.md`, `open-items.md`,
+`working-practices.md`, `session-environment.md`). The README of
+`openspec/workspace-history/` gains a `memory/` paragraph. The "Family
+workspace" block in `AGENTS.md` gains one bullet that sends every agent to the
+memory's `README.md`. `tools/parity.py sync` copied the block to the 16
+siblings and the unversioned root `AGENTS.md`. No tool changes, so the change
+needs no tag and no adoption.
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and OpenSpec 2.3.0.
+Scratch, scripts and logs were under `.scratch/share-agent-memory/` in the
+workspace root, removed at closure.
+
+- **Migration check.** Each entry of the twelve topic files of the Claude Code
+  private memory was checked against the repositories: the Git log and
+  `origin/main`, the `docs/validation.md` records, the specs and archived
+  changes, and the files the entry names. User statements and lessons of the
+  `hull-ref-19` session that no file held were checked too. The 86 lines
+  of the check record:
+
+  | Verdict | Lines |
+  | --- | --- |
+  | Kept | 25 |
+  | Corrected | 11 |
+  | Pointed to | 12 |
+  | Dropped (resolved, superseded or recorded elsewhere) | 38 |
+
+  Only kept and corrected lines went into the memory. Pointed-to lines name
+  the spec, archived change or record that already holds the fact.
+- **Memory files.** The index lists exactly the four topic files, every file
+  carries `Updated: 2026-12-17`, and `README.md` has 42 lines. A search of the
+  memory found no email address, no personal name of the user and no
+  token-like string.
+- **Block.** The block with its marker lines has one SHA-256 in all 17
+  repositories and the root `AGENTS.md`,
+  `1f618fce36b818c0b83d8f9d5b6bd514b218f1154e184e881c2dd4f5667941ef`, computed
+  as in the `version-workspace-openspec-history` record. On `main` before the
+  change it was
+  `22b0b04acae7f1dd62e109ff9f87c2234bada710f824c0b5423e269810f57da0`.
+  `python3 -I tools/parity.py check` printed `table`, `block`, `section` and
+  `claude` aligned. Each sibling changed only its `AGENTS.md`, and no
+  `AGENTS.md` has a CRLF line ending.
+- **`hull-core` checks.** The selector ran on the working tree against `HEAD`,
+  which was still `main`, so it covers the whole branch:
+
+  ```text
+  12 changed paths since HEAD (working tree), tier default
+  Checks:
+    git diff --check
+    python3 -I tools/parity.py check block section
+    python3 -I tools/render_docs.py --check
+    python3 -I tools/legacy-names.py
+    openspec validate share-agent-memory --strict
+  map sha256 0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4
+  ```
+
+  All five exited 0. `git diff --check` ran against `main` through a temporary
+  index, so it covered the untracked files too (12 files, 572 insertions).
+  `openspec validate share-agent-memory --strict` reported the change valid.
+- **Sibling checks.** Two Haiku sub-agents, one for the six wrappers and one
+  for the ten kits, ran one prepared script with a log per repository:
+  `python3 -I tools/legacy-names.py ../<repository>` from `hull-core`, and
+  `git diff --check main` in the repository. All 16 logs show the branch
+  `share-agent-memory`, `M AGENTS.md` as the only change, and exit 0 for both
+  checks. Each report matched its log.
+- **Unavailable in the session:** the hosted CI of the 17 repositories, which
+  runs after the push, and a session of another harness reading the memory.
+
+Follow-up after closure:
+- Push `hull-core`, the six wrappers and the ten kits, and check that their
+  hosted CI is green (pending).
+- In a session of another harness, for example Codex in `hull-jade`, confirm
+  that the agent reads `openspec/workspace-history/memory/README.md` before
+  it works, and that its private memory, if it keeps one, only points there
+  (pending).
+
 ## Release `hull-ref-19` (2026-12-17)
 
 **Candidate.** The branch `release-hull-ref-19` starts from `main`

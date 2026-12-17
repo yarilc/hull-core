@@ -1,0 +1,81 @@
+# Working practices
+
+Updated: 2026-12-17
+
+How the user wants work done, beyond the "Family workspace" block of
+`AGENTS.md`.
+
+## Limits
+
+- **Planning and apply:** a request to propose a change authorizes planning
+  only. Apply, archive, branch deletion and push each wait for an explicit
+  request.
+- **Containers:** run at most two containers at once.
+  - Why: the session shares one engine with the user's other work.
+  - How to apply: queue container checks, or run them serially.
+- **Podman Machine:** everything inside the support VM, the macOS or Windows
+  Podman Machine, may be deleted at any time.
+  - How to apply: recreating the machine and restoring from the host is a
+    valid fast path. Never keep anything only inside it.
+- **Workspace root:** never delete these items:
+  - `.claude/` and `.agents/`, which hold the OpenSpec skills;
+  - `.hull-mirrors.json`, which the launcher reads to enable this workspace's
+    npm mirror;
+  - the root `openspec/`, with its `README.md` pointer and `config.yaml`.
+
+## Subagent runs
+
+- Give each subagent a prepared script, outside the repositories, that:
+  - sets the working directory, a `PATH` without `/usr/local/bin` and
+    `HULL_TEST_TMPDIR`;
+  - runs with `timeout 590`;
+  - writes one log per run.
+- Split long suites so that each group fits a 10-minute command limit, for
+  example `test_launcher` alone.
+- Give each subagent its own scratch directory. Subagents that shared one
+  deleted each other's files.
+- Read every log yourself; a report alone is not evidence.
+  - A redirect once overwrote the head of a log while the report said PASS.
+  - Claude Haiku drops long `cd … &&` prefixes from commands, and may claim
+    that output was cut off.
+
+## OpenSpec
+
+- `openspec validate --strict` fails on requirement text longer than 500
+  characters.
+  - How to apply: keep added or modified requirement text under the limit, or
+    no longer than it is on `main`. To add a rule to a requirement near the
+    limit, add a new requirement instead.
+
+## Releases and adoptions
+
+These come in addition to `hull-core` `docs/propagation.md`.
+
+- **Wrapper spec deltas:** start from the wrapper's own requirement text.
+  - Build each MODIFIED block with a three-way merge: the wrapper's text, the
+    old reference text and the new reference text, with the product prefix and
+    name substituted.
+  - Resolve conflicts by applying the reference's sentence edits to the
+    wrapper's wording.
+- **Adoption commits, in order:**
+  1. "Adopt hull-ref-N";
+  2. the CI-equivalent packaging dry-run on that commit;
+  3. "Record the hull-ref-N adoption";
+  4. the `--no-ff` merge;
+  5. "Synchronize family parity" on `main`. In this commit, the wrapper's Real
+     enforcement sentence links to the record commit.
+- **Reference archive:** commit it on the release branch after a fast-forward
+  to `main`, then merge with `--no-ff`.
+- **Rendered docs:** a wrapper renders its docs with the renderer of its
+  adopted tag: `render_docs.py --check --target ../<wrapper> --tag <tag>`.
+
+## Toolchain kits
+
+- `tools/machine_lease.py` stays byte-identical in `al2023-systemd-toolchain`
+  and `docgen-toolchain`. Its style comes from docgen's `ruff format`: double
+  quotes, lines of at most 120 characters.
+- A smoke test run from a Git checkout never exercises the release archive.
+  The release rules are in the `toolchain-releases` spec.
+- The user moves code to the Windows host with Git bundles.
+- Naming rules (product names, harness names, internal names) are in the
+  `product-naming` spec.

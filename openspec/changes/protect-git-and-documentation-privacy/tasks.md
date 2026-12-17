@@ -39,7 +39,7 @@
 
 - [x] 6.1 Run `python3 -I tools/select-tests.py --tag <previous-hull-ref>` and execute its selections in full. Rehearse propagation from candidate tags in disposable checkouts of all six wrappers, starting with `python3 -I tools/propagate.py <wrapper> <old> <candidate>` in dry-run mode. Resolve every unexpected omission, stale copy or migration warning before the real reference tag.
 - [x] 6.2 In those checkouts rehearse application and execute the generated adoption checklists. Verify the candidate privacy check and CI packaging dry-run on each resulting commit, both archives, links and checksums. Confirm that synchronized specs and the shared fixture use the same synthetic profile. Record the candidate commits and clearly mark rehearsal results.
-- [ ] 6.3 Review the final family evidence in `docs/validation.md`. Verify all 17 candidate trees are accounted for, existing release tags still resolve to their original objects, all pending host work is listed, and `git diff --check` is clean. Remove only the reviewed session scratch directory and verify it is gone.
+- [x] 6.3 Review the final family evidence in `docs/validation.md`. Verify all 17 candidate trees are accounted for, existing release tags still resolve to their original objects, all pending host work is listed, and `git diff --check` is clean. Remove only the reviewed session scratch directory and verify it is gone.
 
 ## Workflow follow-up
 

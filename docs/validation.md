@@ -102,7 +102,7 @@ replay passed all 63 selected unit tests on the corrected candidate.
 The final evidence accounts for 17 candidates, including the reference,
 ten adopted kit tips and six wrapper rehearsals. All 116 pre-existing tag
 refs still resolve to their original objects. Family parity and whitespace
-checks passed.
+checks passed. The reviewed session scratch directory was removed.
 
 Pending host work includes installing or integrating the hooks on pushing
 clones, running the unavailable runner and lint checks, and repeating the

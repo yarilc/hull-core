@@ -43,7 +43,7 @@ Scratch for this change goes under `.scratch/rebuild-local-images-after-machine-
   - as unavailable in the session, with its reason: a real machine recreation followed by the restore and a kit rebuild.
 
   Commit it, and verify that `git status --short` is empty.
-- [ ] 5.3 Remove `.scratch/rebuild-local-images-after-machine-recreation/` after checking its contents. Verify that the directory no longer exists.
+- [x] 5.3 Remove `.scratch/rebuild-local-images-after-machine-recreation/` after checking its contents. Verify that the directory no longer exists.
 
 ## Workflow follow-up
 

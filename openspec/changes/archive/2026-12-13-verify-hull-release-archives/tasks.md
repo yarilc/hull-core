@@ -22,7 +22,7 @@
   Verify with `python3 -B tools/parallel_tests.py test_release_packaging`.
 - [x] 1.4 Run the new self-check on real payloads with this checkout's packager:
   - `--output-dir` on a scratch directory, then `--verify-archives`, for hull-core and for each of the six wrapper checkouts with `--root ../hull-<name>`;
-  - `--verify-archives` on the published `v1.1.0` assets in `/Volumes/SSD1/Workspace/sandboxes/hull-releases/hull-<name>-v1.1.0/assets/`.
+  - `--verify-archives` on the published `v1.1.0` assets in `<workspace>/hull-releases/hull-<name>-v1.1.0/assets/`.
 
   Verify that all thirteen runs pass. Record any failure with its output and fix it in this group if the change caused it.
 
@@ -55,7 +55,7 @@
   - several repositories with one failure, which still verifies the others and exits non-zero.
 
   Map both files in `tools/test-areas.json` (design D8). Verify with `python3 -B tools/parallel_tests.py test_verify_published_release test_areas`.
-- [x] 3.2 Document the tool in `docs/propagation.md`, after the release steps, as the post-publication verification for products and kits. Remove `/Volumes/SSD1/Workspace/sandboxes/fetch-hull-releases.sh`, and keep `hull-releases/`. Verify that the documented invocation matches `python3 -I tools/verify-published-release.py --help`, and that the script is gone.
+- [x] 3.2 Document the tool in `docs/propagation.md`, after the release steps, as the post-publication verification for products and kits. Remove `<workspace>/fetch-hull-releases.sh`, and keep `hull-releases/`. Verify that the documented invocation matches `python3 -I tools/verify-published-release.py --help`, and that the script is gone.
 
 ## 4. Validation record
 

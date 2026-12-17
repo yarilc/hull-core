@@ -13,6 +13,65 @@ The durable contract is
 A wrapper never edits a shared file. A defect found in a wrapper is fixed here,
 published under a new tag and propagated again.
 
+## Publication privacy
+
+Configure a GitHub-provided noreply address for each clone that creates commits
+or annotated tags. Copy it from your GitHub email settings, then check the
+effective author and committer.
+
+```bash
+git config --local user.email '<your GitHub noreply address>'
+python3 -I .github/scripts/privacy.py identity
+```
+
+Git accepts per-command and environment overrides. If the check reports an author
+or committer violation, review those overrides as well as the repository setting.
+Both GitHub user noreply formats are supported. GitHub's web-flow service mailbox
+is also permitted for the committer role.
+
+The checker reads original Git metadata for every commit reachable beyond the
+repository's fixed public baseline and reads each annotated tagger along the
+path to the target commit. For a history error, use a complete clone containing
+that baseline. For rejected unpublished objects, correct the identities before
+offering them for transfer. A mailmap changes display names and addresses only.
+
+Previously distributed commits, tags, archives, checksums and attestations retain
+their original contents. The policy covers new objects past the baseline and
+current publication candidates.
+
+Enable local checks explicitly from a reviewed checkout of each pushing clone.
+Linked worktrees share the installed copies in the clone's Git directory.
+Run `install` again from a reviewed revision to update them.
+
+```bash
+python3 -I .github/scripts/privacy.py hooks install
+python3 -I .github/scripts/privacy.py hooks status
+python3 -I .github/scripts/privacy.py hooks remove
+```
+
+If Git has a custom hook path or an existing hook conflicts, keep that setup
+and integrate the checks into the existing hook chain. Run `identity` and
+`staged` before commits and automatic merges. Pass Git's pre-push input to
+`python3 -I /path/to/reviewed/privacy.py hook pre-push` from the existing push
+hook. Keep the integrated checker in trusted storage. Removal preserves
+files edited since installation.
+
+For manual verification, use each proposed branch and tag ref. Substitute the
+ref names you intend to push.
+
+```bash
+python3 -I .github/scripts/privacy.py check --ref refs/heads/main
+python3 -I .github/scripts/privacy.py check --ref refs/tags/v1.2.3
+```
+
+GitHub CI repeats the repository and release checks after checkout. Use the
+local checks to catch a disclosure before the objects are transferred.
+
+The documentation check recognizes placeholders and the synthetic or system
+profiles `agent`, `alice`, `bob`, `core`, `default`, `example`, `me`, `node`,
+`operator`, `podman`, `public`, `root`, `runner`, `sandbox`, `test` and `user`.
+Prefer `$HOME`, `%USERPROFILE%`, `<workspace>`, `me` or `operator` in new examples.
+
 ## 1. Decide whether a new tag is needed
 
 A change needs a new tag when it modifies, adds or removes a file under

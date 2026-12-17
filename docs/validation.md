@@ -1,5 +1,17 @@
 # Validation record
 
+## Change `protect-git-and-documentation-privacy` (2026-12-17)
+
+The initial offline inventory covered 17 repository tips, 4,563 tracked
+entries and 3,344 tracked documents. Each tip matched one distinct fixed
+baseline. The 38 commits above those baselines had no disallowed Git
+identities. The boundary check left all 17 ref inventories intact.
+
+The current trees had 89 workstation path findings, 35 profile path findings
+and two personal mailbox findings. The editorial review found 23 additional
+fragment sightings, all in intentional public attribution. This record
+retains counts only.
+
 ## Shared agent memory (`share-agent-memory`, 2026-12-17)
 
 The family now keeps one agent memory in
@@ -2439,7 +2451,7 @@ Follow-up after closure:
 Validation in the working session on Linux `aarch64` (container session),
 Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
 manager. `HULL_TEST_TMPDIR` pointed at a directory on the workspace mount
-outside the checkout (`/Volumes/SSD1/Workspace/sandboxes/.hull-core-test-state`);
+outside the checkout (`<workspace>/.hull-core-test-state`);
 `/tmp` and `/hull-home/.cache` are `noexec` in this session.
 
 Selector (`python3 -I tools/select-tests.py`), 9 changed paths since HEAD, tier default:
@@ -2937,7 +2949,7 @@ parallel Gemini Hydrogen subagents.
 | `python3 -B -m unittest tests.test_guard` (host Python 3.11.2, without `HULL_GUARD_TESTS=1`) | Passed: 2 source/revision checks passed, 24 runtime guard tests skipped. |
 | Rocky Linux 9.8 (`21dfb2320b56`, Python 3.9.25) `py_compile` on all 15 modified `.py` files | Passed. |
 | Rocky Linux 9.8 unit checks (`test_macos_launcher`, `test_toolchains`, `test_agent_profile`, plus targeted `test_setup` and `test_launcher` regressions with `--tmpfs /t:rw,size=256m,mode=0755`) | Passed: `test_macos_launcher` 31/31 (including unified env blocklist and immediate `.hull-macos-share-<token>` removal); `test_agent_profile` 25/25 (2 skip); `test_toolchains` 71/72 (including hardened `load_recipe` + `0o644` compatibility; 1 preexisting SELinux `container_file_t:s0` artifact on tmpfs); `test_removed_auth_method_migrates_for_setup_but_stays_strict_on_launch` and `test_tmpdir_with_delimiters_or_workspace_overlap_refused` 2/2 passed. |
-| Real recipe compatibility (`toolchains.load_recipe('/Volumes/SSD1/Workspace/sandboxes/rocky9-systemd-toolchain/recipes/rocky9-systemd.aarch64.json')`) | Passed (`0o644` regular file accepted under hardened `O_NOFOLLOW | O_NONBLOCK` + `!(mode & 0o022)` checks). |
+| Real recipe compatibility (`toolchains.load_recipe('<workspace>/rocky9-systemd-toolchain/recipes/rocky9-systemd.aarch64.json')`) | Passed (`0o644` regular file accepted under hardened `O_NOFOLLOW | O_NONBLOCK` + `!(mode & 0o022)` checks). |
 | `bash -n hull-core.sh launcher/core.sh`, `python3 -I tools/legacy-names.py .`, `python3 -I tools/render_docs.py --check`, `git diff --check`, `openspec validate harden-launcher-egress-and-governance --strict` | Passed. |
 | `bash tools/shellcheck.sh .` | Unavailable in the session: pinned ShellCheck image is absent and `registry-1.docker.io` DNS lookup fails in the offline sandbox. |
 | `bash tools/powershell.sh .` (PSScriptAnalyzer and `tests/windows/shim_tests.ps1`) | Unavailable in the session: fetching PSScriptAnalyzer 1.24.0 returned HTTP 502 through the session proxy, and `pwsh` is not installed locally. |
@@ -3901,16 +3913,16 @@ Follow-up after closure:
   Result (2026-12-01): passed, in mirror mode, with SELinux `Enforcing` in
   the guest.
   - Setup from the checkout ended with `Start sessions with
-    /Users/yari/.local/bin/sandbox-container from a shared project
+    $HOME/.local/bin/sandbox-container from a shared project
     directory.` The entry then printed `macOS command:
-    /Users/yari/.local/bin/sandbox-container` and, as `~/.local/bin` was not
+    $HOME/.local/bin/sandbox-container` and, as `~/.local/bin` was not
     on `PATH`, the `export` line for `~/.zshrc`.
   - After the line was added to `~/.zshrc`, `sandbox-container --container-shell
     -c date` from a shared project in a new zsh ran under the enforced guard.
     It ran again after the checkout had been moved to `sandbox-container-tmp`.
   - With an unrelated file at `~/.local/bin/sandbox-container`, setup from the
     moved checkout stopped with `An unrelated file occupies the macOS command
-    path /Users/yari/.local/bin/sandbox-container; move it away and rerun
+    path $HOME/.local/bin/sandbox-container; move it away and rerun
     setup.`, before any guest connection.
   - A setup run after the original command was restored moved `current` from
     `releases/a29466ce5e1847dbab79a66e9d3264d3` to
@@ -3918,7 +3930,7 @@ Follow-up after closure:
     not recorded.
   - `sandbox-container --container-setup` from the installed copy then kept
     `current` at `releases/14832d5d400c4ff18dbc3850df07323f`. Its plan listed
-    `macOS command: /Users/yari/.local/bin/sandbox-container (installed copy
+    `macOS command: $HOME/.local/bin/sandbox-container (installed copy
     in ~/.local/lib/sandbox-container/current, written on the Mac after
     activation)`. After it completed, the entry printed only the command line,
     because `~/.local/bin` was on `PATH`.
@@ -6443,7 +6455,7 @@ only for pipeline input. In the 5.1 summary every refusal showed
 write CLIXML progress records to stderr. The checks search the whole output,
 so the results stand, and the script now leaves that block out of the summary.
 
-By hand, from `C:\Users\yari\test`, in both editions, with
+By hand, from `C:\Users\operator\test`, in both editions, with
 `sandbox-container.ps1 -c 'sleep 60'`:
 
 - Ctrl+C: status 130;
@@ -6565,8 +6577,8 @@ Ubuntu running and the work folder next to the checkout
 | Windows PowerShell 5.1.26100.9818, `-StopMachine` | 46 passed, 0 failed, 0 skipped |
 | PowerShell 7.7.0 | 40 passed, 0 failed, 1 skipped (stopped machine) |
 
-The new cases refused `Documents` (`/mnt/c/Users/yari/Documents`) and a
-folder inside `AppData` (`/mnt/c/Users/yari/AppData/Local`) in both editions.
+The new cases refused `Documents` (`/mnt/c/Users/operator/Documents`) and a
+folder inside `AppData` (`/mnt/c/Users/operator/AppData/Local`) in both editions.
 Redirected input passed in both, and so did every stopped-machine case and the
 restart with Podman on 5.1. As in round 6, the project folder of the first
 session after the restart stayed in use until WSL stopped, so both runs noted
@@ -9697,7 +9709,7 @@ installed `sandbox-container` command opened a shell. Two concurrent
 sessions shared the machine. Closing the first session left it running.
 Closing the last stopped it.
 The session's `test.conf` was present on the Windows host at
-`C:\Users\yari\.config\sandboxes\sandbox-container\config\test.conf`.
+`C:\Users\operator\.config\sandboxes\sandbox-container\config\test.conf`.
 
 ### Platform follow-up
 

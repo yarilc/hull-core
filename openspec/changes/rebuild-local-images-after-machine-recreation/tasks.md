@@ -32,12 +32,12 @@ Scratch for this change goes under `.scratch/rebuild-local-images-after-machine-
   - the "Local images on macOS and Windows" section gains a "Machine recreated" bullet.
 
   Render with `python3 -I tools/render_docs.py`, and verify that `python3 -I tools/render_docs.py --check` passes.
-- [ ] 4.2 Update the macOS and Windows bullet of the store rebuild in `docs/setup.md` with the local-image rebuild step, and add an `[Unreleased]` line to `CHANGELOG.md`. Verify that `grep -n 'kit' docs/setup.md` shows the new step, and that the documentation tests the selection lists pass.
+- [x] 4.2 Update the macOS and Windows bullet of the store rebuild in `docs/setup.md` with the local-image rebuild step, and add an `[Unreleased]` line to `CHANGELOG.md`. Verify that `grep -n 'kit' docs/setup.md` shows the new step, and that the documentation tests the selection lists pass.
 
 ## 5. Validation
 
-- [ ] 5.1 Commit the work on the branch. Run `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its output and `map sha256` for the record. Write one script per independent check under the scratch directory, each with its own log. Run them in parallel through Haiku subagents, and check each report against its log. Compare the failures with the same modules on `main`, and fix every failure the change causes. Verify that every selected check passes, matches the `main` baseline, or is recorded as unavailable.
-- [ ] 5.2 Add the change's record to `docs/validation.md`. It contains:
+- [x] 5.1 Commit the work on the branch. Run `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its output and `map sha256` for the record. Write one script per independent check under the scratch directory, each with its own log. Run them in parallel through Haiku subagents, and check each report against its log. Compare the failures with the same modules on `main`, and fix every failure the change causes. Verify that every selected check passes, matches the `main` baseline, or is recorded as unavailable.
+- [x] 5.2 Add the change's record to `docs/validation.md`. It contains:
   - the selection and its `map sha256`;
   - each check with its result, and the baseline failures it shares with `main`;
   - as unavailable in the session, with its reason: a real machine recreation followed by the restore and a kit rebuild.

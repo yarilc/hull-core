@@ -20,7 +20,7 @@ used map SHA-256
 | Selected verification | Result |
 | --- | --- |
 | Unit modules `test_alignment test_areas test_kit_packaging test_launcher test_macos_launcher test_privacy test_propagate test_release_packaging test_setup test_verify_published_release test_wrapper` | On native protected storage, the candidate ran 561 tests and the baseline ran 519. The same three failures, six errors and two skips occurred on each. Failures cover SELinux labeling and errors cover x86_64 fixtures on aarch64. The skips cover a historical tag range and unavailable WSL drive roots. |
-| Python 3.9 compilation | All eight selected files compiled with Python 3.9.25 in `localhost/al2023-systemd:1.0.0`. The nominated Rocky 9 image reference was unavailable. |
+| Python 3.9 compilation | All nine selected files compiled with Python 3.9.25 in `localhost/al2023-systemd:1.0.0`. The nominated Rocky 9 image reference was unavailable. |
 | Diff, family guidance, rendered docs, legacy names, strict OpenSpec change and mount spec validation | Passed. |
 | Runtime image and `tests/run-runtime.sh --wrapper` | Unavailable. The local runtime image was absent and the localhost registry refused the connection. |
 | Kit actionlint | Unavailable. The actionlint image was absent and Docker Hub DNS resolution failed. |
@@ -30,6 +30,13 @@ runs shared one Podman engine, one container each. They used separate
 native fixture directories with protected ancestors and reran the unit
 check after an initial run under `/tmp` hit the launcher's path checks.
 The host checks and Python 3.9 fallback also used that engine.
+
+The committed reference passed the privacy check, including this validation
+record. The tar and ZIP contained 89 matching files. Their checksums,
+extracted manifest, offline version and help checks, and final release
+notes check passed. The Windows profile example in the spec and fixture
+agrees with the delta. Synchronization in a disposable reference checkout
+passed strict validation for all four specs and passed the privacy check.
 
 ## Shared agent memory (`share-agent-memory`, 2026-12-17)
 

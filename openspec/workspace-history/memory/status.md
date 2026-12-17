@@ -13,7 +13,9 @@ Updated: 2026-12-17
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. They pin the kit reference `kit-ref-4`.
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
-  `hull-ref-19`. The hosted CI of that push has not been reported yet.
+  `hull-ref-19`. The hosted CI of that push has not been reported yet. The
+  `share-agent-memory` merges that followed, in all 17 repositories, and its
+  archive in `hull-core` are local and not pushed yet.
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

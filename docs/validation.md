@@ -1,5 +1,110 @@
 # Validation record
 
+## macOS upgrade with hull-core as the canary (`main` `701f05d`, 2026-12-17)
+
+This was phase 2 of the macOS host test of `use-native-overlay-in-session-engine`
+and `rebuild-local-images-after-machine-recreation`. It was a real upgrade of
+the operator's Mac, run before a reference release. Only `hull-core` ran the
+new code; the other wrappers stayed on their installed earlier releases.
+
+Environment:
+- **Mac and machine:** the Mac and the machine `hull` of the record below, with
+  the same `~/.config/hull/machine.json`: 4 vCPU and 8 GiB.
+- **Code:** `./hull-core.sh --hull-setup`, run on the Mac from the clean
+  `hull-core` checkout at `main` `701f05d`.
+- **Library before the upgrade:** 11 toolchains, with the store marker reading
+  `true`:
+  - three local images, built by their kits: `al2023-systemd` (`d6847143…`),
+    `docgen` and `powershell` (`f8a19900…`);
+  - one image pinned by digest: `rocky9-systemd`;
+  - seven file toolchains.
+
+Steps and results:
+1. **Setup on the old-format store** stopped before preparing anything:
+
+   ```text
+   hull-core: setup incomplete: Installed toolchains list images in an old-format image store: al2023-systemd, docgen, powershell, rocky9-systemd. The image store /var/home/core/.local/share/hull-toolchains/.images was written for fuse-overlayfs by an earlier Hull; this release runs containers on kernel overlay and does not use it. Close the wrapper sessions, remove the dedicated Podman machine (for the default machine name: podman machine stop hull, then podman machine rm hull), and rerun --hull-setup: it recreates the machine and offers to restore the toolchains saved on the host. The restore cannot bring back toolchains whose local images lived only in the machine: al2023-systemd, docgen, powershell. Build each image again in the new machine, for example with the kit that built it, then add the recipe that build writes with --hull-toolchain add <recipe.json>.
+   ```
+
+2. **Machine recreation:** the operator closed every session, then ran
+   `podman machine stop hull` and `podman machine rm hull`.
+3. **Setup on the new machine:**
+   - setup recreated `hull`, then built and installed the runtime, engine,
+     guard toolchain and egress images (`setup-17b11a8b…`);
+   - the operator accepted the restore, which ended with `Toolchain restore
+     summary: 8 restored, 0 skipped, 3 failed`;
+   - `rocky9-systemd` was pulled by digest into the new store, and the file
+     toolchains were downloaded again;
+   - the excerpt the operator kept shows the `powershell` failure, with no
+     download or pull before it:
+
+     ```text
+     hull-core: restore powershell failed: local image sha256:f8a1990093910edf08116819ab1309ed3a161a02e9211838361dc1238b8047fe (localhost/powershell:1.0.0) is not in the machine's engine: recreating the machine loses local images; build it again there, for example with the kit that built it, and add the recipe that build writes
+     ```
+
+4. **Kit rebuilds:**
+   - the three kits ran `./build.sh` on the Mac, in the new machine;
+   - `hull-core --hull-toolchain add` copied each new image into the store:
+     `al2023-systemd` `2d88277c…`, `docgen` `2e520455…` and `powershell`
+     `1055657c…`;
+   - the operator also added the `al2023` mirror profile again, and
+     `--hull-mirror verify al2023` passed;
+   - `--hull-toolchain list` showed the 11 toolchains, all verified on
+     2026-12-17.
+5. **hull-core session** (mirror mode, locally qualified):
+   - the engine received 2 CPUs, 4 GiB of memory and 921 tasks;
+   - the store marker read `false`;
+   - the engine's storage options were `overlay.mountopt: nodev`, with no
+     `mount_program`.
+6. **Earlier-release wrapper:** `hull-amber` was set up again on its installed
+   earlier release:
+   - its session engine still runs on fuse-overlayfs;
+   - it listed the four library images with their new IDs, and ran
+     `al2023-systemd` in the benchmark below;
+   - the store marker still read `false` after its setup and after the run
+     below.
+
+**Benchmark:** a session-scratch script ran N `al2023-systemd` targets in
+parallel in the session engine. Each target:
+- started detached and waited until `systemctl is-system-running --wait`
+  reported `running` or `degraded`;
+- read every file under `/usr` with Python;
+- copied the Python 3.9 standard library without `__pycache__` and
+  `site-packages`, compiled it with `compileall`, and removed it;
+- ran ten `podman exec … python3 -c 'import json'`;
+- was then removed.
+
+Every run had the following conditions:
+- one warm-up target, then three rounds of N = 1, 2 and 4;
+- the same session limits: 4 CPUs, 6 GiB and 1024 processes;
+- no other workload in its engine;
+- no container left at the end.
+
+The table shows medians: wall time per round, and each step per target.
+
+| Targets | Step | Old engine, old store (`hull-amber`, before) | New engine (`hull-core`) | Old engine, new store (`hull-amber`, after) |
+| --- | --- | --- | --- | --- |
+| 1 | wall | 3.89 s | 0.99 s | 3.86 s |
+| 2 | wall | 4.89 s | 1.15 s | 4.87 s |
+| 4 | wall | 5.86 s | 1.89 s | 5.74 s |
+| 2 | boot | 0.66 s | 0.15 s | 0.66 s |
+| 2 | read `/usr` | 2.14 s | 0.13 s | 2.09 s |
+| 2 | write | 1.66 s | 0.43 s | 1.63 s |
+| 2 | ten execs | 0.40 s | 0.44 s | 0.47 s |
+
+How to read the results:
+- **The change explains the gain.** The "before" run used the old image
+  `d6847143…`, the other two the rebuilt `2d88277c…`. The old engine on the
+  new store and image matched the "before" run within 2%, so neither the new
+  machine nor the rebuilt image changed the time.
+- **Size of the gain:** with the new engine, the wall time dropped 3.1 to 4.3
+  times.
+- **Steps that did not change:** `exec`-bound steps stayed alike, as in spike
+  S1.
+- **Write at 4 targets:** the write step, which `compileall` makes CPU-bound,
+  went from 0.43 s at 2 targets to 0.89 s at 4. The four targets share the
+  engine's 2 CPUs.
+
 ## Runtime modes on the macOS Podman Machine (`main` `839729d`, 2026-12-17)
 
 This was phase 1 of the macOS host test of `use-native-overlay-in-session-engine`
@@ -196,7 +301,8 @@ Follow-up after closure:
 - **macOS upgrade:** after setup stops on the old-format store and the machine
   is recreated, the restore reports `al2023-systemd`, `docgen` and
   `powershell`, their kits rebuild the images in the new machine, and `add`
-  installs the recipes they write (pending).
+  installs the recipes they write. Passed on 2026-12-17 with `main` `701f05d`:
+  see "macOS upgrade with hull-core as the canary" above.
 
 ## Session engine on kernel overlay (`use-native-overlay-in-session-engine`, 2026-12-16)
 
@@ -341,7 +447,11 @@ Follow-up after closure:
   - `SessionEngineTests` with `al2023-systemd` as the systemd target, after the
     `amd64` samples were replaced with `arm64` images.
 - **macOS upgrade:** setup stops on the old-format store, and the operator
-  removes the machine, reruns setup and restores the toolchains (pending).
+  removes the machine, reruns setup and restores the toolchains. Passed on
+  2026-12-17 with `main` `701f05d`: see "macOS upgrade with hull-core as the
+  canary" above. There, the parallel `al2023-systemd` benchmark ran 3.1 to 4.3
+  times faster on the new engine. An earlier-release wrapper read the new
+  store and left its marker `false`.
 - **Windows WSL machine:** the same upgrade path, and a session engine on the
   WSL kernel (pending).
 

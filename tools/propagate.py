@@ -64,6 +64,16 @@ SETUP_GUIDE = 'docs/setup.md'
 UNSAFE_TAG_RULE = 'only for a tag that no setup.json names'
 SHARED_IMAGES_NOTE = 'Wrappers share images.'
 ISOLATED_IMAGES_NOTE = 'Each wrapper owns its setup image IDs.'
+# The first release on kernel overlay needs the image store rebuilt once. Until an adoption
+# copies the reference's rebuild steps, with the local-image step, into the wrapper's guide,
+# and drops the FUSE device from the wrapper's own engine text, migration_notes() flags them.
+NATIVE_OVERLAY_SECTION = ('First adoption after use-native-overlay-in-session-engine and '
+                          'rebuild-local-images-after-machine-recreation')
+STORE_REBUILD_START = "The first release whose session engine runs nested containers on the kernel's overlay file system"
+STORE_REBUILD_END = 'needs the rebuild once more.'
+STORE_REBUILD_SENTINELS = ('.has-mount-program', 'Build each of those images again')
+FUSE_DOCUMENTS = ('docs/network-contract.md', 'SECURITY.md')
+FUSE_WORDING = re.compile(r'/dev/fuse|\bFUSE\s+and\s+TUN\s+devices\b')
 # The checklist's modes, selections, images and manual steps come from the map of
 # source areas (tools/test-areas.json, read through tools/areas.py).
 AREAS_LIBRARY = Path(__file__).resolve().parent / 'areas.py'
@@ -537,6 +547,17 @@ def migration_notes(target):
         notes.append(f'{SETUP_GUIDE} does not describe per-wrapper setup image IDs: add a short note that starts '
                      f'with "{ISOLATED_IMAGES_NOTE}" and links to the reference\'s manual tag removal '
                      '(docs/propagation.md, "First adoption after isolate-wrapper-setup-images")')
+    # The guide may wrap the copied text at any width.
+    if text is not None and not all(sentinel in ' '.join(text.split()) for sentinel in STORE_REBUILD_SENTINELS):
+        notes.append(f'{SETUP_GUIDE} lacks the one-time image store rebuild: copy the reference\'s text from '
+                     f'"{STORE_REBUILD_START}" through "{STORE_REBUILD_END}" after its shared-store paragraph '
+                     f'(docs/propagation.md, "{NATIVE_OVERLAY_SECTION}")')
+    for name in FUSE_DOCUMENTS:
+        document = target / name
+        if document.is_file() and FUSE_WORDING.search(document.read_text(errors='replace')):
+            notes.append(f'{name} still describes a FUSE device for the session engine: name the TUN device and no '
+                         f'FUSE device, as the reference\'s network contract does (docs/propagation.md, '
+                         f'"{NATIVE_OVERLAY_SECTION}")')
     runner = target / RUNNER
     if not runner.is_file():
         return notes

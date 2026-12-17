@@ -4,7 +4,7 @@
 are written here and copied unchanged to Claude, Codex, OpenCode, Pi,
 Antigravity and Rovo Dev. `hull-core` is the only repository that edits them; it took
 over this role from `hull-amber`, and the tags `hull-ref-1` to
-`hull-ref-18` keep their commits here, so adoptions continue from them.
+`hull-ref-19` keep their commits here, so adoptions continue from them.
 Each wrapper pins the copy with `tests/test_reference_copy.py`, which names a
 reference tag `hull-ref-N`, its commit and the SHA-256 of every copied file.
 The durable contract is
@@ -718,6 +718,43 @@ limits on `/tmp`, `/var/tmp`, and `/run`. Sync the applicable storage, mirror
 and cache-management specifications. Render docs and help from the adopted
 tag after changing wrapper-owned profile or help text. Check that the migration
 notes are empty and run the printed checklist and archive verification.
+
+### First adoption after `use-native-overlay-in-session-engine` and `rebuild-local-images-after-machine-recreation`
+
+The release of these two changes runs the session engine on the kernel's
+overlay file system, without the FUSE device. An image store written by an
+earlier release must be rebuilt once. On macOS and Windows, the guidance also
+covers the local images that the machine recreation loses. The copy brings the
+code, the shared tests and the rendered `docs/toolchains.md`. The adoption
+edits the wrapper's own files on the same branch:
+
+- `docs/setup.md`: under "Managed installation and launch", after the
+  paragraph "Shared host stores are not guaranteed backward-compatible across
+  Hull upgrades." and before "The previous release is retained.", insert the
+  reference's text verbatim. It runs from "The first release whose session
+  engine runs nested containers on the kernel's overlay file system" through
+  "needs the rebuild once more." The text names no wrapper command, and `hull`
+  is the default machine name of every wrapper. Until the guide holds both
+  `.has-mount-program` and `Build each of those images again`, the plan prints
+  a `migration:` line. Line breaks do not matter.
+- `docs/network-contract.md` and `SECURITY.md`: where the wrapper's own text
+  lists the engine's hardening, name the TUN device and no FUSE device, as the
+  reference's contract does. The plan prints a `migration:` line while either
+  document mentions `/dev/fuse` or "the FUSE and TUN devices".
+- The adoption's OpenSpec change takes its deltas for `container-setup`,
+  `session-container-engine` and `toolchain-library` from the two reference
+  changes. Begin each MODIFIED block from the wrapper's own requirement, and
+  apply the edits the reference delta made: a MODIFIED block replaces the whole
+  requirement, including the wrapper's own scenarios. A wrapper without "Local
+  images on machine hosts are documented" adds it, in the reference's final
+  text, instead of modifying it.
+
+The operator then reruns `--hull-setup` for every installed wrapper. An
+earlier release's sessions read the rebuilt store. However, its
+`--hull-toolchain add`, `restore` and `remove` mark the store old-format
+again. Until every installed wrapper runs an adopted release, run those
+commands only from `hull-core` or from an adopted wrapper. A store marked again
+needs the documented rebuild once more.
 
 ## 3. Verify and record
 

@@ -617,6 +617,69 @@ class Propagation(unittest.TestCase):
                             'only when no setup.json names it or records its image ID.\n'})
         self.assertNotIn(note, tool.migration_notes(self.target))
 
+    def test_setup_guide_without_the_store_rebuild_is_a_migration_step(self):
+        # use-native-overlay-in-session-engine and rebuild-local-images-after-machine-recreation: each wrapper
+        # owns docs/setup.md, so the adoption copies the one-time image store rebuild with its local-image step.
+        tool = load_tool(self.areas_map)
+        note = (f'{tool.SETUP_GUIDE} lacks the one-time image store rebuild: copy the reference\'s text from '
+                f'"{tool.STORE_REBUILD_START}" through "{tool.STORE_REBUILD_END}" after its shared-store paragraph '
+                f'(docs/propagation.md, "{tool.NATIVE_OVERLAY_SECTION}")')
+        # A wrapper without a setup guide has nothing to migrate.
+        self.assertNotIn(note, tool.migration_notes(self.target))
+        guide = '# Setup\n\nEach wrapper owns its setup image IDs.\n'
+        write(self.target, {'docs/setup.md': guide})
+        self.assertIn(note, tool.migration_notes(self.target))
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'guide without the store rebuild')
+        dry = self.run_tool()
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('migration: ' + note + '\n', dry.stdout)
+        # The store rebuild without the local-image step is still a migration step.
+        reference = (ROOT / tool.SETUP_GUIDE).read_text()
+        flat = ' '.join(reference.split())
+        start = flat.index(tool.STORE_REBUILD_START)
+        passage = flat[start:flat.index(tool.STORE_REBUILD_END, start) + len(tool.STORE_REBUILD_END)]
+        for sentinel in tool.STORE_REBUILD_SENTINELS:
+            self.assertIn(sentinel, passage)
+        local_step = tool.STORE_REBUILD_SENTINELS[1]
+        write(self.target, {'docs/setup.md': guide + '\n' + passage.replace(local_step, 'Rebuild') + '\n'})
+        self.assertIn(note, tool.migration_notes(self.target))
+        # The reference's passage, wrapped at any width, clears the line; so does the whole reference guide.
+        wrapped = passage.replace(' ', '\n', 40)
+        write(self.target, {'docs/setup.md': guide + '\n' + wrapped + '\n'})
+        self.assertNotIn(note, tool.migration_notes(self.target))
+        write(self.target, {'docs/setup.md': reference})
+        self.assertFalse([line for line in tool.migration_notes(self.target) if line.startswith(tool.SETUP_GUIDE)])
+
+    def test_fuse_device_wording_is_a_migration_step(self):
+        # use-native-overlay-in-session-engine: the engine no longer gets the FUSE device, and the wrappers
+        # own the current documents that described it.
+        tool = load_tool(self.areas_map)
+
+        def note(path):
+            return (f'{path} still describes a FUSE device for the session engine: name the TUN device and no FUSE '
+                    f'device, as the reference\'s network contract does (docs/propagation.md, '
+                    f'"{tool.NATIVE_OVERLAY_SECTION}")')
+
+        self.assertFalse([line for line in tool.migration_notes(self.target) if 'FUSE' in line])
+        contract = (self.target / 'docs/network-contract.md').read_text()
+        write(self.target, {'docs/network-contract.md': contract + '\n(the keep-id mapping, the FUSE and\nTUN devices)\n',
+                            'SECURITY.md': 'Exceptions: `/dev/fuse`, `/dev/net/tun`.\n'})
+        notes = tool.migration_notes(self.target)
+        self.assertIn(note('docs/network-contract.md'), notes)
+        self.assertIn(note('SECURITY.md'), notes)
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-qm', 'documents with the FUSE device')
+        dry = self.run_tool()
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('migration: ' + note('SECURITY.md') + '\n', dry.stdout)
+        # The reference's wording and the host-share file system names leave nothing to migrate.
+        write(self.target, {'docs/network-contract.md': contract + '\n(the keep-id mapping, the TUN device and no FUSE\n'
+                                                                   '  device)\n',
+                            'SECURITY.md': 'Exceptions: `/dev/net/tun`. Host shares such as `fuse.osxfs` are refused.\n'})
+        self.assertFalse([line for line in tool.migration_notes(self.target) if 'FUSE' in line])
+        self.assertIsNone(tool.FUSE_WORDING.search((ROOT / 'docs/network-contract.md').read_text()))
+
     def test_helper_selects_the_modules_that_name_it(self):
         tool = self.claude_like({'tests/test_launcher.py': "FAKE = (TESTS / 'fake_podman.py').read_text()\n",
                                  'tests/test_other.py': 'fake_podman_like = 1\n'})

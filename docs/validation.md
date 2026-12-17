@@ -87,6 +87,7 @@ It printed:
 | Static checks | These all exited 0: `git diff --check hull-ref-18 HEAD`, the working-tree `git diff --check`, `render_docs.py --check`, `legacy-names.py`, and `bash -n` on the three shell scripts changed since `hull-ref-18`. `parity.py check block section` printed `block: aligned`, `section: aligned` and `claude: aligned`. |
 | Strict OpenSpec | `release-hull-ref-19` and eleven capabilities are valid. `container-setup` (requirements 1, 4, 7 and 34), `session-container-engine` (requirement 9) and `toolchain-library` (requirements 1 and 3) exit 1 with requirement-length warnings only. They are the same warnings as at `hull-ref-18`. |
 | Core packaging dry-run | `SOURCE_DATE_EPOCH` came from `dc2c8f7`, with `--source-repository yarilc/hull-core` and `--source-revision dc2c8f73394997aa717c844aaeeb20cec75f6ca6`. `hull-core-v1.1.0.tar.gz` and `.zip` were packaged, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
+| Core packaging dry-run at the tag | After the merge, the same dry-run ran on `7d06d4e`, the commit the tag `hull-ref-19` points to: `SOURCE_DATE_EPOCH` from it, `--source-repository yarilc/hull-core` and `--source-revision 7d06d4ec04ba8ab26c66ad04331ae48375f28502`. `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
 | Runner modes (serial) | Unavailable in the session. All six modes exited 125 before test discovery: `localhost/hull-core:latest` is absent, and the pull from `localhost` is refused. |
 | Engine build and ShellCheck | Unavailable in the session. The pinned base `quay.io/podman/stable@sha256:e0da0a3a…` is not in the store (`image not known`). `koalaman/shellcheck@sha256:b9389b73…` cannot be pulled. |
 
@@ -102,6 +103,13 @@ inventory on the Apple Silicon Podman Machine:
     toolchains restored and the local images rebuilt;
   - the session engine ran on kernel overlay;
   - the parallel `al2023-systemd` benchmark ran 3.1 to 4.3 times faster.
+
+**Adoption.** The six wrappers adopted `hull-ref-19` on 2026-12-17. Each
+record, "Adoption of `hull-ref-19`" in the wrapper's `docs/validation.md`, cites
+this section. In every wrapper the `tools/propagate.py` dry run kept 13
+references in `docs/network-contract.md`, among them this row's link to the
+`hull-ref-18` record, and the applied run left the commit-pinned record links
+unchanged. That closes the adoption follow-up of `keep-parity-history-commits`.
 
 Follow-up after closure:
 
@@ -1185,7 +1193,10 @@ Follow-up after closure:
 - At the next reference adoption, check that the dry run's kept count for
   `docs/network-contract.md` includes the hull-core row's record link to the
   previous release, and that the applied run leaves the links unchanged in all
-  six wrappers (pending).
+  six wrappers. Passed at the `hull-ref-19` adoption (2026-12-17): each dry run
+  kept 13 references, including the link to the `hull-ref-18` record, and the
+  commit-pinned links were the same before and after the applied run in all six
+  wrappers.
 
 ## Release `hull-ref-18` (2026-12-15)
 

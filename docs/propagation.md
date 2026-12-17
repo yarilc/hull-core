@@ -986,6 +986,8 @@ checkout:
 - `toolchain-kit/.github/workflows/release.yml`: the tag-triggered release;
 - `toolchain-kit/.github/scripts/package_kit.py`: the packager and the smoke
   record check. `tests/test_kit_packaging.py` covers it here.
+- `toolchain-kit/.github/scripts/privacy.py`: the checker shared with the
+  product workflows and packager.
 
 A kit copies `toolchain-kit/.github/` unchanged into its own `.github/`. Its
 `tests/test_reference_copy.py` pins an annotated tag of this repository named
@@ -1002,6 +1004,19 @@ Each kit keeps two files of its own at its root:
 - `release-smoke.json`: the operator smoke record. For each of `x86_64` and
   `aarch64` it records the candidate `commit`, `date`, `operator`, `host` and
   a `tests` object that maps each required smoke test to `pass`.
+
+Both packagers keep `AGENTS.md`, `CLAUDE.md`, `docs/validation.md` and
+`release-smoke.json` in the repository. Links to the validation report are
+pinned to the source commit and keep valid heading fragments. Kit
+`release.json` can include a build helper such as `tools/bundle.py`. The
+repository records stay excluded even if an include names a record or its
+directory. A build script that needs data from a repository record must move
+that input to a file eligible for the payload.
+
+The dry-run checks the actual tar and ZIP members and generates the final
+notes in memory. An untagged product build can use a development version
+without a matching changelog section. Tagged releases require complete
+notes. The smoke check prints the architecture and confirmed commit.
 
 A kit release follows these steps:
 

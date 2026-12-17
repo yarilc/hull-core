@@ -14,9 +14,11 @@ import shlex
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 from typing import NamedTuple
 from urllib.parse import unquote
+import zipfile
 
 
 # Fixed public history snapshots. Advancing these would exempt new objects.
@@ -59,6 +61,7 @@ SYNTHETIC_PROFILES = frozenset({
 })
 SAFE_LOCATION = re.compile(r"[a-zA-Z0-9_.\-/]+\Z")
 TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".rst", ".adoc", ".tmpl"}
+REPOSITORY_RECORDS = frozenset({"docs/validation.md", "AGENTS.md", "CLAUDE.md", "release-smoke.json"})
 SYSTEMD_INSTANCE = re.compile(r"(?:user(?:-runtime-dir)?@[0-9]+|getty@tty[0-9]+)\.service")
 PACKAGE_VERSION = re.compile(r"[\w.-]+@v?[0-9]+\.[0-9]+\.[0-9]+(?:-[\w.-]+)?")
 HOOK_SCRIPT = "hull-privacy.py"
@@ -305,6 +308,41 @@ def describe(finding, path, oid):
     return f"{finding.rule} at {safe_location(path)}{line}{source}."
 
 
+def require_document(data, path):
+    findings = document_findings(data, path)
+    if findings:
+        raise PrivacyError(describe(findings[0], path, None))
+
+
+def repository_record(path):
+    return any(path == record or path.startswith(record + "/") for record in REPOSITORY_RECORDS)
+
+
+def require_payload_path(path):
+    if "\\" in path or any(part in {"", ".", ".."} for part in path.split("/")):
+        raise PrivacyError("Invalid path in release payload.")
+    if repository_record(path):
+        raise PrivacyError(f"Forbidden repository record at {safe_location(path)}.")
+    for rule in line_rules("/" + path):
+        raise PrivacyError(f"{rule} at {safe_location(path)}.")
+
+
+def check_archive_members(members, read, stem):
+    prefix = stem + "/"
+    for name in members:
+        if not name.startswith(prefix):
+            raise PrivacyError("Invalid path in release archive.")
+        path = name[len(prefix):]
+        require_payload_path(path)
+        if not document_path(path):
+            continue
+        try:
+            data = read(name)
+        except (OSError, EOFError, KeyError, TypeError, tarfile.TarError, zipfile.BadZipFile):
+            raise PrivacyError(f"Cannot read archive documentation at {safe_location(path)}.") from None
+        require_document(data, path)
+
+
 class Documents:
     def __init__(self, git):
         self.git = git
@@ -432,6 +470,24 @@ def push_findings(git, updates):
         if local.strip("0"):
             findings.extend(checker.check(local))
     return findings
+
+
+def ci_findings(git, event, ref, pull_head):
+    checker = CandidateCheck(git)
+    checkout = git.resolve("HEAD")
+    if ref.startswith("refs/tags/"):
+        tag = git.resolve(ref)
+        commit, findings = checker.peel(tag)
+        if commit != checkout:
+            raise PrivacyError("Release tag does not point to the tested commit.")
+        return findings + checker.check(tag)
+    if event == "pull_request":
+        if not OBJECT_ID.fullmatch(pull_head):
+            raise PrivacyError("Missing or invalid pull request head object ID.")
+        # GitHub can synthesize the checkout commit. Inspect its tested tree
+        # and the full history actually proposed by the pull request.
+        return checker.check(pull_head) + checker.documents.current(checker.documents.tree(checkout), checkout)
+    return checker.check(checkout)
 
 
 def other_owner(info):
@@ -589,6 +645,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("identity", help="Check the effective local author and committer")
     commands.add_parser("staged", help="Check the staged Git index")
+    commands.add_parser("ci", help="Check the tested tree and proposed GitHub event refs")
     check = commands.add_parser("check", help="Check candidate Git objects")
     check.add_argument("--ref", required=True)
     hooks = commands.add_parser("hooks", help="Manage local Git hook copies")
@@ -602,6 +659,9 @@ def main(argv=None):
             findings = local_identities(git)
         elif args.command == "staged":
             findings = Documents(git).current(git.index())
+        elif args.command == "ci":
+            findings = ci_findings(git, os.environ.get("GITHUB_EVENT_NAME", ""),
+                                   os.environ.get("GITHUB_REF", ""), os.environ.get("HULL_PRIVACY_PR_HEAD", ""))
         elif args.command == "hooks":
             findings = manage_hooks(git, args.operation)
         elif args.command == "hook":

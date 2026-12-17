@@ -23,10 +23,10 @@
 
 ## 4. Product and kit publication
 
-- [ ] 4.1 Add the identical checker to `toolchain-kit/.github/scripts/`. Add a reference-only equality check and integrate both CI templates before diagnostics that could disclose data. Exercise PR, main and release ref selection, including a tag pointing at the wrong commit. Verify standalone operation, full checkout, existing permission limits and a blocked release on failure.
-- [ ] 4.2 Check the actual staged tar and ZIP members, rendered documentation and final notes in both packagers. Keep smoke output private. Extend product packaging tests with a bad member in only one format, generated pin text, a forbidden manifest entry and clean Git-free builds. Verify unsafe outputs never reach publication and valid archives remain deterministic.
-- [ ] 4.3 Enforce the kit exclusions ahead of explicit includes while preserving build-reference checks. Update `tests/test_kit_packaging.py` expectations for member lists and commit-pinned validation links. Verify name and directory overrides, invalid anchors, forbidden dependencies, permitted build helpers and byte-identical repeat builds.
-- [ ] 4.4 Extend `openspec-toolchain/tests/test_release_payload.py` to check both formats. Verify required bundle inputs and recipes remain present while repository-only records are absent. Update the maintainer packaging guidance and verify its examples agree with both packagers.
+- [x] 4.1 Add the identical checker to `toolchain-kit/.github/scripts/`. Add a reference-only equality check and integrate both CI templates before diagnostics that could disclose data. Exercise PR, main and release ref selection, including a tag pointing at the wrong commit. Verify standalone operation, full checkout, existing permission limits and a blocked release on failure.
+- [x] 4.2 Check the actual staged tar and ZIP members, rendered documentation and final notes in both packagers. Keep smoke output private. Extend product packaging tests with a bad member in only one format, generated pin text, a forbidden manifest entry and clean Git-free builds. Verify unsafe outputs never reach publication and valid archives remain deterministic.
+- [x] 4.3 Enforce the kit exclusions ahead of explicit includes while preserving build-reference checks. Update `tests/test_kit_packaging.py` expectations for member lists and commit-pinned validation links. Verify name and directory overrides, invalid anchors, forbidden dependencies, permitted build helpers and byte-identical repeat builds.
+- [x] 4.4 Extend `openspec-toolchain/tests/test_release_payload.py` to check both formats. Verify required bundle inputs and recipes remain present while repository-only records are absent. Update the maintainer packaging guidance and verify its examples agree with both packagers.
 
 ## 5. Reference verification and kit rollout
 

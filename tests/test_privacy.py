@@ -375,3 +375,52 @@ class PrivacyTests(unittest.TestCase):
         self.result(self.call("hooks", "remove", cwd=worktree), 0)
         self.result(self.call("hooks", "status", cwd=clone), 1, ("missing",))
         self.assertEqual((clone / ".git/config").read_bytes(), config)
+
+    def test_ci_pull_request_checks_history_and_the_tested_tree(self):
+        flagged = self.commit("unsafe proposed ancestor", GIT_AUTHOR_EMAIL=PRIVATE)
+        proposed = self.commit("safe proposed commit")
+        # This last commit stands in for the tested merge outside the PR head.
+        self.stage("help/main.txt", DOCUMENT_MAIL + "\n")
+        self.commit("tested tree")
+        self.result(self.call("ci", GITHUB_EVENT_NAME="pull_request", GITHUB_REF="refs/pull/42/merge",
+                              HULL_PRIVACY_PR_HEAD=proposed),
+                    1, (flagged[:12], "help/main.txt:1"), (PRIVATE, DOCUMENT_MAIL))
+        self.result(self.call("ci", GITHUB_EVENT_NAME="pull_request", HULL_PRIVACY_PR_HEAD=PRIVATE),
+                    2, ("invalid pull request head",))
+
+    def test_ci_main_checks_tested_history(self):
+        flagged = self.commit("private main commit", GIT_COMMITTER_EMAIL=PRIVATE)
+        self.commit("safe main commit")
+        self.result(self.call("ci", GITHUB_EVENT_NAME="push", GITHUB_REF="refs/heads/main"),
+                    1, (flagged[:12],))
+
+    def test_ci_release_checks_annotated_tag_and_tested_commit(self):
+        self.git("tag", "-am", "release", "v1.2.3", GIT_COMMITTER_EMAIL=PRIVATE)
+        env = dict(GITHUB_EVENT_NAME="push", GITHUB_REF="refs/tags/v1.2.3")
+        self.result(self.call("ci", **env), 1, ("Disallowed tagger",))
+        self.commit("a different commit")
+        self.result(self.call("ci", **env), 2, ("Release tag does not point to the tested commit",))
+        self.git("tag", "-am", "release", "v1.2.4")
+        self.result(self.call("ci", **(env | {"GITHUB_REF": "refs/tags/v1.2.4"})), 0)
+
+
+class ReferencePolicyTests(unittest.TestCase):
+    def test_product_and_kit_ship_identical_checkers(self):
+        root = CHECKER.parents[2]
+        kit = root / "toolchain-kit" / CHECKER.relative_to(root)
+        self.assertEqual(CHECKER.read_bytes(), kit.read_bytes())
+
+    def test_ci_privacy_precedes_other_checks_and_release_requires_verify(self):
+        for root in (CHECKER.parents[2], CHECKER.parents[2] / "toolchain-kit"):
+            with self.subTest(template=root.name):
+                workflows = root / ".github/workflows"
+                ci = (workflows / "ci.yml").read_text()
+                before, after = ci.split("      - name: Check Git and documentation privacy\n")
+                self.assertIn("fetch-depth: 0", before)
+                self.assertIn("setup-python@", before)
+                self.assertIn("permissions:\n  contents: read", before)
+                self.assertIn("github.event.pull_request.head.sha", after)
+                self.assertNotIn("Static checks", before)
+                release = (workflows / "release.yml").read_text()
+                self.assertIn("uses: ./.github/workflows/ci.yml", release)
+                self.assertIn("  release:\n    needs: verify", release)

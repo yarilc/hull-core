@@ -1,5 +1,124 @@
 # Validation record
 
+## Release `hull-ref-19` (2026-12-17)
+
+**Candidate.** The branch `release-hull-ref-19` starts from `main`
+`faf9d5e674cda7e784d49da3b9eea6378baf27e4`, which was pushed with green hosted
+CI. The release covers `hull-ref-19` since `hull-ref-18` (`93259e4`), with no
+tags between them. It contains:
+- **the two changes that modify the shared inventory:**
+  - `use-native-overlay-in-session-engine` (merge `7731cfb`): the session
+    engine and the toolchain store helper run on kernel overlay without the
+    FUSE device, and setup handles an old-format image store;
+  - `rebuild-local-images-after-machine-recreation` (merge `839729d`): the
+    old-format store guidance names the local-image toolchains that a machine
+    recreation loses, and `restore` checks them before it fetches anything;
+- **six reference-only changes:** `keep-parity-history-commits` (`8930f96`),
+  `powershell-test-tmpdir` (`854e9d5`), `version-workspace-openspec-history`
+  (`b70e123`), `add-family-parity-tool` (`65d9c1c`), `add-release-runner`
+  (`4548412`) and `move-kit-caches-to-hull-cache` (`e55435b`);
+- **the macOS records** `701f05d` and `faf9d5e`, which are the two sections
+  below;
+- **the preparation on this branch** (`dc2c8f7`):
+  - two migration notes in `tools/propagate.py`, with `tests/test_propagate.py`.
+    One flags a wrapper setup guide without the one-time image store rebuild
+    and its local-image step. The other flags wrapper-owned engine text that
+    still names a FUSE device;
+  - the adoption steps in `docs/propagation.md`.
+
+`git diff --name-only 839729d dc2c8f7` lists four files: `docs/propagation.md`,
+`docs/validation.md`, `tests/test_propagate.py` and `tools/propagate.py`. None
+of them is among the 125 files of the wrappers' manifest. The tag's shared
+inventory is therefore the one the macOS runs used.
+
+**Environment.**
+- The session runs Linux `aarch64`, with host Python 3.11.2 and `/usr/local/bin`
+  removed from `PATH`. `/tmp` is `noexec`.
+- It shares a rootless TCP Podman service (client 4.3.1, server 6.2.0), which
+  holds only the library images.
+- Python 3.12.3 ran in `localhost/docgen:1.0.0` (`2e520455`), and Python 3.9.25
+  in `localhost/al2023-systemd:1.0.0` (`2d88277c`). Both containers ran with
+  `--network=none`, the workspace at its host path and a private `0700`
+  `/hull-unit` on the container's root file system. They also had a portable
+  copy of the session's Git 2.39.5, with its own loader and libraries.
+
+**How the checks ran.**
+- Haiku subagents ran a prepared script per group, each with its own log in
+  the session scratch. Every report was checked against its log.
+- The full suite ran as two groups, `test_launcher` and the other modules,
+  with two workers each. It ran on the candidate `dc2c8f7` and on a detached
+  `hull-ref-18` worktree.
+- The four host groups ran together. Then the two Docgen groups ran for the
+  candidate, then the two for the baseline, then the Python 3.9 group alone.
+  The containers shared one engine, at most two at a time.
+- The main session ran the static checks, OpenSpec validation, the packaging
+  dry-run and the serial probes while the host groups ran.
+
+**New tests first.** Before `tools/propagate.py` changed, both new tests
+failed, because the constants did not exist yet:
+- `test_setup_guide_without_the_store_rebuild_is_a_migration_step`;
+- `test_fuse_device_wording_is_a_migration_step`.
+
+After the change, `test_propagate` passed 48 tests.
+`python3 -I tools/propagate.py ../<wrapper> hull-ref-18 HEAD` exited 0 for all
+six wrappers:
+- each plan printed the setup-guide note;
+- only `hull-amber` (`docs/network-contract.md`) and `hull-quartz`
+  (`SECURITY.md`) printed the FUSE note.
+
+**Selector.** `python3 -I tools/select-tests.py --tag hull-ref-18` ran on
+`dc2c8f7`, with 165 changed paths in the working tree, tier `tag` and
+`map sha256 0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4`.
+It printed:
+- the full unit suite;
+- ShellCheck, and Python 3.9 compilation of 19 files;
+- `git diff --check`, `parity.py check block section`, `render_docs.py
+  --check` and `legacy-names.py`;
+- strict validation of the change and of 14 capabilities;
+- the engine image build;
+- the runner modes `--setup`, `--setup-runtime`, `--qualification`,
+  `--wrapper`, default and `--network`.
+
+| Check | Result |
+| --- | --- |
+| Full unit suite, host Python 3.11.2 | Candidate: 1141 tests, 21 failures, 24 errors and 144 skipped, from 31 failing test IDs. `hull-ref-18` baseline: 1101 tests, 23 failures, 26 errors and 147 skipped, from 35 failing IDs. Every candidate ID also fails on the baseline. The four baseline-only IDs are the `test_powershell_tool` cases that `powershell-test-tmpdir` fixed. The 31 fail for the session reasons of the records below: SELinux labels refused on the workspace mount, an undelegated `pids` controller, guest scratch on the `noexec` `/tmp`, denied `AF_UNIX` operations, `amd64` fixtures, and the restricted-platform rules on the TCP-connected engine. By module: 12 in `test_launcher`, 7 in `test_qualification`, 4 in `test_session` and 8 in `test_setup`. |
+| Full unit suite, Docgen Python 3.12.3 | Candidate: 1141 tests, 26 failures, 7 errors and 94 skipped, from 19 failing IDs. Baseline: 1101 tests, 26 failures, 7 errors and 97 skipped, from the same 19 IDs. The container runs as root, which setup and the macOS guest refuse. The PTY cases lose their terminal, the session cases fail the restricted-platform rules, and two setup cases lack verified `aarch64` variants of pinned images. |
+| Python 3.9.25 (AL2023) | All 19 selected files compiled from a read-only checkout. `test_propagate`, `test_toolchains` and `test_setup` ran 275 tests: 1 failure, 6 errors and 4 skipped. All of them are the five `test_setup` IDs that also fail in Docgen, because the container runs as root on `aarch64`. |
+| Static checks | These all exited 0: `git diff --check hull-ref-18 HEAD`, the working-tree `git diff --check`, `render_docs.py --check`, `legacy-names.py`, and `bash -n` on the three shell scripts changed since `hull-ref-18`. `parity.py check block section` printed `block: aligned`, `section: aligned` and `claude: aligned`. |
+| Strict OpenSpec | `release-hull-ref-19` and eleven capabilities are valid. `container-setup` (requirements 1, 4, 7 and 34), `session-container-engine` (requirement 9) and `toolchain-library` (requirements 1 and 3) exit 1 with requirement-length warnings only. They are the same warnings as at `hull-ref-18`. |
+| Core packaging dry-run | `SOURCE_DATE_EPOCH` came from `dc2c8f7`, with `--source-repository yarilc/hull-core` and `--source-revision dc2c8f73394997aa717c844aaeeb20cec75f6ca6`. `hull-core-v1.1.0.tar.gz` and `.zip` were packaged, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
+| Runner modes (serial) | Unavailable in the session. All six modes exited 125 before test discovery: `localhost/hull-core:latest` is absent, and the pull from `localhost` is refused. |
+| Engine build and ShellCheck | Unavailable in the session. The pinned base `quay.io/podman/stable@sha256:e0da0a3a…` is not in the store (`image not known`). `koalaman/shellcheck@sha256:b9389b73…` cannot be pulled. |
+
+**Runtime evidence on `aarch64`.** Two records below cover the same shared
+inventory on the Apple Silicon Podman Machine:
+- "Runtime modes on the macOS Podman Machine" ran `main` `839729d`:
+  - the builds, `--qualification`, `--wrapper` and the network engine test
+    passed;
+  - `SessionEngineTests` ran a systemd target on kernel overlay;
+  - the failures came only from the harness defects listed there.
+- "macOS upgrade with hull-core as the canary" ran `main` `701f05d`:
+  - setup stopped on the old-format store, then the machine was recreated, the
+    toolchains restored and the local images rebuilt;
+  - the session engine ran on kernel overlay;
+  - the parallel `al2023-systemd` benchmark ran 3.1 to 4.3 times faster.
+
+Follow-up after closure:
+
+- Push `hull-core` with the tag `hull-ref-19` and the six wrappers' `main`,
+  then check hosted CI (pending).
+- Confirm on `origin` that `refs/tags/hull-ref-12^{}` peels to
+  `48fa126e3ee389b7012e8659591aa3aa975ce750`, and that `hull-ref-18` and
+  `hull-ref-19` are published (pending). The session has no SSH.
+- `bash tools/release-run.sh hull-ref-19` on WSL: pending.
+- `bash tools/release-run.sh hull-ref-19` on the native Linux host: pending.
+- Rerun `--hull-setup` for every installed wrapper (pending). On macOS the store
+  was already rebuilt by the canary. Until the last wrapper has rerun setup,
+  `--hull-toolchain add`, `restore` and `remove` run only from `hull-core` or
+  from an adopted wrapper. On Windows, the first adopted wrapper's setup stops
+  on the old-format store, and the machine recreation of the macOS record
+  applies.
+
 ## macOS upgrade with hull-core as the canary (`main` `701f05d`, 2026-12-17)
 
 This was phase 2 of the macOS host test of `use-native-overlay-in-session-engine`
@@ -293,8 +412,8 @@ mode	wrapper	bash tests/run-runtime.sh --wrapper
 ```
 
 Follow-up after closure:
-- **Runtime modes:** at the next release, with the modes of the record below,
-  on WSL and on the native Linux host (pending). Before the release, the four
+- **Runtime modes:** at the next release, `hull-ref-19`, with the modes of the
+  record below, on WSL and on the native Linux host (pending). Before the release, the four
   modes ran on the macOS Podman Machine with the results of the record above:
   `--qualification` and `--wrapper` passed, while `--setup` and
   `--setup-runtime` failed only on the harness defects listed there.
@@ -437,9 +556,9 @@ mode	network-engine	bash tests/run-runtime.sh --network -k test_offline_session_
 ```
 
 Follow-up after closure:
-- **Runtime modes:** at the next release, run them with an engine image built
-  from the tag, on WSL and on the native Linux host
-  (`bash tools/release-run.sh hull-ref-N`). They cover the qualification
+- **Runtime modes:** at the next release, `hull-ref-19`, run them with an
+  engine image built from the tag, on WSL and on the native Linux host
+  (`bash tools/release-run.sh hull-ref-19`). They cover the qualification
   probes on the new probe root and a systemd target on kernel overlay
   (pending). Before the release, on the macOS Podman Machine (see "Runtime
   modes on the macOS Podman Machine" above), both checks passed:
@@ -733,11 +852,12 @@ Checks: git diff --check
 ```
 
 Follow-up after closure:
-- Push `hull-core`, and check that its hosted CI is green, ShellCheck included
-  (pending).
-- At the next release, run `bash tools/release-run.sh hull-ref-N` on WSL and
-  on the native Linux host, and record both archives in the release section
-  (pending).
+- Push `hull-core`, and check that its hosted CI is green, ShellCheck included.
+  Passed: `main` `faf9d5e`, which contains this change, was pushed with green
+  hosted CI (reported by the operator on 2026-12-17).
+- At the next release, `hull-ref-19`, run `bash tools/release-run.sh
+  hull-ref-19` on WSL and on the native Linux host, and record both archives
+  in the release section (pending).
 
 ## Family alignment tool (`add-family-parity-tool`, 2026-12-16)
 
@@ -819,7 +939,9 @@ Checks: git diff --check
 ```
 
 Follow-up after closure:
-- Push `hull-core`, and check that its hosted CI is green (pending).
+- Push `hull-core`, and check that its hosted CI is green. Passed: `main`
+  `faf9d5e`, which contains this change, was pushed with green hosted CI
+  (reported by the operator on 2026-12-17).
 
 ## Workspace history and family workspace block (`version-workspace-openspec-history`, 2026-12-16)
 
@@ -983,7 +1105,9 @@ Checks: git diff --check
 
 Follow-up after closure:
 - Push hull-core and check that its `verify` job is green, including the
-  "Host unit tests" step (pending).
+  "Host unit tests" step. Passed: `main` `faf9d5e`, which contains this
+  change, was pushed with green hosted CI (reported by the operator on
+  2026-12-17).
 
 ## Parity history commits in propagation (`keep-parity-history-commits`, 2026-12-16)
 
@@ -1055,7 +1179,9 @@ Checks: git diff --check
 ```
 
 Follow-up after closure:
-- Push hull-core and check that its `verify` job is green (pending).
+- Push hull-core and check that its `verify` job is green. Passed: `main`
+  `faf9d5e`, which contains this change, was pushed with green hosted CI
+  (reported by the operator on 2026-12-17).
 - At the next reference adoption, check that the dry run's kept count for
   `docs/network-contract.md` includes the hull-core row's record link to the
   previous release, and that the applied run leaves the links unchanged in all

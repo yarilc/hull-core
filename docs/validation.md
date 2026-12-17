@@ -38,6 +38,78 @@ notes check passed. The Windows profile example in the spec and fixture
 agrees with the delta. Synchronization in a disposable reference checkout
 passed strict validation for all four specs and passed the privacy check.
 
+The annotated local tag `kit-ref-5` points to `3b8bc39`. The tagger and
+tree passed the privacy check. Each kit's dry-run proposed the same four
+file changes. The copied files matched the tag's content and each manifest
+pin matched the same peeled commit. Local main branches fast-forwarded to
+the tested candidates.
+
+| Kit | Candidate | Unit cases | Session result |
+| --- | --- | ---: | --- |
+| al2023-systemd-toolchain | `eedebfd` | 57 | Baseline also has four failures and three errors. The recipes and mirror checks exercise architecture-specific fixtures. |
+| docgen-toolchain | `7e429fd` | 42 | Passed |
+| go-toolchain | `90eb750` | 29 | Passed |
+| jvm-toolchain | `2ab661e` | 28 | Passed |
+| node-toolchain | `f9836ff` | 28 | Passed |
+| openspec-toolchain | `e06e222` | 79 | Passed, including bundle inputs and recipes in both formats |
+| powershell-toolchain | `c129ce0` | 37 | Passed |
+| python-toolchain | `9c687c4` | 29 | Passed |
+| rocky9-systemd-toolchain | `90ebdd8` | 31 | Baseline also has two failures. The tests expect x86_64 image pins on aarch64. |
+| rust-toolchain | `7d526b3` | 28 | Passed |
+
+All ten kit tips passed privacy and final notes checks. Each of the two
+packaging runs per kit used the same timestamp and produced matching
+checksums for the tar and ZIP. The per-kit suites ran in two groups on one
+offline engine, then repeated with a checked-out sibling reference on native
+storage. The two failing kit modules were compared to separate local main
+checkouts from before the tag adoption.
+
+The tag-range selector `python3 -I tools/select-tests.py --tag hull-ref-19`
+used the same map digest. Full unit discovery ran 1,183 tests on the
+candidate and 1,141 on local main. All eight failures, six errors and
+94 skips matched the baseline. The additional tag-range OpenSpec checks
+passed. The Python 3.9 compilation, runtime image and actionlint results
+matched the focused selection above.
+
+Dry-run propagation to six disposable wrapper checkouts found no omitted
+shared files or migration warnings. The review locations in the common
+guidance name the new checker. Workspace mount guidance retained the
+wrapper-specific requirements and the synthetic profile.
+
+The six disposable wrapper adoptions used the rehearsal-only
+`hull-ref-20` at `e7ffb90`, which contains the synchronized reference
+specs. Each resulting commit passed the unit checklist, manifest digest
+checks, legacy-name check, Git and document privacy check, and CI packaging
+dry-run. The tar and ZIP checks covered members, documentation links,
+checksums, and extracted version and help. Each workspace spec and
+launcher fixture uses the same synthetic profile.
+
+| Wrapper rehearsal | Candidate | Files per archive | Unavailable runner |
+| --- | --- | ---: | --- |
+| hull-amber | `dcbc65e` | 90 | Runtime image absent, registry refused the pull |
+| hull-cobalt | `65276eb` | 91 | Runtime image needs a build |
+| hull-jade | `f999d13` | 90 | Runtime image absent, registry refused the pull |
+| hull-opal | `7af99d4` | 90 | Runtime image absent, registry refused the pull |
+| hull-quartz | `dba7c31` | 91 | Runtime image needs a build |
+| hull-slate | `57becc7` | 91 | The runner could not access the Podman Unix socket |
+
+Two concurrent wrapper checklists used separate scratch directories and
+logs. The first Amber rehearsal found the wrapper's separate identifier
+test needed the same exact filename exception as the shared test. Its
+wrapper-owned manifest test now reads the shared allowance. The isolated
+replay passed all 63 selected unit tests on the corrected candidate.
+
+The final evidence accounts for 17 candidates, including the reference,
+ten adopted kit tips and six wrapper rehearsals. All 116 pre-existing tag
+refs still resolve to their original objects. Family parity and whitespace
+checks passed.
+
+Pending host work includes installing or integrating the hooks on pushing
+clones, running the unavailable runner and lint checks, and repeating the
+release and adoption checks on WSL and native Linux. A subsequent authorized
+archive and reference tag enable actual wrapper adoption. Hosted CI and
+publication checks follow their own authorized pushes and releases.
+
 ## Shared agent memory (`share-agent-memory`, 2026-12-17)
 
 The family now keeps one agent memory in

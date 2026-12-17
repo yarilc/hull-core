@@ -287,7 +287,7 @@ class ReleasePackagingTests(unittest.TestCase):
     def test_repository_records_in_the_product_manifest_are_refused(self):
         repo = build_synthetic_repo(self.base)
         manifest = repo / 'setup/common.py'
-        for forbidden in ('docs/validation.md', 'AGENTS.md', 'CLAUDE.md', 'release-smoke.json'):
+        for forbidden in sorted(packager.privacy.REPOSITORY_RECORDS):
             with self.subTest(forbidden=forbidden):
                 (repo / forbidden).write_text('Repository record\n')
                 manifest.write_text(f'import sys\nsys.stdout.buffer.write({(forbidden + chr(0)).encode()!r})\n')

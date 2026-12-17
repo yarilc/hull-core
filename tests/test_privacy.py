@@ -409,6 +409,9 @@ class ReferencePolicyTests(unittest.TestCase):
         root = CHECKER.parents[2]
         kit = root / "toolchain-kit" / CHECKER.relative_to(root)
         self.assertEqual(CHECKER.read_bytes(), kit.read_bytes())
+        self.assertEqual(privacy.REPOSITORY_RECORDS, {
+            "docs/validation.md", "AGENTS.md", "CLAUDE.md", "release-smoke.json",
+        })
 
     def test_ci_privacy_precedes_other_checks_and_release_requires_verify(self):
         for root in (CHECKER.parents[2], CHECKER.parents[2] / "toolchain-kit"):

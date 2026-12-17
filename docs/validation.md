@@ -1,5 +1,119 @@
 # Validation record
 
+## Local images after a machine recreation (`rebuild-local-images-after-machine-recreation`, 2026-12-17)
+
+On macOS and Windows a local image lives only in the dedicated machine, so the
+restore that follows a machine recreation cannot bring it back:
+- the old-format store guidance that `add`, `verify`, `launch-env` and setup
+  give on a machine host now names the toolchains with local images, with the
+  rebuild step: build the image again in the new machine, for example with its
+  kit, and add the recipe that build writes;
+- `--hull-toolchain restore` checks every local image of a saved recipe in the
+  machine's engine before it fetches anything, and fails that recipe with the
+  same step, while independent recipes still restore;
+- `docs/toolchains.md` (through its template), `docs/setup.md` and
+  `CHANGELOG.md` describe it.
+
+Only messages, one pre-check and documents change; the next reference release
+carries them to the wrappers with `use-native-overlay-in-session-engine`.
+
+Commits on the branch `rebuild-local-images-after-machine-recreation`:
+- `19a39d6`: the planning artifacts;
+- `c7246d5`: the implementation, tests and documents.
+
+Checks ran in the same session environment as the record below: Linux
+`aarch64`, host Python 3.11.2, a `noexec` `/tmp`, and a session engine with
+only the library images and no registry access. Unit runs had `/usr/local/bin`
+removed from `PATH` and a new `0700` `HULL_TEST_TMPDIR` under
+`.scratch/rebuild-local-images-after-machine-recreation/`, removed afterwards.
+
+Haiku sub-agents ran four jobs in parallel, each from a prepared script with
+its own log, and each report was checked against its log:
+- the unit suite on the branch;
+- the same suite on a `git archive` export of `main` (`7731cfb`);
+- the static checks with the Python 3.9 compile;
+- the runtime mode probes.
+
+The Python 3.9 compile and the mode probes shared the session engine.
+
+- **New tests first.** Both new tests in `test_toolchains` failed before their
+  code change:
+  - `test_old_format_store_guidance_names_local_image_toolchains` (no
+    `local_image_toolchains()`). It checks the messages of `add`, `verify`,
+    `old_store_check()` and `launch_env()` on a machine host with a local and a
+    digest-pinned image toolchain, the native Linux text, and a machine host
+    without local images.
+  - `test_restore_reports_a_local_image_lost_with_the_machine`, which got the
+    old `add the recipe again` error only after `db`'s sources were fetched.
+    It checks that a lost local image fails `db` before any fetch, store helper
+    or copy, that `solo` restores, and that `db` restores while the image is
+    still there.
+- **`test_toolchains`:** 92 tests passed before the change and 94 after it.
+- **`test_setup`, after the guidance change:** 133 tests on the branch and on
+  the `main` export, each with the same failure and 9 errors by name.
+- **Unit suite.** `python3 -B tools/parallel_tests.py` with the 16 selected
+  modules:
+  - on `c7246d5`: 675 tests, 21 failures, 9 errors and 51 skipped;
+  - on the `main` export: 673 tests, 22 failures, 9 errors and 53 skipped.
+
+  The branch failures are a subset of the `main` ones by name. The extra
+  failure on `main` is `test_propagate`'s
+  `test_old_tag_inventory_is_readable`, because the export is not a Git
+  repository. The two extra skips are the sibling-wrapper checks of
+  `test_render_docs` and `test_alignment`, because the export has no wrappers
+  beside it. The shared failures (15 in `test_launcher`, 5 in `test_session`,
+  10 in `test_setup`) have the session causes of the record below:
+  - denied socket operations;
+  - `amd64` fixtures and restricted-platform rules on an `aarch64`
+    TCP-connected engine;
+  - SELinux labels refused on the workspace mount;
+  - undelegated controllers for the process rlimit cases;
+  - the `noexec` session storage.
+- **Static checks.** These all exited 0:
+  - `git diff --check main HEAD`;
+  - `render_docs.py --check`;
+  - `legacy-names.py`;
+  - `openspec validate rebuild-local-images-after-machine-recreation --strict`;
+  - `openspec validate --specs`.
+- **Python 3.9.25** compiled the two changed Python files in the local Rocky
+  Linux image (`b8e4494df188`), with `--network=none` and a read-only
+  checkout.
+- **Unavailable in the session:**
+  - **Runtime modes:** `--setup`, `--setup-runtime`, `--qualification` and
+    `--wrapper` each exited 125. `localhost/hull-core:latest` and
+    `localhost/hull-core-guard-toolchain:development` are absent from the
+    session engine, and the pull from `localhost` is refused.
+  - **A real machine recreation:** the restore after a new machine, and a kit
+    rebuilding a local image there, are host operations that the session
+    cannot reach.
+
+The selector (`python3 -I tools/select-tests.py main HEAD` on `c7246d5`, map
+SHA-256 `0b396a568f311178a932e50a7136dc31ba3e71730b98e8c822292a438e3e7bb4`)
+printed these checks:
+
+```text
+image	runtime	localhost/hull-core:latest
+image	toolchain	localhost/hull-core-guard-toolchain:development
+unit	unit	python3 -B tools/parallel_tests.py test_acl test_alignment test_cache test_launcher test_macos_launcher test_mirror_profiles test_netlog test_propagate test_release_packaging test_render_docs test_session test_setup test_setup_wrapper test_toolchains test_verify_published_release test_wrapper
+manual	py39	compile with Python 3.9 (Rocky 9 image): setup/toolchains.py tests/test_toolchains.py
+check	diff	git diff --check
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-rebuild-local-images-after-machine-recreation	openspec validate rebuild-local-images-after-machine-recreation --strict
+mode	setup	bash tests/run-runtime.sh --setup
+mode	setup-runtime	bash tests/run-runtime.sh --setup-runtime
+mode	qualification	bash tests/run-runtime.sh --qualification
+mode	wrapper	bash tests/run-runtime.sh --wrapper
+```
+
+Follow-up after closure:
+- **Runtime modes:** at the next release, with the modes of the record below,
+  on WSL and on the native Linux host (pending).
+- **macOS upgrade:** after setup stops on the old-format store and the machine
+  is recreated, the restore reports `al2023-systemd`, `docgen` and
+  `powershell`, their kits rebuild the images in the new machine, and `add`
+  installs the recipes they write (pending).
+
 ## Session engine on kernel overlay (`use-native-overlay-in-session-engine`, 2026-12-16)
 
 The session engine and the toolchain store helper run nested containers and

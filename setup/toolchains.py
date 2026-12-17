@@ -1250,16 +1250,35 @@ def image_toolchains(toolchains):
     return sorted(name for name, item in toolchains.items() if item.get('images'))
 
 
-def old_store_guidance(library, env, names=()):
-    """Why an old-format store is refused, and how to rebuild it on this platform (design D5)."""
+def local_image_toolchains(toolchains):
+    """The names of the installed toolchains whose images include a local image."""
+    return sorted(name for name, item in toolchains.items()
+                  if any('local' in image for image in item.get('images', ())))
+
+
+def old_store_guidance(library, env, toolchains):
+    """Why an old-format store is refused, and how to rebuild it on this platform.
+
+    toolchains is the installed manifest mapping (use-native-overlay-in-session-engine, design D5).
+    On a machine host the restore cannot bring back a local image, so the toolchains
+    that list one are named with their rebuild (rebuild-local-images-after-machine-recreation, design D1).
+    """
     store = Path(library) / engine.STORE
     message = ('The image store ' + str(store) + ' was written for fuse-overlayfs by an earlier Hull; this release '
                'runs containers on kernel overlay and does not use it.')
     if host_sandbox_dir(env) is not None:
-        return message + (' Close the wrapper sessions, remove the dedicated Podman machine (for the default '
-                          'machine name: podman machine stop hull, then podman machine rm hull), and rerun '
-                          '--hull-setup: it recreates the machine and offers to restore the toolchains saved on '
-                          'the host.')
+        message += (' Close the wrapper sessions, remove the dedicated Podman machine (for the default '
+                    'machine name: podman machine stop hull, then podman machine rm hull), and rerun '
+                    '--hull-setup: it recreates the machine and offers to restore the toolchains saved on '
+                    'the host.')
+        local = local_image_toolchains(toolchains)
+        if local:
+            message += (' The restore cannot bring back toolchains whose local images lived only in the machine: ' +
+                        ', '.join(local) + '. Build each image again in the new machine, for example with the kit '
+                        'that built it, then add the recipe that build writes with --hull-toolchain add '
+                        '<recipe.json>.')
+        return message
+    names = image_toolchains(toolchains)
     listed = ' ' + ', '.join(names) if names else ''
     return message + (' Remove the image toolchains' + listed + ' with --hull-toolchain remove <name>, rerun '
                       '--hull-setup, which then deletes the empty store, and add them again with '
@@ -1358,8 +1377,7 @@ def store_images(library, recipe, env, added):
             records.append({'image': reference, 'image_id': identity})
             continue
         local, name = item['local'], item['name']
-        host = run(['image', 'inspect', '--format', '{{.Id}}', local])
-        if host.returncode != 0 or host.stdout.strip().removeprefix('sha256:') != local.removeprefix('sha256:'):
+        if not local_image_present(local):
             raise SetupError('The host engine has no local image ' + local + '; build or load it, then add the recipe '
                              'again.')
         if stored_id(library, env, name) != local.removeprefix('sha256:'):
@@ -1370,6 +1388,12 @@ def store_images(library, recipe, env, added):
                 raise SetupError('The image store does not hold ' + local + ' as ' + name + ' after the copy')
         records.append({'local': local, 'name': name, 'image_id': local.removeprefix('sha256:')})
     return records
+
+
+def local_image_present(local):
+    """Whether the host engine (on macOS and Windows, the dedicated machine's) has the local image by its ID."""
+    host = run(['image', 'inspect', '--format', '{{.Id}}', local])
+    return host.returncode == 0 and host.stdout.strip().removeprefix('sha256:') == local.removeprefix('sha256:')
 
 
 def references(value):
@@ -1402,10 +1426,11 @@ def old_store_check(library, env):
     library = Path(library)
     if not store_format_old(library):
         return None
-    listed = image_toolchains(installed(library))
+    toolchains = installed(library)
+    listed = image_toolchains(toolchains)
     if listed:
         raise SetupError('Installed toolchains list images in an old-format image store: ' + ', '.join(listed) +
-                         '. ' + old_store_guidance(library, env, listed))
+                         '. ' + old_store_guidance(library, env, toolchains))
     store = library / engine.STORE
     engines = running_engines(library)
     if engines:
@@ -1568,7 +1593,7 @@ def _install_recipe(library, recipe, env, *, persist_snapshot=True):
         toolchains = installed(library)
         # Images go only into a store in the kernel overlay format (design D6).
         if recipe.get('images') and store_format_old(library):
-            raise SetupError(old_store_guidance(library, env, image_toolchains(toolchains)))
+            raise SetupError(old_store_guidance(library, env, toolchains))
         others = {key: item for key, item in toolchains.items() if key != name}
         for required in recipe['requires']:
             if required not in others:
@@ -1701,6 +1726,17 @@ def restore(library, name, env):
             failed[item_name] = reason
             print(PREFIX + 'restore ' + item_name + ' failed: ' + reason, file=sys.stderr)
             continue
+        # A local image lives only in the machine's engine, so it does not survive the machine;
+        # checked as add checks it, before anything is fetched (rebuild-local-images-after-machine-recreation, D2).
+        missing_image = next((image for image in recipe.get('images', ())
+                              if 'local' in image and not local_image_present(image['local'])), None)
+        if missing_image:
+            reason = ('local image ' + missing_image['local'] + ' (' + missing_image['name'] + ") is not in the "
+                      "machine's engine: recreating the machine loses local images; build it again there, for "
+                      'example with the kit that built it, and add the recipe that build writes')
+            failed[item_name] = reason
+            print(PREFIX + 'restore ' + item_name + ' failed: ' + reason, file=sys.stderr)
+            continue
         try:
             _install_recipe(library, recipe, env, persist_snapshot=False)
         except SetupError as error:
@@ -1741,7 +1777,7 @@ def verify(library, name, env):
         render(library)
         if refused:
             raise SetupError('toolchain not verified: ' + ', '.join(refused) + '. ' +
-                             old_store_guidance(library, env, image_toolchains(toolchains)))
+                             old_store_guidance(library, env, toolchains))
 
 
 def entry(name, value):
@@ -1847,9 +1883,15 @@ def launch_env(library, base, snapshots=None, *, env=None):
         # Sessions get a container engine on the library's image store (session-container-engine),
         # never on one an earlier Hull wrote for fuse-overlayfs (use-native-overlay-in-session-engine, design D6).
         if store_format_old(library):
-            names = sorted(item['name'] for item in index['toolchains'] if item.get('images'))
+            # The index does not record which images are local; the manifests do
+            # (rebuild-local-images-after-machine-recreation, design D1). An unreadable
+            # manifest leaves the warning without the local-image names, never stops the launch.
+            try:
+                manifests = installed(library)
+            except SetupError:
+                manifests = {item['name']: item for item in index['toolchains']}
             warnings.append('this session gets no container engine. ' +
-                            old_store_guidance(library, os.environ if env is None else env, names))
+                            old_store_guidance(library, os.environ if env is None else env, manifests))
         else:
             lines.append(('store', str(Path(library) / engine.STORE)))
     for name in ordered:

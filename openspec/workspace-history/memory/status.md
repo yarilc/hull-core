@@ -15,7 +15,9 @@ Updated: 2026-12-17
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
   `hull-ref-19`. The hosted CI of that push has not been reported yet. The
   `share-agent-memory` merges that followed, in all 17 repositories, and its
-  archive in `hull-core` are local and not pushed yet.
+  archive in `hull-core` are local and not pushed yet: the user holds the push
+  for security checks. The change `protect-git-and-documentation-privacy` is
+  proposed in `hull-core` and not applied.
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

@@ -5,6 +5,12 @@ Updated: 2026-12-17
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
+## `share-agent-memory` follow-up
+
+- Push the 17 `main` branches when the user asks, then check their hosted CI.
+  The user holds the push for security checks. Record: `hull-core`
+  `docs/validation.md`, "Shared agent memory".
+
 ## `hull-ref-19` follow-up
 
 - Report the hosted CI of the 2026-12-17 push. Then confirm on `origin` that

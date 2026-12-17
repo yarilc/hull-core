@@ -73,11 +73,12 @@ workspace root, removed at closure.
 
 Follow-up after closure:
 - Push `hull-core`, the six wrappers and the ten kits, and check that their
-  hosted CI is green (pending).
+  hosted CI is green (pending; the user holds the push for security checks).
 - In a session of another harness, for example Codex in `hull-jade`, confirm
   that the agent reads `openspec/workspace-history/memory/README.md` before
-  it works, and that its private memory, if it keeps one, only points there
-  (pending).
+  it works, and that its private memory, if it keeps one, only points there.
+  On 2026-12-17 the operator confirmed that an agent of another harness reads
+  the shared memory.
 
 ## Release `hull-ref-19` (2026-12-17)
 

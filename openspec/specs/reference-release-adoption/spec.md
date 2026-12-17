@@ -62,3 +62,11 @@ Every wrapper SHALL complete the runtime, image and operator documentation migra
 - **AND** `hull-slate` moves `.cache/opencode` from `native.shared_dirs` to `native.cache_dirs` with `exec: true`, adds `.local/share/opencode/log` to `native.scratch_dirs`, and removes its wrapper-local `.agents` mount hook and duplicate help lines while keeping `HULL_SLATE_SYSTEM_CONFIG`
 - **AND** `hull-quartz` removes `.agents` from `native.shared_dirs` in favor of centralized read-only `HULL_QUARTZ_AGENTS_DIR=1`, removes `HULL_QUARTZ_GITCONFIG` and all host `~/.gitconfig` mounting, and removes `HULL_QUARTZ_NPM_CACHE_SIZE` and its `/hull-home/.npm` `tmpfs` mount
 - **AND** every wrapper declares matching `AGENT_CACHE_DIRS` and `AGENT_SCRATCH_DIRS` in `agent/launcher.sh`, updates its `docs/setup.md`, wrapper guides, runtime tests, and rendered docs/help, and reports zero pending propagation migration notes
+
+#### Scenario: Wrappers adopt the kernel-overlay session engine
+
+- **WHEN** the six sibling wrappers adopt the reference release carrying `use-native-overlay-in-session-engine` and `rebuild-local-images-after-machine-recreation`
+- **THEN** each wrapper's setup guide carries the reference's one-time image store rebuild steps, including the rebuild of local images on macOS and Windows and the warning that an earlier release's toolchain command marks the store old-format again
+- **AND** no wrapper-owned current document describes a FUSE device for the session engine
+- **AND** each wrapper's specifications carry the engine's kernel overlay storage, the refusal of an old-format store, setup's handling of an old-format store and the restore check for local images lost with the machine
+- **AND** the propagation dry run against each adopted wrapper reports no pending migration note

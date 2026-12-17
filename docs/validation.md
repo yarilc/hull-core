@@ -12,6 +12,25 @@ and two personal mailbox findings. The editorial review found 23 additional
 fragment sightings, all in intentional public attribution. This record
 retains counts only.
 
+The committed reference candidate `ae5f4da` was verified against `main`
+with `python3 -I tools/select-tests.py main HEAD --checklist`. The selection
+used map SHA-256
+`8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+
+| Selected verification | Result |
+| --- | --- |
+| Unit modules `test_alignment test_areas test_kit_packaging test_launcher test_macos_launcher test_privacy test_propagate test_release_packaging test_setup test_verify_published_release test_wrapper` | On native protected storage, the candidate ran 561 tests and the baseline ran 519. The same three failures, six errors and two skips occurred on each. Failures cover SELinux labeling and errors cover x86_64 fixtures on aarch64. The skips cover a historical tag range and unavailable WSL drive roots. |
+| Python 3.9 compilation | All eight selected files compiled with Python 3.9.25 in `localhost/al2023-systemd:1.0.0`. The nominated Rocky 9 image reference was unavailable. |
+| Diff, family guidance, rendered docs, legacy names, strict OpenSpec change and mount spec validation | Passed. |
+| Runtime image and `tests/run-runtime.sh --wrapper` | Unavailable. The local runtime image was absent and the localhost registry refused the connection. |
+| Kit actionlint | Unavailable. The actionlint image was absent and Docker Hub DNS resolution failed. |
+
+Scripts and logs were isolated per run. The two native Python 3.12 unit
+runs shared one Podman engine, one container each. They used separate
+native fixture directories with protected ancestors and reran the unit
+check after an initial run under `/tmp` hit the launcher's path checks.
+The host checks and Python 3.9 fallback also used that engine.
+
 ## Shared agent memory (`share-agent-memory`, 2026-12-17)
 
 The family now keeps one agent memory in

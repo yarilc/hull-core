@@ -1,5 +1,86 @@
 # Validation record
 
+## Runtime modes on the macOS Podman Machine (`main` `839729d`, 2026-12-17)
+
+This was phase 1 of the macOS host test of `use-native-overlay-in-session-engine`
+and `rebuild-local-images-after-machine-recreation`, run before a reference
+release. It is evidence for the follow-ups of both records below, but it does
+not replace the release runs on WSL and on the native Linux host.
+
+Environment:
+- **Machine:** the Podman Machine `hull` on Apple Silicon:
+  - Fedora kernel `7.2.11-300.fc45.aarch64`, 4 vCPU, 7903 MiB;
+  - rootless Podman 6.2.1 with crun, cgroup v2 with the `systemd` manager
+    delegating `cpu io memory pids`, and overlay storage;
+  - SELinux enforcing, and host Python 3.15.2.
+- **Code:** a clean clone of `main` (`839729d`) on the workspace share.
+- **Shared engine:** an open wrapper session kept the machine running and
+  shared its engine during the run.
+
+The operator ran two scripts from session scratch, as user `core`, with
+`podman machine ssh hull 'systemd-run --user …'`. Each wrote its logs to the
+workspace share, and the session checked them.
+- `phase1.sh`:
+  - pulled by digest the missing pinned inputs, Rocky Linux 9 UBI Init
+    `99cbe0f1…` and Alpine `c64c687c…`;
+  - built the three images as `tools/release-run.sh` does;
+  - checked the engine image and probed the runner container;
+  - ran six runtime modes, one after another, through `tests/run-runtime.sh`.
+- `phase1b.sh` ran `SessionEngineTests` again in the documented host form,
+  `HULL_RUNTIME_TESTS=1 python3 -m unittest discover -s tests -p
+  test_runtime.py -k SessionEngineTests`, with test state in a disposable
+  volume and these settings:
+  - `CONTAINER_HOST` on the machine's rootless socket;
+  - `HULL_TEST_ENGINE_SAMPLE` set to the `linux/arm64` Alpine image of the
+    guard base index `d9e853e8…`;
+  - `HULL_TEST_SYSTEMD_SAMPLE` set to `localhost/al2023-systemd:1.0.0`, built
+    by the `al2023-systemd` kit.
+
+  A first attempt without `CONTAINER_HOST` failed every test at its first
+  `add`. The tests give each session a synthetic `HOME`, so a local Podman
+  client found an empty storage.
+
+The run built three images:
+- the runtime image `9cacc5f2…`, from cache;
+- the guard toolchain image `e34b53c6…`;
+- the engine image `b20a84d1…`. It carries `mount_program = ""` and
+  `mountopt = "nodev"`, and its probe root belongs to `podman:podman`.
+
+| Check | Result |
+| --- | --- |
+| `-k SessionEngineTests`, host form with `arm64` samples | 6 tests: 5 passed and 1 skipped, because the engine does not use the process rlimit fallback. In the nested engine, on kernel overlay: `al2023-systemd` reached `running` or `degraded`, ran units and kept their journal output; nested limits applied; library images ran from the read-only store; a build from a library image, `save` and `load` worked; concurrent sessions stayed isolated. |
+| `--qualification` | 56 tests passed and 1 skipped, because the reference profile declares no authentication method. |
+| `--wrapper` | 177 tests passed and 1 skipped (`no single-letter drive root under /mnt`). |
+| `--network -k test_offline_session_engine_has_no_external_path` | Passed. |
+| `--setup` | 133 tests and 6 errors, from the `amd64` fixtures and the restricted-platform rules on `aarch64`, as in the session records below. |
+| `--setup-runtime` | 2 tests and 1 failure. `test_fresh_offline_new_terminal_rerun_and_failed_update` asserts that the first release's qualification report is unchanged after two sessions. Under SELinux the report is not reusable (`"reusable": false`), so each launch requalifies and rewrites it. |
+| `-k SessionEngineTests` through `run-runtime.sh` | 6 tests: 2 passed, 2 failures, 1 error and 1 skipped, all caused by the `amd64` samples (see below). The steps before each failure passed. |
+| Toolchain library | Unchanged: the fingerprints before and after both runs matched, and the store marker read `true`. |
+| Engine inventory | No container or volume was left. The images added were the two new builds and the two pulled samples. |
+
+The run also found harness defects on this machine. The runner modes need
+their own change before they can pass there:
+- **Samples resolve to `linux/amd64` on `aarch64`:**
+  - Alpine `c64c687c…`, in `tests/test_runtime.py` and
+    `tests/test_network_runtime.py`, is the `amd64` child of the guard
+    compiler index;
+  - Rocky Linux 9 UBI Init `99cbe0f1…`, in
+    `tests/systemd-sample.Containerfile`, is also `amd64`, although the Apple
+    Silicon record selects the `arm64` manifest `6e04b867…`.
+
+  On the engine, `podman build --pull=never` from an `amd64` image fails with
+  `image not known`, and the platform warning splits the output of the
+  nested-limits check.
+- **The runner container cannot reach the socket under SELinux:**
+  `tests/run-runtime.sh` mounts the Podman socket into its runner container
+  with default labels, and SELinux denies access (`permission denied`). The
+  run set `label = false` through `CONTAINERS_CONF_OVERRIDE` for that container
+  only; the containers under test kept SELinux.
+- **The sample overrides are not forwarded:** `tests/run-runtime.sh` does not
+  pass `HULL_TEST_ENGINE_SAMPLE` or `HULL_TEST_SYSTEMD_SAMPLE` to the tests.
+- **The report is assumed reusable:** `test_setup_runtime` expects a
+  qualification report that does not change between launches.
+
 ## Local images after a machine recreation (`rebuild-local-images-after-machine-recreation`, 2026-12-17)
 
 On macOS and Windows a local image lives only in the dedicated machine, so the
@@ -108,7 +189,10 @@ mode	wrapper	bash tests/run-runtime.sh --wrapper
 
 Follow-up after closure:
 - **Runtime modes:** at the next release, with the modes of the record below,
-  on WSL and on the native Linux host (pending).
+  on WSL and on the native Linux host (pending). Before the release, the four
+  modes ran on the macOS Podman Machine with the results of the record above:
+  `--qualification` and `--wrapper` passed, while `--setup` and
+  `--setup-runtime` failed only on the harness defects listed there.
 - **macOS upgrade:** after setup stops on the old-format store and the machine
   is recreated, the restore reports `al2023-systemd`, `docgen` and
   `powershell`, their kits rebuild the images in the new machine, and `add`
@@ -251,7 +335,11 @@ Follow-up after closure:
   from the tag, on WSL and on the native Linux host
   (`bash tools/release-run.sh hull-ref-N`). They cover the qualification
   probes on the new probe root and a systemd target on kernel overlay
-  (pending).
+  (pending). Before the release, on the macOS Podman Machine (see "Runtime
+  modes on the macOS Podman Machine" above), both checks passed:
+  - `--qualification`;
+  - `SessionEngineTests` with `al2023-systemd` as the systemd target, after the
+    `amd64` samples were replaced with `arm64` images.
 - **macOS upgrade:** setup stops on the old-format store, and the operator
   removes the machine, reruns setup and restores the toolchains (pending).
 - **Windows WSL machine:** the same upgrade path, and a session engine on the

@@ -12,7 +12,7 @@
 
 ## 2. Workspace root
 
-- [x] 2.1 Remove `/Volumes/SSD1/Workspace/sandboxes/openspec/specs/`, after task 1.3 has passed. Add `/Volumes/SSD1/Workspace/sandboxes/openspec/README.md`, which says that family-wide specs and changes live in `hull-core/openspec/`, that the archived changes there are read-only history, and that the moved specs are recorded in this change's `root-specs/`. Verify that the root `openspec/` holds only `README.md`, `config.yaml` and `changes/archive/`.
+- [x] 2.1 Remove `<workspace>/openspec/specs/`, after task 1.3 has passed. Add `<workspace>/openspec/README.md`, which says that family-wide specs and changes live in `hull-core/openspec/`, that the archived changes there are read-only history, and that the moved specs are recorded in this change's `root-specs/`. Verify that the root `openspec/` holds only `README.md`, `config.yaml` and `changes/archive/`.
 
 ## 3. Validation record
 

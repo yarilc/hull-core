@@ -38,7 +38,7 @@ The environment for both runs was the Apple Silicon Podman Machine guest: Fedora
 | Binary from the home, mounted without relabeling | Exit 139; `map` denied on `default_t` |
 | Same binary, staged copy mounted `ro,Z` | Exit 0 |
 | Write to a home directory mounted `rw` without relabeling | `write` denied on `default_t` |
-| Write to the shared volume `/Volumes/SSD1/Workspace` (`virtiofs`, `context=nfs_t`) without relabeling | Passed |
+| Write to the shared volume `/Volumes/<volume>/Workspace` (`virtiofs`, `context=nfs_t`) without relabeling | Passed |
 
 ## Goals / Non-Goals
 

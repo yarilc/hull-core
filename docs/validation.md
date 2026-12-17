@@ -1,5 +1,115 @@
 # Validation record
 
+## Change `protect-git-and-documentation-privacy` (2026-12-17)
+
+The initial offline inventory covered 17 repository tips, 4,563 tracked
+entries and 3,344 tracked documents. Each tip matched one distinct fixed
+baseline. The 38 commits above those baselines had no disallowed Git
+identities. The boundary check left all 17 ref inventories intact.
+
+The current trees had 89 workstation path findings, 35 profile path findings
+and two personal mailbox findings. The editorial review found 23 additional
+fragment sightings, all in intentional public attribution. This record
+retains counts only.
+
+The committed reference candidate `ae5f4da` was verified against `main`
+with `python3 -I tools/select-tests.py main HEAD --checklist`. The selection
+used map SHA-256
+`8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+
+| Selected verification | Result |
+| --- | --- |
+| Unit modules `test_alignment test_areas test_kit_packaging test_launcher test_macos_launcher test_privacy test_propagate test_release_packaging test_setup test_verify_published_release test_wrapper` | On native protected storage, the candidate ran 561 tests and the baseline ran 519. The same three failures, six errors and two skips occurred on each. Failures cover SELinux labeling and errors cover x86_64 fixtures on aarch64. The skips cover a historical tag range and unavailable WSL drive roots. |
+| Python 3.9 compilation | All nine selected files compiled with Python 3.9.25 in `localhost/al2023-systemd:1.0.0`. The nominated Rocky 9 image reference was unavailable. |
+| Diff, family guidance, rendered docs, legacy names, strict OpenSpec change and mount spec validation | Passed. |
+| Runtime image and `tests/run-runtime.sh --wrapper` | Unavailable. The local runtime image was absent and the localhost registry refused the connection. |
+| Kit actionlint | Unavailable. The actionlint image was absent and Docker Hub DNS resolution failed. |
+
+Scripts and logs were isolated per run. The two native Python 3.12 unit
+runs shared one Podman engine, one container each. They used separate
+native fixture directories with protected ancestors and reran the unit
+check after an initial run under `/tmp` hit the launcher's path checks.
+The host checks and Python 3.9 fallback also used that engine.
+
+The committed reference passed the privacy check, including this validation
+record. The tar and ZIP contained 89 matching files. Their checksums,
+extracted manifest, offline version and help checks, and final release
+notes check passed. The Windows profile example in the spec and fixture
+agrees with the delta. Synchronization in a disposable reference checkout
+passed strict validation for all four specs and passed the privacy check.
+
+The annotated local tag `kit-ref-5` points to `3b8bc39`. The tagger and
+tree passed the privacy check. Each kit's dry-run proposed the same four
+file changes. The copied files matched the tag's content and each manifest
+pin matched the same peeled commit. Local main branches fast-forwarded to
+the tested candidates.
+
+| Kit | Candidate | Unit cases | Session result |
+| --- | --- | ---: | --- |
+| al2023-systemd-toolchain | `eedebfd` | 57 | Baseline also has four failures and three errors. The recipes and mirror checks exercise architecture-specific fixtures. |
+| docgen-toolchain | `7e429fd` | 42 | Passed |
+| go-toolchain | `90eb750` | 29 | Passed |
+| jvm-toolchain | `2ab661e` | 28 | Passed |
+| node-toolchain | `f9836ff` | 28 | Passed |
+| openspec-toolchain | `e06e222` | 79 | Passed, including bundle inputs and recipes in both formats |
+| powershell-toolchain | `c129ce0` | 37 | Passed |
+| python-toolchain | `9c687c4` | 29 | Passed |
+| rocky9-systemd-toolchain | `90ebdd8` | 31 | Baseline also has two failures. The tests expect x86_64 image pins on aarch64. |
+| rust-toolchain | `7d526b3` | 28 | Passed |
+
+All ten kit tips passed privacy and final notes checks. Each of the two
+packaging runs per kit used the same timestamp and produced matching
+checksums for the tar and ZIP. The per-kit suites ran in two groups on one
+offline engine, then repeated with a checked-out sibling reference on native
+storage. The two failing kit modules were compared to separate local main
+checkouts from before the tag adoption.
+
+The tag-range selector `python3 -I tools/select-tests.py --tag hull-ref-19`
+used the same map digest. Full unit discovery ran 1,183 tests on the
+candidate and 1,141 on local main. All eight failures, six errors and
+94 skips matched the baseline. The additional tag-range OpenSpec checks
+passed. The Python 3.9 compilation, runtime image and actionlint results
+matched the focused selection above.
+
+Dry-run propagation to six disposable wrapper checkouts found no omitted
+shared files or migration warnings. The review locations in the common
+guidance name the new checker. Workspace mount guidance retained the
+wrapper-specific requirements and the synthetic profile.
+
+The six disposable wrapper adoptions used the rehearsal-only
+`hull-ref-20` at `e7ffb90`, which contains the synchronized reference
+specs. Each resulting commit passed the unit checklist, manifest digest
+checks, legacy-name check, Git and document privacy check, and CI packaging
+dry-run. The tar and ZIP checks covered members, documentation links,
+checksums, and extracted version and help. Each workspace spec and
+launcher fixture uses the same synthetic profile.
+
+| Wrapper rehearsal | Candidate | Files per archive | Unavailable runner |
+| --- | --- | ---: | --- |
+| hull-amber | `dcbc65e` | 90 | Runtime image absent, registry refused the pull |
+| hull-cobalt | `65276eb` | 91 | Runtime image needs a build |
+| hull-jade | `f999d13` | 90 | Runtime image absent, registry refused the pull |
+| hull-opal | `7af99d4` | 90 | Runtime image absent, registry refused the pull |
+| hull-quartz | `dba7c31` | 91 | Runtime image needs a build |
+| hull-slate | `57becc7` | 91 | The runner could not access the Podman Unix socket |
+
+Two concurrent wrapper checklists used separate scratch directories and
+logs. The first Amber rehearsal found the wrapper's separate identifier
+test needed the same exact filename exception as the shared test. Its
+wrapper-owned manifest test now reads the shared allowance. The isolated
+replay passed all 63 selected unit tests on the corrected candidate.
+
+The final evidence accounts for 17 candidates, including the reference,
+ten adopted kit tips and six wrapper rehearsals. All 116 pre-existing tag
+refs still resolve to their original objects. Family parity and whitespace
+checks passed. The reviewed session scratch directory was removed.
+
+Pending host work includes installing or integrating the hooks on pushing
+clones, running the unavailable runner and lint checks, and repeating the
+release and adoption checks on WSL and native Linux. A subsequent authorized
+archive and reference tag enable actual wrapper adoption. Hosted CI and
+publication checks follow their own authorized pushes and releases.
+
 ## Shared agent memory (`share-agent-memory`, 2026-12-17)
 
 The family now keeps one agent memory in
@@ -2439,7 +2549,7 @@ Follow-up after closure:
 Validation in the working session on Linux `aarch64` (container session),
 Python 3.11.2, rootless Podman 4.3.1 with `crun` and the `cgroupfs` cgroup
 manager. `HULL_TEST_TMPDIR` pointed at a directory on the workspace mount
-outside the checkout (`/Volumes/SSD1/Workspace/sandboxes/.hull-core-test-state`);
+outside the checkout (`<workspace>/.hull-core-test-state`);
 `/tmp` and `/hull-home/.cache` are `noexec` in this session.
 
 Selector (`python3 -I tools/select-tests.py`), 9 changed paths since HEAD, tier default:
@@ -2937,7 +3047,7 @@ parallel Gemini Hydrogen subagents.
 | `python3 -B -m unittest tests.test_guard` (host Python 3.11.2, without `HULL_GUARD_TESTS=1`) | Passed: 2 source/revision checks passed, 24 runtime guard tests skipped. |
 | Rocky Linux 9.8 (`21dfb2320b56`, Python 3.9.25) `py_compile` on all 15 modified `.py` files | Passed. |
 | Rocky Linux 9.8 unit checks (`test_macos_launcher`, `test_toolchains`, `test_agent_profile`, plus targeted `test_setup` and `test_launcher` regressions with `--tmpfs /t:rw,size=256m,mode=0755`) | Passed: `test_macos_launcher` 31/31 (including unified env blocklist and immediate `.hull-macos-share-<token>` removal); `test_agent_profile` 25/25 (2 skip); `test_toolchains` 71/72 (including hardened `load_recipe` + `0o644` compatibility; 1 preexisting SELinux `container_file_t:s0` artifact on tmpfs); `test_removed_auth_method_migrates_for_setup_but_stays_strict_on_launch` and `test_tmpdir_with_delimiters_or_workspace_overlap_refused` 2/2 passed. |
-| Real recipe compatibility (`toolchains.load_recipe('/Volumes/SSD1/Workspace/sandboxes/rocky9-systemd-toolchain/recipes/rocky9-systemd.aarch64.json')`) | Passed (`0o644` regular file accepted under hardened `O_NOFOLLOW | O_NONBLOCK` + `!(mode & 0o022)` checks). |
+| Real recipe compatibility (`toolchains.load_recipe('<workspace>/rocky9-systemd-toolchain/recipes/rocky9-systemd.aarch64.json')`) | Passed (`0o644` regular file accepted under hardened `O_NOFOLLOW | O_NONBLOCK` + `!(mode & 0o022)` checks). |
 | `bash -n hull-core.sh launcher/core.sh`, `python3 -I tools/legacy-names.py .`, `python3 -I tools/render_docs.py --check`, `git diff --check`, `openspec validate harden-launcher-egress-and-governance --strict` | Passed. |
 | `bash tools/shellcheck.sh .` | Unavailable in the session: pinned ShellCheck image is absent and `registry-1.docker.io` DNS lookup fails in the offline sandbox. |
 | `bash tools/powershell.sh .` (PSScriptAnalyzer and `tests/windows/shim_tests.ps1`) | Unavailable in the session: fetching PSScriptAnalyzer 1.24.0 returned HTTP 502 through the session proxy, and `pwsh` is not installed locally. |
@@ -3901,16 +4011,16 @@ Follow-up after closure:
   Result (2026-12-01): passed, in mirror mode, with SELinux `Enforcing` in
   the guest.
   - Setup from the checkout ended with `Start sessions with
-    /Users/yari/.local/bin/sandbox-container from a shared project
+    $HOME/.local/bin/sandbox-container from a shared project
     directory.` The entry then printed `macOS command:
-    /Users/yari/.local/bin/sandbox-container` and, as `~/.local/bin` was not
+    $HOME/.local/bin/sandbox-container` and, as `~/.local/bin` was not
     on `PATH`, the `export` line for `~/.zshrc`.
   - After the line was added to `~/.zshrc`, `sandbox-container --container-shell
     -c date` from a shared project in a new zsh ran under the enforced guard.
     It ran again after the checkout had been moved to `sandbox-container-tmp`.
   - With an unrelated file at `~/.local/bin/sandbox-container`, setup from the
     moved checkout stopped with `An unrelated file occupies the macOS command
-    path /Users/yari/.local/bin/sandbox-container; move it away and rerun
+    path $HOME/.local/bin/sandbox-container; move it away and rerun
     setup.`, before any guest connection.
   - A setup run after the original command was restored moved `current` from
     `releases/a29466ce5e1847dbab79a66e9d3264d3` to
@@ -3918,7 +4028,7 @@ Follow-up after closure:
     not recorded.
   - `sandbox-container --container-setup` from the installed copy then kept
     `current` at `releases/14832d5d400c4ff18dbc3850df07323f`. Its plan listed
-    `macOS command: /Users/yari/.local/bin/sandbox-container (installed copy
+    `macOS command: $HOME/.local/bin/sandbox-container (installed copy
     in ~/.local/lib/sandbox-container/current, written on the Mac after
     activation)`. After it completed, the entry printed only the command line,
     because `~/.local/bin` was on `PATH`.
@@ -6443,7 +6553,7 @@ only for pipeline input. In the 5.1 summary every refusal showed
 write CLIXML progress records to stderr. The checks search the whole output,
 so the results stand, and the script now leaves that block out of the summary.
 
-By hand, from `C:\Users\yari\test`, in both editions, with
+By hand, from `C:\Users\operator\test`, in both editions, with
 `sandbox-container.ps1 -c 'sleep 60'`:
 
 - Ctrl+C: status 130;
@@ -6565,8 +6675,8 @@ Ubuntu running and the work folder next to the checkout
 | Windows PowerShell 5.1.26100.9818, `-StopMachine` | 46 passed, 0 failed, 0 skipped |
 | PowerShell 7.7.0 | 40 passed, 0 failed, 1 skipped (stopped machine) |
 
-The new cases refused `Documents` (`/mnt/c/Users/yari/Documents`) and a
-folder inside `AppData` (`/mnt/c/Users/yari/AppData/Local`) in both editions.
+The new cases refused `Documents` (`/mnt/c/Users/operator/Documents`) and a
+folder inside `AppData` (`/mnt/c/Users/operator/AppData/Local`) in both editions.
 Redirected input passed in both, and so did every stopped-machine case and the
 restart with Podman on 5.1. As in round 6, the project folder of the first
 session after the restart stayed in use until WSL stopped, so both runs noted
@@ -9697,7 +9807,7 @@ installed `sandbox-container` command opened a shell. Two concurrent
 sessions shared the machine. Closing the first session left it running.
 Closing the last stopped it.
 The session's `test.conf` was present on the Windows host at
-`C:\Users\yari\.config\sandboxes\sandbox-container\config\test.conf`.
+`C:\Users\operator\.config\sandboxes\sandbox-container\config\test.conf`.
 
 ### Platform follow-up
 

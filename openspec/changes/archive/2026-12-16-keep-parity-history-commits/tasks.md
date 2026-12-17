@@ -2,7 +2,7 @@
 
 ## 1. Reproduce the rewrite on disposable clones
 
-- [x] 1.1 Create the branch `keep-parity-history-commits` from hull-core `main`. Then reproduce the defect, following design decision 4, in the new scratch directory `/Volumes/SSD1/Workspace/sandboxes/.keep-parity-check/`, which is outside every repository:
+- [x] 1.1 Create the branch `keep-parity-history-commits` from hull-core `main`. Then reproduce the defect, following design decision 4, in the new scratch directory `<workspace>/.keep-parity-check/`, which is outside every repository:
   - clone `hull-core`, `hull-jade` and `hull-amber` side by side;
   - create the scratch tag `hull-ref-19` at the `hull-core` clone's `main`;
   - from the `hull-core` clone, run `python3 -I tools/propagate.py ../hull-jade hull-ref-18 hull-ref-19 --apply`, then the same for `../hull-amber`.

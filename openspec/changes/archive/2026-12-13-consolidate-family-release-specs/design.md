@@ -2,7 +2,7 @@
 
 ## Context
 
-- The workspace root `/Volumes/SSD1/Workspace/sandboxes/openspec/` holds:
+- The workspace root `<workspace>/openspec/` holds:
   - five main specs;
   - eleven archived changes, among them `rename-to-hull` and `publish-hull-v1-1-0`;
   - a `config.yaml`.

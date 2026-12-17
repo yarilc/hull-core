@@ -8,6 +8,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -59,6 +60,8 @@ def make_kit(base, *, config=None, extra=None):
         'CHANGELOG.md': '# Changelog\n\n## [1.0.0] - 2026-12-11\n\n### Added\n\n- Go 1.27.5.\n',
         'README.md': ('# demo-toolchain\n\nBuild with [build.sh](build.sh), see [recipes](recipes/) and the '
                       '[validation log](docs/validation.md#results) and [tests](tests/).\n\n' + INSTALL),
+        'AGENTS.md': '# Maintainer guidance\n',
+        'CLAUDE.md': '@AGENTS.md\n',
         'build.ps1': 'Write-Output "build"\n',
         'recipes/go.x86_64.json': '{}\n',
         'docs/validation.md': '# Validation\n\n## Results\n',
@@ -107,7 +110,7 @@ class KitPackagingTests(unittest.TestCase):
         repo = make_kit(self.base)
         result = self.package(repo)
         self.assertEqual(result['files'], ['CHANGELOG.md', 'LICENSE', 'README.md', 'VERSION', 'build.ps1',
-                                           'build.sh', 'docs/validation.md', 'recipes/go.x86_64.json'])
+                                           'build.sh', 'recipes/go.x86_64.json'])
         tar_members = members(result['tarball'])
         zip_members = members(result['zipfile'])
         self.assertEqual(tar_members, zip_members)
@@ -124,6 +127,7 @@ class KitPackagingTests(unittest.TestCase):
         second = self.package(repo, 'two')
         self.assertEqual(first['checksums'].read_bytes(), second['checksums'].read_bytes())
         self.assertEqual(first['tarball'].read_bytes(), second['tarball'].read_bytes())
+        self.assertEqual(first['zipfile'].read_bytes(), second['zipfile'].read_bytes())
 
     def test_include_and_exclude(self):
         repo = make_kit(self.base, config={'include': ['tools/machine_lease.py'], 'exclude': ['build.ps1']})
@@ -163,6 +167,30 @@ class KitPackagingTests(unittest.TestCase):
                         extra={'release-smoke.json': '{}\n'})
         self.assertNotIn('release-smoke.json', self.package(repo)['files'])
 
+    def test_explicit_and_directory_includes_cannot_publish_private_records(self):
+        for source in ('docs/validation.md', 'docs/'):
+            with self.subTest(include=source):
+                base = self.base / source.replace('/', '-')
+                base.mkdir()
+                repo = make_kit(base, config={'include': [source, 'AGENTS.md', 'CLAUDE.md']})
+                result = packager.package_release(repo, base / 'out')
+                for archive in (result['tarball'], result['zipfile']):
+                    payload = {name.split('/', 1)[1] for name in members(archive)}
+                    self.assertTrue({'docs/validation.md', 'AGENTS.md', 'CLAUDE.md'}.isdisjoint(payload))
+
+    def test_build_reference_to_a_forbidden_record_fails_even_with_an_include(self):
+        for source in ('docs/validation.md', 'AGENTS.md', 'CLAUDE.md'):
+            with self.subTest(record=source):
+                base = self.base / source.replace('/', '-')
+                base.mkdir()
+                repo = make_kit(base, config={'include': [source]},
+                               extra={'build.ps1': f'Get-Content "{source}"\n'})
+                with self.assertRaisesRegex(packager.PackagingError, 'forbidden repository records') as ctx:
+                    packager.package_release(repo, base / 'out')
+                self.assertIn(source, str(ctx.exception))
+                self.assertIn('Separate the build input', str(ctx.exception))
+                self.assertFalse((base / 'out').exists())
+
     def test_include_without_match_fails(self):
         repo = make_kit(self.base, config={'include': ['tools/missing.py']})
         with self.assertRaisesRegex(packager.PackagingError, 'matches no tracked file'):
@@ -175,7 +203,7 @@ class KitPackagingTests(unittest.TestCase):
         readme = members(result['tarball'])['demo-toolchain-v1.0.0/README.md'][0].decode()
         self.assertIn('](build.sh)', readme)
         self.assertIn('](recipes/)', readme)
-        self.assertIn('](docs/validation.md#results)', readme)
+        self.assertIn(f'](https://github.com/example/demo-toolchain/blob/{head}/docs/validation.md#results)', readme)
         self.assertIn(f'](https://github.com/example/demo-toolchain/tree/{head}/tests)', readme)
 
     def test_broken_links_fail(self):
@@ -198,7 +226,8 @@ class KitPackagingTests(unittest.TestCase):
         self.assertEqual(packager.main(['--root', str(repo), '--check-version']), 1)
 
     def readme_check(self, readme, version='1.0.0'):
-        repo = make_kit(self.base, extra={'README.md': readme, 'VERSION': f'{version}\n'})
+        repo = make_kit(self.base, extra={'README.md': readme, 'VERSION': f'{version}\n',
+                                         'CHANGELOG.md': f'# Changelog\n\n## [{version}]\n\n- Release.\n'})
         return packager.main(['--root', str(repo), '--check-version']), repo
 
     def test_readme_naming_both_archives_of_version_passes(self):
@@ -261,6 +290,32 @@ class KitPackagingTests(unittest.TestCase):
         self.assertEqual(packager.extract_changelog_section(repo, '1.0.0'), '### Added\n\n- Go 1.27.5.\n')
         with self.assertRaisesRegex(packager.PackagingError, 'missing'):
             packager.extract_changelog_section(repo, '2.0.0')
+
+    def test_privacy_checks_final_kit_notes_before_any_output(self):
+        sentinel = 'sentinel-mailbox@invalid-contact.demo'
+        repo = make_kit(self.base, extra={
+            'CHANGELOG.md': f'# Changelog\n\n## [1.0.0]\n\n- Contact {sentinel}.\n',
+        })
+        with self.assertRaisesRegex(packager.PackagingError, 'personal mailbox at release-notes.md') as ctx:
+            self.package(repo)
+        self.assertNotIn(sentinel, str(ctx.exception))
+        self.assertFalse((self.base / 'out').exists())
+
+    def test_privacy_checks_the_actual_kit_zip(self):
+        repo = make_kit(self.base, config={'exclude': ['docs/validation.md']})
+        sentinel = b'C:\\Users\\sentinel-profile\\workspace\n'
+        writestr = zipfile.ZipFile.writestr
+
+        def zip_only(archive, member, data):
+            if member.filename.endswith('/README.md'):
+                data = sentinel
+            return writestr(archive, member, data)
+
+        with patch.object(zipfile.ZipFile, 'writestr', zip_only):
+            with self.assertRaisesRegex(packager.PackagingError, 'personal profile path at README.md') as ctx:
+                self.package(repo)
+        self.assertNotIn(sentinel.decode().strip(), str(ctx.exception))
+        self.assertEqual(list((self.base / 'out').iterdir()), [])
 
 
 class SmokeRecordTests(unittest.TestCase):

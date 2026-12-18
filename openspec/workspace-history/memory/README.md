@@ -33,8 +33,8 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 
 - [status.md](status.md): where the family stands: releases, adoptions,
   pushes and the operator's hosts.
-- [open-items.md](open-items.md): open follow-ups and backlog, each with the
-  record or change it comes from.
+- [open-items.md](open-items.md): pending follow-ups and backlog, with links or
+  references to their records and changes.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: limits, subagent runs, OpenSpec, releases and
   adoptions, kits.

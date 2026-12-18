@@ -14,14 +14,19 @@ Updated: 2026-12-18
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
-  `openspec-toolchain` at v1.0.1. They pin the kit reference `kit-ref-4`.
+  `openspec-toolchain` at v1.0.1. On `main` they pin the kit reference
+  `kit-ref-5` (`tests/test_reference_copy.py`), tagged by
+  `protect-git-and-documentation-privacy`.
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
-  `hull-ref-19`. The later merges are pushed too: on 2026-12-18 each of the 12
-  checkouts in the session's workspace had `main` equal to its `origin/main`
-  tracking ref. That covers `share-agent-memory`, the applied and archived
-  `protect-git-and-documentation-privacy` in `hull-core`, and
-  `allow-opal-acli-plugin-download` in `hull-opal`. The five kits missing from
-  that workspace were not checked. No hosted CI result has been reported.
+  `hull-ref-19`. Later pushes published `share-agent-memory` across the
+  family, `protect-git-and-documentation-privacy` in `hull-core`, and
+  `allow-opal-acli-plugin-download` in `hull-opal`. No hosted CI result has
+  been reported.
+- **Update admission policy:** `define-update-admission-policy` was merged
+  into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
+  Those updates are pending push. Pinned upstream inputs now change only
+  under the policy in `hull-core` `docs/propagation.md`. Its first family-wide
+  check is the `hull-core` `docs/validation.md` record "Family-wide update check".
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

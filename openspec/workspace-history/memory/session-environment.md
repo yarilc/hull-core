@@ -1,23 +1,38 @@
 # Session environment
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 What an agent session inside a Hull wrapper looks like, and its traps.
 
 ## Shape
 
-- Linux `aarch64`, host Python 3.11.2. `$HOME`, `/tmp` and `/var/tmp` are
-  `noexec`.
+- Sessions run on more than one host, and several entries below differ
+  between them. On 2026-12-17 a session ran on Linux `aarch64`. On
+  2026-12-18 one ran on Linux `x86_64` under WSL2 (kernel
+  `6.18.58.1-microsoft-standard-WSL2`), with the workspace on a `9p` `drvfs`
+  mount of the Windows drive. Both had host Python 3.11.2.
+  - How to apply: check `uname -m` and `findmnt -T <workspace>` before you rely
+    on a host-specific entry.
+- `$HOME`, `/tmp` and `/var/tmp` are `noexec`, and `/tmp` is a 128 MiB `tmpfs`.
+  `/hull-scratch` is native `ext4` storage that allows execution.
   - How to apply: point `HULL_TEST_TMPDIR` at a new `0700` directory under
     `.scratch/<topic>/`. In `openspec-toolchain`, do the same with
     `OPENSPEC_TOOLCHAIN_TEST_TMPDIR`.
+  - On a `drvfs` workspace, use a new `0700` directory under
+    `/hull-scratch/<topic>/` instead, and remove it afterwards. `drvfs` does
+    not enforce file modes: every directory reads `0777`, so wrapper tests stop
+    with `state directory must be private`.
 - Podman is a rootless TCP service (`CONTAINER_HOST=tcp://127.0.0.1:2375`),
-  with client 4.3.1 and server 6.2.0.
-  - Pulls fail, and the `localhost` registry refuses connections.
-  - Check `podman images` for what is available. On 2026-12-17 that was
-    `localhost/docgen:1.0.0` (Python 3.12.3), `localhost/al2023-systemd:1.0.0`
-    (Python 3.9.25), `localhost/powershell:1.0.0` (`arm64`) and a Rocky Linux 9
-    image.
+  with client 4.3.1 and server 6.2.0 on both hosts.
+  - Pulls failed on the `aarch64` host, and the `localhost` registry refused
+    connections. On the `x86_64` host the engine pulled the pinned ShellCheck
+    image from `docker.io`.
+  - Check `podman images` for what is available. On 2026-12-17 (`aarch64`)
+    that was `localhost/docgen:1.0.0` (Python 3.12.3),
+    `localhost/al2023-systemd:1.0.0` (Python 3.9.25),
+    `localhost/powershell:1.0.0` (`arm64`) and a Rocky Linux 9 image. On
+    2026-12-18 (`x86_64`) it was the same without the PowerShell image, plus
+    the pulled ShellCheck image and images of unrelated projects.
 - Use Podman for missing tools, and keep host absolute paths in bind mounts,
   because the host service resolves them. `/toolchains/toolchains.md` lists the
   installed toolchains.
@@ -25,25 +40,32 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   own loader and libraries.
 - There is no SSH and no `gh`. The user pushes, and checks on `origin` need a
   host.
+- Outbound HTTPS can go through a filtering proxy that refuses some downloads
+  (`502`).
+  - How to apply: when a spike needs the internet, ask the user to enable
+    unrestricted access for the session.
 
 ## Traps
 
-- **Unix sockets:** `AF_UNIX` sockets are denied.
+- **Unix sockets:** on the `aarch64` host, `AF_UNIX` sockets are denied.
   - `tests.test_wrapper` `ProviderTests` fail on the session host and pass in
     `localhost/docgen:1.0.0`.
   - `hull-slate`'s `tests/run-runtime.sh` exits 125, because it needs a Unix
     Podman socket.
+  - On the `x86_64` host they bind, and `tests.test_wrapper` passed on the
+    session host, `ProviderTests` included.
 - **Runner modes:** the wrapper runtime images are absent, so the modes exit
-  125 (image pull refused) or 1 ("Build the image first"). Record them as
-  unavailable.
+  125 (image pull refused) or 1 ("Build the image first"). Wrappers also refuse
+  the TCP engine. Record them as unavailable.
 - **`/usr/local/bin`:** remove it from `PATH` for the full `hull-core` unit
   suite. Otherwise the npm fixture stalls on port 18081, which the session's
   relay holds, and
   `test_npm_install_uses_rewritten_tarball_in_a_fresh_cache` can hang a
   worker.
-- **Linters:** ShellCheck's image cannot be pulled. For PSScriptAnalyzer, use
-  `localhost/powershell:1.0.0` with `--user 1000`. The `mcr` PowerShell images
-  are `amd64` and hang under emulation.
+- **Linters:** ShellCheck's image could not be pulled on the `aarch64` host;
+  on the `x86_64` host `tools/shellcheck.sh` pulled it and ran. For
+  PSScriptAnalyzer, use `localhost/powershell:1.0.0` with `--user 1000` where
+  it exists. The `mcr` PowerShell images are `amd64` and hang under emulation.
 - **`--tmpfs`:** Podman client 4.3 rejects `--tmpfs` with `uid=`. Use
   `setpriv` to drop to a non-root user.
 - **PTY:** a `script -qec` PTY run of `openspec init` hangs waiting for input.

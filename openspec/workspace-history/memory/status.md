@@ -7,7 +7,10 @@ Updated: 2026-12-18
   setup guides the one-time image store rebuild. Record: `hull-core`
   `docs/validation.md`, "Release `hull-ref-19`".
 - **Wrappers:** all six adopted `hull-ref-19` on 2026-12-17. Each record is
-  "Adoption of `hull-ref-19`" in the wrapper's `docs/validation.md`.
+  "Adoption of `hull-ref-19`" in the wrapper's `docs/validation.md`. On
+  2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
+  Record: "Change: allow-opal-acli-plugin-download (2026-12-18)" in its
+  `docs/validation.md`.
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
@@ -15,17 +18,15 @@ Updated: 2026-12-18
   `kit-ref-5` (`tests/test_reference_copy.py`), tagged by
   `protect-git-and-documentation-privacy`.
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
-  `hull-ref-19`. Later pushes published the merges of `share-agent-memory` and
-  `protect-git-and-documentation-privacy`: on 2026-12-18 `origin/main` of the
-  17 repositories was the `main` before `define-update-admission-policy`.
-  Both changes are archived. The hosted CI of these pushes has not been
-  reported yet.
+  `hull-ref-19`. Later pushes published `share-agent-memory` across the
+  family, `protect-git-and-documentation-privacy` in `hull-core`, and
+  `allow-opal-acli-plugin-download` in `hull-opal`. No hosted CI result has
+  been reported.
 - **Update admission policy:** `define-update-admission-policy` was merged
-  into `main` in the 17 repositories on 2026-12-18. The merges are local and
-  not pushed, and the change is not archived yet. Pinned upstream inputs now
-  change only under the policy in `hull-core` `docs/propagation.md`, and its
-  first family-wide check is the `hull-core` `docs/validation.md` record
-  "Family-wide update check".
+  into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
+  Those updates are pending push. Pinned upstream inputs now change only
+  under the policy in `hull-core` `docs/propagation.md`. Its first family-wide
+  check is the `hull-core` `docs/validation.md` record "Family-wide update check".
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

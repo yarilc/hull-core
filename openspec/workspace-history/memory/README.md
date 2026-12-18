@@ -39,4 +39,4 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
   beyond the `AGENTS.md` block: limits, subagent runs, OpenSpec, releases and
   adoptions, kits.
 - [session-environment.md](session-environment.md): what an agent session in a
-  Hull wrapper looks like, its traps and their workarounds.
+  Hull wrapper looks like on each host, its traps and their workarounds.

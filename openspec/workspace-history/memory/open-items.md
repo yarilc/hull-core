@@ -38,12 +38,20 @@ from. When an item closes, record the result there, then remove the item here.
   `hull-ref-12^{}` still peels to `48fa126e…` and that `hull-ref-18` and
   `hull-ref-19` are published. Sessions have no SSH, so the check needs a
   host.
-- On WSL and on the native Linux host:
-  - from a clean `hull-core` clone detached at the tag, run
-    `bash tools/release-run.sh hull-ref-19`;
-  - from `hull-core`, run
-    `bash tools/adoption-run.sh ../<wrapper> hull-ref-18 hull-ref-19` for each
-    of the six wrappers.
+- `bash tools/release-run.sh hull-ref-19` ran on the native Linux host (the
+  Rocky 9 lab host) on 2026-12-18. It failed only in `--guard`, from two tests
+  that cannot pass since `d86e0c6`. Record: `hull-core` `docs/validation.md`,
+  "Native Linux release run of `hull-ref-19`".
+  - Open a `hull-core` change so that the two guard tests check the
+    non-dumpable guard without listing `/proc/1/fd` from the application.
+    Until then, expect `--guard` to fail with those two tests on every host.
+  - On that host, prepare the Rocky Linux 9 UBI Init sample in the engine
+    and run `test_systemd_runs_in_nested_containers`.
+- On WSL, from a clean `hull-core` clone detached at the tag, run
+  `bash tools/release-run.sh hull-ref-19`.
+- On WSL and on the native Linux host, from `hull-core`, run
+  `bash tools/adoption-run.sh ../<wrapper> hull-ref-18 hull-ref-19` for each
+  of the six wrappers.
 - Rerun `--hull-setup` for every installed wrapper. Until the last one has,
   run `--hull-toolchain add`, `restore` and `remove` only from `hull-core` or
   from an adopted wrapper. On Windows, the first setup stops on the

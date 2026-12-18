@@ -1,5 +1,72 @@
 # Validation record
 
+## Native Linux release run of `hull-ref-19` (2026-12-18)
+
+The operator ran `bash tools/release-run.sh hull-ref-19` on the Rocky 9 lab
+host, the native Linux host of the release runs, from a checkout detached at
+the tag (`7d06d4e`). The run took about 18 minutes, and its result was
+`failed`, from `--guard` only. The session read the run's log archive.
+
+- Kernel `5.14.0-687.12.1.el9_8` `x86_64`, Landlock ABI 6, rootless Podman
+  5.8.0 with crun 1.27, cgroup v2 with the `systemd` manager and delegated
+  controllers `[memory pids]`, host Python 3.9.25.
+- The runtime image `8ba4aa5a1898`, the guard toolchain `eafa0e03ff45` and the
+  engine image `23e2b7048ae6` came from the build cache. The run pulled the
+  pinned ShellCheck and PowerShell images.
+
+| Check | Result |
+| --- | --- |
+| Unit discovery, in the runtime image (host Python 3.9.25 is older than 3.11) | Passed: 1141 tests, 98 skipped. The skips need a real engine, a prepared guard toolchain, native protected ancestors or sibling checkouts |
+| `tools/powershell.sh .`, `tools/shellcheck.sh .` | Passed: no finding, 78 shim cases |
+| `git diff --check`, `tools/render_docs.py --check`, `tools/legacy-names.py`, kit `actionlint` | Passed: no output |
+| `package_release.py --report-smoke` | Exit 0 with the note that `release-smoke.json` is absent at the tag. The report never fails on a missing record |
+| `tools/parity.py check block section` | Not run: the runner lists workspace checks as not run, because they need every sibling checkout |
+| `--setup` | Passed: 133 tests |
+| `--setup-runtime` | Passed: 2 tests. The image list, 25 references, was the same before and after the mode |
+| `--qualification` | Passed: 56 tests, 1 skipped (the TLS gate, because the reference profile declares no authentication method) |
+| `--wrapper` | Passed: 177 tests, 1 skipped (no single-letter drive root under `/mnt`) |
+| Default runtime mode | Passed: 28 tests, 3 skipped. Four `SessionEngineTests` passed, among them the cgroup delegation and the library images inside the session boundaries. Two process rlimit cases skipped, because the engine uses cgroups. **Unavailable:** `test_systemd_runs_in_nested_containers`, because the Rocky Linux 9 UBI Init sample `99cbe0f1…` was not prepared in the engine |
+| `--network-feasibility` | Passed: 1 test. It printed its expected `DESIGN BLOCKER` line, which reproduces the IPC bypass and is not a gate result |
+| `--network-policy`, `--mux` | Passed: 17 and 27 tests |
+| `--network` | Passed: 28 tests, 4 skipped. The proxy budgets held under 64 slow inspections and 64 verified TLS connections. Skipped: the mirror refresh in nested systemd (no registered RPM targets) and the proxy's rlimit case. **Unavailable:** the two terminal cases of `test_guarded_arguments_stdin_status_and_tty_both_state_modes`, because crun gives the runner's client a read-only `/dev` (`unlink /dev/console`), as recorded on 2026-11-10 |
+| `--guard` | **Failed:** 26 tests, 2 failures, 3 skipped. The production filter and Landlock passed on the real kernel, the static guard measured `98fa8fdb…`, and the three multiplex cases kept `tls-clienthello-sni-v2` TLS. Skipped: the opt-in 305-second idle check, and the two terminal interrupt cases for the read-only `/dev` above |
+| macOS and Windows manual steps | Not run: the runner lists them for their own hosts |
+
+**The `--guard` failures.** Two tests stopped at the same point:
+`test_waiting_guard_is_confined_and_keeps_only_standard_error` and
+`test_real_provider_preconnect_and_descriptor_contract` both raised
+`PermissionError: [Errno 13] Permission denied: '/proc/1/fd'`, after the guard
+reported `enforced revision=abi3-seccomp-mux-v2 abi=6`. From the application,
+both tests list the descriptors of the waiting guard, PID 1.
+
+- The cause is the test, not the host. Since `d86e0c6`
+  (`harden-launcher-egress-and-governance`, 2026-12-07), the guard makes itself
+  non-dumpable (`PR_SET_DUMPABLE=0`) before it starts the application. The
+  kernel then lets only a process with `CAP_SYS_PTRACE` over the guard list
+  `/proc/1/fd`, and the application has no capability.
+- That change left `--guard` as host follow-up, and no host ran the mode
+  between it and this run. The two tests cannot pass on any host at
+  `hull-ref-19`, and the wrappers carry the same shared `tests/test_guard.py`.
+- Session reproduction (WSL2 kernel `6.18.58.1`, Podman server 6.2.0,
+  `localhost/docgen:1.0.0` with `--cap-drop=all`, `--user 1000:1000` and
+  `--network=none`): PID 1 made itself non-dumpable and ran a child. The child
+  got errno 13 on `/proc/1/fd` and read `/proc/1/status` and `/proc/1/comm`.
+  With a dumpable PID 1, the child read all three.
+- The confinement is stronger than the tests assume, so the guard did not
+  regress. The two tests stop before their other assertions, so the descriptor
+  contract has no host evidence at `hull-ref-19`: the guard keeps only standard
+  error, and descriptor 3 carries the approved proxy channel.
+- No test checks the relay's `/proc/<pid>/mem` denial, the other half of that
+  change's follow-up. This run gives no evidence for it.
+
+Follow-up:
+
+- Open a change in `hull-core` so that the two guard tests check the
+  non-dumpable guard without listing `/proc/1/fd` from the application, then
+  propagate the test (pending).
+- Prepare the Rocky Linux 9 UBI Init sample in the engine and run
+  `test_systemd_runs_in_nested_containers` on this host (pending).
+
 ## Change `protect-git-and-documentation-privacy` (2026-12-17)
 
 The initial offline inventory covered 17 repository tips, 4,563 tracked
@@ -309,7 +376,9 @@ Follow-up after closure:
   `48fa126e3ee389b7012e8659591aa3aa975ce750`, and that `hull-ref-18` and
   `hull-ref-19` are published (pending). The session has no SSH.
 - `bash tools/release-run.sh hull-ref-19` on WSL: pending.
-- `bash tools/release-run.sh hull-ref-19` on the native Linux host: pending.
+- `bash tools/release-run.sh hull-ref-19` on the native Linux host: ran on
+  2026-12-18 and failed in `--guard`, from two tests that cannot pass since
+  `d86e0c6`. See "Native Linux release run of `hull-ref-19`".
 - Rerun `--hull-setup` for every installed wrapper (pending). On macOS the store
   was already rebuilt by the canary. Until the last wrapper has rerun setup,
   `--hull-toolchain add`, `restore` and `remove` run only from `hull-core` or

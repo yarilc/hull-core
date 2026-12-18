@@ -98,6 +98,48 @@ Follow-up after closure:
   through its adoption change. Until then, the wrappers' `--guard` fails with
   the same two tests (pending).
 
+### OpenSpec archive (2026-12-18)
+
+OpenSpec confirmed that the four artifacts and the eight tasks were complete.
+The archive at
+`openspec/changes/archive/2026-12-18-fix-non-dumpable-guard-tests/` retains
+the change metadata. In the `network-egress` main spec, the requirement
+"Restricted sessions run the application under a confined init" now carries
+the delta's text: the waiting guard is non-dumpable, and the "Confined
+supervisor" scenario adds that the application cannot list the guard's
+descriptors or open its memory. The sync changed only those two lines, so
+the Purpose and the other requirements are unchanged.
+
+The selector reported the archive paths and the affected main spec:
+
+```text
+$ python3 -I tools/select-tests.py HEAD~1 HEAD --checklist   # at ca299e2
+check	diff	git diff --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-fix-non-dumpable-guard-tests	openspec validate fix-non-dumpable-guard-tests --strict
+check	openspec-spec-network-egress	openspec validate network-egress --strict --type spec
+```
+
+The same selection without `--checklist` printed the map sha256
+`8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+
+Two Haiku subagents each ran one prepared script with its own log, and each
+report matched its log:
+- `git diff --check`, on the worktree and between `3f05138` and `ca299e2`,
+  and `tools/legacy-names.py` exited 0 with no output.
+- The change is archived, so its strict validation ran in a temporary root
+  that held the archived change and the main spec before the sync. The
+  change is valid.
+- `openspec validate network-egress --strict --type spec` exits 1 with five
+  requirement-length warnings (requirements 1, 6, 22, 25 and 41), the same
+  before and after the sync. The synced requirement, requirement 42, adds
+  none. Standard mode passes.
+- OpenSpec validated all 40 main specs and reported an empty active change
+  list.
+
+Scratch was under `.scratch/fix-non-dumpable-guard-tests-archive/` in the
+workspace root, removed at closure. The follow-up above is unchanged.
+
 ## Native Linux release run of `hull-ref-19` (2026-12-18)
 
 The operator ran `bash tools/release-run.sh hull-ref-19` on the Rocky 9 lab

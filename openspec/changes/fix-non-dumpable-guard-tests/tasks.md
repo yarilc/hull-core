@@ -97,7 +97,7 @@ their scripts are not kept.
   `openspec/workspace-history/memory/open-items.md`, replace the guard item
   with this change's follow-up. Commit, and verify that `git status --short`
   is empty.
-- [ ] 4.3 Remove `.scratch/fix-non-dumpable-guard-tests/` after checking its
+- [x] 4.3 Remove `.scratch/fix-non-dumpable-guard-tests/` after checking its
   contents. Verify that the directory no longer exists.
 
 ## Workflow follow-up

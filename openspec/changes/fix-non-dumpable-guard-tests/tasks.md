@@ -71,7 +71,7 @@ their scripts are not kept.
 
 ## 4. Validation
 
-- [ ] 4.1 Commit the work on the branch. Run
+- [x] 4.1 Commit the work on the branch. Run
   `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its
   output and `map sha256` for the record.
   - Write one script per independent check under the scratch directory, each
@@ -86,7 +86,7 @@ their scripts are not kept.
   Verify that every selected check passes or is recorded as unavailable.
   Verify also that `openspec validate fix-non-dumpable-guard-tests --strict`
   passes.
-- [ ] 4.2 Add the change's record to `docs/validation.md`:
+- [x] 4.2 Add the change's record to `docs/validation.md`:
   - the selection and its `map sha256`;
   - each check with its result, naming the checks that shared an engine;
   - the spikes, by reference to the design;

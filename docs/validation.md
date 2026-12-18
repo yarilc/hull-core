@@ -1,5 +1,103 @@
 # Validation record
 
+## Change `fix-non-dumpable-guard-tests` (2026-12-18)
+
+The two guard tests that failed the native Linux release run of `hull-ref-19`
+now pass against the real guard. Since `d86e0c6`, they had listed
+`/proc/1/fd` from inside the application, and the non-dumpable guard refuses
+that. Now:
+- `test_waiting_guard_is_confined_and_keeps_only_standard_error` and
+  `test_real_provider_preconnect_and_descriptor_contract` read the waiting
+  guard's descriptors through `guard_descriptors()`. That helper runs an
+  observer with `podman exec --privileged --user 0` and repeats the listing for
+  at most 5 seconds, until it reads exactly `['2']`.
+- From inside the application, both tests assert `EACCES` on listing
+  `/proc/1/fd` and on opening `/proc/1/mem`.
+- The application prints `ready` and waits for one line, so the observer reads
+  the guard while the application runs. In provider mode, the application then
+  exchanges the channel bytes on descriptor 3.
+- The `network-egress` requirement "Restricted sessions run the application
+  under a confined init" now states that the waiting guard is non-dumpable.
+  `network/README.md`, `docs/network-contract.md` and
+  `docs/launcher-test-map.md` say the same.
+- No runtime behavior changes. The change's design records the two spikes
+  behind the observer (spikes 1 and 2).
+
+The checks ran in a session on Linux `x86_64` under WSL2, kernel
+`6.18.58.1-microsoft-standard-WSL2`, with host Python 3.11.2 and OpenSpec
+2.3.0. The session engine was rootless Podman 6.2.0, reached over loopback TCP
+by client 4.3.1. Three Haiku subagents ran one prepared script per check,
+each with its own log, and each report matched its log:
+- the host checks and the Python 3.9 compilation, in parallel with the image
+  builds on the same engine;
+- then `--guard`, alone on the engine.
+
+Scratch, scripts and logs were under
+`.scratch/fix-non-dumpable-guard-tests/` in the workspace root, removed at
+closure.
+
+The selector ran on the branch at `b7db3d8`:
+
+```text
+$ python3 -I tools/select-tests.py main HEAD --checklist
+image	runtime	localhost/hull-core:latest
+image	toolchain	localhost/hull-core-guard-toolchain:development
+unit	unit	python3 -B tools/parallel_tests.py test_guard
+manual	py39	compile with Python 3.9 (Rocky 9 image): tests/test_guard.py
+check	diff	git diff --check
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-fix-non-dumpable-guard-tests	openspec validate fix-non-dumpable-guard-tests --strict
+mode	guard	bash tests/run-runtime.sh --guard
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_guard` | Passed: 26 tests, 24 skipped. The skips are the runtime cases without `HULL_GUARD_TESTS=1` |
+| Python 3.9 compilation | Passed: `tests/test_guard.py` compiled with Python 3.9.25 in Rocky Linux 9.9 (`docker.io/rockylinux/rockylinux@sha256:3e358590…`) |
+| `git diff --check` (against `main` and on the worktree), `tools/render_docs.py --check`, `tools/legacy-names.py` | Passed: no output |
+| `openspec validate fix-non-dumpable-guard-tests --strict` | Passed: the change is valid |
+| `python3 -B tools/parallel_tests.py test_alignment` | Passed: 31 tests, after the documentation edit |
+| Images for `--guard` | Built on the session engine from the current pins, with the host CA bundle as the optional `build-ca` secret. Guard toolchain: `e918f148…`, with GCC 13.2.1, musl 1.2.5-r4 and binutils 2.42-r1. Runtime image: `bd0bdfe0…`, built with `podman build` from the `Containerfile`, because the wrapper refuses a TCP engine for `--hull-build`. It carries no `build-inputs-hash` label, and served only as the runner and test image |
+| `--guard`, without the four multiplex cases | 22 tests, 21 passed, 1 failed for the session's reason (below). **Passed:** both rewritten tests, the production filter and Landlock on the session kernel, the two terminal interrupt cases, and the static guard, which measured `98fa8fdb…`, the same digest as on the native Linux release run |
+
+Unavailable in the session:
+
+- `test_existing_late_sockets_and_aliases_across_bind_roots` failed in its
+  positive control, an unguarded `--network=none` container, before any guard
+  runs. Creating an `AF_VSOCK` socket raised `PermissionError` (errno 1). A
+  one-container probe of the runtime image without the guard got the same
+  `EPERM`, and so did the session itself, which runs under two seccomp
+  filters. The change does not touch that test, which passed on the native
+  Linux release run.
+- The three `test_guarded_multiplex_*` cases run a proxy container beside the
+  runner and the guarded container. Three containers at once exceed the
+  session's limit of two, and the session has no proxy image. The fourth
+  case is the opt-in idle check.
+
+Before the guard images existed, scratch scripts ran the helper against a
+stand-in container on the same engine, started as in spike 2:
+- `guard_descriptors()` returned `['2']` after 0.4 seconds. With a stand-in
+  that also keeps standard output, it returned `['1', '2']` after the 5-second
+  bound.
+- `observed_container()`, with that stand-in in place of the guard, returned
+  status 0 and `supervisor-confined`.
+- With the stand-in that keeps standard output, it failed with
+  `['1', '2'] != ['2']`, and its `finally` block left no container behind.
+- In both stand-ins, the unprivileged exec and the child got errno 13, and
+  PID 1 kept effective capabilities `0`.
+
+Follow-up after closure:
+- `bash tests/run-runtime.sh --guard` on WSL, on the native Linux host and in
+  the macOS and Windows Podman machines, the whole mode. The two rewritten
+  tests must pass, and the observer must work in the SELinux-enabled macOS
+  machine (pending).
+- The next reference release carries `tests/test_guard.py`,
+  `network/README.md` and the `network-egress` delta to the six wrappers,
+  through its adoption change. Until then, the wrappers' `--guard` fails with
+  the same two tests (pending).
+
 ## Native Linux release run of `hull-ref-19` (2026-12-18)
 
 The operator ran `bash tools/release-run.sh hull-ref-19` on the Rocky 9 lab
@@ -63,7 +161,9 @@ Follow-up:
 
 - Open a change in `hull-core` so that the two guard tests check the
   non-dumpable guard without listing `/proc/1/fd` from the application, then
-  propagate the test (pending).
+  propagate the test: done by `fix-non-dumpable-guard-tests` (see "Change
+  `fix-non-dumpable-guard-tests`"). The propagation stays pending until the
+  next reference release.
 - Prepare the Rocky Linux 9 UBI Init sample in the engine and run
   `test_systemd_runs_in_nested_containers` on this host (pending).
 

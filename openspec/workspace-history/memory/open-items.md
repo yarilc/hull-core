@@ -1,15 +1,33 @@
 # Open items
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
-## `share-agent-memory` follow-up
+## `define-update-admission-policy` follow-up
 
-- Push the 17 `main` branches when the user asks, then check their hosted CI.
-  The user holds the push for security checks. Record: `hull-core`
-  `docs/validation.md`, "Shared agent memory".
+Record: `hull-core` `docs/validation.md`, "Family-wide update check" (the
+dry run of 2026-12-18), and the change's own record "Update admission
+policy". The decisions hold for the check time, 2026-12-18T15:23Z: each
+change runs the check again for its inputs before it moves a pin.
+- Push the 17 `main` branches when the user asks, then check their hosted
+  CI. Archive the change after review.
+- The agent CLI pins, one change per wrapper. Each adds to the wrapper's
+  "Updating pinned image inputs" section a line that points to the policy.
+- The reference's auxiliary pins: the proxy base, the session engine,
+  ShellCheck, the Rocky test sample and the Node.js recipe of
+  `tools/windows-validate.ps1`.
+- The kit refresh before the kits' next release.
+- The GitHub Actions on their `node24` majors: the `node20` runtime is no
+  longer available on GitHub-hosted runners.
+- Lines out of support: move the guard compiler off Alpine 3.20, and the
+  PowerShell lint image from PowerShell 7.4 to the 7.6 LTS line.
+- A plan for Node.js 22, which loses support on 2027-04-30.
+- Watches: a rebuild of `node:22-bookworm-slim` or
+  `python:3.11-slim-bookworm` that carries glibc DLA 4975-1 enters the
+  emergency path; an OpenSpec release on `skills` 1.11.0 or later moves the
+  bundle off the vulnerable `tar` 7.
 
 ## `hull-ref-19` follow-up
 

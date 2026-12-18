@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 - **Reference release:** `hull-ref-19` (`7d06d4e`, 2026-12-17). Its session
   engine runs nested containers on kernel overlay, without the FUSE device, and
@@ -11,13 +11,21 @@ Updated: 2026-12-17
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
-  `openspec-toolchain` at v1.0.1. They pin the kit reference `kit-ref-4`.
+  `openspec-toolchain` at v1.0.1. On `main` they pin the kit reference
+  `kit-ref-5` (`tests/test_reference_copy.py`), tagged by
+  `protect-git-and-documentation-privacy`.
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
-  `hull-ref-19`. The hosted CI of that push has not been reported yet. The
-  `share-agent-memory` merges that followed, in all 17 repositories, and its
-  archive in `hull-core` are local and not pushed yet: the user holds the push
-  for security checks. The change `protect-git-and-documentation-privacy` is
-  proposed in `hull-core` and not applied.
+  `hull-ref-19`. Later pushes published the merges of `share-agent-memory` and
+  `protect-git-and-documentation-privacy`: on 2026-12-18 `origin/main` of the
+  17 repositories was the `main` before `define-update-admission-policy`.
+  Both changes are archived. The hosted CI of these pushes has not been
+  reported yet.
+- **Update admission policy:** `define-update-admission-policy` was merged
+  into `main` in the 17 repositories on 2026-12-18. The merges are local and
+  not pushed, and the change is not archived yet. Pinned upstream inputs now
+  change only under the policy in `hull-core` `docs/propagation.md`, and its
+  first family-wide check is the `hull-core` `docs/validation.md` record
+  "Family-wide update check".
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

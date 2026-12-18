@@ -24,9 +24,11 @@ Updated: 2026-12-18
   been reported.
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
-  Those updates are pending push. Pinned upstream inputs now change only
-  under the policy in `hull-core` `docs/propagation.md`. Its first family-wide
-  check is the `hull-core` `docs/validation.md` record "Family-wide update check".
+  On 2026-12-18 the 11 repositories in this workspace had them on `origin`;
+  the six kits absent from it were not checked. Pinned upstream inputs now
+  change only under the policy in `hull-core` `docs/propagation.md`. Its first
+  family-wide check is the `hull-core` `docs/validation.md` record
+  "Family-wide update check".
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

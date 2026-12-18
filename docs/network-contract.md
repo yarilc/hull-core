@@ -190,7 +190,8 @@ protocol sends host descriptors or exposes administration. The guard stays as
 the container's confined init: it runs the application as a child in the
 terminal's foreground process group, forwards the signals sent to it, reaps
 orphans, exits with the application's status, and holds neither the data FD
-nor standard input and output. Channel death fails
+nor standard input and output. The guard is non-dumpable, so the application
+cannot list its descriptors or open its memory. Channel death fails
 closed and requires a new session; no finite one-shot socket pool or reconnect
 exception is permitted. Close the data FD before executing the application branch.
 An established channel does not expire merely because no frames arrive: an idle

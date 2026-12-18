@@ -139,7 +139,8 @@ input, standard output and the provider's FD 3, forwards HUP, INT, QUIT, TERM,
 USR1, USR2 and WINCH sent to it, reaps orphans, and exits with the
 application's status, or 128 plus the signal number. The kernel then ends the
 rest of the PID namespace. The waiting guard keeps the same Landlock, seccomp
-and no_new_privs restrictions as the application.
+and no_new_privs restrictions as the application. It is also non-dumpable, so
+the application cannot list its descriptors or open its memory.
 
 `guard_landlock.h` contains minimal Linux v6.6 UAPI declarations (MAKE_SOCK is bit
 9; bit 7 is MAKE_DIR). REFER is granted at the root to retain ordinary file

@@ -57,6 +57,16 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 - **Runner modes:** the wrapper runtime images are absent, so the modes exit
   125 (image pull refused) or 1 ("Build the image first"). Wrappers also refuse
   the TCP engine. Record them as unavailable.
+  - On the `x86_64` host, `hull-core` `tests/run-runtime.sh` works on the
+    session engine once its images exist. On 2026-12-18 both images were
+    built there in about 3 minutes, with `--secret
+    id=build-ca,src=/hull-home/ca/bundle.pem`:
+    - the guard toolchain, as `network/README.md` describes;
+    - `localhost/hull-core:latest`, with `podman build` from the
+      `Containerfile`, because `--hull-build` refuses the TCP engine.
+  - `--guard` then ran without the three `test_guarded_multiplex_*` cases,
+    which need a proxy image and a third container. Record:
+    "Change `fix-non-dumpable-guard-tests`".
 - **`/usr/local/bin`:** remove it from `PATH` for the full `hull-core` unit
   suite. Otherwise the npm fixture stalls on port 18081, which the session's
   relay holds, and
@@ -80,5 +90,9 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   they expect `x86_64` digests:
   `test_smoke_dnf_mirror_passes_default…` and `SandboxCrossValidationTests`.
   The `x86_64` CI is the reference.
+- **`hull-core` `--guard`:** on the `x86_64` host,
+  `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its
+  unguarded positive control. The session engine refuses `AF_VSOCK` sockets
+  with `EPERM`, even without the guard. The native Linux host passes it.
 - **`docgen-toolchain`:** it tracks six `.claude/skills` symlinks into the
   workspace root's `.agents/`. They dangle in CI, which is harmless.

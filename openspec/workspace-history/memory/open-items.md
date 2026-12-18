@@ -5,13 +5,32 @@ Updated: 2026-12-18
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
+## `fix-non-dumpable-guard-tests` follow-up
+
+Record: `hull-core` `docs/validation.md`, "Change
+`fix-non-dumpable-guard-tests`". The two guard tests that failed the
+`hull-ref-19` release run now read the non-dumpable guard's descriptors
+through a `podman exec --privileged --user 0` observer.
+- Run `bash tests/run-runtime.sh --guard`, the whole mode, on WSL, on the
+  native Linux host and in the macOS and Windows Podman machines. The two
+  rewritten tests must pass. In the SELinux-enabled macOS machine, check
+  that the observer works; if an engine refuses it, a new change decides.
+- The next reference release carries `tests/test_guard.py`,
+  `network/README.md` and the `network-egress` delta to the six wrappers.
+  Until their adoption, expect the wrappers' `--guard` to fail with those
+  two tests.
+- Separate changes: a test of the relay's `/proc/<pid>/mem` denial, which no
+  test covers.
+
 ## `define-update-admission-policy` follow-up
 
 Record: `hull-core` `docs/validation.md`, "Family-wide update check" (the
 dry run of 2026-12-18), and the change's own record "Update admission
 policy". The decisions hold for the check time, 2026-12-18T15:23Z: each
 change runs the check again for its inputs before it moves a pin.
-- Push the 17 `main` branches when the user asks, then check their hosted CI.
+- The user pushed the merges: on 2026-12-18 the 11 repositories in this
+  workspace had them on `origin`. The six kits absent from it were not
+  checked. Report the hosted CI.
 - The agent CLI pins, one change per wrapper. Each adds to the wrapper's
   "Updating pinned image inputs" section a line that points to the policy.
 - The reference's auxiliary pins: the proxy base, the session engine,
@@ -65,9 +84,8 @@ change runs the check again for its inputs before it moves a pin.
   Rocky 9 lab host) on 2026-12-18. It failed only in `--guard`, from two tests
   that cannot pass since `d86e0c6`. Record: `hull-core` `docs/validation.md`,
   "Native Linux release run of `hull-ref-19`".
-  - Open a `hull-core` change so that the two guard tests check the
-    non-dumpable guard without listing `/proc/1/fd` from the application.
-    Until then, expect `--guard` to fail with those two tests on every host.
+  - `fix-non-dumpable-guard-tests` fixed the two guard tests in `hull-core`;
+    its follow-up is above.
   - On that host, prepare the Rocky Linux 9 UBI Init sample in the engine
     and run `test_systemd_runs_in_nested_containers`.
 - On WSL, from a clean `hull-core` clone detached at the tag, run

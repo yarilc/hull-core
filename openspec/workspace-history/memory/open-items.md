@@ -11,8 +11,7 @@ Record: `hull-core` `docs/validation.md`, "Family-wide update check" (the
 dry run of 2026-12-18), and the change's own record "Update admission
 policy". The decisions hold for the check time, 2026-12-18T15:23Z: each
 change runs the check again for its inputs before it moves a pin.
-- Push the 17 `main` branches when the user asks, then check their hosted
-  CI. Archive the change after review.
+- Push the 17 `main` branches when the user asks, then check their hosted CI.
 - The agent CLI pins, one change per wrapper. Each adds to the wrapper's
   "Updating pinned image inputs" section a line that points to the policy.
 - The reference's auxiliary pins: the proxy base, the session engine,

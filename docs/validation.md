@@ -82,6 +82,34 @@ Follow-up after closure:
   the kit refresh, the GitHub Actions on `node24`, the guard compiler and the
   PowerShell lint image off their ended lines, and a plan for Node.js 22.
 
+### OpenSpec archive (2026-12-18)
+
+OpenSpec confirmed all four artifacts and eleven tasks were complete. The
+archive at `openspec/changes/archive/2026-12-18-define-update-admission-policy/`
+retains the change metadata. The `upstream-update-admission` main spec copies
+the delta's Purpose and eleven requirements. The `family-workspace` main spec
+adds one requirement, and the `toolchain-releases` main spec carries the
+updated release pin requirement. The three main specs match their deltas,
+and the existing specs retain their Purpose and unrelated requirements.
+
+The selector reported the archive paths and the affected main specs:
+
+```text
+13 changed paths since HEAD (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate family-workspace --strict --type spec
+  openspec validate toolchain-releases --strict --type spec
+  openspec validate upstream-update-admission --strict --type spec
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Two parallel checks ran the selector commands and the staged whitespace
+check. Each command exited 0. OpenSpec also validated all 40 main specs and
+reported an empty active change list after the archive move. Hosted CI remains
+in the follow-up above.
+
 ## Family-wide update check (`define-update-admission-policy`, 2026-12-18)
 
 The first check under the update admission policy, "Updating pinned upstream

@@ -1,15 +1,36 @@
 # Open items
 
-Updated: 2026-12-17
+Updated: 2026-12-18
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
 ## `share-agent-memory` follow-up
 
-- Push the 17 `main` branches when the user asks, then check their hosted CI.
-  The user holds the push for security checks. Record: `hull-core`
-  `docs/validation.md`, "Shared agent memory".
+- The user pushed the merges (seen on 2026-12-18). Report their hosted CI.
+  Record: `hull-core` `docs/validation.md`, "Shared agent memory".
+
+## `allow-opal-acli-plugin-download` follow-up
+
+- On the Windows host, the operator smoke test passed. Still pending:
+  `hull-opal --hull-netlog` showing `acli.atlassian.com:443` allowed, and a
+  second session that reuses the plugin cache without a download.
+- On WSL and on the native Linux host: the `hull-opal` runner qualification
+  and network modes against the new policy identity.
+- With separate operator authorization: authenticated Rovo Dev use in provider
+  mode.
+- Record: `hull-opal` `docs/validation.md`, "Change:
+  allow-opal-acli-plugin-download (2026-12-18)".
+
+## Privacy check on the wrappers
+
+- `privacy.py check --ref refs/heads/main` fails on all six wrappers, at a
+  profile path in the shared `tests/test_launcher.py` that they carry from
+  `hull-ref-19`. `hull-core` fixed it after the tag (`a379773`), so the fix
+  reaches the wrappers with the next reference tag and adoption. Until then,
+  confirm that a new wrapper commit leaves that file untouched. Record:
+  `hull-core` `docs/validation.md`, change
+  `protect-git-and-documentation-privacy`.
 
 ## `hull-ref-19` follow-up
 

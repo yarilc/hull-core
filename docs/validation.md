@@ -1,5 +1,342 @@
 # Validation record
 
+## Update admission policy (`define-update-admission-policy`, 2026-12-18)
+
+The family now has a written rule for changing its pinned upstream inputs:
+the new capability `upstream-update-admission`. The procedure is the section
+"Updating pinned upstream inputs" in `docs/propagation.md`.
+
+- The body of "Updating pinned image inputs" in `docs/validation.md` is now a
+  pointer to that section. Its heading stays, because the reference
+  `Containerfile` cites it.
+- The "Family workspace" block in `AGENTS.md` gains one bullet that sends
+  agents to the policy. `tools/parity.py sync` copied it to the 16 siblings
+  and to the unversioned root `AGENTS.md`.
+- The `toolchain-releases` requirement "Current upstream pins at release" now
+  asks for the newest patch that the policy admits.
+
+No tool, image or pin changes, so the change needs no tag and no adoption. The
+first family-wide check under the policy is the next record, "Family-wide
+update check".
+
+Checks ran on Linux `aarch64` with host Python 3.11.2 and OpenSpec 2.3.0.
+Scratch, scripts and logs were under `.scratch/define-update-admission-policy/`
+in the workspace root, removed at closure.
+
+- **Procedure coverage.** A scratch list mapped each of the 11 requirements
+  and 27 scenarios of `upstream-update-admission` to the paragraph of the new
+  section that covers it. Every requirement has a line. The three obligations
+  of the `runtime-image` scenario "Maintainer updates a pinned input" are
+  steps of "Applying a pin in the reference": the exact maintenance opt-in,
+  the requalification and the dated validation entry.
+- **Old procedure section.** `CLAUDE_CODE_VERSION`, `OPENSPEC_VERSION` and
+  `CLAUDE_CONTAINER_MAINTENANCE` no longer appear in it. The reference
+  `Containerfile` is unchanged. A search of `hull-core` for links to
+  `#updating-pinned-image-inputs` found none broken.
+- **Block.** The block with its marker lines has one SHA-256 in all 17
+  repositories and in the root `AGENTS.md`:
+  `021d588afd679ba87bbdee7fe7bf0d19c57ae7990b017048aa59ffe801991cd6`. It is
+  computed as in the `share-agent-memory` record, whose method gives back that
+  record's value at `f36354a`. On `main` before the change, after
+  `protect-git-and-documentation-privacy`, it was
+  `a81094969c5e7337dbf0466053a67e8e5c0c775d198eddb59eed09366de52028`.
+  `python3 -I tools/parity.py check` printed `block`, `section` and `claude`
+  aligned. Each sibling changed only its `AGENTS.md`, and no kit `AGENTS.md`
+  has a CRLF line ending.
+- **`hull-core` checks.** The selector ran on the working tree against `HEAD`,
+  which was still `main`, so it covers the whole branch:
+
+  ```text
+  10 changed paths since HEAD (working tree), tier default
+  Checks:
+    git diff --check
+    python3 -I tools/parity.py check block section
+    python3 -I tools/render_docs.py --check
+    python3 -I tools/legacy-names.py
+    openspec validate define-update-admission-policy --strict
+  map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+  ```
+
+  All five exited 0. `git diff --check` also ran against `main` through a
+  temporary index, so it covered the untracked files of the change.
+  `openspec validate define-update-admission-policy --strict` reported the
+  change valid.
+- **Sibling checks.** Two Haiku subagents, one for the six wrappers and one
+  for the ten kits, ran one prepared script that writes one log per
+  repository: `python3 -I tools/legacy-names.py ../<repository>` from
+  `hull-core`, and `git diff --check main` in the repository. All 16 logs show
+  the branch `define-update-admission-policy`, `M AGENTS.md` as the only
+  change, and exit 0 for both checks. Each report matched its log.
+- **Dry run.** The record "Family-wide update check" covers the 32 inputs of
+  the inventory. On all 17 branches, `git diff --name-only main` and the
+  untracked files list no `Containerfile`, recipe, lock, mirror file or
+  workflow, so the check changed no pin.
+- **Unavailable in the session:** the hosted CI of the 17 repositories, which
+  runs after the push.
+
+Follow-up after closure:
+- Push `hull-core`, the six wrappers and the ten kits when the user asks, and
+  check that their hosted CI is green.
+- The follow-up changes that the "Family-wide update check" record lists,
+  each under the policy: the agent CLI pins, the reference's auxiliary pins,
+  the kit refresh, the GitHub Actions on `node24`, the guard compiler and the
+  PowerShell lint image off their ended lines, and a plan for Node.js 22.
+
+## Family-wide update check (`define-update-admission-policy`, 2026-12-18)
+
+The first check under the update admission policy, "Updating pinned upstream
+inputs" in `docs/propagation.md`. It covers every pinned upstream input of the
+seventeen repositories and changes no pin. Each decision below is applied by a
+follow-up change, which first runs the check again for its inputs.
+
+- **Check time:** 2026-12-18T15:23Z. A release counts as 36 hours old when it
+  was published by 2026-12-17T03:23Z. All times below are in 2026 and UTC,
+  unless a year is given. Digests are shortened to 12 hexadecimal digits,
+  except the admitted ones.
+- **Inventory:** 32 inputs, read by prepared scripts from:
+  - the reference and wrapper `Containerfile`s and auxiliary images;
+  - the kit recipes and `Containerfile`s;
+  - `docgen-toolchain/image/requirements.lock`;
+  - the pinned `uses:` lines of every workflow;
+  - the pins in `hull-core/tools/` and in the test samples.
+
+  A grep of the seventeen repositories for digests, `*_VERSION` arguments,
+  recipe sources and Action commits found no pin outside the inventory. The
+  only lines it did not match were 55 synthetic fixture URLs in 23 test files,
+  and Rocky test strings that name digests already inventoried.
+- **Queries:** the main agent ran them, without subagents. Sources:
+  - package registries: npm, PyPI and the PowerShell Gallery;
+  - GitHub releases and raw `action.yml` files;
+  - image registries: Docker Hub, Quay, MCR, public ECR and GHCR;
+  - vendor sites: nodejs.org, go.dev, static.rust-lang.org, the Adoptium
+    API, the Antigravity update manifest and the ACLI download headers;
+  - OSV, for the 97 locked npm and PyPI packages;
+  - endoflife.date, used only as an index of the vendors' lifecycle dates.
+
+  One python-build-standalone query returned HTTP 504, and its retry
+  succeeded. The dependency mirror refuses the `@openai/codex` and
+  `opencode-ai` metadata because of its 4 MiB limit, so the check used direct
+  egress.
+
+### Agent CLIs
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code (`hull-amber`) | 2.1.335 | 2.1.336 (12-03T18:09Z), 2.1.337 (12-04T17:10Z), 2.1.339 (12-07T19:41Z), 2.1.340 (12-08T20:08Z), 2.1.341 (12-09T18:20Z), 2.1.345 (12-10T19:01Z), 2.1.346 (12-11T18:45Z), 2.1.347 (12-14T17:01Z), 2.1.348 (12-15T17:10Z), 2.1.349 (12-16T15:17Z), 2.1.350 (12-16T19:16Z), 2.1.351 (12-16T22:48Z), 2.1.352 (12-17T15:32Z); npm `time` | every release but 2.1.345: stability channel, the `stable` dist-tag designates 2.1.345. 2.1.352 is also under 36 hours. `CHANGELOG.md` read from 2.1.336 to 2.1.352 | admit 2.1.345 | the next `stable` designation |
+| Codex (`hull-jade`) | 0.173.0 | 0.174.0 (12-04T02:12Z), 0.175.0 (12-09T02:00Z), 0.176.0 (12-10T19:58Z), 0.177.0 (12-11T00:37Z), 0.176.1 (12-11T04:51Z), 0.177.1 (12-11T05:58Z), 0.177.3 (12-11T23:31Z), 0.177.4 (12-12T22:05Z), 0.178.0 (12-15T22:19Z), 0.179.0 (12-17T23:07Z); npm `time`, later than GitHub `published_at`. The alpha versions are pre-releases; the platform builds such as `0.179.0-linux-x64` belong to their release | 0.179.0: under 36 hours. GitHub release notes read from 0.174.0 to 0.179.0 | admit 0.178.0 | 0.179.0 at 12-19T11:07Z |
+| Pi (`hull-quartz`) | 1.8.0 | 1.9.0 (12-09T21:11Z), 1.9.1 (12-10T21:52Z), 1.10.0 (12-11T22:48Z); GitHub `published_at`, later than npm | none. GitHub release notes read from 1.9.0 to 1.10.0 | admit 1.10.0 | none |
+| OpenCode (`hull-slate`) | v2.4.4 | v2.4.5 (12-04T23:55Z), v2.4.6 (12-08T06:21Z), v2.5.0 (12-09T05:18Z), v2.5.1 (12-09T20:39Z), v2.6.0 (12-17T08:44Z), v2.6.1 (12-17T12:59Z), v2.6.3 (12-17T20:43Z), v2.6.4 (12-18T11:30Z); GitHub `published_at`. v2.6.2 was never published: no tag and no npm version | v2.6.0 to v2.6.4: under 36 hours. Once they reach it, v2.6.0 to v2.6.3 stay excluded by a younger fix: v2.6.4 fixes the context-cap transforms that v2.6.0 added to the core, which recreated removed models as empty stubs. GitHub release notes read from v2.4.5 to v2.6.4 | admit v2.5.1 | v2.6.4 at 12-19T23:30Z |
+| Antigravity CLI (`hull-cobalt`) | 1.5.25 | 1.5.26 (12-08T03:52Z), 1.5.27 (12-09T00:07Z), 1.5.28 (12-10T07:34Z), 1.5.29 (12-11T06:57Z), 1.5.30 (12-12T08:02Z), 1.5.31 (12-15T01:51Z), 1.5.32 (12-16T06:48Z), 1.6.0 (12-17T16:26Z); GitHub `published_at` of `google-antigravity/antigravity-cli`. The update manifest names only 1.6.0, `Last-Modified` 12-17T12:17Z | 1.6.0: under 36 hours, counted from the later GitHub time. `CHANGELOG.md` read from 1.5.26 to 1.6.0: it names no regression fix | admit 1.5.32 | 1.6.0 at 12-19T04:26Z |
+| ACLI (`hull-opal`) | 1.3.42-stable | 1.3.43-stable (12-17T03:19Z, artifact `Last-Modified`) | 1.3.43-stable: review not passed. The vendor published no notes: the ACLI changelog ends at v1.3.15-stable | hold 1.3.42-stable until the comparison of `hull-opal`'s own procedure (`tested.cli`, endpoint inventory) admits 1.3.43-stable | none: 36 hours reached at 12-18T15:19Z |
+
+Review findings for the agent CLIs:
+
+- **Claude Code.**
+  - From 2.1.346, some model requests of subscriptions behind a custom CA go
+    to paths under `/v1/messages/`. From 2027-01-05, all paid subscriptions
+    behind a proxy or a custom CA do so. The family's provider proxy binds the
+    CONNECT host and the SNI and never sees paths. `hull-amber`'s policy lists
+    `api.anthropic.com:443` by host and port.
+  - 2.1.345 stops ignoring managed `sandbox` settings that hold an invalid
+    value. `hull-amber` ships no managed sandbox settings.
+  - 2.1.352 fixes regressions that came in with 2.1.348 and 2.1.349, neither
+    in 2.1.345, and one that came in with 2.1.333, which the pin already
+    carries. The one regression between the pin and 2.1.345, of 2.1.339, was
+    fixed in 2.1.340.
+- **Codex.**
+  - 0.179.0 fixes two problems of Codex's own sandbox: #67933 asks a fresh
+    approval for a retry outside the sandbox, and #68036 keeps read-only
+    restrictions through symlinks. They are outside the family's use and do
+    not exclude 0.178.0: `hull-jade` runs Codex with
+    `sandbox_mode="danger-full-access"` inside the hull container
+    (`agent/launcher.sh`).
+  - The 0.177.0 burst (0.176.1, 0.177.1, 0.177.3 and 0.177.4 within 46 hours)
+    is contained in 0.178.0.
+  - `openai/codex` has published no security advisory since 2025.
+- **Pi.**
+  - The breaking change of 1.10.0 concerns extensions that register tools
+    late. `hull-quartz` installs no extension.
+  - 1.9.1 adds the Radius provider. Its endpoint is not in `hull-quartz`'s
+    policy; that wrapper's endpoint inventory decides.
+- **OpenCode.**
+  - v2.6.0 changes the default context limits of Claude and GPT models.
+  - v2.6.1 and v2.6.3 fix mostly the desktop application and the Web UI,
+    outside the family's use.
+- **Antigravity.**
+  - 1.5.x fetches the model catalog of Google Cloud pay-as-you-go and
+    Application Default Credentials sessions from the Google Cloud
+    default-config endpoint.
+  - 1.6.0 adds `agy server` and `--hub`, which serves a Web UI on local port
+    4400.
+  - Both changes go to `hull-cobalt`'s endpoint inventory.
+  - The update manifest names only the latest version, so the 1.5.32
+    artifacts come from the GitHub release (`agy_cli_linux_x64.tar.gz`,
+    `agy_cli_linux_arm64.tar.gz`), not from the `storage.googleapis.com` path
+    that the `Containerfile` pins. `hull-cobalt`'s change confirms that source
+    and its checksums, or takes 1.6.0 from the manifest once 1.6.0 is
+    admitted.
+- **ACLI.** The command reference announces a deprecation without a date:
+  "Atlassian CLI remains supported for now, but we plan to deprecate it".
+
+### Base and reference images
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| `node:22-bookworm-slim` (reference and six wrappers) | `bb1bfa8eeb0e` | none: the tag still points at the pin (12-09T17:48Z, Docker Hub) | none | keep | the tag's next rebuild, see the emergencies |
+| Proxy base `python:3.11-slim-bookworm` (seven `network/Containerfile`s) | `94a8fee35252` | `ef56ae98435c` (11-24T14:07Z, Docker Hub) | none. Package diff of the amd64 images: `apt` 2.6.1 to 2.6.2 (DLA 4880-1) and `tzdata` 2026e to 2026f. Python stays 3.11.18 | admit `sha256:ef56ae98435cc40d8a27020b0b32a9941515acd5840f0fba34858bb34dd362d1` | none |
+| Guard compiler `alpine:3.20` | `d9e853e87e55` | none: the tag still points at the pin (2026-04-17, Docker Hub) | none | keep until the line moves, see the support windows | none |
+| Session engine `quay.io/podman/stable` | `e0da0a3aba6b` (`v6.2.0-immutable`, 11-18T03:31Z) | `v6.2.1-immutable` `1e0371fee6f5` (11-30T03:36Z, Quay `last_modified`); in-place rebuilds of the mutable tags `v6.2.0` (11-27) and `v6.2.1` (12-18T04:20Z) | the mutable tags: the pin is an `-immutable` build, and the 12-18 rebuild is under 36 hours. `RELEASE_NOTES.md` of 6.2.1 read: bug fixes only, no regression named | admit `v6.2.1-immutable` `sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896` | none |
+| ShellCheck (`tools/shellcheck.sh`) | `b9389b73c8f2` (amd64 build of v0.11.0, 2025-08-04) | v0.12.0 (12-03T04:54Z, Docker Hub, later than GitHub) | none. `CHANGELOG.md` of v0.12.0 read: new checks SC2336 to SC2341 and SC3426, and wider SC2114, SC2115, SC2236 and SC2237, so a warning-level run can report new findings | admit v0.12.0, amd64 `sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514` (index `58f379f5dc85`) | none |
+| PowerShell lint image (`tools/powershell.Containerfile`) | `663a17284944` (PowerShell 7.4.7 on Ubuntu 22.04, built 2025-01-30) | not queried: the 7.4 line has ended, and its newest patch is 7.4.22 | none | keep until the line moves, see the support windows | none |
+| PSScriptAnalyzer (workflows and `tools/powershell.sh`) | 1.25.0 | none (1.25.0 published 2026-03-20, PowerShell Gallery) | none | keep | none |
+| Rocky 9 test sample (`hull-core` tests) | amd64 `99cbe0f114cc` | `9-ubi-init` index `64a737ce96c4` (12-13T14:13Z, Docker Hub) | none. Rocky publishes no notes per image build. The RLSA feed of Rocky Linux 9 was read from 12-05 | admit amd64 `sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d` | none |
+| Node.js 24 recipe of `tools/windows-validate.ps1` | v24.22.3 | v24.23.0 (11-30), v24.24.0 (12-07, a security release); nodejs.org `index.json` dates | none | admit v24.24.0, which `node-toolchain` already pins | none |
+
+### Kit components and base images
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Go (`go-toolchain`) | `golang:1.27.5` digests | none: 1.27.5 is the newest release on go.dev, and the tag still points at the pin (12-11T10:23Z) | none | keep | none |
+| Temurin 21 (`jvm-toolchain`) | `eclipse-temurin:21.0.13.1_2-jdk` digests | none: 21.0.13.1+2 (11-18) is the newest on the Adoptium API, and the tag still points at the pin | none | keep | none |
+| Maven 3.9 (`jvm-toolchain`) | `maven:3.9.16-eclipse-temurin-21` digests | none on the 3.9 line (3.9.16, 2026-05-13); 4.0.0-rc-5 to 4.0.0-rc-7 | 4.0.0-rc-7: not general availability | keep | none |
+| Node.js 24 (`node-toolchain`, `openspec-toolchain`) | v24.24.0 | none | none | keep | none |
+| CPython 3.13 (`python-toolchain`) | 3.13.18+20261210 (12-10T18:35Z) | 20261211 (12-11T16:06Z), 20261215 (12-15T21:46Z); GitHub `published_at` | none. Release notes read: 20261211 changes macOS only; 20261215 fixes `sys.exec_prefix` on Linux for 3.11 to 3.13 when `python` is a symlink or libpython is embedded. CPython stays 3.13.18 | admit 3.13.18+20261215 | none |
+| Rust (`rust-toolchain`) | 1.100.1 | none (stable channel manifest of 11-27) | none | keep | none |
+| OpenSpec bundle (`openspec-toolchain`) | 2.3.0 | 2.4.0 (12-11T22:54Z), 2.4.1 (12-12T21:06Z); npm `time`, later than GitHub | none. Release notes read: 2.4.0 adds presets and dedicated store checkouts. In 2.4.1, `openspec init` and `openspec update` run from a script stop before they discard edited global skills, unless `--force` is given | admit 2.4.1 | none |
+| PowerShell 7.6 LTS (`powershell-toolchain`) | v7.6.11 (12-08T19:28Z) | none | none | keep | none |
+| `dotnet/runtime-deps:10.0-noble` (`powershell-toolchain`) | `b1a0b1e81160` (config `created` 12-08T01:39Z) | `77715ec065db` (config `created` 12-18T08:27Z). MCR lists only the tag's current digest | under 36 hours. Package diff: 19 Ubuntu security updates, among them USN-9730-1 (GNU C Library, 12-08), USN-9755-1 (tar), USN-9815-1 (dpkg), USN-9867-1 (shadow) and USN-9884-1 (Perl) | hold | `sha256:77715ec065db6f182bcccc57fe46b35d526b81d31c0bb0ff951ade2d2adcd414` at 12-19T20:27Z |
+| `amazonlinux:2023` and the AL2023 mirror revision (`al2023-systemd-toolchain`) | image `1c4790c50f55`; revision `2023.12.20261210`, repository metadata of 12-10T06:23Z | image index `fac8d9a44a3e` (config `created` 12-16T22:55Z, public ECR); repository `044a9bcb4cf0`, metadata of 12-16T20:26Z | none. ALAS read: ALAS2023-2026-3614 (expat, 12-10T19:20Z) and ALAS2023-2026-3631 (shadow-utils, 12-15T19:30Z) came after the pinned revision | admit the image `sha256:fac8d9a44a3e7aa9bdff0457e32af541b2b317fe9673bf6cca3f0fc61f4670db` and the repository `044a9bcb4cf01fed84dc700a767846c694ff6fc750620e482cfc78bde50c956f` | none |
+| `ubuntu:24.04` and the archive snapshot (`docgen-toolchain`) | image `168a88cc61bd`; snapshot `20261211T000000Z` | image `b70dd3c4c010` (12-16T07:04Z, Docker Hub); the snapshots after 12-11 | none. Package diff: 16 Ubuntu security updates, among them USN-9730-1 (GNU C Library), USN-9755-1 (tar) and USN-9793-1 (GCC) | admit the image `sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18` and the snapshot `20261217T000000Z` | none |
+| Rocky 9 (`rocky9-systemd-toolchain`) | amd64 `3e35859042c5`, arm64 `3ac11d4ef367` | `9-ubi-init` index `64a737ce96c4` (12-13T14:13Z, Docker Hub) | none. The RLSA feed of Rocky Linux 9 was read from 12-05 | admit amd64 `sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d` and arm64 `sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25` | none |
+| Rocky 9 mirror revision (`rocky9-systemd-toolchain`) | `9-<arch>-1` | not an upstream release: the mirror files name the live Rocky 9 repositories | none | nothing to admit | none |
+| uv image (`docgen-toolchain/tools/lock.sh`) | `0.13.10-python3.12-trixie-slim`, `a3fdff607889` | 0.13.11 (12-01T18:57Z), 0.13.12 (12-01T22:25Z), 0.13.13 (12-04T15:28Z), 0.13.14 (12-10T15:16Z), 0.13.15 (12-12T10:36Z), 0.13.16 (12-16T03:51Z), 0.13.17 (12-16T21:39Z), 0.14.0 (12-17T22:59Z); GitHub `published_at` | 0.14.0: under 36 hours, and a new minor line that marks breaking changes. Changelog read: 0.13.11 to 0.13.17 name no regression and no security fix, and 0.14.0 fixes no defect that came in after 0.13.10 | admit `0.13.17-python3.12-trixie-slim` `sha256:c216d93068cad8a71e9f2797b56cb38c36ce1bceb7ab01ef3b02a05cf74bc20c` | 0.14.0 at 12-19T10:59Z, as a line decision |
+| `docgen-toolchain/image/requirements.lock` (23 packages) | pypdf 7.3.1, ruff 0.17.7 and 21 others | pypdf 7.4.0 (12-14T15:14Z), 7.4.1 (12-17T14:23Z); ruff 0.17.8 (12-17T17:06Z); PyPI `upload_time_iso_8601`. No other package has a newer release, and none is yanked | pypdf 7.4.1 and ruff 0.17.8: under 36 hours. The pypdf 7.4.1 fixes (#4637, #4661) limit memory on paths that 7.3.1 already had, so they do not exclude 7.4.0. Changelogs read | admit pypdf 7.4.0; keep the rest | pypdf 7.4.1 at 12-19T02:23Z; ruff 0.17.8 at 12-19T05:06Z |
+
+### GitHub Actions
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| `actions/checkout` (36 workflow files) | v4.2.2 `11bd71901bbe` (`node20`) | v4.4.0, v5.1.0, v6.1.0 and v7.0.1, all on 2026-07-20; GitHub `published_at` | v4.4.0: support window, it still runs on `node20`. `runs.using` read in each `action.yml` | move to v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` (`node24`) in the Actions change | none |
+| `actions/setup-python` (36 workflow files) | v5.6.0 `a26af69be951` (`node20`) | v6.0.0 (2025-09-04) to v7.0.0 (2026-07-20), v7.1.0 (10-22T02:56Z); GitHub `published_at` | none. `runs.using` read in each `action.yml` | move to v7.1.0 `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` (`node24`) in the Actions change | none |
+| `actions/attest-build-provenance` (18 workflow files) | v2.4.0 `e8998f949152`, composite over `actions/attest` v2.4.0 (`node20`) | v3.1.0 (2025-12-19) to v4.2.2 (2026-08-06T19:59Z); GitHub `published_at` | none. `runs.using` read in each `action.yml` and in the `actions/attest` it calls | move to v4.2.2 `4d101475d8b20a2381f78447822ac1eab6504dd8`, composite over `actions/attest` v4.2.1 (`node24`), in the Actions change | none |
+
+The Actions change reads the release notes of each major before it moves.
+
+### Support windows past or within 180 days
+
+- **Alpine 3.20**, the guard compiler of the reference and the six wrappers:
+  ended on 2026-04-01 (alpinelinux.org, releases page).
+- **PowerShell 7.4**, the lint image `tools/powershell.Containerfile`: ended
+  on 2026-11-10 (Microsoft's PowerShell support lifecycle). Its base, Ubuntu
+  22.04, leaves standard support on 2027-06-01.
+- **The `node20` runtime of GitHub Actions**: no longer available on
+  GitHub-hosted runners (GitHub changelog, 2026-09-23). It is used by
+  `actions/checkout` v4.2.2, `actions/setup-python` v5.6.0, and the
+  `actions/attest` v2.4.0 inside `actions/attest-build-provenance` v2.4.0.
+- **Node.js 22**, the runtime base of the reference and the six wrappers:
+  ends on 2027-04-30 (Node.js release schedule, `nodejs/Release`).
+- **ACLI**: deprecation announced without a date (Atlassian CLI command
+  reference).
+
+The other lines are supported beyond 180 days:
+
+| Line | End of support |
+| --- | --- |
+| Debian 12, through Debian LTS | 2028-06-30 |
+| Python 3.11 | 2027-10 |
+| Python 3.13 | 2029-10 |
+| Node.js 24 | 2028-04-30 |
+| Ubuntu 24.04 | 2029-05-31 |
+| Amazon Linux 2023 | 2029-06-30 |
+| Rocky Linux 9 | 2032-05-31 |
+| .NET 10 | 2028-11-14 |
+| PowerShell 7.6 | 2028-11-14 |
+| Temurin 21 | 2031-09-30 |
+| Go 1.27 | until Go 1.29 is released |
+
+These lines have no dated end, because the vendor supports only its newest
+release: the agent CLIs, Rust stable, uv, OpenSpec, pypdf, Podman 6.2,
+ShellCheck and PSScriptAnalyzer. Maven 3.9 has no published end date.
+
+### Emergencies
+
+The check admitted no release through the emergency path. It considered these
+fixes:
+
+- **`tar` 7.5.24 in the OpenSpec bundle lock**, through `skills` 1.9.0. OSV
+  lists 22 advisories (21 high, 1 moderate), fixed in `tar` 8.0.0 and later.
+  - They are outside the family's use. OpenSpec installs its skills from a
+    local directory that it writes itself (`installReleaseSkills` in
+    `dist/core/skill-installer.js`). `skills` extracts a tar archive only for
+    a downloaded source (`downloadSource`). The kit puts only `bin/openspec`
+    on `PATH` (`tools/bundle.py`), not the `skills` command.
+  - No OpenSpec release fixes it yet. 2.4.1 depends on `skills` 1.9.1, which
+    still allows `tar` ^7.5.22. `skills` 1.11.0 (12-14) requires `tar` ^8.1.5.
+- **Debian LTS fixes that no image carries yet**:
+  - DLA 4975-1, glibc 2.36-9+deb12u15 (12-08);
+  - DLA 4951-1, zlib 1:1.2.13.dfsg-1+deb12u1 (11-29);
+  - DLA 4976-1, util-linux 2.38.1-5+deb12u4 (12-09).
+
+  The pinned `node:22-bookworm-slim` and the current
+  `python:3.11-slim-bookworm` both hold glibc deb12u14, zlib 1:1.2.13.dfsg-1
+  and util-linux deb12u3. The `Containerfile`s install packages without
+  upgrading the base. glibc is in every session image, so the first rebuild
+  of either tag that carries deb12u15 enters the emergency path, confirmed by
+  DLA 4975-1.
+- **`dotnet/runtime-deps:10.0-noble` of 12-18**: it carries USN-9730-1 (GNU
+  C Library) and four other USNs that the pin lacks. It reaches 36 hours at
+  12-19T20:27Z, before the kit refresh can run, so the regular path admits
+  it. The refresh checks it again.
+- **Hardening without an advisory**: Codex 0.179.0, Antigravity 1.6.0 and
+  pypdf 7.4.1. For Codex it is outside the family's use, see the review
+  findings. Each reaches 36 hours by 12-20.
+
+### Follow-up changes
+
+Each change runs the check again for its inputs, and applies the decisions
+through the input's own procedure:
+
+- **The agent CLI pin updates**, one change per wrapper:
+  - `hull-amber`: Claude Code 2.1.345, or the next `stable` designation;
+  - `hull-jade`: Codex 0.178.0 or later;
+  - `hull-quartz`: Pi 1.10.0;
+  - `hull-slate`: OpenCode v2.5.1, or v2.6.4 once admitted;
+  - `hull-cobalt`: Antigravity 1.5.32, or 1.6.0;
+  - `hull-opal`: ACLI 1.3.43-stable, after its own comparison.
+
+  Each adds one line to the wrapper's "Updating pinned image inputs" section
+  that points to the policy.
+- **The reference's auxiliary pins**:
+  - the proxy base `ef56ae98435c`;
+  - the session engine `v6.2.1-immutable`;
+  - ShellCheck v0.12.0, with a ShellCheck run over all seventeen checkouts;
+  - the Rocky 9 test sample;
+  - Node.js 24.24.0 in `tools/windows-validate.ps1`.
+
+  The proxy and the engine are shared files, so they propagate to the
+  wrappers.
+- **The kit refresh** before the kits' next release:
+  - CPython 3.13.18+20261215 and OpenSpec 2.4.1;
+  - the AL2023 image and repository;
+  - the Ubuntu 24.04 image and snapshot;
+  - the Rocky 9 images;
+  - `runtime-deps` after 12-19T20:27Z;
+  - uv 0.13.17;
+  - pypdf 7.4.0, or 7.4.1 once admitted.
+- **The GitHub Actions** to their `node24` majors: `actions/checkout` v7.0.1,
+  `actions/setup-python` v7.1.0 and `actions/attest-build-provenance` v4.2.2.
+- **Lines that have lost support**: the guard compiler off Alpine 3.20, and
+  the PowerShell lint image from PowerShell 7.4 to the 7.6 LTS line.
+- **A plan for Node.js 22**, which loses support on 2027-04-30.
+- **Watches**:
+  - the rebuilds of `node:22-bookworm-slim` and `python:3.11-slim-bookworm`
+    for DLA 4975-1, through the emergency path;
+  - an OpenSpec release on `skills` 1.11.0 or later.
+
+The query scripts and their logs were under
+`.scratch/define-update-admission-policy/` in the workspace root, and were
+removed at closure.
+
 ## Change `protect-git-and-documentation-privacy` (2026-12-17)
 
 The initial offline inventory covered 17 repository tips, 4,563 tracked
@@ -6927,28 +7264,11 @@ model requests were used.
 
 ## Updating pinned image inputs
 
-The runtime image inputs change only through explicit maintenance:
-
-1. Edit `CLAUDE_CODE_VERSION`, `OPENSPEC_VERSION` or the base image digest in
-   the `Containerfile`. Capture a base digest with
-   `podman pull docker.io/library/node:22-bookworm-slim` followed by
-   `podman image inspect --format '{{index .RepoDigests 0}}' docker.io/library/node:22-bookworm-slim`.
-2. For a new Claude Code version, revalidate the provider endpoint inventory
-   and update `tested.cli` (and the policy revision when hosts change) in
-   `agent/policies/default.json` in the same change.
-3. Run `python3 -m unittest discover -s tests -p test_image_pins.py`.
-4. Rebuild with exact `CLAUDE_CONTAINER_MAINTENANCE=1`, for example
-   `CLAUDE_CONTAINER_NETWORK=unrestricted CLAUDE_CONTAINER_MAINTENANCE=1 ./claude-container.sh --container-build`,
-   and confirm `claude --version` and `openspec --version` in the image.
-   On a TLS-intercepting network, also set `CLAUDE_CONTAINER_TRUST_HOST_CA=1`
-   (with `CLAUDE_CONTAINER_CA_BUNDLE` when needed), so that the bundle reaches
-   the build as the `build-ca` secret.
-5. Rerun `--container-setup` (or `--container-qualify` for a manual protected
-   installation), because the runtime image identity changes.
-6. Add a dated entry to this record with the versions, digest and results.
-
-Sessions never update these inputs: the root filesystem is read-only and the
-image disables the Claude Code auto-updater.
+The procedure moved to
+[Updating pinned upstream inputs](propagation.md#updating-pinned-upstream-inputs):
+admit the new version or digest under the update admission policy, then follow
+"Applying a pin in the reference". Sessions never update these inputs: the
+root filesystem is read-only.
 
 ## Residual exfiltration disclosure and account profile reduction (N21): 2026-11-08
 

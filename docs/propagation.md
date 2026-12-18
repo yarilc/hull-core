@@ -1034,6 +1034,256 @@ A kit release follows these steps:
 5. Download the assets, run `sha256sum -c SHA256SUMS`, and verify the
    attestations with `gh attestation verify <file> --repo <owner>/<kit>`.
 
+## Updating pinned upstream inputs
+
+The family pins the third-party software it builds on. A pinned upstream input
+is any version, digest, checksum or lock entry by which `hull-core`, a wrapper
+or a kit selects such software:
+
+- the agent CLI of each wrapper `Containerfile`;
+- every base image, and the auxiliary images of `hull-core`: the proxy, the
+  guard compiler, the session engine, ShellCheck, PowerShell and the test
+  samples;
+- the components and base images of each kit's recipes and `Containerfile`;
+- locked packages, such as `docgen-toolchain/image/requirements.lock`;
+- the GitHub Actions pinned by commit in every workflow.
+
+A pin changes only to a release that the update admission policy admits at an
+update check (the `upstream-update-admission` spec). Stability and security
+come before novelty. Keeping the current pin is always allowed, except when
+the emergency path below or an expired support window forces a move. Runtime
+sessions never change a pin.
+
+### Order of the conditions
+
+```
+ releases after the current pin
+        |
+        v
+ [stable channel] --no--> excluded (pre-release, faster channel)
+        |                         |
+        v                         +--> emergency path?
+ [not withdrawn] --no--> excluded
+        |
+        v
+ [>= 36 h public] --no--> pending: "candidate at <time>"
+        |
+        v
+ [no younger fix] --no--> excluded: fall back to an earlier
+        |                 release free of the defect, or hold
+        v
+ [review passed] --no--> excluded or held, with the reason
+        |
+        v
+ newest such release = admitted (or hold the pin)
+
+ every check also:  emergency scan  +  support report
+```
+
+The mechanical conditions come first, so the review reads only what can still
+be admitted. The review still reads every release up to the newest one,
+because hotfixes show up in the younger releases.
+
+1. **General availability.** A candidate is a final release of the input's
+   declared release line. Exclude anything the version, the registry or the
+   vendor marks as not final: semantic-version pre-release identifiers (such as
+   `-rc.1` or `-beta.2`), registry pre-release flags (a GitHub release flagged
+   as a pre-release), and nightly, canary, alpha, beta, release candidate,
+   preview, insiders, next, dev, test, snapshot or experimental builds,
+   channels and tags. Never pin a floating tag such as `latest` or `edge`. A
+   suffix that a vendor puts on every final build, such as ACLI's
+   `1.3.42-stable`, does not exclude a release.
+2. **Stability channel first.** When the vendor runs a stability or LTS
+   channel, the candidate is the release that this channel designates at the
+   check, and the declared release line follows that channel. Examples are
+   the `stable` dist-tag of `@anthropic-ai/claude-code`, and the LTS lines of
+   Node.js, PowerShell (7.6), Temurin (21) and Ubuntu (24.04). The vendor
+   promotes to such a channel only after its own soak, which a check cannot
+   rebuild. A faster channel is used only through the emergency path.
+3. **Not withdrawn.** Exclude a release that its vendor deprecated (npm
+   `deprecated`), unpublished, yanked (PyPI `yanked`), retracted (a Go
+   `retract`), removed from its release page or update manifest, or told users
+   to skip. A manifest that returns to an earlier version withdraws the newer
+   one. When the current pin is withdrawn, handle the input through the
+   emergency path.
+4. **At least 36 hours public.** Count from the release's publication time on
+   its source, as the table below lists. When sources disagree, the later time
+   counts, because a re-upload or a late tag move restarts the clock. Record
+   the source of each time. A release under 36 hours is pending: the record
+   states when it reaches 36 hours.
+5. **No younger fix.** Exclude a candidate when a newer release, public for
+   less than 36 hours, fixes a defect that meets three conditions: it affects
+   the family's use, the candidate carries it, and it came in after the current
+   pin. Exclude it also when the newer release presents itself as a hotfix of
+   the candidate. Then fall back to the newest earlier release that is free of
+   the defect and meets every condition, or keep the pin until the fix itself
+   is admitted. A defect that the current pin already carries does not exclude
+   a candidate: moving does not make it worse. A burst of releases is a
+   signal: read every release in it as a possible hotfix.
+6. **Review passed.** See "Reviewing changelogs and documentation" below.
+
+| Source | Publication time |
+| --- | --- |
+| npm | `time[<version>]` of `https://registry.npmjs.org/<package>` |
+| GitHub release | `published_at` of `https://api.github.com/repos/<owner>/<repo>/releases` |
+| PyPI | `upload_time_iso_8601` of `https://pypi.org/pypi/<package>/json`, which also carries `yanked` |
+| Direct download or vendor manifest | the artifact's `Last-Modified` header |
+| Docker Hub image digest | `tag_last_pushed` of `https://hub.docker.com/v2/repositories/<namespace>/<repo>/tags/<tag>` |
+| Quay image digest | `last_modified` of `https://quay.io/api/v1/repository/<namespace>/<repo>/tag/?specificTag=<tag>` |
+| Other registries | the push time when the registry reports one, otherwise the image config's `created` |
+
+### The family's use
+
+The family's use is what a wrapper or a kit actually runs:
+
+- the agent CLI and its terminal interface in a Linux container, including
+  headless runs;
+- the toolchain commands of a kit;
+- the packages of an image.
+
+It excludes desktop applications, browser extensions, IDE plugins and other
+operating systems. A defect or an advisory outside the family's use excludes
+nothing and triggers no emergency. The record then states why it does not
+apply.
+
+### Reviewing changelogs and documentation
+
+Before a release is admitted, read the vendor's release notes or changelog for
+every release after the current pin up to the newest one published, including
+releases too young to be candidates. Also read the vendor's upgrade notes,
+known issues and security advisories. Note:
+
+- breaking changes;
+- new or changed network endpoints;
+- runtime requirements, such as `engines.node`;
+- state or configuration paths;
+- license changes.
+
+The findings feed the obligations each input already has, in the same change
+as the pin. Examples are a wrapper's endpoint inventory, `tested.cli` and
+policy revision, or a kit's `CHANGELOG.md` and smoke record. When the vendor
+publishes no notes, record it. Admit the release only after the comparison
+that the input's own procedure provides, such as a static endpoint inventory,
+or keep the pin.
+
+| Input | Sources |
+| --- | --- |
+| Agent CLI | GitHub releases or `CHANGELOG.md`, the vendor's docs and known issues, security advisories (GHSA) |
+| Image digest of the same tag | the distribution's security notices (Debian DSA/DLA, Ubuntu USN, Amazon Linux ALAS, Rocky RLSA, Alpine secdb) and the image's version labels for the period |
+| Language toolchain | the release notes and security page of Go, Rust, Node.js, CPython or python-build-standalone, Temurin, Maven |
+| Locked package | the package's changelog and advisories |
+| GitHub Action | the release notes, and the `runs.using` runtime of its `action.yml` |
+| Session engine, ShellCheck, PowerShell | the release notes and the vendor's security advisories |
+
+### Emergency fixes
+
+Every check looks for releases after the current pin that fix a security
+vulnerability or a critical defect: a crash at startup, data loss, broken
+authentication or a broken installation. When the defect affects the family's
+use of the current pin, the fixing release is always evaluated, even when it
+is under 36 hours old, has a younger fix of its own or lies outside the
+stability channel. A withdrawn current pin enters the same path.
+
+An emergency release is admitted only when all of these hold:
+
+- it is a general-availability release and is not withdrawn;
+- it passed the review;
+- a vendor source other than the package registry confirms the fix: a
+  security advisory, a CVE record, the vendor's security page or the release
+  notes in the vendor's repository. An attacker who takes over a registry
+  account can publish a release and its metadata, but rarely a matching
+  advisory elsewhere.
+
+The record names the defect, the confirming source and each condition it
+waived. It also lists, as a pending follow-up, a recheck once the release is
+36 hours old. If the recheck finds the release withdrawn, or superseded by a
+fix of its own, a new emergency check runs for the input.
+
+### Support windows
+
+Every check reports, with the date, each pinned input whose release line has
+lost security support or loses it within 180 days. Long-term support from the
+vendor or the distribution counts as support: Debian 12 is supported until
+2028-06-30 through Debian LTS. Take the dates from the vendor's own lifecycle
+page. An aggregator such as endoflife.date may serve as an index, but the
+record names the vendor page. An input past its end of support moves to a
+supported line through its own change, under this policy.
+
+### Examples from 2026-12-18
+
+- **Claude Code.** Under an age-only rule, 2.1.351 was the newest release
+  older than 36 hours. 2.1.352, 23 hours old, fixed regressions introduced in
+  2.1.348 and 2.1.349, so the age-only choice was a release with known
+  regressions. Under this policy the stability channel decides: the `stable`
+  dist-tag designated 2.1.345.
+- **OpenCode.** 2.6.0 reached 36 hours that evening, after 2.6.1, 2.6.3 and
+  2.6.4 had shipped within 27 hours of it. Most of their fixes concern the
+  desktop application and the Web UI, outside the family's use. But 2.6.4
+  also fixes a core defect in the context limits that 2.6.0 added, so 2.6.0
+  to 2.6.3 are excluded, and 2.5.1 stays the candidate until 2.6.4 is
+  admitted.
+- **Too young.** Codex 0.179.0 and Antigravity 1.6.0 were published on
+  2026-12-17 and became candidates 36 hours later, on 2026-12-19.
+- **No notes.** ACLI 1.3.43-stable was 36 hours old at the check, but
+  Atlassian published no notes for it, so it waits for the comparison of
+  `hull-opal`'s own procedure.
+- **Support.** The guard compiler's Alpine 3.20 has been out of support since
+  2026-04-01. Node.js 22 loses support on 2027-04-30, inside the 180-day
+  window.
+
+### Recording a check
+
+Record each check in the `docs/validation.md` of the repository whose pins it
+evaluates. A family-wide check goes in `hull-core`'s. Each record holds the
+check time in UTC and one table per input group:
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| `<input>` | `<version or digest>` | `<version> (<UTC time>, <source>)`, ... | `<version>`: `<condition>`, `<notes read>` | admit `<version>`, or hold | `<version>` at `<UTC time>` |
+
+Below the tables, the record lists:
+
+- the support windows that are past or within 180 days, with their dates and
+  vendor pages;
+- each emergency, with its defect, its confirming source, the waived
+  conditions and its recheck;
+- the follow-up changes that the check calls for.
+
+### Applying a pin in the reference
+
+A pin change in this repository's image follows the maintenance procedure
+that the `runtime-image` spec requires:
+
+1. Admit the new version or digest under this policy, and record the check.
+2. Edit the pin. Capture a base digest with
+   `podman pull <image>:<tag>` followed by
+   `podman image inspect --format '{{index .RepoDigests 0}}' <image>:<tag>`,
+   and check it against the registry index.
+3. Run `python3 -m unittest discover -s tests -p test_image_pins.py`.
+4. Rebuild with the exact maintenance opt-in:
+   `HULL_CORE_NETWORK=unrestricted HULL_CORE_MAINTENANCE=1 ./hull-core.sh --hull-build`.
+   On a TLS-intercepting network, also set `HULL_CORE_TRUST_HOST_CA=1`,
+   with `HULL_CORE_CA_BUNDLE` when needed, so that the bundle reaches the
+   build as the `build-ca` secret.
+5. Rerun `--hull-setup`, or `--hull-qualify` for a manually prepared
+   installation, because the runtime image identity changes.
+6. Add a dated entry to `docs/validation.md` with the versions, digests and
+   results.
+
+A wrapper or a kit applies a pin through its own procedure: its
+"Updating pinned image inputs" section, or the kit release steps above.
+
+### Running a check
+
+A check needs direct HTTPS access to the registries and the vendors' sites.
+In an offline or mirror session it is unavailable. The dependency mirror
+also refuses npm metadata larger than its 4 MiB index limit, such as that of
+`@openai/codex` and `opencode-ai`. The unauthenticated GitHub API allows 60
+requests an hour: batch the queries, read raw files where possible, and retry
+a refused query later instead of guessing its answer. Keep the query scripts
+under `.scratch/<topic>/` in the workspace root, and remove them once the
+check is recorded.
+
 ## Family alignment
 
 Three texts must be identical across the family. `tools/parity.py` checks them

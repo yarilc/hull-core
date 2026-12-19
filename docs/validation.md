@@ -1,5 +1,45 @@
 # Validation record
 
+## Kit reference `kit-ref-6` (2026-12-19)
+
+Annotated tag `kit-ref-6` points to `cff7736f2d79` (`Toolchain kit reference:
+Node.js 24 GitHub Actions`). It bundles the three archived GitHub Actions
+changes (`upgrade-actions-checkout` v7.0.1, `upgrade-actions-setup-python`
+v7.1.0, and `upgrade-actions-attest-provenance` v4.2.2) for
+`toolchain-kit/.github/workflows/ci.yml` and `release.yml`, and was propagated
+to all ten toolchain kits with `python3 -I tools/propagate_kit.py --apply`.
+
+- `kit-ref-6` tag privacy check (`python3 -I .github/scripts/privacy.py check --ref refs/tags/kit-ref-6`): passed.
+- Each kit adopted `kit-ref-6` on branch `adopt-kit-ref-6` (updating only
+  `.github/workflows/ci.yml`, `.github/workflows/release.yml` and
+  `tests/test_reference_copy.py`), then merged into `main` with `--no-ff`
+  (local only, not pushed).
+
+Three parallel subagents ran isolated prepared scripts with separate logs
+under `.scratch/kit-ref-6/` (removed after recording) on Linux `aarch64` with
+Python 3.11.2, and every log was inspected directly.
+
+| Kit | `main` merge | Reference copy, privacy, diff, CRLF, metadata, legacy names, reproducible packaging | Host unit tests (`package_kit.py --unit-tests`) |
+| --- | --- | --- | --- |
+| `go-toolchain` | `be8412a` | Passed (9 files, equal `SHA256SUMS`) | 29/29 passed |
+| `node-toolchain` | `ad2447e` | Passed (9 files, equal `SHA256SUMS`) | 28/28 passed |
+| `python-toolchain` | `d8a72dc` | Passed (9 files, equal `SHA256SUMS`) | 29/29 passed |
+| `rust-toolchain` | `9d4c6ea` | Passed (9 files, equal `SHA256SUMS`) | 28/28 passed |
+| `jvm-toolchain` | `5ea8187` | Passed (11 files, equal `SHA256SUMS`) | 28/28 passed |
+| `openspec-toolchain` | `71f8e5f` | Passed (`1.0.1`, 12 files, equal `SHA256SUMS`) | 79/79 passed |
+| `powershell-toolchain` | `9cf605f` | Passed (9 files, equal `SHA256SUMS`) | 37/37 passed |
+| `docgen-toolchain` | `9d7baed` | Passed (27 files, equal `SHA256SUMS`; CI `grep -lI` CRLF check passed) | 37 passed, 5 skipped (`HULL_REFERENCE_CHECKOUT` unset) |
+| `al2023-systemd-toolchain` | `463887f` | Passed (11 files, equal `SHA256SUMS`) | `test_machine_lease` 20/20, `test_reference_copy` 2/2, `test_release` 2/2 passed; `test_build_sh` 26 passed, 7 known `aarch64` host-dependent cases (4 failures, 3 errors expecting `x86_64` mirror filenames) |
+| `rocky9-systemd-toolchain` | `3e133f7` | Passed (10 files, equal `SHA256SUMS`) | `test_reference_copy` 2/2, `test_release` 2/2 passed; `test_build_sh` 25 passed, 2 known `aarch64` host-dependent failures expecting `x86_64` Rocky digest |
+
+After each `--no-ff` merge into `main`, `privacy.py check --ref refs/heads/main`
+and `tests/test_reference_copy.py` passed in all ten kits.
+
+Follow-up after closure:
+- Push `hull-core`, tag `kit-ref-6`, and the ten kits' `main` branches when
+  authorized, and confirm each kit's hosted CI `verify` job passes on
+  `ubuntu-24.04` (`x86_64`).
+
 ## Change `upgrade-actions-attest-provenance` (2026-12-19)
 
 ### Upstream admission

@@ -1,6 +1,6 @@
 # Shared agent memory
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 What every agent of the Hull family should know about this workspace that no
 repository records: where the family stands, open follow-ups, how the user

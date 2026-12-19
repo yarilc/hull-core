@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 - **Reference release:** `hull-ref-19` (`7d06d4e`, 2026-12-17). Its session
   engine runs nested containers on kernel overlay, without the FUSE device, and
@@ -14,9 +14,10 @@ Updated: 2026-12-18
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
-  `openspec-toolchain` at v1.0.1. On `main` they pin the kit reference
-  `kit-ref-5` (`tests/test_reference_copy.py`), tagged by
-  `protect-git-and-documentation-privacy`.
+  `openspec-toolchain` at v1.0.1. On local `main` they pin the kit reference
+  `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), tagged on 2026-12-19
+  (unpushed; `origin/main` still carries `kit-ref-5`). Record: `hull-core`
+  `docs/validation.md`, "Kit reference `kit-ref-6`".
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
   `hull-ref-19`. Later pushes published `share-agent-memory` across the
   family, `protect-git-and-documentation-privacy` in `hull-core`, and

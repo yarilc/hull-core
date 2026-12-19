@@ -1,5 +1,95 @@
 # Validation record
 
+## Change `upgrade-actions-checkout` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 00:39 UTC admits `actions/checkout` v7.0.1
+at `3d3c42e5aac5ba805825da76410c181273ba90b1`. All four source
+workflows pinned v4.2.2 at `11bd71901bbe5b1630ceea73d27597364c9af683`.
+The old commit declares `node20`. The admitted commit declares `node24`,
+and GitHub no longer supplies the Node.js 20 runtime on hosted runners.
+[Runner lifecycle](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions/)
+and [pinned action metadata](https://github.com/actions/checkout/blob/3d3c42e5aac5ba805825da76410c181273ba90b1/action.yml).
+
+| Published versions after v4.2.2 | GitHub release publication time (UTC) | Review |
+| --- | --- | --- |
+| v4.3.0, v4.3.1, v4.4.0 | 2025-08-11 10:32:57, 2025-11-17 16:06:48, 2026-07-20 15:36:10 | v4.4.0 backports the fork checkout restriction. Its Node.js 20 runtime excludes the line. |
+| v5.0.0, v5.0.1, v5.1.0 | 2025-08-11 12:39:13, 2025-11-17 15:57:55, 2026-07-20 15:27:58 | v5 introduces Node.js 24 and requires Actions Runner 2.327.1 or later. Later releases backport cleanup and fork checkout restrictions. |
+| v6-beta, v6.0.0, v6.0.1, v6.0.2, v6.0.3, v6.1.0 | 2025-11-03 19:42:16, 2025-11-20 16:24:08, 2025-12-02 16:38:59, 2026-01-09 19:53:28, 2026-06-02 14:35:13, 2026-07-20 15:23:28 | Exclude the beta. GA moves credentials to a temporary runner file, improves worktree support and tag fetching, and backports the stricter fork checkout default. |
+| v7.0.0, v7.0.1 | 2026-06-18 13:53:05, 2026-07-20 15:10:05 | v7 uses ESM and adds the stricter fork checkout default. v7.0.1 adjusts ref validation and updates dependencies. It is the latest stable release and passes the 36-hour window. |
+| v2.8.0, v3.7.0 | 2026-07-20 15:43:41, 15:40:05 | Older major maintenance backports outside the upgrade path. |
+
+Publication times came from the [GitHub releases API](https://api.github.com/repos/actions/checkout/releases).
+The [release notes](https://github.com/actions/checkout/releases) and
+[v7 migration notes](https://github.com/actions/checkout/blob/v7.0.1/README.md)
+were reviewed through v7.0.1. The published tag peels directly to the pinned
+commit, the release is available, and no younger stable release is listed.
+The [upstream advisory index](https://github.com/actions/checkout/security/advisories)
+has no published advisory. The [fork checkout hardening notice](https://github.blog/changelog/2026-06-18-safer-pull_request_target-defaults-for-github-actions-checkout/)
+applies to privileged PR-related events. The family uses ordinary
+`pull_request`, `push` and `workflow_call`, with checkout of the event ref
+and no unsafe-checkout opt-in. The upstream notes identify no incompatible
+network or license change for these jobs. Admission follows the regular policy.
+
+The workflows use the action's default credential setting. With v7.0.1 the
+token is stored for the job in a separate `RUNNER_TEMP` file and removed
+during post-job cleanup. Checkout continues to fetch full history and tags
+with the existing credential setting and job permissions.
+
+### Session verification
+
+The only workflow edits are the checkout SHA and version comment in the two
+Hull workflows and the two kit templates. The selector ran against the
+working tree on the change branch:
+
+```text
+7 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_release_packaging test_setup test_verify_published_release
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate upgrade-actions-checkout --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Three Luna subagents ran separate prepared scripts and logs on Linux aarch64
+with Python 3.11.2, OpenSpec 2.3.0 and Podman client 4.3.1 against server 6.2.0.
+The main agent checked the logs and compared the native candidate errors
+with the baseline by full test name and exception.
+
+| Check | Result |
+| --- | --- |
+| Selected alignment, kit packaging, product packaging and release verification unit tests | 98 passed. |
+| Selected launcher, macOS launcher and setup unit tests | Native candidate: 342 tests, 337 passed, one WSL drive-root test skipped, and six errors across four test IDs. The same six exceptions reproduced on the unchanged pre-change tree. |
+| Product release packaging dry run | Both archive formats matched across 89 files. The archive self-check, CLI smoke and SHA256SUMS verification passed. |
+| Actionlint 1.7.7 | Kit workflows passed with ShellCheck. Hull workflow syntax and expressions passed. The full Hull lint reported the same pre-existing `SC2016` in the embedded PowerShell lint script on the baseline and candidate. |
+| Propagation rehearsal | Both reference copy tools applied the candidate on disposable clones. The two workflows matched their source byte for byte and the manifest tests passed in all six wrappers and ten kits. Candidate tags were confined to the disposable reference clone. |
+| Whitespace, legacy names and strict OpenSpec change validation | Passed. |
+
+With fixtures on the virtiofs mount, the launcher batch encountered native
+storage and permission errors. A retry copying fixture metadata from
+virtiofs to native storage hit `EACCES` at fixture construction. A native Git
+clone plus native fixture directories completed the batch. The remaining
+errors are the architecture-dependent `test_setup` cases:
+
+- `test_fresh_and_refresh_builds_keep_previous_runtime_tag` and
+  `test_recipe_acquisition_preserves_pins_and_build_failure` use amd64
+  image fixture records on the aarch64 host.
+- `test_shared_platform_rules_admit_native_and_active_lsm_without_version_pins`
+  (three kernel subtests) and
+  `test_strict_engine_records_and_failed_query_stop_before_images`
+  use an engine fixture that fails the native architecture check.
+
+### Follow-up after closure
+
+- Include the pin in the coordinated Hull and kit reference adoptions
+  alongside the other Node.js 24 Actions changes.
+- Confirm hosted CI and, when run, tag release verification after the
+  authorized push. Hosted execution remains pending.
+
 ## Change `fix-non-dumpable-guard-tests` (2026-12-18)
 
 The two guard tests that failed the native Linux release run of `hull-ref-19`

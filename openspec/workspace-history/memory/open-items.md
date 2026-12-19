@@ -7,21 +7,44 @@ from. When an item closes, record the result there, then remove the item here.
 
 ## `hull-ref-20` release
 
-Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The branch
-`release-hull-ref-20` holds the record; the session checks ran on `main`
-`a0107a6`.
-- At or after 2026-12-20T23:07:22Z, run the proxy base's emergency recheck
-  (next section). If it holds, merge `release-hull-ref-20` into `main` with
-  `--no-ff`, tag the merge `hull-ref-20` (annotated), and check the tag with
-  `privacy.py check --ref`. If it fails, a new change decides first.
-- After the user pushes `main` and the tag: `bash tools/release-run.sh
-  hull-ref-20` on WSL and on the native Linux host. These runs are the first
-  real kernel and engine runs of the new guard, proxy base and session engine:
-  engine startup, `SessionEngineTests`, full qualification, `--network` and
-  nested systemd never ran in a session.
-- Then the six wrappers adopt `hull-ref-20`. The adoption brings the privacy
-  fix of `tests/test_launcher.py` (see "Privacy check on the wrappers") and
-  adds `.github/scripts/privacy.py`.
+Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The release
+merge `1c28598`, the local tag `hull-ref-20`, the six adoptions and the parity
+sync are on the local `main` branches; none of them waited for the recheck.
+- **Push gate:** at or after 2026-12-20T23:07:22Z, run the proxy base's
+  emergency recheck (next section), with scripts under
+  `.scratch/proxy-recheck/`, and record it in both records named there. If it
+  holds and the user asks, push `hull-core` `main`, the tag and the six
+  wrappers' `main`, then check hosted CI in all seven repositories, including
+  the new privacy step. If `239247b4474b` was withdrawn or superseded by a fix
+  of its own, push nothing: a new emergency check opens its own change, which
+  corrects the pin, moves the unpushed tag and repeats the six adoptions
+  (design D7 of `release-hull-ref-20`).
+- After the push: `bash tools/release-run.sh hull-ref-20` on WSL and on the
+  native Linux host, and `bash tools/adoption-run.sh ../<wrapper> hull-ref-19
+  hull-ref-20` for each wrapper. These are the first real kernel and engine
+  runs of the new guard, proxy base and session engine: engine startup,
+  `SessionEngineTests`, full qualification, `--network` and nested systemd
+  never ran in a session.
+- Rerun `--hull-setup` for every installed wrapper on each host, because the
+  proxy, engine and guard images change.
+- Archive `release-hull-ref-20` (`skip_specs`) when the user asks.
+
+## `hull-ref-20` adoption defects
+
+Found by the runner modes of the adoptions; each also fails before the
+adoption. Records: the adoption records named below, and the "Adoption"
+paragraph of "Release `hull-ref-20`".
+- `hull-opal` ("Adoption of `hull-ref-20`"): `--version` asks for ACLI
+  authentication; the image's `HULL_OPAL_CONFIG_DIR` reaches `test_runtime.py`
+  through the runner; `test_owned_cleanup_leaves_no_session` counts the
+  runner's container. A `hull-opal` change fixes them, then reruns
+  `--setup-runtime` and the default mode.
+- `hull-quartz` ("Adoption of `hull-ref-20`"): `test_setup_runtime.py` answers
+  `n` to a `yes`/`no` prompt, and
+  `test_build_context_excludes_sensitive_and_unknown_inputs` fails under the
+  image's `pipefail` shell. A `hull-quartz` change fixes them.
+- `hull-core`: `setup/setup.py` prints the characters of `'no other'` when a
+  profile has no `shared_dirs`. A change after the release fixes it.
 
 ## Changes of 2026-12-19 follow-up
 
@@ -29,8 +52,9 @@ Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
 - **Proxy base emergency recheck:** at or after 2026-12-20T23:07:22Z, recheck
   `python:3.11-slim-bookworm` `239247b4474b`, admitted before 36 hours for
-  glibc DLA 4975-1. If it was withdrawn or a younger fix superseded it, a new
-  change decides. Record: "Change `refresh-proxy-python-base`".
+  glibc DLA 4975-1. The push of `hull-ref-20` waits for it. If it was
+  withdrawn or a younger fix superseded it, a new change decides. Record:
+  "Change `refresh-proxy-python-base`".
 - **.NET base of the PowerShell image:** `dotnet/runtime-deps:10.0-noble`
   `77715ec065db` reaches 36 hours at 2026-12-19T20:27:24Z. The
   `powershell-toolchain` change `refresh-powershell-dotnet-base` admits it;
@@ -53,9 +77,10 @@ through a `podman exec --privileged --user 0` observer.
   that the observer works; if an engine refuses it, a new change decides.
   On 2026-12-19 both rewritten tests passed in an `aarch64` session engine,
   and failed there at `hull-ref-19` (record "Release `hull-ref-20`").
-- `hull-ref-20` carries `tests/test_guard.py`, `network/README.md` and the
-  `network-egress` delta to the six wrappers. Until their adoption, expect
-  the wrappers' `--guard` to fail with those two tests.
+- The six wrappers took `tests/test_guard.py`, `network/README.md` and the
+  `network-egress` delta with their local adoption of `hull-ref-20` on
+  2026-12-19. Until the push, their `origin/main` keeps the old tests, which
+  fail `--guard`.
 - Separate changes: a test of the relay's `/proc/<pid>/mem` denial, which no
   test covers.
 
@@ -108,16 +133,6 @@ change runs the check again for its inputs before it moves a pin.
 - Record: `hull-opal` `docs/validation.md`, "Change:
   allow-opal-acli-plugin-download (2026-12-18)".
 
-## Privacy check on the wrappers
-
-- `privacy.py check --ref refs/heads/main` fails on all six wrappers, at a
-  profile path in the shared `tests/test_launcher.py` that they carry from
-  `hull-ref-19`. `hull-core` fixed it after the tag (`a379773`), so the fix
-  reaches the wrappers with `hull-ref-20` and its adoption. Until then,
-  confirm that a new wrapper commit leaves that file untouched. Record:
-  `hull-core` `docs/validation.md`, change
-  `protect-git-and-documentation-privacy`.
-
 ## `hull-ref-19` follow-up
 
 - Report the hosted CI of the 2026-12-17 push. Then confirm on `origin` that
@@ -143,6 +158,9 @@ change runs the check again for its inputs before it moves a pin.
   old-format store: recreate the machine and restore.
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
+- `hull-ref-20` is the next release, so its host runs cover `hull-ref-19`:
+  the WSL release run and the adoption runs above resolve to those of
+  `hull-ref-20` (`AGENTS.md`, "After closure").
 
 ## Session engine performance (not started; start only when the user asks)
 

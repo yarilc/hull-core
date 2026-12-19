@@ -118,6 +118,28 @@ It printed:
 | Default mode, 19 `RuntimeTests` cases | All passed, with at most 2 containers. |
 | Unavailable in the session | The full `--qualification`, `--network`, `--setup-runtime` and default modes, and the three multiplex guard cases. They need at least three containers at once, and the session runs at most two: the qualification peer and probe, the guarded proxy and agent, the offline setup's qualification, and in the default mode `test_exit_code_and_concurrent_sessions`, `test_bounded_signal_shutdown_preserves_other_session`, `test_toolchain_library_sources_environment_and_read_only_mount` and `SessionEngineTests`. The session engine also never reached readiness in a session (`newuidmap`, "Change `upgrade-session-engine-podman`"), and nested systemd needs a delegating cgroup manager. The two manual steps need a Mac and a Windows host. |
 
+**Adoption.** The six wrappers adopted `hull-ref-20` on 2026-12-19, in their
+local `main`. Each record, "Adoption of `hull-ref-20`" in the wrapper's
+`docs/validation.md`, cites this section. Every plan copied the same 15 files,
+and the applied runs left the 39 commit-pinned record links of
+`docs/network-contract.md` unchanged. The packaging dry-run passed at each
+adoption commit. The runner modes ran in the session where their cases fit two
+containers, by the method above, and found defects that also fail before the
+adoption, in wrapper files only:
+- `hull-opal`: `--version` asks for ACLI authentication, the runtime image's
+  `HULL_OPAL_CONFIG_DIR` reaches the runtime tests through the runner, and
+  `test_owned_cleanup_leaves_no_session` counts the runner's container;
+- `hull-quartz`: `test_setup_runtime.py` answers `n` to a prompt that accepts
+  only `yes` or `no`, and
+  `test_build_context_excludes_sensitive_and_unknown_inputs` fails under the
+  image's `pipefail` shell.
+
+No shared file causes them, so design D7 of `release-hull-ref-20` does not
+apply and the tag stays at `1c28598`. The setup output also showed a defect in shared code,
+there since `dd5b2e5`: when a profile has no `shared_dirs`, `setup/setup.py`
+joins the characters of `'no other'` ("n, o,  , o, t, h, e, r"). It changes
+printed text only and fails no test, so a change after the release fixes it.
+
 Follow-up after closure:
 
 - **Push gate:** at or after 2026-12-20T23:07:22Z, recheck the proxy base
@@ -130,7 +152,15 @@ Follow-up after closure:
   wrappers' `main`, then check hosted CI (pending).
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
-- The six wrappers adopt `hull-ref-20` (pending).
+- `hull-opal` and `hull-quartz` open the changes that fix their defects, as
+  their adoption records state (pending).
+- A `hull-core` change fixes the `shared_dirs` text of `setup/setup.py`
+  (pending).
+- From `hull-core` on WSL or the native Linux host, for each of the six
+  wrappers: `bash tools/adoption-run.sh ../<wrapper> hull-ref-19 hull-ref-20`
+  (pending).
+- Rerun `--hull-setup` for every installed wrapper on each host, because the
+  proxy, engine and guard images change (pending).
 
 ## Change `refresh-rocky-test-sample` (2026-12-19)
 

@@ -50,13 +50,16 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 - **Unix sockets:** on the `aarch64` host, `AF_UNIX` sockets are denied.
   - `tests.test_wrapper` `ProviderTests` fail on the session host and pass in
     `localhost/docgen:1.0.0`.
-  - `hull-slate`'s `tests/run-runtime.sh` exits 125, because it needs a Unix
-    Podman socket.
+  - `hull-slate`'s and `hull-quartz`'s `tests/run-runtime.sh` look only for a
+    Unix Podman socket. On 2026-12-19 their scratch copies set it to the
+    engine's own `/run/user/1000/podman/podman.sock`, as the other runners do
+    for a TCP engine.
   - On the `x86_64` host they bind, and `tests.test_wrapper` passed on the
     session host, `ProviderTests` included.
-- **Runner modes:** the wrapper runtime images are absent, so the modes exit
-  125 (image pull refused) or 1 ("Build the image first"). Wrappers also refuse
-  the TCP engine. Record them as unavailable.
+- **Runner modes:** without network access the wrapper runtime images are
+  absent, so the modes exit 125 (image pull refused) or 1 ("Build the image
+  first"), and are recorded as unavailable. Wrappers also refuse the TCP
+  engine for `--hull-build`.
   - On the `x86_64` host, `hull-core` `tests/run-runtime.sh` works on the
     session engine once its images exist. On 2026-12-18 both images were
     built there in about 3 minutes, with `--secret
@@ -75,6 +78,10 @@ What an agent session inside a Hull wrapper looks like, and its traps.
       checkout. Most modes need three containers in full; run case selections
       that fit two, and record the full modes as unavailable. Record: "Release
       `hull-ref-20`".
+    - The six wrapper images built the same way, with the launcher's
+      `build-inputs-hash` label. `--qualification` fits two containers with
+      `-k QualificationContracts` and two runtime cases. Records: each
+      wrapper's "Adoption of `hull-ref-20`".
 - **`/usr/local/bin`:** remove it from `PATH` for the full `hull-core` unit
   suite. Otherwise the npm fixture stalls on port 18081, which the session's
   relay holds, and

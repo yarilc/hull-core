@@ -5,10 +5,10 @@
 #
 # Reference-only: this tool lives in hull-core and is never copied.
 # It checks the reference or any wrapper checkout the same way, with a pinned
-# ShellCheck (0.11.0) in a container without network, and exits with
+# ShellCheck (0.12.0) in a container without network, and exits with
 # ShellCheck's status. The checkout is mounted read-only at its own path.
 set -Eeuo pipefail
-image=docker.io/koalaman/shellcheck@sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f
+image=docker.io/koalaman/shellcheck@sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514
 [[ $# -eq 1 ]] || { printf 'usage: bash tools/shellcheck.sh <checkout>\n' >&2; exit 2; }
 command -v git >/dev/null || { printf 'git is required\n' >&2; exit 2; }
 command -v podman >/dev/null || { printf 'podman is required\n' >&2; exit 2; }

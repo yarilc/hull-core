@@ -1,5 +1,127 @@
 # Validation record
 
+## Change `refresh-proxy-python-base` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 16:43 UTC admits the December 19 Docker Official
+Image rebuild of `python:3.11-slim-bookworm` under the emergency path.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| CONNECT proxy Python base in `network/Containerfile` | `sha256:94a8fee35252d06ab75856f15f12c7bae67b10e8a6da93c7fded82b2610926cd` | November build `ef56ae98435c` (2026-11-24 14:07 UTC, recorded Docker Hub check below); December build `239247b4474b` (2026-12-19 11:07:02.651384 UTC, [Docker Hub tag metadata](https://hub.docker.com/v2/repositories/library/python/tags/3.11-slim-bookworm); 11:07:21.300419 UTC for the [3.11.18 alias](https://hub.docker.com/v2/repositories/library/python/tags/3.11.18-slim-bookworm)) | November build superseded by the admitted fix. It still carries glibc `deb12u14` on both tested platforms. | Admit `sha256:239247b4474bd06f64928957080b8b3f0e6b889288c1d1c9cbe77ad489628254`. | Recheck the emergency admission at or after 2026-12-20 23:07:22 UTC. |
+
+- **Release review.** Both tags were active and resolved to the same OCI
+  index on `registry-1.docker.io`. The [Official Images source manifest](https://github.com/docker-library/official-images/blob/master/library/python)
+  lists both tags and the [Python 3.11 slim Bookworm recipe](https://github.com/docker-library/python/blob/83054588043b3a7ac1ce8324c9242164b632beb9/3.11/slim-bookworm/Dockerfile).
+  There are no separate release notes for these same-tag rebuilds. The
+  [index history](https://github.com/docker-library/repo-info/commits/master/repos/python/remote/3.11-slim-bookworm.md)
+  shows two Nov 5 indexes (`6cbe849bdc87`, `a83ba18aef0f`, observed by
+  11:56:58 and 17:53:27 UTC), two Nov 24 indexes (`c16857aad545`,
+  `ef56ae98435c`, by 12:05:06 and 19:03:12 UTC), and three Dec 19 indexes
+  (`a93403c4fd8e`, `e71b1f7571b52`, `239247b4474b`, by 05:56:56,
+  09:57:04 and 11:55:28 UTC). The platform manifests show the Dec 19
+  indexes gaining rebuilt architectures in stages, with identical
+  `amd64` and `arm64/v8` children. No newer fix or withdrawal was found.
+- **Emergency condition.** The current pin carries glibc `2.36-9+deb12u14`.
+  The proxy depends on glibc, and [Debian DLA-4975-1](https://security-tracker.debian.org/tracker/DLA-4975-1)
+  confirms the fix in `2.36-9+deb12u15` independently of Docker Hub.
+  The candidate carries the fixed version on both platforms. It was about
+  5 h 36 min old by the later Docker Hub publication time. The 36-hour
+  minimum is the only condition waived.
+- **Support.** [PEP 664](https://peps.python.org/pep-0664/) lists Python
+  3.11 security support through October 2027, and [Debian LTS](https://www.debian.org/News/2026/20260712)
+  covers Bookworm through 2028-06-30. Neither support window ends within
+  180 days.
+
+The registry check verified index, manifest, config and layer digests and read
+the installed entries in `/var/lib/dpkg/status` from the last layer with that
+file. The two platforms report the same 105 package names and versions at
+each of the three checkpoints. The Nov 5 indexes and the earlier Nov 24
+index have the same package inventories as `ef56ae98435c` on both platforms.
+
+| Index | `linux/amd64` manifest and config creation (UTC) | `linux/arm64/v8` manifest and config creation (UTC) |
+| --- | --- | --- |
+| Previous `94a8fee35252` | `sha256:061c190f3d5815b341a18dfe8a45771f8ba68c15a607ea56997fde3009ac4eec`, 2026-10-28 02:08:01 | `sha256:87315badf0e37929a5c665b26b5242a874dfe9b0c912e5565f07bf6c5eb0aa19`, 2026-10-28 02:10:20 |
+| November `ef56ae98435c` | `sha256:0f6686ddd2ccdb042d2b5b15f1cc6f015b2fdf5dc159fcccd9d4ad9d70904898`, 2026-11-24 05:07:20 | `sha256:8a0b046f63a9fb3f749a20e87478cdf76fc947f79fb884f2bc9e776772568adb`, 2026-11-24 05:14:00 |
+| Admitted `239247b4474b` | `sha256:868a6a1e674d0095a1d8b8c1521a647d7fe811ce10f30a25cad6ab056e921411`, 2026-12-19 03:10:00 | `sha256:c29eba28c374ddfb2934c816aa9fa57022ef6516cb76e0ef2016bedd684a3c3b`, 2026-12-19 03:18:33 |
+
+| Installed packages | Previous pin | November build | Admitted build | Review source |
+| --- | --- | --- | --- | --- |
+| `apt`, `libapt-pkg6.0` | `2.6.1` | `2.6.2` | `2.6.2` | [DLA-4880-1](https://security-tracker.debian.org/tracker/DLA-4880-1) |
+| `tzdata` | `2026e-0+deb12u1` | `2026f-0+deb12u1` | `2026f-0+deb12u1` | [IANA 2026f notes](https://data.iana.org/time-zones/tzdb/NEWS) |
+| `libc6`, `libc-bin` | `2.36-9+deb12u14` | same | `2.36-9+deb12u15` | [DLA-4975-1](https://security-tracker.debian.org/tracker/DLA-4975-1) |
+| `zlib1g` | `1:1.2.13.dfsg-1` | same | `1:1.2.13.dfsg-1+deb12u1` | [DLA-4951-1](https://security-tracker.debian.org/tracker/DLA-4951-1) |
+| `util-linux`, `util-linux-extra`, `mount`, `libblkid1`, `libmount1`, `libsmartcols1`, `libuuid1`, `bsdutils` (with epoch `1:`) | `2.38.1-5+deb12u3` | same | `2.38.1-5+deb12u4` | [DLA-4976-1](https://security-tracker.debian.org/tracker/DLA-4976-1) |
+| `libpam-modules`, `libpam-modules-bin`, `libpam-runtime`, `libpam0g` | `1.5.2-6+deb12u2` | same | `1.5.2-6+deb12u3` | [DLA-4941-1](https://security-tracker.debian.org/tracker/DLA-4941-1) |
+| `libzstd1` | `1.5.4+dfsg2-5` | same | `1.5.4+dfsg2-5+deb12u1` | [DLA-4946-1](https://security-tracker.debian.org/tracker/DLA-4946-1) |
+| `login`, `passwd` | `1:4.13+dfsg1-1+deb12u2` | same | `1:4.13.1+dfsg1-0+deb12u1` | [DLA-4990-1](https://security-tracker.debian.org/tracker/DLA-4990-1) |
+
+### Image input diff
+
+`network/Containerfile` changes the digest on its `FROM` line from
+`94a8fee35252` to `239247b4474b`. The diff confirms that the image
+repository and the proxy build instructions remain the same.
+The update changes all four layer digests and 21 installed package versions
+in each platform image, with no package additions or removals. The OCI
+runtime configuration, including `PYTHON_VERSION` and the Python source
+checksum, is identical between the previous and admitted base. Both use
+[CPython 3.11.18](https://www.python.org/downloads/release/python-31118/).
+Podman pulled the tag, reported the admitted index in `RepoDigests`,
+and ran `python3 --version` and `dpkg-query` for `apt`, `libc6`,
+`util-linux` and `zlib1g` in the native `arm64` image. Those reported
+versions match the registry inspection.
+
+### Session verification
+
+Linux `aarch64` with a `virtiofs` workspace, Python 3.11.2, OpenSpec 2.3.0
+and Podman client 4.3.1 against the rootless Podman 6.2.0 Netavark engine.
+The session client used the engine over TCP. Runner retries used the engine's
+Unix socket from a disposable runner container under UID 1000, the engine
+user. The session UID 501 could not write the engine-owned test volume in
+the first two runner invocations. Tests used dedicated scratch paths and logs.
+
+The `arm64` proxy built from `network/Containerfile` had immutable image ID
+`sha256:69efa7aac7c7473500c75e395a417d93a3688c098db5d1370e3f0ea410da5624`,
+with entry point `python3 /opt/hull-egress/proxy.py`. The built image reported
+Python 3.11.18 and OpenSSL 3.0.22. The reference runtime image and guard compiler
+image also built successfully for the runner.
+
+| Check | Result |
+| --- | --- |
+| `test_image_pins`, `test_setup` | All 9 image pin cases passed. The combined run had 142 tests, 1 failure and 8 errors. A clean export of `0bfb201` produced the same failing cases and subcases. The setup fixtures hit `amd64` assumptions on `aarch64`, two bad file descriptors on the session filesystem, and a missing SELinux label call in the smoke fixture. |
+| `test_network_policy`, `test_tls_proxy`, `test_qualification` on host Python | 78 passed of 86. Eight cases require the real rootless qualification harness. |
+| `test_network_policy`, `test_tls_client_hello`, `test_tls_proxy` in the built proxy image | All 41 passed using the image's Python and OpenSSL. Packaged Python files matched the checkout. The policy path test passed after setting its state root to the private tmpfs in the read-only container. |
+| Proxy process readiness and CONNECT in the built image | The production entry point published a Unix socket and readiness for synthetic provider and mirror manifests, with `mux=2`, `tls=tls-clienthello-sni-v2` and `filter=native-aarch64-v1`. The production proxy and relay also completed HTTP requests through verified TLS 1.2 and TLS 1.3 to a loopback fixture in a container with `--network=none`. These checks used a synthetic guard identity. |
+| Reference build and unrestricted launch | In a disposable native checkout, `--hull-build` with exact maintenance opt-in and the build CA secret produced the labeled runtime image `sha256:4935f36ebbe4aba1f2cf50272dbf96864c4e0cca575eae2ffd0f9cb5756efbb5`. The launcher ran a command in unrestricted mode with isolated state. |
+| `--qualification` and `--network`, serial case selections with the engine UID | All six cases passed with the runtime image built by `--hull-build`. They cover interruption, atomic report publication, unsafe policy and missing proxy refusal, tampered bootstrap refusal, and both installation file inventories. With the earlier unlabeled runtime image, interruption and missing-proxy checks failed on both the candidate and a clean export of `0bfb201` before reaching their assertions. |
+| Full restricted qualification and guarded network acceptance | Unavailable in this session. The qualification peer, guarded probe and outer runner require at least three simultaneous containers. The session limit is two. |
+| `git diff --check`, `tools/legacy-names.py`, `openspec validate refresh-proxy-python-base --strict`, `privacy.py identity` | Passed. |
+
+The selector ran against `network/Containerfile`, `docs/validation.md` and
+`openspec/changes/refresh-proxy-python-base/tasks.md`:
+
+```text
+3 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_image_pins test_setup
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate refresh-proxy-python-base --strict
+Runner modes:
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --network
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Follow-up after closure: recheck the emergency admission at the time above.
+After reference release adoption, verify wrapper setup and restricted
+qualification on the operator hosts.
+
 ## Change `migrate-guard-compiler-alpine` (2026-12-19)
 
 ### Upstream admission

@@ -2,18 +2,17 @@
 
 Updated: 2026-12-19
 
-- **Reference release:** `hull-ref-19` (`7d06d4e`, 2026-12-17). Its session
-  engine runs nested containers on kernel overlay, without the FUSE device, and
-  setup guides the one-time image store rebuild. Record: `hull-core`
-  `docs/validation.md`, "Release `hull-ref-19`".
-- **Next reference release:** `hull-ref-20` is prepared on the `hull-core`
-  branch `release-hull-ref-20`, from `main` `a0107a6`. It carries the guard
-  compiler, proxy base and session engine updates of 2026-12-19 to the
-  wrappers. The tag waits for the proxy's emergency recheck, due at or after
-  2026-12-20T23:07:22Z. Record: `hull-core` `docs/validation.md`, "Release
-  `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-19` on 2026-12-17. Each record is
-  "Adoption of `hull-ref-19`" in the wrapper's `docs/validation.md`. On
+- **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19), tagged
+  locally and not pushed. It carries the guard compiler on Alpine 3.25.1, the
+  proxy base and session engine refresh, and the privacy gate to the wrappers.
+  Nothing is pushed before the proxy base's emergency recheck, due at or after
+  2026-12-20T23:07:22Z, holds. Record: `hull-core` `docs/validation.md`,
+  "Release `hull-ref-20`". The last pushed release is `hull-ref-19`
+  (`7d06d4e`, 2026-12-17).
+- **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19 in their local
+  `main`, unpushed. Each record is "Adoption of `hull-ref-20`" in the wrapper's
+  `docs/validation.md`; the `hull-opal` and `hull-quartz` records name runtime
+  test defects that also fail before the adoption (see `open-items.md`). On
   2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
   Record: "Change: allow-opal-acli-plugin-download (2026-12-18)" in its
   `docs/validation.md`.
@@ -29,7 +28,9 @@ Updated: 2026-12-19
   family, `protect-git-and-documentation-privacy` in `hull-core`, and
   `allow-opal-acli-plugin-download` in `hull-opal`. On 2026-12-19 `hull-core`
   `origin/main` reached `a0107a6`, which holds every change of that day. No
-  hosted CI result has been reported.
+  hosted CI result has been reported. The `hull-ref-20` release merge, its tag
+  and the parity sync in `hull-core`, and the six adoptions with their parity
+  sync, are local only: their push waits for the proxy base recheck.
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
   On 2026-12-18 the 11 repositories in this workspace had them on `origin`;

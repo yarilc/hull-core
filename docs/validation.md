@@ -4,9 +4,10 @@
 
 **Candidate.** The branch `release-hull-ref-20` starts from `main`
 `a0107a6f2eca7d841eba45a6d95fc1fa14861605`. The release covers `hull-ref-20`
-since `hull-ref-19` (`7d06d4e`), with no tags between them. The tag is not
-created yet: it waits for the emergency recheck of the proxy base, in the
-follow-up below. The release contains:
+since `hull-ref-19` (`7d06d4e`), with no tags between them. The merge, the
+local tag and the six adoptions do not wait for the emergency recheck of the
+proxy base. The push of the tag and of the seven `main` branches does, as the
+first follow-up below states. The release contains:
 - **the changes to the shared inventory,** the files the wrappers copy:
   - `migrate-guard-compiler-alpine` (merge `2cad750`): the guard compiler on
     Alpine 3.25.1, and `network/control.py` accepting the static-PIE guard;
@@ -28,7 +29,9 @@ follow-up below. The release contains:
   `share-agent-memory`, `upgrade-shellcheck`, `migrate-powershell-lint-lts`,
   `upgrade-windows-validation-node` and `refresh-rocky-test-sample`, with the
   records of `kit-ref-6` and of the `hull-ref-19` native Linux run;
-- **the preparation on this branch:** this record and the shared memory.
+- **the preparation on this branch:** this record, the shared memory, the tag
+  list of `docs/propagation.md`, the reference cell of
+  `docs/network-contract.md` and the follow-up lines that name `hull-ref-20`.
 
 `python3 -I tools/propagate.py ../<wrapper> hull-ref-19 HEAD` exited 0 for all
 six wrappers, with the same plan: 14 modified shared files, one added
@@ -107,12 +110,14 @@ It printed:
 
 Follow-up after closure:
 
-- At or after 2026-12-20T23:07:22Z, recheck the proxy base admitted under the
-  emergency path ("Change `refresh-proxy-python-base`"). If it holds, merge
-  `release-hull-ref-20` into `main` with `--no-ff`, tag the merge as the
-  annotated `hull-ref-20`, and run `privacy.py check --ref` for the tag
-  (pending).
-- Push `main` and the tag `hull-ref-20`, then check hosted CI (pending).
+- **Push gate:** at or after 2026-12-20T23:07:22Z, recheck the proxy base
+  admitted under the emergency path ("Change `refresh-proxy-python-base`"), and
+  record the result there and here (pending). Nothing is pushed before the
+  recheck holds. If it finds `239247b4474b` withdrawn or superseded by a fix of
+  its own, a new emergency check opens its own change. That change corrects the
+  pin, moves the unpushed tag and repeats the six adoptions.
+- Once the recheck holds, push `main`, the tag `hull-ref-20` and the six
+  wrappers' `main`, then check hosted CI (pending).
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
 - The six wrappers adopt `hull-ref-20` (pending).
@@ -469,8 +474,9 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 ### Follow-up after closure
 
 Repeat full qualification, both session-state modes, the nested systemd
-case and the offline engine network case in the reference release runs.
-Adopt the shared engine recipe through the normal wrapper release process.
+case and the offline engine network case in the release runs of `hull-ref-20`.
+Adopt the shared engine recipe through the normal wrapper release process,
+with `hull-ref-20`.
 
 ## Change `refresh-proxy-python-base` (2026-12-19)
 
@@ -591,8 +597,8 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 ```
 
 Follow-up after closure: recheck the emergency admission at the time above.
-After reference release adoption, verify wrapper setup and restricted
-qualification on the operator hosts.
+The push of `hull-ref-20` waits for it. After the adoption of `hull-ref-20`,
+verify wrapper setup and restricted qualification on the operator hosts.
 
 ## Change `migrate-guard-compiler-alpine` (2026-12-19)
 
@@ -797,8 +803,8 @@ Unavailable in the session:
 - On an `x86_64` host, confirm `test_recipe_acquisition_preserves_pins_and_build_failure`.
 - On a Windows host, run `tools/windows-validate.ps1` on Windows PowerShell 5.1
   with the new Alpine `amd64` child.
-- At the next reference release, the wrappers adopt the new compiler, the
-  static-PIE check and the documented build host.
+- At the next reference release, `hull-ref-20`, the wrappers adopt the new
+  compiler, the static-PIE check and the documented build host.
 
 ## Change `upgrade-shellcheck` (2026-12-19)
 
@@ -1316,7 +1322,7 @@ Follow-up after closure:
   the macOS and Windows Podman machines, the whole mode. The two rewritten
   tests must pass, and the observer must work in the SELinux-enabled macOS
   machine (pending).
-- The next reference release carries `tests/test_guard.py`,
+- The next reference release, `hull-ref-20`, carries `tests/test_guard.py`,
   `network/README.md` and the `network-egress` delta to the six wrappers,
   through its adoption change. Until then, the wrappers' `--guard` fails with
   the same two tests (pending).
@@ -1428,7 +1434,7 @@ Follow-up:
   non-dumpable guard without listing `/proc/1/fd` from the application, then
   propagate the test: done by `fix-non-dumpable-guard-tests` (see "Change
   `fix-non-dumpable-guard-tests`"). The propagation stays pending until the
-  next reference release.
+  next reference release, `hull-ref-20`.
 - Prepare the Rocky Linux 9 UBI Init sample in the engine and run
   `test_systemd_runs_in_nested_containers` on this host (pending).
 

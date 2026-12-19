@@ -1,5 +1,107 @@
 # Validation record
 
+## Change `upgrade-actions-attest-provenance` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 01:15 UTC admits `actions/attest-build-provenance`
+v4.2.2 at `4d101475d8b20a2381f78447822ac1eab6504dd8`. The two release
+workflows pinned v2.4.0 at `e8998f949152b193b063cb0ec769d69d929409be`,
+which calls `actions/attest` v2.4.0 on Node.js 20. The tags resolve to
+the recorded commits. GitHub retired Node.js 20 on hosted runners on
+2026-09-23. [GitHub runner lifecycle](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions/).
+
+| Version reviewed | GitHub publication time (UTC) | Review |
+| --- | --- | --- |
+| v3.0.0 | 2025-08-28 21:14:25 | Node.js 24 for attestation and predicate generation, runner 2.327.1 or later, and checksum parsing changes. |
+| v3.1.0 | 2025-12-19 00:17:11 | Added storage records for registry artifacts and updated dependencies. |
+| v3.2.0 | 2026-01-26 17:52:21 | Updated dependencies and documented storage records. |
+| v4.0.0 | 2026-02-25 22:42:44 | Delegates predicate generation and attestation to a single `actions/attest` step. Upstream supports the wrapper for existing callers. |
+| v4.1.0 | 2026-02-26 23:11:12 | Updated the nested action, including an optional subject version for storage records. |
+| v4.1.1 | 2026-06-26 17:17:06 | Updated the nested action to v4.1.1. |
+| v4.2.2 | 2026-08-06 19:59:04 | Uses `actions/attest` v4.2.1, published 2026-07-29 20:14:43 UTC, which updates `tar` and fixes an OCI registry path. |
+
+The [GitHub release API](https://api.github.com/repos/actions/attest-build-provenance/releases)
+supplied the publication times. Its latest release and the Git refs agree on
+v4.2.2. The release is stable, immutable and older than 36 hours, with no
+withdrawal or younger release of the composite. The
+[pinned composite](https://github.com/actions/attest-build-provenance/blob/4d101475d8b20a2381f78447822ac1eab6504dd8/action.yml)
+calls `actions/attest` v4.2.1 at `508db95dd578ae2727ebd6217d5ba78e4fbda05d`.
+The [nested action metadata](https://github.com/actions/attest/blob/508db95dd578ae2727ebd6217d5ba78e4fbda05d/action.yml)
+declares `runs.using: node24`. The composite's MIT license is identical at
+both pins.
+
+The [composite](https://github.com/actions/attest-build-provenance/security/advisories)
+and [nested action](https://github.com/actions/attest/security/advisories)
+publish no repository advisories. The nested action's
+[v4.2.2 release](https://github.com/actions/attest/releases/tag/v4.2.2)
+updates OCI and transitive dependencies. The release workflows use local
+archive subjects, a fixed glob and no registry publication. The open issues
+review found reports about repeated signing calls and literal paths with
+special characters. Each release job makes a single call with `dist/*`.
+[Repeated signing report](https://github.com/actions/attest/issues/547) and
+[literal path report](https://github.com/actions/attest/issues/537).
+
+All 17 family repositories were confirmed public through GitHub metadata.
+The [migration and usage notes](https://github.com/actions/attest-build-provenance/blob/4d101475d8b20a2381f78447822ac1eab6504dd8/README.md)
+and [nested action documentation](https://github.com/actions/attest/blob/508db95dd578ae2727ebd6217d5ba78e4fbda05d/README.md)
+confirm that the existing input generates SLSA v1 build provenance for the
+archives and `SHA256SUMS`. Public repositories continue through public
+Sigstore and the GitHub attestations API. The action receives the existing
+OIDC and attestations permissions. Its default `push-to-registry: false`
+keeps storage-record creation out of the workflow. The release verifier's
+`gh attestation verify --signer-workflow` uses the same predicate and
+workflow identity. [GitHub CLI verification](https://cli.github.com/manual/gh_attestation_verify).
+
+### Session verification
+
+The two workflow diffs change only the provenance Action SHA and version
+comment. The selector ran against the four paths in the change:
+
+```text
+4 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_release_packaging test_setup test_verify_published_release
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate upgrade-actions-attest-provenance --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Three Luna subagents ran separate scripts and logs on Linux aarch64 with
+Python 3.11.2, OpenSpec 2.3.0 and Podman client 4.3.1 against server 6.2.0.
+The main agent checked the logs. Actionlint used the session Podman engine
+sequentially for the kit, Hull and pre-change workflow checks. The copy
+rehearsal and unit suites exercised local fixtures.
+
+| Check | Result |
+| --- | --- |
+| Selected alignment, kit packaging, product packaging and release verification unit tests | 98 passed. |
+| Selected launcher, macOS launcher and setup unit tests | Of 342 tests, 337 passed including the targeted rerun, one WSL drive-root test was skipped, and four setup fixtures reproduced the same six architecture exceptions as the pre-change baseline. |
+| Release packaging dry runs | The Hull archives matched across 89 files and passed the self-check and CLI smoke. Two OpenSpec kit builds had identical checksums, and both formats matched across 12 files. Each dry run produced exactly the tarball, zip and `SHA256SUMS` covered by the workflow subject glob. |
+| Actionlint 1.7.7 | Kit workflows passed with ShellCheck. Hull workflow syntax and expression lint passed. The full Hull lint reported the same pre-existing `SC2016` on baseline and candidate. |
+| Propagation rehearsal | All six wrappers from `hull-ref-19` and ten kits from `kit-ref-5` received byte-identical workflow copies in disposable clones. All 50 reference-copy tests passed. |
+| Whitespace, legacy names and strict OpenSpec change validation | Passed. |
+
+The launcher fixtures used native executable storage because the workspace
+mount cannot copy SELinux metadata into native fixture trees. The first
+launcher run named its temporary directories with the checkout path as a
+prefix, which tripped the SELinux setup test's printed-path assertion in
+both checkouts. That test passed in both on rerun with disjoint paths. The
+architecture exceptions came from fixtures reporting an amd64 engine or
+image on the aarch64 session.
+
+### Follow-up after closure
+
+- Include the pin in the coordinated Hull and kit reference adoptions
+  alongside the other Node.js 24 Actions changes.
+- Confirm the first affected hosted CI and, on the next authorized tag
+  release, verify OIDC signing, attestation upload and the published
+  archives. The local session has no GitHub-hosted release job or its OIDC
+  credentials.
+
 ## Change `upgrade-actions-setup-python` (2026-12-19)
 
 ### Upstream admission

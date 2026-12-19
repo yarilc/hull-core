@@ -1,5 +1,104 @@
 # Validation record
 
+## Change `upgrade-session-engine-podman` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 17:00 UTC admits Podman 6.2.1 on the stable immutable
+image line. The later of GitHub release and Quay publication is 2026-11-30
+03:36:02 UTC, over 19 days before the check.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Session engine base in `launcher/engine/Containerfile` | `v6.2.0-immutable@sha256:e0da0a3aba6b332587c693dc206efa2dd2888dde286c280ef852cbad72c0e701` ([Quay](https://quay.io/api/v1/repository/podman/stable/tag/?specificTag=v6.2.0-immutable), 2026-11-18 03:31:51 UTC) | `v6.2.1` ([GitHub release API](https://api.github.com/repos/podman-container-tools/podman/releases/tags/v6.2.1), 2026-11-24 17:00:07 UTC) and `v6.2.1-immutable` ([Quay](https://quay.io/api/v1/repository/podman/stable/tag/?specificTag=v6.2.1-immutable), 2026-11-30 03:36:02 UTC) | Quay's mutable `v6.2.0` and `v6.2.1` tags were rebuilt on 2026-11-27 03:32:33 and 2026-12-18 04:20:30 UTC, respectively. Their digests can be removed on rebuild. Floating aliases and the parallel 5.8 maintenance line fall outside the selected line. | Admit `v6.2.1-immutable@sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896`. | None. |
+
+The tag and digest resolved to identical OCI index bytes on Quay for each
+pin. The SHA-256 digests of the indexes, the four children of each index and
+their image configs matched the registry descriptors. Each child config
+matched the platform in the index and declared its pin's Podman version.
+Both sets use the same [upstream image recipe](https://github.com/podman-container-tools/image_build/blob/646441e98687d7b5d1d40535842ead16086d52ce/podman/Containerfile),
+whose stable flavor installs RPMs from Fedora's stable updates.
+
+| Platform | Previous child SHA-256 | Admitted child SHA-256 |
+| --- | --- | --- |
+| `linux/amd64` | `39a21e7832dbf018803aae152b421fc589563678e2559d36125a9cc4aba2617a` | `b8807784a0442972cd8c41cfc50ff04b81f65aa1f0d5327a2aab3f73206d9499` |
+| `linux/arm64` | `cf22cb4c0da4a0e918015f59bab712e281bc7098f959f7ea5cd3a2c5c92fa44e` | `05e828290aab611141396e13c155ad72a44800e8b8bc9c9d58b24624c07c33bc` |
+| `linux/ppc64le` | `f664ac2d99d09ac49dcf1cf159a082c714315fa911f9522ed594125d403bca29` | `8506856fcf4d2b31dfd3ae1c7f7be8122c8c02a74f204ab5e857bc5e33cb0f8f` |
+| `linux/s390x` | `fbc7997c41a76942bf8611ff0b13720d0110097f7491107770aa0d2592908c08` | `b2406c6855463ee3f13f2d1749c71be3f139f3972fce85dd33da83c10bb75d6c` |
+
+- **Release review.** [Podman 6.2.1](https://github.com/podman-container-tools/podman/releases/tag/v6.2.1)
+  fixes rootless `exec` handling of `oom_score_adj`, supplementary groups
+  for `--userns=nomap`, read-only starts with secrets and the directory for
+  remote build temporary files. It also restores CDI 1.1.0 to address a
+  downstream build compatibility issue. The notes document no migration or
+  change to service endpoints, runtime requirements, configuration paths or
+  licensing for the session engine. The [release list](https://github.com/podman-container-tools/podman/releases)
+  and Quay tags showed no withdrawal or younger fix on this line.
+- **Advisories.** The [Podman advisories](https://github.com/podman-container-tools/podman/security/advisories)
+  and [6.2.0 notes](https://github.com/podman-container-tools/podman/releases/tag/v6.2.0)
+  already place the fixes for CVE-2026-121885, CVE-2026-111361 and
+  CVE-2026-123876 in the previous pin. The published checkpoint/restore
+  advisory (CVE-2026-94603) excludes rootless operation and was fixed in
+  6.1.3. No applicable emergency condition was identified.
+- **Support.** Podman's security policy gives no fixed end date for the
+  current stable line. [Fedora 45's published end date](https://packages.fedoraproject.org/pkgs/fedora-release/fedora-release/fedora-45-updates.html)
+  is 2027-12-08, outside the 180-day reporting window.
+
+### Session verification
+
+The recipe diff replaces the tag and index digest on the single `FROM`
+line. The recipe tests validate the immutable reference format and derive
+their fixtures from the current recipe. The setup identity derives from the
+engine inputs and needs no separate version update.
+
+The Linux `aarch64` development session ran kernel
+`7.2.11-300.fc45.aarch64`, Python 3.11.2, OpenSpec 2.3.0 and Podman client
+4.3.1 against a rootless Podman 6.2.0 service with Netavark and `cgroupfs`.
+The session used TCP to reach that service. The test runner used its Unix
+socket and a disposable native volume under the service UID. Container
+checks shared one engine and ran serially.
+
+| Check | Result |
+| --- | --- |
+| Pin and offline image build | Passed. Podman reported both the verified `arm64` child and the admitted index in `RepoDigests`. The selector's engine build ran with `--pull=never --network=none` and produced `sha256:ef95c7fa1bf21634312148049cf629da3db1e5f6ae9a5b2214fc4da11b5d1a13`. Its binary reported Podman 6.2.1 on Fedora 45. The RPMs included `podman-6.2.1-1.fc45`, `crun-1.31-1.fc45`, `netavark-2.1.0-1.fc45` and `aardvark-dns-2.1.0-1.fc45`. |
+| `test_engine`, `test_image_pins`, `test_toolchains` | All 125 cases passed, with separate scratch directories and independent unit runs. |
+| Reference runtime and guard preparation | The exact maintenance opt-in and `--hull-build` produced runtime image `sha256:23f7bac9ca7d84b464b218dffb304cd98214ab538abf953ab8ca159b45acff79`. The pinned guard compiler image built and the qualification runner packaged the guard. The unrestricted runtime case for persisting toolchain state between shared sessions passed. |
+| Qualification and network selections | All 48 qualification contracts passed both on session Python and in the native runner. The same runner passed two qualification runtime cases for atomic publication and report-check interruption and four network cases for installation inventories and refusal of unsafe inputs. |
+| Session engine startup, both pins | Unavailable. The production engine options and derived seccomp profile started both images with the same disposable native image store. Both exited before readiness with `newuidmap: write to uid_map failed: Operation not permitted`. The previous-pin control was built from the unmodified recipe at `ed2b2d8`. The standalone qualification engine case also timed out waiting for rootless readiness. |
+| Full qualification, `SessionEngineTests` and offline engine network case | Unavailable. The startup failure prevents fresh and reused engine-session checks. Full qualification and the combined agent and engine modes also require more than the session's two concurrent containers when run through the Unix socket runner. |
+| Nested systemd | Unavailable. The session's `cgroupfs` service does not delegate the controllers required by the systemd case. The pinned Rocky fixture also resolves to `linux/amd64` on this `arm64` session. |
+| Static checks | `git diff --check`, `tools/legacy-names.py`, strict OpenSpec validation and the Git privacy identity check passed. |
+
+The selector ran against `launcher/engine/Containerfile`,
+`docs/validation.md` and
+`openspec/changes/upgrade-session-engine-podman/tasks.md`.
+
+```text
+3 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py test_engine test_image_pins
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate upgrade-session-engine-podman --strict
+Runner modes:
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh -k SessionEngineTests
+  bash tests/run-runtime.sh --network -k test_offline_session_engine_has_no_external_path
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+### Follow-up after closure
+
+Repeat full qualification, both session-state modes, the nested systemd
+case and the offline engine network case in the reference release runs.
+Adopt the shared engine recipe through the normal wrapper release process.
+
 ## Change `refresh-proxy-python-base` (2026-12-19)
 
 ### Upstream admission

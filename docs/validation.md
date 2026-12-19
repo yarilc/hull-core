@@ -1,5 +1,74 @@
 # Validation record
 
+## Change `upgrade-windows-validation-node` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 18:09 UTC reviewed the final Krypton maintenance LTS
+releases after the Windows validation pin. The [Node.js distribution index](https://nodejs.org/dist/index.json)
+still lists 24.24.0 as the newest 24.x release. The
+[GitHub release API](https://api.github.com/repos/nodejs/node/releases)
+confirms both releases are final. The index dates 24.24.0 to December 7.
+The later publication time in the table governs the 36-hour check.
+
+| Input | Current pin | Releases after the pin (UTC) | Excluded | Decision | Pending |
+| --- | --- | --- | --- | --- | --- |
+| Linux x64 Node.js archive in `tools/windows-validate.ps1` | `24.22.3`, SHA-256 `4f2b175a6d53a5c617a80dba2676238a0688cef28c6da4eba35c7d844e66fcfb` | `24.23.0` on November 30 at 21:47:23 (archive `Last-Modified`), 23:07:40 (GitHub) and 23:08:34 (release notes). `24.24.0` on December 9 at 00:27:04 (archive `Last-Modified`), 08:56:39 (GitHub) and 08:57:26 (release notes). | None. The vendor still lists 24.24.0 and there is no younger 24.x fix. | Admit `24.24.0`, SHA-256 `e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17`. | None. |
+
+- The [24.23.0 notes](https://nodejs.org/en/blog/release/v24.23.0) describe
+  additive API changes and Alpine support updates. The
+  [24.24.0 notes](https://nodejs.org/en/blog/release/v24.24.0) and
+  [December security advisory](https://nodejs.org/en/blog/vulnerability/december-2026-security-releases)
+  cover HTTP, TLS and bundled dependency fixes. The review found no change
+  affecting the validation recipe's endpoints, configuration or licensing.
+  The [Linux x64 build requirements](https://github.com/nodejs/node/blob/v24.24.0/BUILDING.md#platform-list)
+  still list kernel 4.18 and glibc 2.28 as the minimums. The regular admission
+  path covers the security release without waivers.
+- Verified [SHASUMS256.txt](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt)
+  with its [detached signature](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt.sig)
+  using the [Node.js release keyring](https://github.com/nodejs/release-keys).
+  The signature was made on December 9 at 08:17:26 UTC by key
+  `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`. The downloaded
+  [Linux x64 archive](https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz)
+  matched the signed SHA-256. The version, URL and SHA-256 match
+  `node-toolchain/recipes/node24.x86_64.json`.
+- The [Node.js release schedule](https://github.com/nodejs/Release#release-schedule)
+  lists April 30, 2028 as the end of security support for 24.x, outside the
+  180-day reporting window.
+
+### Session verification
+
+The Linux arm64 session ran the PowerShell container checks and the Python
+unit tests in parallel. The diff changes only the embedded recipe's version,
+archive URL and SHA-256.
+
+| Check | Result |
+| --- | --- |
+| `bash tools/powershell.sh .` | PSScriptAnalyzer 1.25.0 reported zero warnings or errors in `localhost/powershell:1.0.0`. All 78 shim cases passed. |
+| `python3 -B tools/parallel_tests.py test_alignment test_windows_bootstrap test_windows_enter` | All 51 tests passed. |
+| Generated recipe and saved snapshot | Evaluated the embedded assignment in PowerShell, then ran `python3 -I -B setup/toolchains.py check <recipe>`. Hull accepted `validate-node24 24.24.0`. Saving and reloading the normalized recipe through the helpers used by registration and restore preserved the version, URL and SHA-256. |
+| `git diff --check`, `python3 -I tools/legacy-names.py` and `openspec validate upgrade-windows-validation-node --strict` | Passed. |
+| Windows PowerShell 5.1 | Pending after closure. The Linux arm64 session has no Windows PowerShell 5.1 or Windows Podman machine. Run the validation against an authorized disposable Windows checkout and confirm add, launch and restore. |
+
+`python3 -I tools/select-tests.py` used the actual changed paths
+`docs/validation.md`, `openspec/changes/upgrade-windows-validation-node/tasks.md`
+and `tools/windows-validate.ps1`.
+
+```text
+3 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_windows_bootstrap test_windows_enter
+Lint:
+  bash tools/powershell.sh .
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate upgrade-windows-validation-node --strict
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
 ## Change `migrate-powershell-lint-lts` (2026-12-19)
 
 ### Upstream admission

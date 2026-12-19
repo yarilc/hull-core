@@ -1,5 +1,81 @@
 # Validation record
 
+## Change `upgrade-actions-setup-python` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 01:01 UTC admits `actions/setup-python` v7.1.0 at
+`6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`. The two Hull workflows and
+two kit templates pinned v5.6.0 at `a26af69be951a213d495a4c3e4e4022e16d87065`.
+GitHub's Git refs resolved both tags to the stated commits. The old
+`action.yml` declares `node20` and the admitted
+[action metadata](https://github.com/actions/setup-python/blob/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0/action.yml)
+declares `node24`. GitHub retired the Node.js 20 hosted runner runtime.
+[GitHub runner lifecycle](https://github.blog/changelog/2026-09-23-node-20-is-no-longer-available-in-github-actions/).
+
+| Version reviewed | GitHub publication time (UTC) | Review |
+| --- | --- | --- |
+| v6.0.0 | 2025-09-04 03:14:37 | Node.js 24 and Actions Runner 2.327.1 or later. Added version and pip options and updated dependencies. |
+| v6.1.0 | 2025-11-25 02:46:03 | Added an optional `pip-install` input and expanded GraalPy support. |
+| v6.2.0 | 2026-01-22 03:04:50 | Updated Node.js 24 dependencies and Python test data. |
+| v6.3.0 | 2026-06-24 02:48:35 | Added RHEL support, distro-aware dependency cache keys and cache fixes. |
+| v7.0.0 | 2026-07-20 03:15:01 | Moved the action to ESM, removed the unused `pip-install` input and improved manifest retry and validation. |
+| v7.1.0 | 2026-10-22 02:56:04 | Added distribution mirror inputs and dependency fixes. The latest stable release is available and passes the 36-hour window. |
+
+Publication times and release notes came from the
+[GitHub release list](https://github.com/actions/setup-python/releases).
+The latest release metadata and the upstream tags agree on v7.1.0.
+The [advisory index](https://github.com/actions/setup-python/security/advisories)
+has no published advisory and the license comparison confirms MIT on both pins.
+The new mirror inputs are optional. The workflows select `python-version: '3.12'`
+on `ubuntu-24.04` using the default hosted tool cache. If there is no
+matching interpreter, the action can retrieve the manifest from
+`raw.githubusercontent.com` and the CPython archive from
+`actions/python-versions` releases. The vendor manifest lists Python 3.12.16
+archives for Ubuntu 24.04 on x64 and arm64. The workflow inputs, job
+permissions and default `check-latest: false` behavior are preserved.
+[Tool cache and distribution documentation](https://github.com/actions/setup-python/blob/v7.1.0/docs/advanced-usage.md)
+and [Python release manifest](https://github.com/actions/python-versions/blob/main/versions-manifest.json).
+
+### Session verification
+
+The four workflow diffs contain only the `setup-python` SHA and version
+comment. The selector ran against the change branch working tree:
+
+```text
+6 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_release_packaging test_setup test_verify_published_release
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate upgrade-actions-setup-python --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Three Luna subagents ran separate prepared scripts and logs on Linux aarch64
+with Python 3.11.2, OpenSpec 2.3.0 and Podman client 4.3.1 against server 6.2.0.
+The main agent checked the logs and compared the native setup exceptions
+with the pre-change baseline.
+
+| Check | Result |
+| --- | --- |
+| Selected alignment, kit packaging, product packaging and release verification unit tests | 98 passed. |
+| Selected launcher, macOS launcher and setup unit tests | Native candidate: 342 tests, 337 passed and one WSL drive-root test skipped. Six architecture exceptions across four setup fixtures reproduced with identical test IDs and errors on the pre-change tree, matching the checkout change's validation. |
+| Product release packaging dry run | Both archive formats matched across 89 files. Archive self-check, CLI smoke and SHA256SUMS verification passed. |
+| Actionlint 1.7.7 | Kit workflows passed with ShellCheck. Hull workflow syntax and expression lint passed. The full Hull lint reported the same pre-existing `SC2016` on baseline and candidate. |
+| Propagation rehearsal | All six wrapper and ten kit disposable checkouts received byte-identical workflow copies and passed their reference manifest tests. Candidate reference tags were confined to the rehearsal. |
+| Offline Python selection | The official action bundle at the pinned SHA ran under Node.js 24.24.0 in a network-disabled Linux arm64 container. It resolved the `3.12` input to cached CPython 3.12.3, emitted the version and interpreter PATH, and the selected executable reported 3.12.3. |
+| Whitespace, legacy names and strict OpenSpec change validation | Passed. |
+
+### Follow-up after closure
+
+- Include the pin in the coordinated Hull and kit reference adoptions
+  alongside the other Node.js 24 Actions changes.
+- Confirm Python selection in the first hosted CI and, when run, tag release
+  jobs after the authorized push.
+
 ## Change `upgrade-actions-checkout` (2026-12-19)
 
 ### Upstream admission
@@ -87,8 +163,8 @@ errors are the architecture-dependent `test_setup` cases:
 
 - Include the pin in the coordinated Hull and kit reference adoptions
   alongside the other Node.js 24 Actions changes.
-- Confirm hosted CI and, when run, tag release verification after the
-  authorized push. Hosted execution remains pending.
+- On 2026-12-19 the operator reported that all hosted CI checks for this
+  change passed. Tag release verification is pending when a release runs.
 
 ## Change `fix-non-dumpable-guard-tests` (2026-12-18)
 

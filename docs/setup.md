@@ -243,7 +243,7 @@ refresh and apply questions. Builds and pulls are
 host maintenance: their network traffic, including build-time package downloads,
 is outside runtime egress filtering even when the chosen session mode is offline.
 Preparation needs outbound HTTPS (443) to the container registry (`docker.io`),
-Debian (`deb.debian.org`), Alpine (`dl-cdn.alpinelinux.org`) and npm
+Debian (`deb.debian.org`), Alpine (`cdn.alpinelinux.org`) and npm
 (`registry.npmjs.org`); it does not need port 80. Debian packages are fetched
 over verified HTTPS, so hosts that block plain HTTP can still build. On networks
 that intercept TLS, answer yes to host CA trust and select a bundle containing the

@@ -4,6 +4,7 @@ import io
 import json
 import os
 from pathlib import Path
+import platform
 import secrets
 import shlex
 import shutil
@@ -25,8 +26,13 @@ WRAPPER = ROOT / 'hull-core.sh'
 IMAGE = os.environ.get('HULL_CORE_IMAGE', 'localhost/hull-core:latest')
 ENGINE_IMAGE = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
 # A small local image the library copies into its store (pinned, already in the engine).
-SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
-                        'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
+DEFAULT_SAMPLES = {
+    'x86_64': 'docker.io/library/alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1',
+    'aarch64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+    'arm64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+}
+SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE',
+                        DEFAULT_SAMPLES.get(platform.machine(), DEFAULT_SAMPLES['x86_64']))
 # The systemd cases' image (support-nested-systemd-containers, design D6): an image that starts
 # /sbin/init, else the fixture built from its recipe on the pinned Rocky Linux 9 init image.
 SYSTEMD_SAMPLE = os.environ.get('HULL_TEST_SYSTEMD_SAMPLE', '')

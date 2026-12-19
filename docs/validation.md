@@ -1,5 +1,211 @@
 # Validation record
 
+## Change `migrate-guard-compiler-alpine` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 02:15 UTC admits Alpine Linux `3.25.1`
+(`docker.io/library/alpine` multi-architecture OCI image index
+`sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`) with
+pinned compiler packages `gcc=15.2.0-r9`, `musl-dev=1.2.6-r7`, and
+`binutils=2.45.1-r1`. `network/guard-build.Containerfile` previously pinned
+Alpine `3.20` (`sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc`,
+end of support `2026-04-01`) with `gcc=13.2.1_git20240309-r1`,
+`musl-dev=1.2.5-r4`, and `binutils=2.42-r1`, and the Windows and runtime smoke
+fixtures pinned its `linux/amd64` child
+`sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e`.
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Guard compiler base (`network/guard-build.Containerfile`) and Alpine smoke fixtures (`tools/windows-validate.ps1`, `tests/test_runtime.py`, `tests/test_network_runtime.py`) | Alpine `3.20` index `d9e853e87e55` (`amd64` `c64c687cbea9`, `arm64` `45e09956dc66`) | `3.21.x`–`3.24.x` (older branches); `3.25.0` index `694479177966` (`2026-12-03` [Alpine 3.25.0 notes](https://alpinelinux.org/posts/alpine-3.25.0-released/), `2026-12-04T05:24:30Z` Docker Hub `tag_last_pushed`); `3.25.1` index `deacde40308b` (`2026-12-15` [Alpine 3.25.1 notes](https://alpinelinux.org/posts/alpine-3.25.1-released/), `2026-12-16T05:24:29Z` Docker Hub `tag_last_pushed`); `edge` | `edge`: rolling development branch, not general availability; `3.21` (EOL `2026-11-01`) and `3.22` (EOL `2027-05-01`, within 180 days). Release notes read for `3.21.0`, `3.22.0`, `3.23.0`, `3.24.0`, `3.25.0`, and `3.25.1` | admit Alpine `3.25.1` index `sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e` (`amd64` `sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1`, `arm64` `sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a`) | none |
+| Guard compiler APK packages (`network/guard-build.Containerfile`) | `gcc=13.2.1_git20240309-r1`, `musl-dev=1.2.5-r4`, `binutils=2.42-r1` (`v3.20/main`) | `v3.25/main` (`cdn.alpinelinux.org` `APKINDEX` `x86_64` `2026-12-18T18:01:14Z`, `aarch64` `2026-12-15T12:49:21Z`): `gcc=15.2.0-r9` (built `2026-08-20T23:30:32Z`), `musl-dev=1.2.6-r7` (built `2026-11-30T08:04:55Z`), `binutils=2.45.1-r1` (built `2026-01-08T14:49:10Z`) | none: all three versions and their transitive dependencies match identically across `x86_64` and `aarch64`, and all builds exceed 36 hours; [Alpine `v3.25` secdb](https://secdb.alpinelinux.org/v3.25/main.json) and `aports` `3.25-stable` history reviewed | admit `gcc=15.2.0-r9`, `musl-dev=1.2.6-r7`, `binutils=2.45.1-r1` | none |
+
+- **Timestamps and age:** Docker Hub `tag_last_pushed` for `3.25.1` is
+  `2026-12-16T05:24:29Z` (`3.25`: `2026-12-16T05:24:26Z`), later than the OCI
+  image config `created` timestamps (`2026-12-16T01:13:48Z` `linux/amd64`,
+  `2026-12-16T01:13:42Z` `linux/arm64`) and the `2026-12-15` announcement,
+  making the release ~68.8 hours public at the check (well past the 36-hour
+  window). No `3.25.2` or `3.26` release or withdrawal exists.
+- **Registry index and platform verification:** `registry-1.docker.io` resolved
+  `3.25`, `3.25.1`, and `latest` to the same OCI image index
+  `sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e`
+  containing `linux/amd64`
+  (`sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1`,
+  pulled image ID `846446f1570e`) and `linux/arm64/v8`
+  (`sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a`,
+  pulled image ID `d465dffe275a`).
+- **Alpine and APK changes across `3.20` -> `3.25.1`:**
+  - **Compiler and static dependencies:** GCC moves from `13.2.1` to `15.2.0-r9`,
+    musl from `1.2.5-r4` to `1.2.6-r7`, and binutils from `2.42-r1` to
+    `2.45.1-r1`. In Alpine `v3.25`, `gcc=15.2.0-r9` explicitly depends on
+    `libgcc-static=15.2.0-r9` (alongside `binutils`, `libgcc`, `libgomp`,
+    `libatomic`, `libstdc++`, `gmp=6.3.0-r4`, `isl26=0.26-r2`, `mpfr4=4.2.2-r0`,
+    `mpc1=1.3.1-r1`, `jansson=2.15.1-r0`, and `zstd-libs=1.6.0-r1`). Both
+    `x86_64` and `aarch64` resolve the exact same 14 installed packages (30
+    total) without `linux-headers`.
+  - **`apk-tools` v3 and bootstrap CA:** Alpine 3.23 upgraded `apk-tools` to v3
+    (`3.0.12-r0` in the `3.25.1` base image). `/etc/ssl/certs/ca-certificates.crt`
+    is still present (`ca-certificates-bundle-20261020-r0`), and direct testing
+    confirmed `apk` v3 still enforces `SSL_CERT_FILE` (refusing an empty bundle
+    with `TLS: server certificate not trusted` and succeeding with the bootstrap
+    bundle).
+  - **Changed build-time network endpoint:** Alpine `3.25.1`'s default
+    `/etc/apk/repositories` moved from `https://dl-cdn.alpinelinux.org/alpine/...`
+    to `https://cdn.alpinelinux.org/v3.25/{main,community}`. `docs/setup.md`
+    updates the documented Alpine build-time endpoint in this change; wrappers
+    update their own `docs/setup.md` on adoption.
+- **Security advisories, licenses, support windows, and emergencies:**
+  - `secdb` (`v3.25/main.json`, `Last-Modified` `2026-12-18T03:26:27Z`) confirms
+    `musl=1.2.6-r7` includes `CVE-2025-26519`, `CVE-2026-6042`,
+    `CVE-2026-40200`, and `CVE-2026-107891`, `binutils=2.45.1-r1` includes
+    `CVE-2025-0840`, `CVE-2025-1153`, and `CVE-2025-3198`, and `libssl3=3.5.10-r0`
+    includes all listed OpenSSL 3.5 fixes.
+  - `busybox` `1.38.0-r10`..`r13` (`2026-12-16`..`17`, on `x86_64` `APKINDEX`
+    only; not yet in a `3.25.2` base image or `aarch64` `APKINDEX`) fix
+    `CVE-2026-38753` (`awk` UAF), `CVE-2025-60876` (`wget` header injection),
+    `CVE-2026-124747` (`wget` FTP resume), and `CVE-2026-38755` (`ash` recursion
+    limit). None apply to the family's use (`ENTRYPOINT ["gcc"]` offline static
+    build of trusted `network/guard.c`, and offline fixture `true`/`wget`
+    probes), and no emergency applies.
+  - Licenses are unchanged (`gcc`: `GPL-2.0-or-later AND LGPL-2.1-or-later`;
+    `musl-dev`/`musl`: `MIT`; `binutils`:
+    `GPL-2.0-or-later AND LGPL-2.1-or-later AND BSD-3-Clause`).
+  - Support windows ([Alpine releases](https://www.alpinelinux.org/releases/),
+    `releases.json`): `v3.20` ended `2026-04-01` (past EOL); `v3.25` is
+    supported until `2028-11-01` (beyond 180 days).
+
+### Pin update
+
+Each changed input matches the admission above:
+
+- `network/guard-build.Containerfile`: index `d9e853e87e55` -> `deacde40308b`,
+  and the three APK pins -> `gcc=15.2.0-r9`, `musl-dev=1.2.6-r7`,
+  `binutils=2.45.1-r1`;
+- `tools/windows-validate.ps1`: the `linux/amd64` child `c64c687cbea9` ->
+  `4982316723c1`;
+- `tests/test_runtime.py` and `tests/test_network_runtime.py`: the default
+  engine sample is now the child of the host architecture (`amd64`
+  `4982316723c1`, `arm64` `b5ac4df5e996`) instead of the `amd64` child alone.
+  `HULL_TEST_ENGINE_SAMPLE` still overrides it;
+- `tests/test_setup.py` and `tests/test_image_pins.py`: the expected index and
+  package pin;
+- `docs/setup.md`: the Alpine build-time host `cdn.alpinelinux.org`, and
+  `network/README.md`: the measured toolchain identities below.
+
+**Static-PIE guard.** GCC 15 in Alpine 3.25 builds position-independent
+executables by default, so the unchanged `-static` flags yield a
+self-relocating static-PIE guard: `ET_DYN`, no `PT_INTERP`, and one
+`PT_DYNAMIC` segment with self-relocation entries only. The old
+`verify_guard_elf` refused any `PT_DYNAMIC`, and the first ELF inspection
+rejected both new guards. A `-no-pie` build yields `ET_EXEC` without
+`PT_DYNAMIC` (`amd64` `f5fc1353b…`, `arm64` `34092d801…`), but it would change
+the documented flags and drop address randomization for the guard. The change
+keeps the flags instead (design decision 2), and `verify_guard_elf` admits one
+`PT_DYNAMIC` in an `ET_DYN` executable marked `DF_1_PIE` whose tags are all
+self-relocation, symbol, init/fini or flag entries. It still refuses
+`PT_INTERP`, a second dynamic segment, a dynamic segment in `ET_EXEC`, a
+missing `DF_1_PIE`, `DF_ORIGIN`, `DF_SYMBOLIC`, `DF_TEXTREL`, an unterminated
+or out-of-bounds segment, and every external loading tag such as `DT_NEEDED`,
+`DT_RPATH`, `DT_RUNPATH` or `DT_JMPREL`. `tests/test_platform.py` covers each
+refusal with a synthetic ELF, and `tests/test_guard.py` runs the same check on
+the real guard.
+
+### Session verification
+
+Two sessions on Linux `aarch64` (workspace on `virtiofs`) with Python 3.11.2,
+OpenSpec 2.3.0, and Podman client 4.3.1 against server 6.2.0 over TCP. The first
+(02:15-02:27 UTC) had registry access, built the toolchains and the guards, and
+ran the real guard component tests after the last code edit (02:24 UTC). The
+second (from 13:15 UTC) had no outbound access: the proxy answered `502` and
+the engine failed DNS for `registry-1.docker.io`. Its engine no longer held the
+first session's images. It re-verified the built guards and ran the selected
+unit modules, lint and checks. Three subagents ran prepared scripts with their
+own scratch directories and logs under
+`.scratch/migrate-guard-compiler-alpine/` (removed after recording). Only the
+checks script used containers, one at a time. Every log was read directly.
+
+| Architecture | Toolchain image ID | Guard SHA-256 (two builds, byte-identical) | ELF |
+| --- | --- | --- | --- |
+| `aarch64` (native, through `network/build-guard.sh`) | `a7aa5bad98584f6da5b15dc44ac7e96e1cc31e863dab8837ab7fcdbd94dcca26` | `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28` | `ET_DYN` static-PIE, no `PT_INTERP`; tags `INIT`, `FINI`, `INIT_ARRAY(SZ)`, `FINI_ARRAY(SZ)`, `GNU_HASH`, `STRTAB`, `SYMTAB`, `STRSZ`, `SYMENT`, `DEBUG`, `RELA`, `RELASZ`, `RELAENT`, `FLAGS=BIND_NOW`, `FLAGS_1=NOW\|PIE`, `RELACOUNT` |
+| `x86_64` (emulated `linux/amd64` build, exact `build-guard.sh` flags) | `9f49ace2a2652bb8454595f19673653acab19fc6a06e84985d958cd3d51172f9` | `2439db5fe7264e09f2cfab1677a285fece87a014bcb91f5cc85f88dd4c47163b` | the same type and tag set |
+
+Both toolchains report Alpine 3.25.1, `gcc (Alpine 15.2.0) 15.2.0` and
+`GNU ld (GNU Binutils) 2.45.1`, with the same 14 installed packages. The guards
+report `hull-egress-guard abi3-seccomp-mux-v2 required-abi=3 uapi=linux-v6.6
+mux=2`, with `seccomp=native-aarch64` and `seccomp=native-x86_64`. On
+`aarch64`, the probe reported `Landlock ABI 10; required >= 3; query-only,
+enforcement unverified`.
+
+| Check | Result |
+| --- | --- |
+| `verify_guard_elf` on the built guards (second session) | Both static-PIE guards and both `-no-pie` builds are accepted for their own architecture and refused for the other one. |
+| `test_guard` component cases with the real `aarch64` toolchain (first session, `HULL_GUARD_TESTS=1`, host Python) | Passed: 12 tests. They are the 2 `GuardRevisionSource` cases and 10 `GuardTests` cases, among them `test_static_identity_and_repeatable_build` (now through `verify_guard_elf`), `test_operator_packaging_uses_same_static_immutable_artifact` and `test_no_runtime_bypass_and_loader_environment_cannot_preempt_guard`. |
+| The 17 selected unit modules, candidate (`677fbe9` and the working tree) | 481 tests: 6 failures, 24 errors and 106 skipped, from 19 failing IDs. |
+| The same modules on a clean export of `677fbe9` | 480 tests: 6 failures, 24 errors and 106 skipped, from the same 19 IDs. The one extra candidate test, `test_static_pie_dynamic_segment_validation`, passed. The 19 fail for session reasons. In `test_qualification`, 7 hit denied `AF_UNIX` operations. Most of the others are `amd64` fixtures on an `aarch64` host. In `test_session`, 3 give an `amd64` platform record that the restricted-platform rules refuse, and 1 expects the `x86_64` filter. In `test_setup`, 2 are refused by the same architecture rule, and 2 stop on the fake engine's `amd64` image report. The other 4 in `test_setup` hit a bad descriptor (2), an inaccessible socket (1) and the missing SELinux labeling (1). |
+| `test_image_pins` and `test_platform` | Passed: 9 and 8 tests, including the guard recipe pin and the static-PIE cases. |
+| Python 3.9.25 compile (Rocky Linux 9 image, read-only checkout, no bytecode written) | Passed: the 7 selected files. |
+| `bash tools/powershell.sh .` | Passed: zero PSScriptAnalyzer findings, 78 shim cases and 0 failed. |
+| `git diff --check`, `tools/render_docs.py --check`, `tools/legacy-names.py`, `openspec validate migrate-guard-compiler-alpine --strict`, `privacy.py identity` | Passed. |
+
+The selector ran against the 15 changed paths:
+
+```text
+15 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_dependency_mirror test_guard test_image_pins test_mirror_profiles test_network_policy test_network_runtime test_platform test_qualification test_runtime test_session test_setup test_setup_runtime test_setup_wrapper test_tls_proxy test_windows_bootstrap test_windows_enter
+Lint:
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): network/control.py tests/test_guard.py tests/test_image_pins.py tests/test_network_runtime.py tests/test_platform.py tests/test_runtime.py tests/test_setup.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate migrate-guard-compiler-alpine --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Unavailable in the session:
+- All seven runner modes, `--guard` included, exited 125 before test
+  discovery. `localhost/hull-core:latest` is absent and the pull from
+  `localhost` is refused. The guard toolchain image is absent, and without
+  outbound access the session could rebuild neither image. The 14 `test_guard`
+  cases that need the runner therefore did not run with the new guard: the
+  production filter and Landlock on the real kernel, terminal signals, nested
+  mounts, provider preconnect and guarded multiplex.
+- The changed expectation in `test_setup`'s
+  `test_recipe_acquisition_preserves_pins_and_build_failure`: on `aarch64` the
+  test stops before it, as on the baseline, because the fake engine reports
+  `linux/amd64`.
+- A native `x86_64` guard build and run: the `x86_64` guard was built under
+  emulation and only inspected.
+- `tools/windows-validate.ps1` on Windows PowerShell 5.1.
+
+### Follow-up after closure
+
+- On WSL and on the native Linux host, build the guard toolchain and the
+  runtime image from these pins, and run the seven runner modes, `--guard` in
+  full. Record the toolchain image ID and guard SHA-256 for each architecture,
+  and confirm that the static-PIE guard passes the production filter and
+  Landlock cases.
+- On an `x86_64` host, confirm `test_recipe_acquisition_preserves_pins_and_build_failure`.
+- On a Windows host, run `tools/windows-validate.ps1` on Windows PowerShell 5.1
+  with the new Alpine `amd64` child.
+- At the next reference release, the wrappers adopt the new compiler, the
+  static-PIE check and the documented build host.
+
 ## Change `upgrade-shellcheck` (2026-12-19)
 
 ### Upstream admission

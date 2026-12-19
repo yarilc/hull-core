@@ -39,6 +39,15 @@ six wrappers, with the same plan: 14 modified shared files, one added
 asks to review two `AGENTS.md` lines that name `.github/scripts/privacy.py`,
 which the adoption adds.
 
+**Tag.** `release-hull-ref-20` was merged into `main` with `--no-ff` as
+`1c2859840711160633d319274258df359e025ba0`, and the local annotated tag
+`hull-ref-20` points to that merge. `git diff --name-only a0107a6 1c28598`
+lists only `docs/` files and the shared memory, none of them among the 125
+files of the wrappers' manifest. The tag's shared inventory is therefore the
+one the session checks below used. Against the merge, the six dry runs
+`hull-ref-19 HEAD` exited 0 with the plan above. `hull-ref-19` still peels to
+`7d06d4e`, and `privacy.py check --ref` passed for the tag and for `main`.
+
 **Environment.**
 - Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, with the workspace on
   `virtiofs`. Host Python 3.11.2, without `/usr/local/bin` in `PATH`, and Git
@@ -97,6 +106,7 @@ It printed:
 | Static checks | `git diff --check` and `git diff --check hull-ref-19 HEAD`, `render_docs.py --check`, `legacy-names.py`, and `bash -n` on the four shell scripts changed since `hull-ref-19` exited 0. `parity.py check block section` printed `block: aligned`, `section: aligned` and `claude: aligned`. |
 | Strict OpenSpec | `migrate-hull-runtime-node24` and six capabilities are valid. `network-egress` exits 1 with five requirement-length warnings only, the same five as at `hull-ref-19` with the same CLI. |
 | Core packaging dry-run | `SOURCE_DATE_EPOCH` came from `a0107a6`, with `--source-repository yarilc/hull-core` and `--source-revision a0107a6f2eca7d841eba45a6d95fc1fa14861605`. `hull-core-v1.1.0.tar.gz` and `.zip` were packaged, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
+| Core packaging dry-run at the tag | After the merge, the same dry-run ran in a clean worktree of `1c28598`, the commit the tag `hull-ref-20` points to: `SOURCE_DATE_EPOCH` from it (`1797715326`), `--source-repository yarilc/hull-core` and `--source-revision 1c2859840711160633d319274258df359e025ba0`. `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output and the worktree were removed. |
 | `--guard`, without the three `test_guarded_multiplex_*` cases | 22 tests: 20 passed and 2 failed, with at most 2 containers. The production guard built from the new toolchain has SHA-256 `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`, as in "Change `migrate-guard-compiler-alpine`". Both rewritten guard tests passed. `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its unguarded positive control: the session engine refuses `AF_VSOCK` with `EPERM`. `test_production_filter_and_landlock_on_real_rootless_kernel` fails at `(41, 14)`: `tests/guard_runtime_fixture.py` is x86_64-only, with syscall 41 as `socket` and an i386 `int 0x80`. |
 | `--guard` baseline | The same selection at `hull-ref-19`, with its Alpine 3.20 toolchain (`1c0c352ed4ec…`) and guard `5f4b5f69…`: 22 tests and 4 failures. The same two tests fail with the same errors, and the two tests that `fix-non-dumpable-guard-tests` rewrote fail with `Permission denied: '/proc/1/fd'`. |
 | `--setup` | 133 tests, 1 failure and 6 errors, all among the unit suite's `test_setup` IDs. |

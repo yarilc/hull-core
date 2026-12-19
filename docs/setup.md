@@ -837,7 +837,7 @@ The guest's launch engine must delegate a cgroup v2 subtree with the systemd
 cgroup manager for this check.
 
 ```bash
-sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052
+sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25
 podman pull "$sample"
 podman image inspect --format '{{.Os}}/{{.Architecture}}' "$sample"
 HULL_RUNTIME_TESTS=1 HULL_TEST_SYSTEMD_SAMPLE="$sample" \
@@ -847,7 +847,7 @@ HULL_RUNTIME_TESTS=1 HULL_TEST_SYSTEMD_SAMPLE="$sample" \
 Run the check from the reference checkout inside the guest with the runtime
 and session-engine images prepared. It imports the exact local image, starts a
 nested systemd container, and checks a unit and its journal. The platform and
-manifest digest are published in the [Rocky Linux ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052).
+manifest digest are published in the [Rocky Linux ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25).
 
 ## Readiness and authentication
 

@@ -21,7 +21,7 @@ from mirror import Client  # noqa: E402
 from proxy import Proxy, Traffic  # noqa: E402
 import relay  # noqa: E402
 
-ROCKY = 'docker.io/rockylinux/rockylinux@sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086'
+ROCKY = 'docker.io/rockylinux/rockylinux@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d'
 AMAZON = 'localhost/al2023-systemd:1.0.0'
 BASE_URL = 'http://127.0.0.1:18081/mirror/fixture/rpm/'
 REPO = 'hull-mirror-test'

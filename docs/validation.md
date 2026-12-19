@@ -1,5 +1,94 @@
 # Validation record
 
+## Change `refresh-rocky-test-sample` (2026-12-19)
+
+### Upstream admission
+
+The 2026-12-19 18:25–18:29 UTC check found `9-ubi-init` active in the
+[Docker Hub tag API](https://hub.docker.com/v2/repositories/rockylinux/rockylinux/tags/9-ubi-init).
+The tag still pointed to index
+`sha256:64a737ce96c437fd1362f5419e4b176fc07343cfed2a258a2d8dc44447a236aa`,
+published on December 13 at 14:13:45 UTC. Both Linux children were pulled
+by digest and inspected. The index had been public for more than 36 hours,
+and the tag showed no newer build, withdrawal or younger image fix.
+
+| Input | Current pin and OCI creation (UTC) | Releases after the pin (UTC) | Excluded | Decision | Pending |
+| --- | --- | --- | --- | --- | --- |
+| Linux amd64 test fixtures | `sha256:99cbe0f114cc4a71cca40a014d690251bb13df65ebc3fb06ff6ec1037e0e1086` (November 22 at 07:49:15) | December 6 sibling build `3e35859042c5` (OCI creation at 08:36:20). December 13 child `0e02ee0d2051` (Docker Hub child push at 14:13:35). | None | Admit `sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d`. | None |
+| Linux arm64 explicit systemd sample | `sha256:6e04b867e63ac2a5c473bbe838e36661f48cb89227ee2761ba8efe02e04ff052` (October 25 at 05:48:41) | December 6 sibling build `3ac11d4ef367` (OCI creation at 08:37:06). December 13 child `583f3198533d` (Docker Hub child push at 14:13:39). | None | Admit `sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25`. | None |
+
+- Rocky publishes no per-build notes for this tag. The [Rocky Linux 9.9 release notes](https://docs.rockylinux.org/latest/releases/release_notes/9_9/)
+  cover the arm64 minor upgrade. Their ZFS, FIPS ML-DSA RPM signing and
+  EFI capsule issues are outside the fixture's use. The examined image
+  labels and config retain the Rocky UBI Init provenance, BSD-3-Clause
+  image license, `/sbin/init` command and `SIGRTMIN+3` stop signal.
+- `rpm -qa` on the extracted RPM databases found 161 packages per image.
+  The December 6 and 13 inventories match within each architecture.
+  The November amd64 pin already had the same package NEVRAs. The arm64
+  image moved from Rocky 9.8 to 9.9 with 92 upgrades and zero removals,
+  additions or downgrades. The new systemd is `252-79.el9_9.1.rocky.0.1`,
+  DNF is `4.14.0-37.el9.rocky.0.1`, and RPM is `4.16.1.3-43.el9_9`.
+- Compared installed RPM versions with the Rocky Linux 9 RLSA package lists
+  in the [Apollo errata API](https://apollo.build.resf.org/v2/advisories)
+  from the old builds through the feed refresh at 18:03:43 UTC on December
+  19. The arm64 upgrade reaches the published versions for
+  [RLSA-2026:99593](https://errata.rockylinux.org/RLSA-2026:99593) (RPM) and
+  [RLSA-2026:98512](https://errata.rockylinux.org/RLSA-2026:98512) (glibc).
+  Both previous and admitted fixtures predate the package fixes from
+  [RLSA-2026:111400](https://errata.rockylinux.org/RLSA-2026:111400) (RPM),
+  [RLSA-2026:110819](https://errata.rockylinux.org/RLSA-2026:110819) (glibc),
+  [RLSA-2026:113916](https://errata.rockylinux.org/RLSA-2026:113916) (D-Bus)
+  and [RLSA-2026:115016](https://errata.rockylinux.org/RLSA-2026:115016)
+  (Expat). These package updates warrant a recheck when the next fixture
+  image is published. There is no newer fixture image to admit through
+  the emergency path at this check.
+- [Rocky Linux's lifecycle](https://docs.rockylinux.org/releases/) lists
+  security support for Rocky Linux 9 through 2032-05-31, outside the
+  180-day reporting window.
+
+### Session verification
+
+The Linux `aarch64` session used Podman 4.3.1 with the rootless 6.2.0
+session service, cgroup v2 and the `cgroupfs` manager. The recipe, RPM
+runner default and Molecule target use the admitted amd64 digest. The
+explicit ARM64 sample in `docs/setup.md` uses the admitted arm64 digest.
+
+| Check | Result |
+| --- | --- |
+| Selected unit tests | 18 passed, including all 9 `test_image_pins` cases. The 54 opt-in runtime cases were skipped in unit mode. |
+| Python 3.9 compatibility | `tests/mirror_rpm_runtime.py` compiled with Python 3.9.25 in the selected Rocky arm64 image. |
+| Credential-free RPM mirror integration | Passed on `linux/arm64` with the admitted Rocky digest passed as a positional image override, alongside `localhost/al2023-systemd:1.0.0` (`linux/arm64`). DNF refreshed the controlled repository in both nested systemd containers and builds. Both isolated DNF runs produced the expected mirror failure. |
+| ARM64 systemd sample in the existing session engine | Passed with `--systemd=always --network=none --pull=never` on the admitted arm64 digest. Systemd reported `running`, started `probe.service`, kept `journaled.service` active and captured `journaled-output` in its journal. |
+| Wrapper-driven nested systemd | Unavailable. The targeted `test_systemd_runs_in_nested_containers` invocation with `HULL_TEST_SYSTEMD_SAMPLE` set to the admitted arm64 image skipped at `setUpClass` because `localhost/hull-core-engine:latest` was absent. The session's `cgroupfs` manager also lacks the required systemd delegation. |
+| Full runner modes | Unavailable in this session. The default and `--network` modes require the reference runtime image, and `--network` also selects the guard toolchain, both absent here. Native amd64 execution of the RPM and systemd fixtures is pending after closure. |
+| Static checks | `git diff --check`, the rendered docs and legacy name checks, and strict OpenSpec validation passed. |
+
+`python3 -I tools/select-tests.py` used the actual changed paths
+`docs/setup.md`, `docs/validation.md`,
+`openspec/changes/refresh-rocky-test-sample/tasks.md`,
+`tests/fixtures/mirror-molecule/molecule/default/targets.yml`,
+`tests/mirror_rpm_runtime.py` and `tests/systemd-sample.Containerfile`.
+
+```text
+6 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_image_pins test_mirror_validate test_network_runtime test_runtime
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/mirror_rpm_runtime.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate refresh-rocky-test-sample --strict
+Runner modes:
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
 ## Change `upgrade-windows-validation-node` (2026-12-19)
 
 ### Upstream admission

@@ -1,5 +1,103 @@
 # Validation record
 
+## Change `migrate-powershell-lint-lts` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 17:27 UTC admits the PowerShell 7.6.11 LTS Linux
+archives and the Ubuntu 24.04 .NET 10 dependency image already used by
+`powershell-toolchain`. Microsoft still lists 7.6.11 as its
+[LTS release](https://github.com/PowerShell/PowerShell/blob/master/tools/metadata.json).
+The [release API](https://api.github.com/repos/PowerShell/PowerShell/releases/tags/v7.6.11)
+reports a final release published at 2026-12-08 19:28:16 UTC. Both archives
+have earlier asset timestamps and matching download `Last-Modified` headers
+(19:14:32 UTC for x64 and 19:14:17 UTC for arm64, on December 8).
+Downloads of both archives match Microsoft's
+[published checksums](https://github.com/PowerShell/PowerShell/releases/tag/v7.6.11).
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| PowerShell lint runtime | 7.4.7 on Ubuntu 22.04, `mcr.microsoft.com/powershell@sha256:663a172849444279d8e7b50e19977b6e42380eae6856bdc8931ca08e2e03e92a` (linux/amd64, config created 2025-01-30 23:43:57 UTC) | [GitHub releases](https://api.github.com/repos/PowerShell/PowerShell/releases), from 7.4.10 (2025-05-13 16:15:36 UTC) through 7.4.22 (2026-10-25 17:19:31 UTC), 7.5.1 (2025-04-24 21:15:25 UTC) through 7.5.13 (2026-10-25 17:22:11 UTC), 7.6.0 (2026-03-18 18:49:57 UTC) through 7.6.11 (2026-12-08 19:28:16 UTC), and 7.7.0 (2026-11-10 20:18:47 UTC) and 7.7.1 (2026-12-08 19:29:32 UTC) | 7.4 and 7.5 are retired, 7.7 is outside LTS, preview and RC builds are prereleases. The [MCR PowerShell tag list](https://mcr.microsoft.com/v2/powershell/tags/list) has preview 7.6 tags only. `lts-ubuntu-22.04` still resolves to the current digest. The generic `lts` index is older (linux/amd64 config from 2024-04-10) and lists linux/amd64, linux/arm/v7 and windows/amd64. The [Microsoft SDK image](https://mcr.microsoft.com/v2/dotnet/sdk/manifests/10.0.405-noble) carries PowerShell 7.6.11 but its current index `75e4e163eab3` is under 36 hours old (later linux/amd64 config created 2026-12-18 08:28:20.349 UTC, linux/arm64 at 08:28:14.354 UTC). | Admit the 7.6.11 archives for linux/amd64 and linux/arm64 and use the kit's offline installation pattern. | SDK rebuild at 2026-12-19 20:28:20.349 UTC for those two platforms. |
+| .NET 10 Ubuntu Noble dependency base | Ubuntu 22.04 in the old PowerShell image | [MCR `10.0-noble` index](https://mcr.microsoft.com/v2/dotnet/runtime-deps/manifests/10.0-noble): December 8 build already pinned in the kit (later linux/arm64 config created 2026-12-08 01:40:07.501 UTC), December 18 rebuild `77715ec065db` (later linux/arm64 config created 2026-12-18 08:27:24.208 UTC) | December 18 rebuild is under 36 hours old. On arm64 it advances glibc from `2.39-0ubuntu8.12` to `2.39-0ubuntu8.13` and tar from `1.35+dfsg-3ubuntu0.4` to `1.35+dfsg-3ubuntu0.5`. OpenSSL `3.0.13-0ubuntu3.18`, ICU `74.2-1ubuntu3.3` and coreutils `9.4-3ubuntu6.3` match. The [glibc notice](https://ubuntu.com/security/notices/USN-9730-1) concerns libc regex, wide input conversion and legacy encodings, outside this offline lint run's managed regex and UTF-8 input paths. The [tar notice](https://ubuntu.com/security/notices/USN-9755-1) concerns incremental dumps and `--one-top-level`. The build extracts a checksum-verified Microsoft archive with neither mode. | Admit the kit's `sha256:b1a0b1e8116082810ca5962a25a5fbbbc5c1254562305454f6747122dbf25545` index. | Base rebuild at 2026-12-19 20:27:24.208 UTC, tracked by the kit's `refresh-powershell-dotnet-base` change. |
+| PSScriptAnalyzer | 1.25.0 | No later release in the [PowerShell Gallery](https://www.powershellgallery.com/packages/PSScriptAnalyzer/1.25.0), which reports publication on 2026-03-20. The package declares no dependencies. | None. The Gallery download matches the existing pin. | Keep 1.25.0, SHA-256 `14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60`. | None. |
+
+- The selected dependency index includes linux/amd64
+  (`sha256:f80a5cfc950fa1efdc421c53d5f7fefffb372977a8ea4c91aa8472d0f5cba6dd`) and
+  linux/arm64
+  (`sha256:495fb8a80fd00d4d0436dca8df65ed644a75ca5a5ebd7528b896d178d0ea6de3`).
+  The archive pins are `8c0150127a24e1d2058b725d205fde9c64217934f9ff7bb1b5e14ccc68a2d798`
+  for x64 and `92e565d57588b625d3f086b94101bc5b1250cc22d07f50b02b1f7313fee7ebb0`
+  for arm64.
+- The [release notes](https://github.com/PowerShell/PowerShell/releases) and
+  [7.6 upgrade notes](https://learn.microsoft.com/en-us/powershell/scripting/whats-new/what-s-new-in-powershell-76)
+  cover the .NET 10 transition, module and command changes, and removal of
+  update notifications in 7.6.10. The lint command uses the pinned analyzer
+  with `-NoProfile`, local scripts and a fake `wsl.exe`. The built-in
+  ThreadJob module, interactive completion, and Windows-specific packaging
+  changes are outside that path. The MIT PowerShell license is unchanged.
+  The Linux archive moves the runtime to `/opt/microsoft/powershell/7`,
+  retaining `pwsh` on PATH and the analyzer at the shared module path.
+- The [PowerShell advisories](https://github.com/PowerShell/PowerShell/security/advisories),
+  [PSScriptAnalyzer advisories](https://github.com/PowerShell/PSScriptAnalyzer/security/advisories)
+  and [.NET 10.0.16 servicing notes](https://github.com/dotnet/core/blob/main/release-notes/10.0/10.0.16/10.0.16.md)
+  were reviewed. PowerShell 7.6.11 picked up the December .NET servicing
+  release. ASP.NET, NuGet restore, and QUIC advisories are outside the
+  offline lint and shim use. The archive and base both pass regular admission.
+- [Microsoft's lifecycle](https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle)
+  places PowerShell 7.4 and 7.5 end of support on 2026-11-10 and 7.6 LTS
+  end of support on 2028-11-14. Ubuntu 22.04 leaves standard support in May
+  2027, within 180 days of this check, with extended coverage available.
+  Ubuntu 24.04 has standard support through May 2029.
+  [Ubuntu release cycle](https://ubuntu.com/about/release-cycle).
+
+### Session verification
+
+The change replaces the old PowerShell image digest with the admitted Noble
+index and uses the PowerShell archive for the Podman builder's architecture.
+The host verifies the PowerShell archive and analyzer package before the build.
+The network-disabled build repeats both checks, keeps the archives in
+read-only build mounts, and imports and exercises the installed analyzer.
+
+`python3 -I tools/select-tests.py` selected the following checks for
+`docs/validation.md`, `tools/powershell.Containerfile`, `tools/powershell.sh`,
+and `openspec/changes/migrate-powershell-lint-lts/tasks.md`:
+
+```text
+4 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_powershell_tool
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate migrate-powershell-lint-lts --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Independent checks ran in parallel with separate logs on Linux arm64, Python
+3.11.2, and Podman client 4.3.1 with server 6.2.0. ShellCheck and PowerShell
+shared the session engine. The offline install smoke ran first with
+`--network=none --pull=never` against the pre-pulled arm64 child digest
+listed above.
+
+| Check | Result |
+| --- | --- |
+| `test_powershell_tool` | 12 passed. |
+| Offline build and smoke on linux/arm64 | Both checksums passed in the build. The built image reported PowerShell `7.6.11`, .NET `10.0.16`, and PSScriptAnalyzer `1.25.0`. The analyzer smoke passed with no findings, and both build archives were absent from the final image. |
+| `bash tools/powershell.sh .` | Passed on the new fallback image after disabling toolchain discovery, and on the registered toolchain image selected by the explicit override. PSScriptAnalyzer reported no warnings or errors and all 78 shim cases passed in each run. |
+| `bash tools/shellcheck.sh .` | Passed with the pinned ShellCheck 0.12.0 image. Podman emitted an amd64-on-arm64 platform warning. |
+| `bash -n tools/powershell.sh`, `tools/legacy-names.py`, strict OpenSpec validation, `git diff --check` | Passed. |
+| linux/amd64 offline build and smoke | Native execution was unavailable on the session's arm64 engine. The emulated build resolved the admitted amd64 base and verified both inputs before PowerShell failed at module import with `'ValueFromPipeline' property specified was not found`. The unmodified kit recipe also failed under the same emulation with a .NET access violation and QEMU abort. Running the upstream x64 archive directly with a minimal parameter-binding script and no analyzer also produced a QEMU segmentation fault. Microsoft excludes QEMU from [.NET 10 support](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md#notes). |
+
+Follow-up after closure:
+
+- Run `tools/powershell.sh` through the fallback build on a native linux/amd64
+  host to verify the x64 archive's runtime and analyzer together.
+- Run `tools/windows-validate.ps1` on a Windows host with Windows PowerShell
+  5.1, which is unavailable in this Linux session.
+
 ## Change `upgrade-session-engine-podman` (2026-12-19)
 
 ### Upstream admission

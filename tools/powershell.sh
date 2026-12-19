@@ -23,9 +23,10 @@ while IFS= read -r -d '' file; do
 done < <(git -C "$checkout" ls-files -z --cached --others --exclude-standard -- '*.ps1')
 ((${#files[@]})) || { printf 'no *.ps1 files in %s\n' "$checkout" >&2; exit 2; }
 
-# Pinned analyzer. When no registered powershell toolchain image (or explicit
-# HULL_POWERSHELL_IMAGE override) is available, the package is fetched on the
-# host and verified twice: before the fallback build and inside it.
+# Pinned inputs for the fallback image, verified on the host and in the build.
+pwsh_version=7.6.11
+pwsh_sha256_x64=8c0150127a24e1d2058b725d205fde9c64217934f9ff7bb1b5e14ccc68a2d798
+pwsh_sha256_arm64=92e565d57588b625d3f086b94101bc5b1250cc22d07f50b02b1f7313fee7ebb0
 pssa_version=1.25.0
 pssa_sha256=14e634c828eb98efb9f40b2918ba90f139ed5eccdf663a2a747736d996995d60
 pssa_url=https://www.powershellgallery.com/api/v2/package/PSScriptAnalyzer/$pssa_version
@@ -77,24 +78,39 @@ else
     if [[ -n "$toolchain_image" ]] && podman image exists "$toolchain_image"; then
         image=$toolchain_image
     else
-        # The fallback image tag follows the recipe and the pin, so a change builds a new image.
+        # A change to the recipe or any archive pin builds a new image.
         recipe=$here/powershell.Containerfile
-        image=localhost/hull-tools-powershell:$( { cat "$recipe"; printf '%s %s\n' "$pssa_version" "$pssa_sha256"; } \
-            | sha256sum | cut -c1-12)
+        image=localhost/hull-tools-powershell:$( {
+            cat "$recipe"
+            printf '%s\n' "$pwsh_version" "$pwsh_sha256_x64" "$pwsh_sha256_arm64" "$pssa_version" "$pssa_sha256"
+        } | sha256sum | cut -c1-12)
         if ! podman image exists "$image"; then
-            command -v curl >/dev/null || { printf 'curl is required to fetch PSScriptAnalyzer once\n' >&2; exit 2; }
+            command -v curl >/dev/null || { printf 'curl is required to fetch the PowerShell lint archives\n' >&2; exit 2; }
             context=$(mktemp -d)
-            status=0
-            if curl -fsSL --proto '=https' -o "$context/pssa.nupkg" "$pssa_url" \
-                && printf '%s  %s\n' "$pssa_sha256" "$context/pssa.nupkg" | sha256sum --check --quiet -; then
-                podman build --format docker --network=none --build-arg "PSSA_VERSION=$pssa_version" \
-                    --build-arg "PSSA_SHA256=$pssa_sha256" --tag "$image" --file "$recipe" "$context" >&2 || status=$?
-            else
+            trap 'rm -rf -- "$context"' EXIT
+            if ! curl -fsSL --proto '=https' -o "$context/pssa.nupkg" "$pssa_url" \
+                || ! printf '%s  %s\n' "$pssa_sha256" "$context/pssa.nupkg" | sha256sum --check --quiet -; then
                 printf 'cannot fetch or verify PSScriptAnalyzer %s\n' "$pssa_version" >&2
-                status=1
+                exit 1
             fi
+            # Use the builder's architecture when Podman runs remotely.
+            arch=$(podman info --format '{{.Host.Arch}}')
+            case "$arch" in
+                amd64) pwsh_arch=x64; pwsh_sha256=$pwsh_sha256_x64 ;;
+                arm64) pwsh_arch=arm64; pwsh_sha256=$pwsh_sha256_arm64 ;;
+                *) printf 'PowerShell lint image does not support Podman architecture %s\n' "$arch" >&2; exit 1 ;;
+            esac
+            pwsh_url="https://github.com/PowerShell/PowerShell/releases/download/v$pwsh_version/powershell-$pwsh_version-linux-$pwsh_arch.tar.gz"
+            if ! curl -fsSL --proto '=https' -o "$context/powershell.tar.gz" "$pwsh_url" \
+                || ! printf '%s  %s\n' "$pwsh_sha256" "$context/powershell.tar.gz" | sha256sum --check --quiet -; then
+                printf 'cannot fetch or verify PowerShell %s for %s\n' "$pwsh_version" "$arch" >&2
+                exit 1
+            fi
+            podman build --format docker --network=none --arch "$arch" --build-arg "PWSH_SHA256=$pwsh_sha256" \
+                --build-arg "PSSA_VERSION=$pssa_version" --build-arg "PSSA_SHA256=$pssa_sha256" \
+                --tag "$image" --file "$recipe" "$context" >&2
             rm -rf -- "$context"
-            ((status == 0)) || exit "$status"
+            trap - EXIT
         fi
     fi
 fi

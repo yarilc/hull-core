@@ -1,5 +1,120 @@
 # Validation record
 
+## Change `upgrade-shellcheck` (2026-12-19)
+
+### Upstream admission
+
+The check at 2026-12-19 01:45 UTC admits `docker.io/koalaman/shellcheck`
+`v0.12.0` (`linux/amd64` digest
+`sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514`).
+`tools/shellcheck.sh` previously pinned `v0.11.0` (`linux/amd64` digest
+`sha256:b9389b73c8f26f710a7171cb7d8848a34a9c1e07a7865e727c9ec4ce99f9a83f`).
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Local ShellCheck image (`tools/shellcheck.sh`) | `v0.11.0` `amd64` `b9389b73c8f2` | `v0.12.0` (`2026-12-03T04:47:02Z` GitHub `published_at`; `2026-12-03T04:54:51Z` Docker Hub `tag_last_pushed`); Docker Hub floating `latest` (`2026-12-09T15:25:55Z`) | `latest`: floating development build, not general availability. [v0.12.0 release notes](https://github.com/koalaman/shellcheck/releases/tag/v0.12.0) and `CHANGELOG.md` read | admit `v0.12.0` `amd64` `sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514` | none |
+
+- **Timestamps and age:** the later publication time is Docker Hub
+  `2026-12-03T04:54:51Z` (compared to GitHub `2026-12-03T04:47:02Z`), well past
+  the 36-hour soak window. No newer final release exists, and `v0.12.0` is not
+  withdrawn or marked pre-release.
+- **Registry index verification:** `registry-1.docker.io` resolved `v0.12.0` to
+  OCI image index
+  `sha256:58f379f5dc85dd049c9795f66706745f7cf9c8638f5149f4a5b87c0d42de4149`
+  containing `linux/amd64`
+  (`sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514`),
+  `linux/arm64` (`sha256:4a749f27551e...`), `linux/arm/v6`, and `linux/riscv64`.
+  Docker Hub `stable` (`2026-12-03T04:54:37Z`) references the same `linux/amd64`
+  and `linux/arm64` digests. Pulling the candidate `linux/amd64` digest on the
+  session Podman engine (`f0042e992e05`) verified `os=linux`, `arch=amd64`, and
+  `shellcheck --version` reporting `0.12.0`.
+- **Advisories, license and support:** the
+  [GitHub security advisories API](https://api.github.com/repos/koalaman/shellcheck/security-advisories)
+  lists 0 published advisories. The `GPL-3.0` `LICENSE` file is byte-identical
+  between `v0.11.0` and `v0.12.0` (SHA-256 `3972dc9744f6...`). ShellCheck has no
+  dated support window (only the latest release is maintained), and no emergency
+  fix applies.
+- **Warning-level check changes reviewed:** `v0.12.0` adds `SC2336` (`cp -R`
+  over `cp -r`), `SC2337` (`grep -q/-m/-L` in pipelines under `pipefail`),
+  optional `SC2338`, and `SC2339`/`SC2340`/`SC2341`/`SC3426` (exit/return
+  validation), and widens `SC2024`/`SC2232` (`doas`/`run0`), `SC2114`/`SC2115`
+  (`rm` on globs/non-canonical paths), `SC2236`/`SC2237` (negated `-n`/`-z` in
+  `test`), and `SC2147` (tilde in `$PATH` in `declare`/`local`/`export`).
+
+### Session verification
+
+`tools/shellcheck.sh` now pins `v0.12.0` (`linux/amd64` digest
+`sha256:f619045892a01fc24fca1f0e496db18fc4f8db6f71bd691d3042ad33bfac6514`,
+previous pin `v0.11.0` `b9389b73c8f2`). A preliminary scan across all 17
+checkouts with `v0.12.0` found zero warnings in all 10 kits, in `hull-jade`,
+`hull-quartz`, and `hull-slate`, and in every shared file (`launcher/`,
+`network/`, `setup/`). It reported 7 new `SC2337` (`grep -q` in a `pipefail`
+pipeline) findings across 4 repositories, all resolved by capturing command
+output or passing a here-string (`<<<`, compatible with Bash 3.2+):
+
+- `hull-core`: `tests/image-smoke.sh:25` (`root_options=$(findmnt ...)` +
+  `grep -Eq ... <<< "$root_options"`) and `tests/smoke-macos.sh:938-939`
+  (`grep -q ... <<< "$xdg_c_err"` / `"$xdg_s_err"`).
+- Sibling wrapper-owned `tests/image-smoke.sh` (fixed on branch
+  `upgrade-shellcheck` and merged `--no-ff` into local `main` with operator
+  approval, leaving `tests/test_launcher.py` untouched): `hull-amber`
+  (`1d7e4c5`, line 22), `hull-cobalt` (`e803af6`, line 26), and `hull-opal`
+  (`554cba2`, lines 70 and 75).
+
+The selector ran against the 5 changed paths in `hull-core`:
+
+```text
+5 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py test_macos_launcher test_powershell_tool test_runtime
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate upgrade-shellcheck --strict
+Runner modes:
+  bash tests/run-runtime.sh
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Three parallel subagents ran prepared scripts with isolated scratch directories
+and logs under `.scratch/upgrade-shellcheck/` (removed after recording) on
+Linux `aarch64` with Python 3.11.2, OpenSpec 2.3.0, and Podman client 4.3.1
+against server 6.2.0. Two subagents (`sc-hull` and `sc-kits`) shared the
+session Podman engine with at most 2 concurrent containers total; `host-checks`
+used no containers. Every log was verified directly.
+
+| Check | Result |
+| --- | --- |
+| `bash tools/shellcheck.sh <checkout>` on all 7 Hull checkouts (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, `hull-slate`) | Passed: exit 0, zero warnings on all 7 checkouts (`hull-core` 20 `*.sh`, `hull-amber` 13, `hull-cobalt` 14, `hull-jade` 12, `hull-opal` 14, `hull-quartz` 14, `hull-slate` 13). |
+| `bash tools/shellcheck.sh <checkout>` on all 10 toolchain kits (`al2023-systemd`, `docgen`, `go`, `jvm`, `node`, `openspec`, `powershell`, `python`, `rocky9-systemd`, `rust`) | Passed: exit 0, zero warnings on all 10 checkouts. |
+| `bash tools/powershell.sh .` | Passed: zero PSScriptAnalyzer findings and 78/78 shim cases passed in `localhost/powershell:1.0.0`. |
+| `python3 -B tools/parallel_tests.py test_macos_launcher test_powershell_tool test_runtime` | Passed: 79 tests ran, 51 passed, 28 skipped (`HULL_RUNTIME_TESTS=1` unset). |
+| `bash -n` on all 6 changed scripts (`hull-core/tools/shellcheck.sh`, `hull-core/tests/image-smoke.sh`, `hull-core/tests/smoke-macos.sh`, and `tests/image-smoke.sh` in `hull-amber`, `hull-cobalt`, `hull-opal`) | Passed. |
+| `git diff --check`, `tools/legacy-names.py` (all 4 modified repos), `openspec validate upgrade-shellcheck --strict`, `privacy.py` | Passed (in the 3 wrappers on `hull-ref-19`, `privacy.py identity` passed and `staged` reported only the known pre-existing `tests/test_launcher.py:1329` entry). |
+
+Unavailable in this session:
+- `bash tests/run-runtime.sh`: `localhost/hull-core:latest` is absent on the
+  session engine and the launcher refuses TCP `CONTAINER_HOST`.
+- Real Apple Silicon macOS checklist (`tests/smoke-macos.sh` on a macOS host
+  with rootless `libkrun` Podman Machine): session runs inside Linux.
+- Live image smoke execution of the edited `tests/image-smoke.sh` inside
+  `hull-core`, `hull-amber`, `hull-cobalt`, and `hull-opal` runtime images.
+
+### Follow-up after closure
+
+- Exercise `tests/image-smoke.sh` (in `hull-core`, `hull-amber`, `hull-cobalt`,
+  and `hull-opal`) and `tests/smoke-macos.sh` during the next reference/wrapper
+  host release and smoke runs.
+- Push `hull-core`, `hull-amber`, `hull-cobalt`, and `hull-opal` when
+  authorized.
+
 ## Kit reference `kit-ref-6` (2026-12-19)
 
 Annotated tag `kit-ref-6` points to `cff7736f2d79` (`Toolchain kit reference:

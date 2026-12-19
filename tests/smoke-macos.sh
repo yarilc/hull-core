@@ -935,8 +935,8 @@ xdg_c_err=$(sed -n 's/^CACHE_ERR=//p' "$ctrl_dir/vm.out" | head -n 1)
 xdg_s_rc=$(sed -n 's/^STATE_RC=//p' "$ctrl_dir/vm.out" | head -n 1)
 xdg_s_err=$(sed -n 's/^STATE_ERR=//p' "$ctrl_dir/vm.out" | head -n 1)
 if [ "$vm_rc" -eq 0 ] \
-    && [ "${xdg_c_rc:-0}" -ne 0 ] && printf '%s' "$xdg_c_err" | grep -q 'native Linux guest storage, not host share' \
-    && [ "${xdg_s_rc:-0}" -ne 0 ] && printf '%s' "$xdg_s_err" | grep -q 'native Linux guest storage, not host share'; then
+    && [ "${xdg_c_rc:-0}" -ne 0 ] && grep -q 'native Linux guest storage, not host share' <<< "$xdg_c_err" \
+    && [ "${xdg_s_rc:-0}" -ne 0 ] && grep -q 'native Linux guest storage, not host share' <<< "$xdg_s_err"; then
     record_result PASS refusal-guest-host-share-xdg "refused virtiofs XDG_CACHE_HOME (rc=$xdg_c_rc) and XDG_STATE_HOME (rc=$xdg_s_rc)"
 else
     record_result FAIL refusal-guest-host-share-xdg "vm_rc=$vm_rc cache_rc=${xdg_c_rc:-?} ($xdg_c_err) state_rc=${xdg_s_rc:-?} ($xdg_s_err)"

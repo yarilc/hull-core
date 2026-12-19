@@ -6,8 +6,8 @@
 `a0107a6f2eca7d841eba45a6d95fc1fa14861605`. The release covers `hull-ref-20`
 since `hull-ref-19` (`7d06d4e`), with no tags between them. The merge, the
 local tag and the six adoptions do not wait for the emergency recheck of the
-proxy base. The push of the tag and of the seven `main` branches does, as the
-first follow-up below states. The release contains:
+proxy base. The plan held the push of the tag and of the seven `main` branches
+for it; the follow-up below records the push. The release contains:
 - **the changes to the shared inventory,** the files the wrappers copy:
   - `migrate-guard-compiler-alpine` (merge `2cad750`): the guard compiler on
     Alpine 3.25.1, and `network/control.py` accepting the static-PIE guard;
@@ -142,14 +142,17 @@ printed text only and fails no test, so a change after the release fixes it.
 
 Follow-up after closure:
 
-- **Push gate:** at or after 2026-12-20T23:07:22Z, recheck the proxy base
-  admitted under the emergency path ("Change `refresh-proxy-python-base`"), and
-  record the result there and here (pending). Nothing is pushed before the
-  recheck holds. If it finds `239247b4474b` withdrawn or superseded by a fix of
-  its own, a new emergency check opens its own change. That change corrects the
-  pin, moves the unpushed tag and repeats the six adoptions.
-- Once the recheck holds, push `main`, the tag `hull-ref-20` and the six
-  wrappers' `main`, then check hosted CI (pending).
+- **Proxy base recheck:** at or after 2026-12-20T23:07:22Z, recheck the proxy
+  base admitted under the emergency path ("Change `refresh-proxy-python-base`"),
+  and record the result there and here (pending). The push did not wait for it
+  (next item). If it finds `239247b4474b` withdrawn or superseded by a fix of
+  its own, a new emergency check opens its own change, and the corrected pin
+  needs a new tag: design D7 of `release-hull-ref-20` after the push.
+- **Push:** on 2026-12-19, before the recheck, the user reported the push. At
+  23:01Z the seven `origin/main` refs in the session matched the local `main`
+  branches (`hull-core` at `c6ff2f1`). The session has no SSH, so it could not
+  check the tag `hull-ref-20` on `origin`. Check hosted CI in the seven
+  repositories, including the new privacy step (pending).
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
 - `hull-opal` and `hull-quartz` open the changes that fix their defects, as

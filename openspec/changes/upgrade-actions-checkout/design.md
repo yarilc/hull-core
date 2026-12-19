@@ -23,7 +23,7 @@ Hull workflows and kit workflow templates are controlled copies. The kit referen
 
 ## Risks / Trade-offs
 
-- The checkout runtime or safer defaults could change event behavior → verify push, pull-request and tag workflow contracts, including the historical inventory tag and absence of credential persistence.
+- The checkout runtime or safer defaults could change event behavior → verify push, pull-request and tag workflow contracts, including the historical inventory tag. Keep the existing default credential input and review v7's temporary runner storage and post-job cleanup.
 
 ## Migration Plan
 

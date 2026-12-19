@@ -502,7 +502,7 @@ try {
             # Image toolchain: the image enters the library's store, and an offline
             # session runs it through its private engine, without a pull and with
             # no network path in the nested container.
-            $image = 'docker.io/library/alpine@sha256:c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e'
+            $image = 'docker.io/library/alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1'
             $imageRecipe = Join-Path $recipeFolder 'validate-image.json'
             [IO.File]::WriteAllText($imageRecipe, ('{"schema": 2, "name": "validate-image", "version": "1", ' +
                 '"default": false, "images": ["' + $image + '"], ' +

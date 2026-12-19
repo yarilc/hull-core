@@ -11,6 +11,7 @@ the provider lifecycle every wrapper shares (cover-provider-lifecycle-in-referen
 import json
 import os
 from pathlib import Path
+import platform
 import secrets
 import shutil
 import select
@@ -37,6 +38,11 @@ EGRESS_LABEL = FIXTURE.label('egress')
 SESSION_LABEL = FIXTURE.label('session')
 # The guard pair each installation takes from the class's guard build.
 GUARD_FILES = tuple('network/bin/' + name for name in (records.GUARD, records.GUARD + '.sha256'))
+DEFAULT_ENGINE_SAMPLES = {
+    'x86_64': 'docker.io/library/alpine@sha256:4982316723c1242097cdb63f1362899011d8f95168da8a619a774453b7d9e1c1',
+    'aarch64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+    'arm64': 'docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a',
+}
 # The fixture agent program of the provider session image: its version for the
 # gate, and otherwise Bash with the fixture agent part's own options dropped.
 FIXTURE_PROGRAM = """#!/bin/sh
@@ -281,8 +287,8 @@ class NetworkRuntime(unittest.TestCase):
     def test_offline_session_engine_has_no_external_path(self):
         # session-container-engine: Engine shares the session network boundary / Offline nested container.
         engine_image = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
-        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
-                                'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
+        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE',
+                                DEFAULT_ENGINE_SAMPLES.get(platform.machine(), DEFAULT_ENGINE_SAMPLES['x86_64']))
         for image in (engine_image, sample):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
                 self.skipTest('prepare ' + image + ' in the engine first')
@@ -320,8 +326,8 @@ echo OFFLINE_ENGINE_OK
     def test_image_recipe_check_runs_without_network(self):
         # toolchain-library: Verified against the runtime image / Image check without network.
         engine_image = os.environ.get('HULL_CORE_ENGINE_IMAGE', 'localhost/hull-core-engine:latest')
-        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE', 'docker.io/library/alpine@sha256:'
-                                'c64c687cbea9300178b30c95835354e34c4e4febc4badfe27102879de0483b5e')
+        sample = os.environ.get('HULL_TEST_ENGINE_SAMPLE',
+                                DEFAULT_ENGINE_SAMPLES.get(platform.machine(), DEFAULT_ENGINE_SAMPLES['x86_64']))
         for image in (engine_image, sample):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
                 self.skipTest('prepare ' + image + ' in the engine first')

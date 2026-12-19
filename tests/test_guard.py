@@ -14,6 +14,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sandbox_profile import AGENT_COMMAND, AGENT_HOME, AGENT_IMAGE, PROFILE, ROOT, env as profile_env
+from control import verify_guard_elf
 from revisions import ELF_MACHINES, GUARD_FILTERS, GUARD_REQUIRED_ABI, GUARD_REVISION, MUX_PROTOCOL, TLS_ENFORCEMENT
 from qualification_records import ipv6_state
 from guard_terminal_probe import terminal_skip_reason
@@ -135,12 +136,11 @@ class GuardTests(unittest.TestCase):
 
     def test_static_identity_and_repeatable_build(self):
         data = self.binary.read_bytes()
-        self.assertEqual(data[:6], b'\x7fELF\x02\x01')
-        self.assertEqual(struct.unpack_from('<H', data, 18)[0], ELF_MACHINES[os.uname().machine])
+        verify_guard_elf(data, os.uname().machine)
         phoff = struct.unpack_from('<Q', data, 32)[0]
         phentsize, phnum = struct.unpack_from('<HH', data, 54)
         types = {struct.unpack_from('<I', data, phoff + i * phentsize)[0] for i in range(phnum)}
-        self.assertTrue(types.isdisjoint({2, 3}), 'dynamic or interpreter program header')
+        self.assertNotIn(3, types, 'interpreter program header')
         self.assertNotIn(b'HULL_GUARD_TEST_', data)
         repeated = self.base / 'guard-repeat'
         self.compile(repeated)

@@ -207,7 +207,7 @@ class ToolchainRecipeTests(unittest.TestCase):
         recipe = (ROOT / 'network/guard-build.Containerfile').read_text()
         self.assertEqual(toolchain_violations(recipe), [])
         cases = {
-            'unpinned package': recipe.replace('gcc=13.2.1_git20240309-r1', 'gcc'),
+            'unpinned package': recipe.replace('gcc=15.2.0-r9', 'gcc'),
             'required secret': recipe.replace('required=false', 'required=true'),
             'bundle kept': recipe.replace('    && rm -f ' + TOOLCHAIN_CA, '    && true'),
             'no bootstrap trust': recipe.replace('SSL_CERT_FILE=' + TOOLCHAIN_CA + ' ', ''),

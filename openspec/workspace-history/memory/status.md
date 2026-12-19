@@ -6,6 +6,12 @@ Updated: 2026-12-19
   engine runs nested containers on kernel overlay, without the FUSE device, and
   setup guides the one-time image store rebuild. Record: `hull-core`
   `docs/validation.md`, "Release `hull-ref-19`".
+- **Next reference release:** `hull-ref-20` is prepared on the `hull-core`
+  branch `release-hull-ref-20`, from `main` `a0107a6`. It carries the guard
+  compiler, proxy base and session engine updates of 2026-12-19 to the
+  wrappers. The tag waits for the proxy's emergency recheck, due at or after
+  2026-12-20T23:07:22Z. Record: `hull-core` `docs/validation.md`, "Release
+  `hull-ref-20`".
 - **Wrappers:** all six adopted `hull-ref-19` on 2026-12-17. Each record is
   "Adoption of `hull-ref-19`" in the wrapper's `docs/validation.md`. On
   2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
@@ -21,15 +27,21 @@ Updated: 2026-12-19
 - **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
   `hull-ref-19`. Later pushes published `share-agent-memory` across the
   family, `protect-git-and-documentation-privacy` in `hull-core`, and
-  `allow-opal-acli-plugin-download` in `hull-opal`. No hosted CI result has
-  been reported.
+  `allow-opal-acli-plugin-download` in `hull-opal`. On 2026-12-19 `hull-core`
+  `origin/main` reached `a0107a6`, which holds every change of that day. No
+  hosted CI result has been reported.
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
   On 2026-12-18 the 11 repositories in this workspace had them on `origin`;
   the six kits absent from it were not checked. Pinned upstream inputs now
   change only under the policy in `hull-core` `docs/propagation.md`. Its first
   family-wide check is the `hull-core` `docs/validation.md` record
-  "Family-wide update check".
+  "Family-wide update check". On 2026-12-19 `hull-core` applied its reference
+  follow-ups: the three GitHub Actions, ShellCheck v0.12.0, the guard compiler
+  on Alpine 3.25.1, the proxy base, Podman 6.2.1 for the session engine,
+  PowerShell 7.6.11 for the lint image, Node.js 24.24.0 in
+  `tools/windows-validate.ps1` and the Rocky test sample. Each has a "Change"
+  record in `hull-core` `docs/validation.md`.
 - **Operator hosts:**
   - an Apple Silicon Mac, with the wrappers installed in the `hull` Podman
     Machine;

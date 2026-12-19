@@ -1,9 +1,45 @@
 # Open items
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
+
+## `hull-ref-20` release
+
+Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The branch
+`release-hull-ref-20` holds the record; the session checks ran on `main`
+`a0107a6`.
+- At or after 2026-12-20T23:07:22Z, run the proxy base's emergency recheck
+  (next section). If it holds, merge `release-hull-ref-20` into `main` with
+  `--no-ff`, tag the merge `hull-ref-20` (annotated), and check the tag with
+  `privacy.py check --ref`. If it fails, a new change decides first.
+- After the user pushes `main` and the tag: `bash tools/release-run.sh
+  hull-ref-20` on WSL and on the native Linux host. These runs are the first
+  real kernel and engine runs of the new guard, proxy base and session engine:
+  engine startup, `SessionEngineTests`, full qualification, `--network` and
+  nested systemd never ran in a session.
+- Then the six wrappers adopt `hull-ref-20`. The adoption brings the privacy
+  fix of `tests/test_launcher.py` (see "Privacy check on the wrappers") and
+  adds `.github/scripts/privacy.py`.
+
+## Changes of 2026-12-19 follow-up
+
+Records: the "Change" sections of 2026-12-19 in `hull-core`
+`docs/validation.md`.
+- **Proxy base emergency recheck:** at or after 2026-12-20T23:07:22Z, recheck
+  `python:3.11-slim-bookworm` `239247b4474b`, admitted before 36 hours for
+  glibc DLA 4975-1. If it was withdrawn or a younger fix superseded it, a new
+  change decides. Record: "Change `refresh-proxy-python-base`".
+- **.NET base of the PowerShell image:** `dotnet/runtime-deps:10.0-noble`
+  `77715ec065db` reaches 36 hours at 2026-12-19T20:27:24Z. The
+  `powershell-toolchain` change `refresh-powershell-dotnet-base` admits it;
+  the `hull-core` lint image, which pins the kit's base, then needs a change of
+  its own. Record: "Change `migrate-powershell-lint-lts`".
+- **Host checks:** the amd64 build of the PowerShell lint image on an x86_64
+  host (QEMU cannot run .NET 10); `tools/windows-validate.ps1` on Windows
+  PowerShell 5.1 with the Node.js 24.24.0 recipe; the Rocky fixtures natively
+  on amd64. The release runs cover the guard, proxy and engine checks.
 
 ## `fix-non-dumpable-guard-tests` follow-up
 
@@ -15,10 +51,11 @@ through a `podman exec --privileged --user 0` observer.
   native Linux host and in the macOS and Windows Podman machines. The two
   rewritten tests must pass. In the SELinux-enabled macOS machine, check
   that the observer works; if an engine refuses it, a new change decides.
-- The next reference release carries `tests/test_guard.py`,
-  `network/README.md` and the `network-egress` delta to the six wrappers.
-  Until their adoption, expect the wrappers' `--guard` to fail with those
-  two tests.
+  On 2026-12-19 both rewritten tests passed in an `aarch64` session engine,
+  and failed there at `hull-ref-19` (record "Release `hull-ref-20`").
+- `hull-ref-20` carries `tests/test_guard.py`, `network/README.md` and the
+  `network-egress` delta to the six wrappers. Until their adoption, expect
+  the wrappers' `--guard` to fail with those two tests.
 - Separate changes: a test of the relay's `/proc/<pid>/mem` denial, which no
   test covers.
 
@@ -31,21 +68,28 @@ change runs the check again for its inputs before it moves a pin.
 - The user pushed the merges: on 2026-12-18 the 11 repositories in this
   workspace had them on `origin`. The six kits absent from it were not
   checked. Report the hosted CI.
-- The agent CLI pins, one change per wrapper. Each adds to the wrapper's
-  "Updating pinned image inputs" section a line that points to the policy.
-- The reference's auxiliary pins: the proxy base, the session engine,
-  ShellCheck, the Rocky test sample and the Node.js recipe of
-  `tools/windows-validate.ps1`.
-- The kit refresh before the kits' next release.
-- The GitHub Actions on their `node24` majors: the `node20` runtime is no
-  longer available on GitHub-hosted runners.
-- Lines out of support: move the guard compiler off Alpine 3.20, and the
-  PowerShell lint image from PowerShell 7.4 to the 7.6 LTS line.
-- A plan for Node.js 22, which loses support on 2027-04-30.
-- Watches: a rebuild of `node:22-bookworm-slim` or
-  `python:3.11-slim-bookworm` that carries glibc DLA 4975-1 enters the
-  emergency path; an OpenSpec release on `skills` 1.11.0 or later moves the
-  bundle off the vulnerable `tar` 7.
+- Done on 2026-12-19: the reference's auxiliary pins, the GitHub Actions on
+  their `node24` majors (in the kits through `kit-ref-6`), and both lines out
+  of support (the guard compiler and the PowerShell lint image). See
+  `status.md`.
+- Planned on 2026-12-19, not applied. Each change runs the check again first:
+  - Node.js 22, which loses support on 2027-04-30: `hull-core`
+    `migrate-hull-runtime-node24`, for the release after `hull-ref-20`;
+  - the agent CLI pins: `upgrade-claude-code` (`hull-amber`),
+    `upgrade-antigravity-cli` (`hull-cobalt`), `upgrade-codex-cli`
+    (`hull-jade`), `upgrade-acli` (`hull-opal`), `upgrade-pi-coding-agent`
+    (`hull-quartz`) and `upgrade-opencode` (`hull-slate`). Each adds to the
+    wrapper's "Updating pinned image inputs" section a line that points to
+    the policy;
+  - the kit refresh before the kits' next release:
+    `refresh-al2023-image-and-mirror`, `refresh-docgen-ubuntu-base`,
+    `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
+    `upgrade-openspec-bundle`, `refresh-powershell-dotnet-base`,
+    `refresh-python-standalone-build` and `refresh-rocky-systemd-images`.
+- Watches: a rebuild of `node:22-bookworm-slim` that carries glibc
+  DLA 4975-1 enters the emergency path (the proxy base already took it); an
+  OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
+  vulnerable `tar` 7.
 
 ## `share-agent-memory` follow-up
 
@@ -69,7 +113,7 @@ change runs the check again for its inputs before it moves a pin.
 - `privacy.py check --ref refs/heads/main` fails on all six wrappers, at a
   profile path in the shared `tests/test_launcher.py` that they carry from
   `hull-ref-19`. `hull-core` fixed it after the tag (`a379773`), so the fix
-  reaches the wrappers with the next reference tag and adoption. Until then,
+  reaches the wrappers with `hull-ref-20` and its adoption. Until then,
   confirm that a new wrapper commit leaves that file untouched. Record:
   `hull-core` `docs/validation.md`, change
   `protect-git-and-documentation-privacy`.
@@ -113,10 +157,17 @@ change runs the check again for its inputs before it moves a pin.
 
 ## macOS runtime harness defects (candidate change, not started)
 
-These were found on the `aarch64` SELinux Podman Machine. Source: `hull-core`
-`docs/validation.md`, "Runtime modes on the macOS Podman Machine".
-- The pinned samples `alpine c64c687c` and `rocky 99cbe0f1` are
-  `linux/amd64`.
+These were found on `aarch64`, mostly on the SELinux Podman Machine. Source,
+unless an entry names another: `hull-core` `docs/validation.md`, "Runtime
+modes on the macOS Podman Machine".
+- The runtime tests' default samples: since `migrate-guard-compiler-alpine`
+  the Alpine sample follows the architecture. The Rocky runner default and the
+  Molecule target are still `linux/amd64`; `refresh-rocky-test-sample`
+  documents an `arm64` digest in `docs/setup.md`.
+- `test_production_filter_and_landlock_on_real_rootless_kernel` runs an
+  x86_64-only fixture (`tests/guard_runtime_fixture.py`: syscall 41 as
+  `socket`, an i386 `int 0x80`). On `aarch64` it fails with `(41, 14)` with
+  either guard. Source: "Release `hull-ref-20`".
 - `tests/run-runtime.sh` needs `label=false` for its runner container to reach
   the socket, and does not forward the `HULL_TEST_*_SAMPLE` overrides.
 - `test_setup_runtime` expects an unchanged report, but `reusable` is false

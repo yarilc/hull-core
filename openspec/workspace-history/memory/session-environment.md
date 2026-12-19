@@ -1,6 +1,6 @@
 # Session environment
 
-Updated: 2026-12-18
+Updated: 2026-12-19
 
 What an agent session inside a Hull wrapper looks like, and its traps.
 
@@ -67,6 +67,14 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   - `--guard` then ran without the three `test_guarded_multiplex_*` cases,
     which need a proxy image and a third container. Record:
     "Change `fix-non-dumpable-guard-tests`".
+  - On the `aarch64` host with network access (2026-12-19), the same builds
+    worked. `tests/run-runtime.sh` runs its runner as the session UID 501,
+    which cannot write the engine-owned test volume.
+    - How to apply: run a copy of it under `.scratch/<topic>/` with
+      `--user 1000:1000` (the engine user) and `project_root` set to the
+      checkout. Most modes need three containers in full; run case selections
+      that fit two, and record the full modes as unavailable. Record: "Release
+      `hull-ref-20`".
 - **`/usr/local/bin`:** remove it from `PATH` for the full `hull-core` unit
   suite. Otherwise the npm fixture stalls on port 18081, which the session's
   relay holds, and
@@ -85,14 +93,16 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 ## Known failures that are not regressions
 
 - **`hull-core` unit suite:** the failing IDs in a session are listed, with
-  their session reasons, in the record "Release `hull-ref-19`".
+  their session reasons, in the record "Release `hull-ref-20`".
 - **`rocky9-systemd-toolchain`:** on `aarch64`, two unit tests fail because
   they expect `x86_64` digests:
   `test_smoke_dnf_mirror_passes_default…` and `SandboxCrossValidationTests`.
   The `x86_64` CI is the reference.
-- **`hull-core` `--guard`:** on the `x86_64` host,
+- **`hull-core` `--guard`:** on both session hosts,
   `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its
   unguarded positive control. The session engine refuses `AF_VSOCK` sockets
-  with `EPERM`, even without the guard. The native Linux host passes it.
+  with `EPERM`, even without the guard. The native Linux host passes it. On
+  `aarch64`, `test_production_filter_and_landlock_on_real_rootless_kernel`
+  also fails, because its fixture is x86_64-only (see `open-items.md`).
 - **`docgen-toolchain`:** it tracks six `.claude/skills` symlinks into the
   workspace root's `.agents/`. They dangle in CI, which is harmless.

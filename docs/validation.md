@@ -1,5 +1,127 @@
 # Validation record
 
+## Release `hull-ref-20` (2026-12-19)
+
+**Candidate.** The branch `release-hull-ref-20` starts from `main`
+`a0107a6f2eca7d841eba45a6d95fc1fa14861605`. The release covers `hull-ref-20`
+since `hull-ref-19` (`7d06d4e`), with no tags between them. The merge, the
+local tag and the six adoptions do not wait for the emergency recheck of the
+proxy base. The push of the tag and of the seven `main` branches does, as the
+first follow-up below states. The release contains:
+- **the changes to the shared inventory,** the files the wrappers copy:
+  - `migrate-guard-compiler-alpine` (merge `2cad750`): the guard compiler on
+    Alpine 3.25.1, and `network/control.py` accepting the static-PIE guard;
+  - `refresh-proxy-python-base` (merge `1d1267e`): `network/Containerfile` on
+    `python:3.11-slim-bookworm` `239247b4474b`, admitted under the emergency
+    path for glibc DLA 4975-1;
+  - `upgrade-session-engine-podman` (merge `15b06ea`):
+    `launcher/engine/Containerfile` on Podman `v6.2.1-immutable`;
+  - `fix-non-dumpable-guard-tests` (merge `c8e437d`): the two guard tests that
+    failed the `hull-ref-19` native Linux run read the guard's descriptors
+    through an observer;
+  - `protect-git-and-documentation-privacy` (merge `b3242a5`): the privacy
+    gate, `.github/scripts/privacy.py`, and the profile path fixed in
+    `tests/test_launcher.py`;
+  - `upgrade-actions-checkout`, `upgrade-actions-setup-python` and
+    `upgrade-actions-attest-provenance` (merges `331ab27`, `586e48e` and
+    `3f9813d`): the shared workflows on `node24` Actions;
+- **reference-only changes:** `define-update-admission-policy`,
+  `share-agent-memory`, `upgrade-shellcheck`, `migrate-powershell-lint-lts`,
+  `upgrade-windows-validation-node` and `refresh-rocky-test-sample`, with the
+  records of `kit-ref-6` and of the `hull-ref-19` native Linux run;
+- **the preparation on this branch:** this record, the shared memory, the tag
+  list of `docs/propagation.md`, the reference cell of
+  `docs/network-contract.md` and the follow-up lines that name `hull-ref-20`.
+
+`python3 -I tools/propagate.py ../<wrapper> hull-ref-19 HEAD` exited 0 for all
+six wrappers, with the same plan: 14 modified shared files, one added
+(`.github/scripts/privacy.py`), none removed, and no migration note. Each plan
+asks to review two `AGENTS.md` lines that name `.github/scripts/privacy.py`,
+which the adoption adds.
+
+**Environment.**
+- Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, with the workspace on
+  `virtiofs`. Host Python 3.11.2, without `/usr/local/bin` in `PATH`, and Git
+  2.39.5. `/tmp` is `noexec`.
+- A shared rootless TCP Podman service: client 4.3.1, server 6.2.0, `crun`,
+  the `cgroupfs` manager. The session had network access, so the pinned bases
+  were pulled.
+- Checks ran in disposable worktrees under the session scratch: the candidate,
+  and `hull-ref-19` as the baseline, each beside links to the sibling
+  checkouts. `parity.py` ran from the `hull-core` checkout at `a0107a6`.
+
+**How the checks ran.**
+- Three Haiku subagents ran a prepared script each: one unit group on the
+  candidate, then on the baseline, each with its own log and private
+  `HULL_TEST_TMPDIR`. Every report was checked against its log.
+- The main session ran the static checks, the builds, the linters and the
+  runner modes, one container at a time beside at most one test container.
+  The unit groups ran as host processes while the builds, the linters and
+  `--guard` used the engine; the other runner modes ran after the unit groups.
+- `tests/run-runtime.sh` starts its runner as the calling UID, and the session
+  UID 501 cannot write the engine-owned test volume. The runner modes
+  therefore ran a scratch copy of the script, changed only to use
+  `--user 1000:1000`, the engine user, and the candidate's path. A sampler
+  counted the running containers every second.
+
+**Selector.** `python3 -I tools/select-tests.py --tag hull-ref-19` reported
+136 changed paths, tier `tag`, and
+`map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`.
+It printed:
+- the runtime image, the guard toolchain and the engine build;
+- the full unit suite;
+- ShellCheck, PSScriptAnalyzer and the Python 3.9 compilation of 17 files;
+- `git diff --check`, `parity.py check block section`, `render_docs.py
+  --check`, `legacy-names.py` and `actionlint` on the kit template workflows;
+- strict validation of `migrate-hull-runtime-node24` and seven capabilities;
+- the runner modes `--setup`, `--setup-runtime`, `--qualification`,
+  `--wrapper`, default, `--network-policy`, `--guard` and `--network`;
+- two manual steps: the macOS checklist and `tools/windows-validate.ps1` on
+  Windows PowerShell 5.1.
+
+**Images.** Built from the candidate, without pulling during the builds:
+
+| Image | ID | Inputs |
+| --- | --- | --- |
+| `localhost/hull-core:latest` | `3fc108b42e24ba0a7f1169707d3cd5702e4b05e92ddcd37f2d09b625b493982d` | `podman build` with the `build-ca` secret and the `build-inputs-hash` label that `--hull-build` sets (`037c8edbc841…`), because `--hull-build` refuses the TCP engine |
+| `localhost/hull-core-guard-toolchain:development` | `220568db2cf288ae91831a30faef30c235ff5909a7f1afd676bf8a658f14396d` | `network/guard-build.Containerfile`, Alpine 3.25.1 |
+| `localhost/hull-core-engine:latest` | `4b024d94096d02c158bdf4f7f9cc6aec4853b86c61e92e7c05c92e8b862d2831` | Podman `v6.2.1-immutable`, `linux/arm64` |
+
+| Check | Result |
+| --- | --- |
+| Full unit suite, host Python 3.11.2 | Candidate: 1184 tests, 16 failures, 8 errors and 94 skipped. `hull-ref-19` baseline: 1141 tests with the same 24 failing entries, from 15 test IDs. The runs were split into three groups of two workers. By module: 4 IDs in `test_launcher` (10 entries), 7 in `test_setup` and 4 in `test_session`; `test_qualification` passed. Session reasons: an undelegated `pids` controller, guest scratch on the `noexec` `/tmp`, SELinux labels refused on the workspace mount, `amd64` fixtures and the restricted-platform rules on `aarch64`, and bad file descriptors on the session file system. |
+| Python 3.9.25 (Rocky Linux 9 image `b8e4494df188`) | All 17 selected files compiled from a read-only mount. |
+| ShellCheck v0.12.0 | Exited 0. The pinned image is `linux/amd64` and ran under emulation. |
+| `tools/powershell.sh` | PSScriptAnalyzer reported no findings, and the 78 shim cases passed. |
+| `actionlint` 1.7.7 | Exited 0 on `toolchain-kit/.github/workflows/ci.yml` and `release.yml`. |
+| Static checks | `git diff --check` and `git diff --check hull-ref-19 HEAD`, `render_docs.py --check`, `legacy-names.py`, and `bash -n` on the four shell scripts changed since `hull-ref-19` exited 0. `parity.py check block section` printed `block: aligned`, `section: aligned` and `claude: aligned`. |
+| Strict OpenSpec | `migrate-hull-runtime-node24` and six capabilities are valid. `network-egress` exits 1 with five requirement-length warnings only, the same five as at `hull-ref-19` with the same CLI. |
+| Core packaging dry-run | `SOURCE_DATE_EPOCH` came from `a0107a6`, with `--source-repository yarilc/hull-core` and `--source-revision a0107a6f2eca7d841eba45a6d95fc1fa14861605`. `hull-core-v1.1.0.tar.gz` and `.zip` were packaged, and `sha256sum -c SHA256SUMS` passed. `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
+| `--guard`, without the three `test_guarded_multiplex_*` cases | 22 tests: 20 passed and 2 failed, with at most 2 containers. The production guard built from the new toolchain has SHA-256 `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`, as in "Change `migrate-guard-compiler-alpine`". Both rewritten guard tests passed. `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its unguarded positive control: the session engine refuses `AF_VSOCK` with `EPERM`. `test_production_filter_and_landlock_on_real_rootless_kernel` fails at `(41, 14)`: `tests/guard_runtime_fixture.py` is x86_64-only, with syscall 41 as `socket` and an i386 `int 0x80`. |
+| `--guard` baseline | The same selection at `hull-ref-19`, with its Alpine 3.20 toolchain (`1c0c352ed4ec…`) and guard `5f4b5f69…`: 22 tests and 4 failures. The same two tests fail with the same errors, and the two tests that `fix-non-dumpable-guard-tests` rewrote fail with `Permission denied: '/proc/1/fd'`. |
+| `--setup` | 133 tests, 1 failure and 6 errors, all among the unit suite's `test_setup` IDs. |
+| `--network-policy` | 17 tests passed. |
+| `--wrapper` | 177 tests and 2 failures, both entries of `test_selinux_launch_labels_only_the_directories_it_creates`, among the unit suite's IDs. |
+| `--qualification`, two cases | `test_ordinary_report_check_interruption_preserves_shutdown_budget` and `test_record_publication_is_atomic_and_refuses_unsafe_paths` passed. |
+| `--network`, four cases | Both `NetworkRuntimeInstallation` inventories, `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` and `test_tampered_bootstrap_fails_before_application` passed. The controlled TLS evidence named the proxy image `da0cc20b313f…`, built from the candidate's `network/Containerfile`. |
+| `--setup-runtime`, one case | `test_unrestricted_fresh_setup_and_shell` passed. |
+| Default mode, 19 `RuntimeTests` cases | All passed, with at most 2 containers. |
+| Unavailable in the session | The full `--qualification`, `--network`, `--setup-runtime` and default modes, and the three multiplex guard cases. They need at least three containers at once, and the session runs at most two: the qualification peer and probe, the guarded proxy and agent, the offline setup's qualification, and in the default mode `test_exit_code_and_concurrent_sessions`, `test_bounded_signal_shutdown_preserves_other_session`, `test_toolchain_library_sources_environment_and_read_only_mount` and `SessionEngineTests`. The session engine also never reached readiness in a session (`newuidmap`, "Change `upgrade-session-engine-podman`"), and nested systemd needs a delegating cgroup manager. The two manual steps need a Mac and a Windows host. |
+
+Follow-up after closure:
+
+- **Push gate:** at or after 2026-12-20T23:07:22Z, recheck the proxy base
+  admitted under the emergency path ("Change `refresh-proxy-python-base`"), and
+  record the result there and here (pending). Nothing is pushed before the
+  recheck holds. If it finds `239247b4474b` withdrawn or superseded by a fix of
+  its own, a new emergency check opens its own change. That change corrects the
+  pin, moves the unpushed tag and repeats the six adoptions.
+- Once the recheck holds, push `main`, the tag `hull-ref-20` and the six
+  wrappers' `main`, then check hosted CI (pending).
+- `bash tools/release-run.sh hull-ref-20` on WSL: pending.
+- `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
+- The six wrappers adopt `hull-ref-20` (pending).
+
 ## Change `refresh-rocky-test-sample` (2026-12-19)
 
 ### Upstream admission
@@ -352,8 +474,9 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 ### Follow-up after closure
 
 Repeat full qualification, both session-state modes, the nested systemd
-case and the offline engine network case in the reference release runs.
-Adopt the shared engine recipe through the normal wrapper release process.
+case and the offline engine network case in the release runs of `hull-ref-20`.
+Adopt the shared engine recipe through the normal wrapper release process,
+with `hull-ref-20`.
 
 ## Change `refresh-proxy-python-base` (2026-12-19)
 
@@ -474,8 +597,8 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 ```
 
 Follow-up after closure: recheck the emergency admission at the time above.
-After reference release adoption, verify wrapper setup and restricted
-qualification on the operator hosts.
+The push of `hull-ref-20` waits for it. After the adoption of `hull-ref-20`,
+verify wrapper setup and restricted qualification on the operator hosts.
 
 ## Change `migrate-guard-compiler-alpine` (2026-12-19)
 
@@ -680,8 +803,8 @@ Unavailable in the session:
 - On an `x86_64` host, confirm `test_recipe_acquisition_preserves_pins_and_build_failure`.
 - On a Windows host, run `tools/windows-validate.ps1` on Windows PowerShell 5.1
   with the new Alpine `amd64` child.
-- At the next reference release, the wrappers adopt the new compiler, the
-  static-PIE check and the documented build host.
+- At the next reference release, `hull-ref-20`, the wrappers adopt the new
+  compiler, the static-PIE check and the documented build host.
 
 ## Change `upgrade-shellcheck` (2026-12-19)
 
@@ -1199,7 +1322,7 @@ Follow-up after closure:
   the macOS and Windows Podman machines, the whole mode. The two rewritten
   tests must pass, and the observer must work in the SELinux-enabled macOS
   machine (pending).
-- The next reference release carries `tests/test_guard.py`,
+- The next reference release, `hull-ref-20`, carries `tests/test_guard.py`,
   `network/README.md` and the `network-egress` delta to the six wrappers,
   through its adoption change. Until then, the wrappers' `--guard` fails with
   the same two tests (pending).
@@ -1311,7 +1434,7 @@ Follow-up:
   non-dumpable guard without listing `/proc/1/fd` from the application, then
   propagate the test: done by `fix-non-dumpable-guard-tests` (see "Change
   `fix-non-dumpable-guard-tests`"). The propagation stays pending until the
-  next reference release.
+  next reference release, `hull-ref-20`.
 - Prepare the Rocky Linux 9 UBI Init sample in the engine and run
   `test_systemd_runs_in_nested_containers` on this host (pending).
 

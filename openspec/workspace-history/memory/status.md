@@ -2,15 +2,14 @@
 
 Updated: 2026-12-19
 
-- **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19), tagged
-  locally and not pushed. It carries the guard compiler on Alpine 3.25.1, the
-  proxy base and session engine refresh, and the privacy gate to the wrappers.
-  Nothing is pushed before the proxy base's emergency recheck, due at or after
-  2026-12-20T23:07:22Z, holds. Record: `hull-core` `docs/validation.md`,
-  "Release `hull-ref-20`". The last pushed release is `hull-ref-19`
-  (`7d06d4e`, 2026-12-17).
-- **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19 in their local
-  `main`, unpushed. Each record is "Adoption of `hull-ref-20`" in the wrapper's
+- **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
+  the guard compiler on Alpine 3.25.1, the proxy base and session engine
+  refresh, and the privacy gate to the wrappers. The user reported its push on
+  2026-12-19, before the proxy base's emergency recheck, which is due at or
+  after 2026-12-20T23:07:22Z and still pending. Record: `hull-core`
+  `docs/validation.md`, "Release `hull-ref-20`".
+- **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19, and their
+  `main` was pushed the same day. Each record is "Adoption of `hull-ref-20`" in the wrapper's
   `docs/validation.md`; the `hull-opal` and `hull-quartz` records name runtime
   test defects that also fail before the adoption (see `open-items.md`). On
   2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
@@ -28,9 +27,11 @@ Updated: 2026-12-19
   family, `protect-git-and-documentation-privacy` in `hull-core`, and
   `allow-opal-acli-plugin-download` in `hull-opal`. On 2026-12-19 `hull-core`
   `origin/main` reached `a0107a6`, which holds every change of that day. No
-  hosted CI result has been reported. The `hull-ref-20` release merge, its tag
-  and the parity sync in `hull-core`, and the six adoptions with their parity
-  sync, are local only: their push waits for the proxy base recheck.
+  hosted CI result has been reported. On 2026-12-19 the user reported the push
+  of `hull-ref-20`: the seven `origin/main` refs matched the local `main`
+  (`hull-core` at `c6ff2f1`, which the archive of `release-hull-ref-20`
+  follows). The tag on `origin` was not checked, because the session has no
+  SSH.
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
   On 2026-12-18 the 11 repositories in this workspace had them on `origin`;

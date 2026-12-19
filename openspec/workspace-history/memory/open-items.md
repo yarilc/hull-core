@@ -7,27 +7,23 @@ from. When an item closes, record the result there, then remove the item here.
 
 ## `hull-ref-20` release
 
-Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The release
-merge `1c28598`, the local tag `hull-ref-20`, the six adoptions and the parity
-sync are on the local `main` branches; none of them waited for the recheck.
-- **Push gate:** at or after 2026-12-20T23:07:22Z, run the proxy base's
-  emergency recheck (next section), with scripts under
-  `.scratch/proxy-recheck/`, and record it in both records named there. If it
-  holds and the user asks, push `hull-core` `main`, the tag and the six
-  wrappers' `main`, then check hosted CI in all seven repositories, including
-  the new privacy step. If `239247b4474b` was withdrawn or superseded by a fix
-  of its own, push nothing: a new emergency check opens its own change, which
-  corrects the pin, moves the unpushed tag and repeats the six adoptions
-  (design D7 of `release-hull-ref-20`).
-- After the push: `bash tools/release-run.sh hull-ref-20` on WSL and on the
-  native Linux host, and `bash tools/adoption-run.sh ../<wrapper> hull-ref-19
-  hull-ref-20` for each wrapper. These are the first real kernel and engine
-  runs of the new guard, proxy base and session engine: engine startup,
-  `SessionEngineTests`, full qualification, `--network` and nested systemd
-  never ran in a session.
+Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The user
+reported the push on 2026-12-19, before the recheck below.
+- **Proxy base recheck:** at or after 2026-12-20T23:07:22Z, run the proxy
+  base's emergency recheck (next section), with scripts under
+  `.scratch/proxy-recheck/`, and record it in both records named there. If
+  `239247b4474b` was withdrawn or superseded by a fix of its own, a new
+  emergency check opens its own change, and the corrected pin needs a new tag
+  (design D7 of `release-hull-ref-20`, after the push).
+- Check that the tag `hull-ref-20` is on `origin`, and check hosted CI in all
+  seven repositories, including the new privacy step.
+- `bash tools/release-run.sh hull-ref-20` on WSL and on the native Linux host,
+  and `bash tools/adoption-run.sh ../<wrapper> hull-ref-19 hull-ref-20` for
+  each wrapper. These are the first real kernel and engine runs of the new
+  guard, proxy base and session engine: engine startup, `SessionEngineTests`,
+  full qualification, `--network` and nested systemd never ran in a session.
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change.
-- Archive `release-hull-ref-20` (`skip_specs`) when the user asks.
 
 ## `hull-ref-20` adoption defects
 
@@ -52,9 +48,9 @@ Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
 - **Proxy base emergency recheck:** at or after 2026-12-20T23:07:22Z, recheck
   `python:3.11-slim-bookworm` `239247b4474b`, admitted before 36 hours for
-  glibc DLA 4975-1. The push of `hull-ref-20` waits for it. If it was
-  withdrawn or a younger fix superseded it, a new change decides. Record:
-  "Change `refresh-proxy-python-base`".
+  glibc DLA 4975-1. `hull-ref-20` was pushed before it. If it was withdrawn
+  or a younger fix superseded it, a new change decides. Record: "Change
+  `refresh-proxy-python-base`".
 - **.NET base of the PowerShell image:** `dotnet/runtime-deps:10.0-noble`
   `77715ec065db` reaches 36 hours at 2026-12-19T20:27:24Z. The
   `powershell-toolchain` change `refresh-powershell-dotnet-base` admits it;
@@ -78,9 +74,7 @@ through a `podman exec --privileged --user 0` observer.
   On 2026-12-19 both rewritten tests passed in an `aarch64` session engine,
   and failed there at `hull-ref-19` (record "Release `hull-ref-20`").
 - The six wrappers took `tests/test_guard.py`, `network/README.md` and the
-  `network-egress` delta with their local adoption of `hull-ref-20` on
-  2026-12-19. Until the push, their `origin/main` keeps the old tests, which
-  fail `--guard`.
+  `network-egress` delta with their adoption of `hull-ref-20` on 2026-12-19.
 - Separate changes: a test of the relay's `/proc/<pid>/mem` denial, which no
   test covers.
 

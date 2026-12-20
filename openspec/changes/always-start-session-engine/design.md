@@ -49,7 +49,10 @@ engine image: the macOS host in the Podman Machine `hull`, or the native Linux
 host. This session has no engine image and cannot pull one. Each spike's
 script lives under `.scratch/always-start-session-engine/`, runs with
 `python3 -I <script>`, removes what it creates, and reports
-`cleanup: nothing left`. Results are written here before task 1.1 starts.
+`cleanup: nothing left`. Results are written here before the change closes.
+The development session cannot nest an engine (`newuidmap: write to uid_map
+failed`, record "Change `upgrade-session-engine-podman`"), so on 2026-12-20 the
+user chose to implement first and to run the spikes on a host meanwhile.
 
 - **S1. Does an engine started on an empty store see the first image that the
   store helper writes?**
@@ -239,7 +242,8 @@ sets for sessions. New cases cover the default with the setting unset:
 
 ## Migration Plan
 
-1. Run S1 and S2, and record their results above.
+1. Run S1 and S2 on a host while the implementation proceeds, and record
+   their results above before the change closes.
 2. Implement in `hull-core` with tests and documentation. Record the selected
    checks in `docs/validation.md`.
 3. Add a `CHANGELOG.md` entry under `## [Unreleased]`: `Changed` for the

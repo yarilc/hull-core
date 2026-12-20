@@ -1456,14 +1456,21 @@ def delete_old_store(library, env):
 
 
 def deletable(library, kept, toolchains):
-    """References of kept-out images that no remaining toolchain lists; refused while engines run (design D8)."""
+    """References of kept-out images that no remaining toolchain lists; refused while engines run (design D8).
+
+    Every open session has an engine on the store unless it was started without
+    an engine or without the library (always-start-session-engine, design D4).
+    """
     listed = {reference for value in toolchains.values() for reference in references(value)}
     deleted = sorted(set(kept) - listed)
     if deleted:
         engines = running_engines(library)
         if engines:
-            raise SetupError('Cannot delete ' + ', '.join(deleted) + ' from the image store while session engines '
-                             'run: ' + ', '.join(engines) + '; end those sessions and retry.')
+            raise SetupError('Cannot delete ' + ', '.join(deleted) + ' from the image store: every open session of '
+                             'any Hull wrapper has a container engine that reads it, unless it was started with ' +
+                             PROFILE.env('ENGINE') + '=0 or ' + PROFILE.env('TOOLCHAINS') + '=0 (' +
+                             ', '.join(engines) + '). Close those sessions, then run the command again. The library '
+                             'is unchanged.')
     return deleted
 
 
@@ -1820,12 +1827,12 @@ configures `GOPROXY`/`GOSUMDB`, `PIP_INDEX_URL`, `npm_config_registry`,
 `MAVEN_ARGS` (`/opt/hull-egress/client/maven-settings.xml`), and
 `/opt/hull-egress/client/cargo.toml` (pass `--config` to `cargo`).
 
-Toolchains may also provide container images. A session started while the
-library holds images has a private container engine: run the images with
-podman (CONTAINER_HOST) or a Docker-API client (DOCKER_HOST) by the exact
-references listed below. They run without network in offline sessions, and
-images added during such a session are available at once; a session started
-before the library held any image has no engine until the next session.
+Toolchains may also provide container images. Every session has a private
+container engine unless the operator started it without one, in which case
+CONTAINER_HOST is unset. Run the images with podman (CONTAINER_HOST) or a
+Docker-API client (DOCKER_HOST) by the exact references listed below. They
+run without network in offline sessions, and images added during a session
+are available at once.
 """
 
 
@@ -1879,10 +1886,12 @@ def launch_env(library, base, snapshots=None, *, env=None):
     lines = []
     for name in ordered:
         lines += [('path', path) for path in by_name[name]['path']]
-    if any(item.get('images') for item in index['toolchains']):
-        # Sessions get a container engine on the library's image store (session-container-engine),
-        # never on one an earlier Hull wrote for fuse-overlayfs (use-native-overlay-in-session-engine, design D6).
-        if store_format_old(library):
+    # Session engines mount the library's image store (session-container-engine), never one
+    # an earlier Hull wrote for fuse-overlayfs (use-native-overlay-in-session-engine, design D6).
+    # A missing store is created empty, so the first image added during a session reaches
+    # its running engine (always-start-session-engine, design D3).
+    if store_format_old(library):
+        if any(item.get('images') for item in index['toolchains']):
             # The index does not record which images are local; the manifests do
             # (rebuild-local-images-after-machine-recreation, design D1). An unreadable
             # manifest leaves the warning without the local-image names, never stops the launch.
@@ -1890,10 +1899,14 @@ def launch_env(library, base, snapshots=None, *, env=None):
                 manifests = installed(library)
             except SetupError:
                 manifests = {item['name']: item for item in index['toolchains']}
-            warnings.append('this session gets no container engine. ' +
+            warnings.append('the container engine of this session runs without library images. ' +
                             old_store_guidance(library, os.environ if env is None else env, manifests))
-        else:
-            lines.append(('store', str(Path(library) / engine.STORE)))
+    else:
+        try:
+            store = engine.initialize_store(Path(library) / engine.STORE)
+        except engine.EngineError as error:
+            raise SetupError(str(error) + '; fix or remove it, or start without the library') from None
+        lines.append(('store', str(store)))
     for name in ordered:
         for variable, value in by_name[name]['env'].items():
             if not ENV_NAME.fullmatch(variable) or neutral_protected(variable) or not control_free(value) \

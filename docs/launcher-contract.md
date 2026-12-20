@@ -582,11 +582,18 @@ size.
   `container_file_t:s0` label (`label_new_directory` on newly created directories,
   `require_container_label` fail-closed on pre-existing ones).
 
-- **Session container engine (`session-container-engine`).** When
-  `toolchains.py launch-env` reports a `store` line (the library holds image
-  toolchains), phase 5 checks the engine image (`<P>_ENGINE_IMAGE`, set by
-  setup, else `<agent image>-engine:latest`) and phase 6 starts the engine
-  before the session: it reconciles engines whose launcher no longer runs
+- **Session container engine (`session-container-engine`).** Every session
+  except a qualification probe gets an engine unless `<P>_ENGINE` is `0`,
+  `false` or `no`; phase 2 validates the setting with the other booleans
+  (`always-start-session-engine`). Phase 5 checks the engine image
+  (`<P>_ENGINE_IMAGE`, set by setup, else `<agent image>-engine:latest`) and
+  passes the library's image store to the engine options only when
+  `toolchains.py launch-env` reports a `store` line: the library is mounted
+  and its store is in the current format, which `launch-env` creates empty
+  when it is missing. Without that line the engine runs on its image's own
+  empty store, with no store label. Phase 6 starts the engine before the
+  session, and a restricted launch passes `--engine` to the qualification
+  check: it reconciles engines whose launcher no longer runs
   (`hull-engine.owner=<pid>-<start time>`), derives the seccomp profile when
   the release has none, takes the session's `--network=` options, applies the
   session budgets and verifies them, and waits until the engine answers as a
@@ -594,14 +601,15 @@ size.
   (`/usr/local/bin/hull-engine-start`, no `--init`), which sets the process
   rlimit, delegates the engine's cgroup subtree when eligible and hands over to
   the engine user; on the rlimit fallback the launcher reads that limit from
-  PID 1. Every launcher command in the engine runs as `--user podman`. After
-  readiness the launcher reads the delegation state
+  PID 1. Every launcher command in the engine runs as `--user podman`.
+  Readiness is polled every 0.25 s, at most 120 times and within 30 seconds of
+  the monotonic clock. After readiness the launcher reads the delegation state
   (`/usr/local/bin/hull-engine-cgroup`): `delegated` is silent,
   `ineligible: <reason>` is announced, and any other state stops the launch
   (`support-nested-systemd-containers`). The session then joins with `--network container:<engine>`,
   a private read-only `/etc/hosts` filled after create, and
-  `CONTAINER_HOST`/`DOCKER_HOST=tcp://127.0.0.1:2375`; without an engine both
-  are unset. Phase 7 removes the engine and its storage with
+  `CONTAINER_HOST`/`DOCKER_HOST=tcp://127.0.0.1:2375`; without an engine
+  (`<P>_ENGINE=0`) both are unset. Phase 7 removes the engine and its storage with
   `rm --force --volumes`. The engine options come from `setup/engine.py options`.
 - **SELinux engines (`support-enforcing-selinux-sessions`).** Phase 3-4 reads
   `{{.Host.Security.SELinuxEnabled}}` from the verified engine; any answer

@@ -260,8 +260,11 @@ class QualificationContracts(unittest.TestCase):
     def test_engine_launch_requires_a_qualified_engine(self):
         qualify.require_engine(['check'], self.identity())
         qualify.require_engine(['check', '--engine'], dict(self.identity(), engine=dict(image='e' * 64, seccomp='f' * 64)))
-        with self.assertRaisesRegex(qualify.GateError, 'session container engine is not qualified'):
+        with self.assertRaisesRegex(qualify.GateError, 'session container engine is not qualified') as refused:
             qualify.require_engine(['check', '--engine'], self.identity())
+        # session-container-engine: Engine errors name the opt-out / Qualification without engine checks.
+        self.assertIn('rerun --hull-qualify, or set ' + PROFILE.env('ENGINE') + '=0 to start the session without a '
+                      'container engine', str(refused.exception))
 
     def test_writable_resolves_host_sandbox_root_without_agents_or_siblings(self):
         with tempfile.TemporaryDirectory(dir=test_setting('TEST_TMPDIR')) as tmp:
@@ -362,6 +365,12 @@ class QualificationContracts(unittest.TestCase):
         self.assertNotIn('--init', run)
         self.assertEqual(run[-2:], ('e' * 64, '2375'))
         self.assertIn(PROFILE.label('qualification') + '=' + gate.token, run)
+        # The probe engine's empty read-only store is the launches' shared skeleton
+        # (always-start-session-engine, design D3).
+        store = Path(base.name) / 'engine-store'
+        self.assertIn(str(store / 'storage') + ':/var/lib/shared:ro', run)
+        for lock in ('storage/overlay-images/images.lock', 'storage/overlay-layers/layers.lock'):
+            self.assertTrue((store / lock).is_file(), lock)
         nested = next(call for call in calls if call[:1] == ('exec',) and 'run' in call)
         self.assertIn('--network=host', nested)
         self.assertIn('/opt/hull-engine/probe-rootfs:O', nested)

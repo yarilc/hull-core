@@ -607,6 +607,7 @@ try {
     Test-Case 'Environment forwarded by name / Launch settings from PowerShell; Listed variable; Name reserved; Unrelated variable' {
         $env:FIXTURE_AGENT_MEMORY_LIMIT = '2g'
         $env:FIXTURE_AGENT_YOLO = '1'
+        $env:FIXTURE_AGENT_ENGINE = '0'
         $env:FIXTURE_CONFIG_DIR = '/home/user/.fixture'
         $env:FIXTURE_AGENT_WSL_USER = 'user'
         $env:FIXTURE_AGENT_WINDOWS_MACHINE = 'hull'
@@ -617,6 +618,7 @@ try {
         $r = Invoke-Entry { & $Entry }
         $call = Get-LaunchCall $r
         foreach ($pair in @(@('FIXTURE_AGENT_MEMORY_LIMIT', '2g'), @('FIXTURE_AGENT_YOLO', '1'),
+                @('FIXTURE_AGENT_ENGINE', '0'),
                 @('FIXTURE_CONFIG_DIR', '/home/user/.fixture'), @('GH_TOKEN', 'secret'),
                 @('FIXTURE_AGENT_ENV_VARS', 'GH_TOKEN PATH  LD_PRELOAD PATH bad-name'))) {
             Assert-Equal $pair[1] $call.Env[$pair[0]] $pair[0]

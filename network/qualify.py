@@ -410,11 +410,12 @@ class Gate:
         store. Nested probes run from the engine image's skeleton root file
         system with its /usr, so no image store is needed.
         """
-        store = work / 'engine-store'
-        # An empty read-only store still needs its lock files, as in the engine image's own.
-        for kind in ('images', 'layers'):
-            (store / 'storage' / ('overlay-' + kind)).mkdir(parents=True, mode=0o700)
-            (store / 'storage' / ('overlay-' + kind) / (kind + '.lock')).touch()
+        # An empty read-only store still needs its lock files: the one skeleton
+        # that launches also create in the library (always-start-session-engine, design D3).
+        try:
+            store = engine_module.initialize_store(work / 'engine-store')
+        except engine_module.EngineError as error:
+            raise GateError(str(error)) from None
         name = PROFILE.name + '-qualification-engine-' + self.token[:12]
         options = engine_module.container_options(name=name, seccomp=ROOT / records.ENGINE_SECCOMP, store=store,
                                                   labels=[PROFILE.label('qualification') + '=' + self.token])
@@ -518,7 +519,8 @@ def require_engine(argv, identity):
     """A launch that starts a container engine needs an installation with a qualified engine."""
     if '--engine' in argv and not identity['engine']:
         raise GateError('the session container engine is not qualified on this installation: prepare its image '
-                        'and seccomp profile with --hull-setup, then rerun --hull-qualify')
+                        'and seccomp profile with --hull-setup, then rerun --hull-qualify, or set ' +
+                        PROFILE.env('ENGINE') + '=0 to start the session without a container engine')
 
 
 def writable(env):

@@ -233,9 +233,13 @@ class LauncherCase(unittest.TestCase):
         self.project.mkdir(parents=True)
         self.log = self.base / 'calls.jsonl'
         self.state = self.base / 'state'
+        # Sessions start without their container engine unless a case opts in with
+        # engine_env(), so unrelated cases log no engine calls
+        # (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'FIXTURE_SHELL_NETWORK': 'unrestricted',
                     'FAKE_LABEL_HASH': BUILD_HASH,
-                    'FIXTURE_SHELL_MAINTENANCE': '1'}
+                    'FIXTURE_SHELL_MAINTENANCE': '1',
+                    'FIXTURE_SHELL_ENGINE': '0', 'FIXTURE_AGENT_ENGINE': '0'}
         self.env['HOME'] = str(self.base / 'host-home')
         # If HULL_TEST_TMPDIR resides on a host share (for example virtiofs inside
         # a macOS sandbox), place default XDG guest cache/scratch on native /tmp
@@ -360,17 +364,39 @@ class LauncherCase(unittest.TestCase):
 
     ENGINE = 'e' * 64
 
+    def engine_env(self):
+        """Sessions with their default container engine: drop the harness opt-out (design D8).
+
+        The checkout has no prepared seccomp profile, so the launcher derives the
+        engine's from the engine host's default, which the fake reports.
+        """
+        for name in ('FIXTURE_SHELL_ENGINE', 'FIXTURE_AGENT_ENGINE'):
+            self.env.pop(name, None)
+        default = self.base / 'default-seccomp.json'
+        default.write_text(json.dumps({'syscalls': [{'names': ['read'], 'action': 'SCMP_ACT_ALLOW'}]}))
+        return {'FAKE_SECCOMP': str(default)}
+
     def image_library(self):
-        """A library whose index lists an image toolchain, so sessions get a container engine."""
+        """A library whose index lists an image toolchain, and sessions with their default engine."""
         self.library.mkdir(parents=True, exist_ok=True)
         os.chmod(self.library, 0o700)
         (self.library / 'index.json').write_text(json.dumps({'schema': 1, 'toolchains': [{
             'name': 'db', 'version': '16', 'default': False, 'commands': [], 'path': [], 'env': {}, 'requires': [],
             'notes': [], 'check': ['true'], 'source': [], 'verified': {'base': 'x', 'date': '2026-11-24'},
             'images': [{'reference': 'docker.io/library/db@sha256:' + 'a' * 64, 'image_id': 'd' * 64}]}]}))
-        default = self.base / 'default-seccomp.json'
-        default.write_text(json.dumps({'syscalls': [{'names': ['read'], 'action': 'SCMP_ACT_ALLOW'}]}))
-        return {'FAKE_SECCOMP': str(default)}
+        return self.engine_env()
+
+    def engine_volumes_and_labels(self):
+        run = self.engine_run()
+        return ([run[i + 1] for i, arg in enumerate(run) if arg == '--volume'],
+                [run[i + 1] for i, arg in enumerate(run) if arg == '--label'])
+
+    def session_variables(self):
+        """CONTAINER_HOST and DOCKER_HOST as the session container gets them: set values, unset names."""
+        create = self.create()
+        values = [arg for arg in create if arg.startswith(('CONTAINER_HOST=', 'DOCKER_HOST='))]
+        unsets = [a for i, a in enumerate(create[1:]) if create[i] == '--unsetenv' and a in ('CONTAINER_HOST', 'DOCKER_HOST')]
+        return values, unsets
 
     def engine_run(self):
         return next((c for c in self.calls() if c[:2] == ['run', '--detach']), None)
@@ -724,7 +750,7 @@ class LauncherArgumentTests(LauncherCase):
         # passes its check and the launch stops at the invalid memory budget, which
         # the core validates later, before any engine query. A rejected form in the
         # same launch stops with its own message, which proves it is checked first.
-        for variable in ('FIXTURE_SHELL_TOOLCHAINS', 'FIXTURE_SHELL_TRUST_HOST_CA'):
+        for variable in ('FIXTURE_SHELL_TOOLCHAINS', 'FIXTURE_SHELL_ENGINE', 'FIXTURE_SHELL_TRUST_HOST_CA'):
             for value in ('1', 'true', 'TrUe', 'yes', 'YES', '', '0', 'false', 'FALSE', 'no', 'NO'):
                 with self.subTest(variable=variable, accepted=value):
                     result = self.run_wrapper(**{variable: value, 'FIXTURE_SHELL_MEMORY_LIMIT': '0'})
@@ -909,6 +935,8 @@ class LauncherHostStateTests(LauncherCase):
                 result = self.run_wrapper(*options, FIXTURE_SHELL_PODMAN='1')
                 self.assertEqual(result.returncode, 1)
                 self.assertIn('FIXTURE_SHELL_PODMAN=1: host Podman delegation was removed', result.stderr)
+                # always-start-session-engine, design D5: sessions already have their own engine.
+                self.assertIn('every session already has its own container engine', result.stderr)
                 self.assertIn('--hull-toolchain add', result.stderr)
                 self.assertEqual(self.calls(), [])
 
@@ -2713,10 +2741,7 @@ subprocess.run([{str(self.wrapper)!r}, '--hull-acl', 'add', 'https://docs.test/v
                             'requires': [], 'notes': [], 'check': ['true'], 'source': [],
                             'verified': {'base': 'x@sha256:' + 'a' * 64, 'date': '2026-12-01'},
                             'images': [{'reference': 'localhost/img:1', 'image_id': 'a' * 64}]}]}))
-        seccomp = self.base / 'default-seccomp.json'
-        seccomp.write_text(json.dumps({'syscalls': [{'names': ['read'], 'action': 'SCMP_ACT_ALLOW'}]}))
-        ca_env = selinux | {'FIXTURE_SHELL_TRUST_HOST_CA': '1', 'FIXTURE_SHELL_CA_BUNDLE': str(ca),
-                            'FAKE_SECCOMP': str(seccomp)}
+        ca_env = selinux | self.engine_env() | {'FIXTURE_SHELL_TRUST_HOST_CA': '1', 'FIXTURE_SHELL_CA_BUNDLE': str(ca)}
         result = self.run_wrapper('-c', 'true', **ca_env)
         self.assertEqual(result.returncode, 0, result.stderr)
         records = [json.loads(line) for line in ca_log.read_text().splitlines()]
@@ -3119,23 +3144,81 @@ class LauncherEngineTests(LauncherCase):
                 self.assertEqual([line.split(prefix, 1)[1] for line in result.stderr.splitlines() if prefix in line],
                                  list(warnings))
 
-    def test_no_engine_without_images_or_without_the_library(self):
-        # session-container-engine: Library without images / Library mount disabled.
-        small = dict(FIXTURE_SHELL_CPU_LIMIT='1', FIXTURE_SHELL_MEMORY_LIMIT='256m', FIXTURE_SHELL_PIDS_LIMIT='64')
-        result = self.run_wrapper('-c', 'true', **small)
+    def test_engine_without_images_and_without_the_library(self):
+        # session-container-engine: Engine in every session / Library without images / Library mount
+        # disabled; Engine mounts only the workspace and the image store / Engine without the library.
+        engine_env = self.engine_env()
+        workspace = str(self.project.resolve())
+        result = self.run_wrapper('-c', 'true', **engine_env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIsNone(self.engine_run())
-        self.assertNotIn('WARNING: container engine ', result.stderr)
-        unsets = [a for i, a in enumerate(self.create()[1:]) if self.create()[i] == '--unsetenv']
-        self.assertIn('CONTAINER_HOST', unsets)
-        self.assertIn('DOCKER_HOST', unsets)
-        engine_env = self.image_library()
+        self.assertIsNotNone(self.engine_run())
+        volumes, labels = self.engine_volumes_and_labels()
+        self.assertEqual(volumes, ['/var/lib/hull-engine', str(self.library / '.images/storage') + ':/var/lib/shared:ro',
+                                   workspace + ':' + workspace + ':rw'])
+        self.assertIn('hull-engine.store=' + str(self.library / '.images'), labels)
+        self.assertTrue((self.library / '.images/storage/overlay-images/images.lock').is_file())
+        self.assertEqual(self.session_variables(),
+                         (['CONTAINER_HOST=tcp://127.0.0.1:2375', 'DOCKER_HOST=tcp://127.0.0.1:2375'], []))
+        # Without the library the engine still starts, on its own empty store only.
+        self.image_library()
         self.log.unlink()
-        result = self.run_wrapper('-c', 'true', FIXTURE_SHELL_TOOLCHAINS='0', **small, **engine_env)
+        result = self.run_wrapper('-c', 'true', FIXTURE_SHELL_TOOLCHAINS='0', **engine_env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIsNone(self.engine_run())
-        self.assertNotIn('WARNING: container engine ', result.stderr)
-        self.assertFalse([arg for arg in self.create() if arg.startswith('CONTAINER_HOST=')])
+        self.assertIsNotNone(self.engine_run())
+        volumes, labels = self.engine_volumes_and_labels()
+        self.assertEqual(volumes, ['/var/lib/hull-engine', workspace + ':' + workspace + ':rw'])
+        self.assertFalse([label for label in labels if label.startswith('hull-engine.store')])
+        self.assertFalse([arg for arg in self.engine_run() if str(self.library) in arg])
+        self.assertEqual(self.session_variables(),
+                         (['CONTAINER_HOST=tcp://127.0.0.1:2375', 'DOCKER_HOST=tcp://127.0.0.1:2375'], []))
+
+    def test_engine_can_be_disabled_for_one_launch(self):
+        # session-container-engine: Engine disabled for one launch / Restricted session without an engine.
+        engine_env = self.image_library()
+        restricted = self.restricted_fixture()
+        # The fixture's qualification check reports its arguments.
+        (Path(self.wrapper).parent / 'network/qualify.py').write_text(
+            'import sys\nprint("qualification call:", *sys.argv[1:], file=sys.stderr)\n')
+        for value in ('0', 'false', 'no', 'NO'):
+            for mode, values in (('unrestricted', {}), ('offline', restricted)):
+                with self.subTest(value=value, mode=mode):
+                    self.log.unlink(missing_ok=True)
+                    result = self.run_wrapper('-c', 'true', FIXTURE_SHELL_ENGINE=value,
+                                              **(values | engine_env | {'FIXTURE_SHELL_NETWORK': mode}))
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIsNone(self.engine_run())
+                    self.assertFalse([call for call in self.calls() if self.ENGINE in call
+                                      or 'label=hull-engine.owner' in call or call[:3] == ['image', 'exists',
+                                                                                          'localhost/fixture-shell-engine:latest']])
+                    self.assertEqual(self.session_variables(), ([], ['CONTAINER_HOST', 'DOCKER_HOST']))
+                    self.assertFalse([arg for arg in self.create() if arg.startswith('container:')])
+                    if mode == 'offline':
+                        self.assertIn('qualification call: check\n', result.stderr)
+        # With the engine, the same restricted launch asks for the engine's qualification.
+        self.log.unlink(missing_ok=True)
+        result = self.run_wrapper('-c', 'true', **(restricted | engine_env))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('qualification call: check --engine\n', result.stderr)
+        self.assertIsNotNone(self.engine_run())
+
+    def test_old_format_store_gives_an_engine_without_the_store(self):
+        # session-container-engine: Store written for fuse-overlayfs.
+        engine_env = self.image_library()
+        marker = self.library / '.images/storage/overlay/.has-mount-program'
+        marker.parent.mkdir(parents=True, mode=0o700)
+        marker.write_text('true')
+        result = self.run_wrapper('-c', 'true', **engine_env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('the container engine of this session runs without library images', result.stderr)
+        self.assertIn('written for fuse-overlayfs', result.stderr)
+        self.assertIsNotNone(self.engine_run())
+        volumes, labels = self.engine_volumes_and_labels()
+        workspace = str(self.project.resolve())
+        self.assertEqual(volumes, ['/var/lib/hull-engine', workspace + ':' + workspace + ':rw'])
+        self.assertFalse([label for label in labels if label.startswith('hull-engine.store')])
+        self.assertTrue(any(v.endswith(':/toolchains:ro,nosuid,nodev') for v in self.volumes()))
+        self.assertEqual(marker.read_text(), 'true')
+        self.assertFalse((self.library / '.images/storage/overlay-images').exists())
 
     def test_engine_failures_stop_the_launch_before_the_session(self):
         # session-container-engine: Engine fails to start.
@@ -3153,9 +3236,35 @@ class LauncherEngineTests(LauncherCase):
                 result = self.run_wrapper('-c', 'true', **(engine_env | extra))
                 self.assertEqual(result.returncode, 1, result.stderr)
                 self.assertIn(message, result.stderr)
+                # session-container-engine: Engine errors name the opt-out.
+                self.assertIn('set FIXTURE_SHELL_ENGINE=0 to start the session without a container engine', result.stderr)
                 self.assertFalse([c for c in self.calls() if c[0] == 'create'])
                 removed = ['rm', '--force', '--volumes', '--time', '0', '--ignore', self.ENGINE] in self.calls()
                 self.assertEqual(removed, started)
+
+    def test_engine_readiness_is_polled_every_quarter_second(self):
+        # always-start-session-engine, design D6: every session waits for its engine,
+        # polled every 0.25 s within the 30-second budget.
+        engine_env = self.image_library()
+        sleeps = self.base / 'sleeps.log'
+        sleep = self.bin / 'sleep'
+        sleep.write_text('#!/bin/sh\necho "$@" >> "$FAKE_SLEEPS"\nexit 0\n')
+        sleep.chmod(0o755)
+        polls = Path(str(self.log) + '.engine-polls')
+        result = self.run_wrapper('-c', 'true', FAKE_ENGINE_READY_AFTER='3', FAKE_SLEEPS=str(sleeps), **engine_env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(polls.read_text(), '3')
+        self.assertEqual(sleeps.read_text().splitlines(), ['0.25', '0.25'])
+        # An engine that never answers stops the launch after 120 polls, 30 seconds of sleeps.
+        self.log.unlink()
+        polls.unlink()
+        sleeps.unlink()
+        result = self.run_wrapper('-c', 'true', FAKE_ENGINE_READY='false', FAKE_SLEEPS=str(sleeps), **engine_env)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('did not answer as a rootless engine within 30 seconds', result.stderr)
+        self.assertEqual(polls.read_text(), '120')
+        self.assertEqual(sleeps.read_text().splitlines(), ['0.25'] * 119)
+        self.assertFalse([c for c in self.calls() if c[0] == 'create'])
 
     def test_signal_removes_the_engine_with_the_session(self):
         # session-container-engine: Engine lifecycle follows the session / Session ends.
@@ -3236,6 +3345,7 @@ class LauncherEngineTests(LauncherCase):
                 result = self.run_wrapper('-c', 'true', **engine_env, **env)
                 self.assertEqual(result.returncode, 1)
                 self.assertIn(message, result.stderr)
+                self.assertIn('set FIXTURE_SHELL_ENGINE=0 to start the session without a container engine', result.stderr)
                 self.assertFalse(any(c[0] == 'create' for c in self.calls()))
                 self.assertIn(['rm', '--force', '--volumes', '--time', '0', '--ignore', self.ENGINE], self.calls())
 
@@ -3269,6 +3379,7 @@ class LauncherEngineTests(LauncherCase):
                         self.assertNotIn(notice, result.stderr)
                     continue
                 self.assertIn(message, result.stderr)
+                self.assertIn('set FIXTURE_SHELL_ENGINE=0 to start the session without a container engine', result.stderr)
                 self.assertFalse(any(call[0] == 'create' for call in calls))
                 self.assertIn(['rm', '--force', '--volumes', '--time', '0', '--ignore', self.ENGINE], calls)
 
@@ -4088,8 +4199,10 @@ class AgentProfileSettingsTests(unittest.TestCase):
         self.project.mkdir()
         self.log = self.base / 'calls.jsonl'
         self.hooks = self.base / 'hooks.log'
+        # Without the session engine, as in LauncherCase (always-start-session-engine, design D8).
         self.env = {'PATH': str(self.bin) + ':' + os.environ['PATH'], 'HOME': str(self.base / 'home'),
-                    'FAKE_LOG': str(self.log), 'FIXTURE_HOOK_LOG': str(self.hooks), 'FAKE_LABEL_HASH': BUILD_HASH}
+                    'FAKE_LOG': str(self.log), 'FIXTURE_HOOK_LOG': str(self.hooks), 'FAKE_LABEL_HASH': BUILD_HASH,
+                    'FIXTURE_SHELL_ENGINE': '0', 'FIXTURE_AGENT_ENGINE': '0'}
         base_fs = subprocess.run(['findmnt', '-n', '-o', 'FSTYPE', '-T', str(self.base)],
                                  capture_output=True, text=True).stdout.strip()
         if base_fs in ('virtiofs', 'drvfs', '9p', 'vboxsf', 'fuse.osxfs'):

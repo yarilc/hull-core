@@ -2328,6 +2328,13 @@ exec python3 -c 'import json,os; print(json.dumps(sorted(k for k in os.environ i
         self.assertEqual((env[name('PIDS_LIMIT')], env[name('RUN_TIMEOUT')]), ('2048', ''))
         self.assertEqual((stripped[name('PIDS_LIMIT')], stripped[name('RUN_TIMEOUT')]), ('1024', '60'))
 
+    def test_smoke_ignores_an_inherited_engine_opt_out(self):
+        # always-start-session-engine, design D7: setup and its smoke session start the
+        # default engine; managed launches still inherit the operator's opt-out.
+        with patch.dict(os.environ, self.env | {name('ENGINE'): '0'}, clear=True):
+            self.assertNotIn(name('ENGINE'), common.runtime_environment(self.value, self.base, overrides=False))
+            self.assertEqual(common.runtime_environment(self.value, self.base)[name('ENGINE')], '0')
+
     def test_local_endpoint_leaves_container_host_unset(self):
         # Podman treats a set CONTAINER_HOST as a remote context even when it is empty.
         value = self.value | {'endpoint': 'local'}

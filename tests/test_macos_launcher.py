@@ -1161,6 +1161,13 @@ class MacOSMachineTests(unittest.TestCase):
         self.assertNotIn('UNLISTED_VAR', forwarded)
         self.assertNotIn('SHELLOPTS', forwarded)
 
+    def test_host_overrides_forward_the_engine_opt_out_unchanged(self):
+        # always-start-session-engine: the macOS entry forwards <P>_ENGINE=0 to the guest launcher.
+        for value in ('0', 'false', 'no'):
+            with self.subTest(value=value):
+                forwarded = entry.host_overrides({PROFILE.env('ENGINE'): value, PROFILE.env('TOOLCHAINS'): '0'})
+                self.assertEqual(forwarded, {PROFILE.env('ENGINE'): value, PROFILE.env('TOOLCHAINS'): '0'})
+
     def test_version_without_machine_or_darwin_check(self):
         out = io.StringIO()
         expected = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()

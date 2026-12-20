@@ -62,6 +62,9 @@ Environment:
                                    library mount (default: mounted)
   FIXTURE_AGENT_TOOLCHAINS_DIR toolchain library shared by the wrappers (default:
                                    ${XDG_DATA_HOME:-~/.local/share}/hull-toolchains)
+  FIXTURE_AGENT_ENGINE         0, false, or no starts the session without its
+                                   container engine, CONTAINER_HOST and DOCKER_HOST
+                                   (default: started in every session)
   FIXTURE_AGENT_ENV_VARS       whitespace-separated host variable names to forward by
                                    name, never by value; an invalid name stops
                                    the launch and reserved names are skipped

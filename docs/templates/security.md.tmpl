@@ -9,7 +9,7 @@ This guide summarizes the filesystem, identity, hardening, resource-budget, and 
 
 1. **Filesystem isolation:** read-only container root filesystem; only the current workspace (or worktree parent) and selected private state directories are mounted writable.
 2. **Network egress enforcement:** restricted modes (`offline`, `mirror`, and `provider`) run a protected static bootstrap applying Landlock ABI >= 3 filesystem rules, an additive seccomp filter, and private network, PID, and IPC namespaces. New Unix sockets, VSOCK, `io_uring`, and `pidfd_getfd` are blocked; only fixed-peer connected Unix pairs, pipes, and own loopback remain.
-3. **No host Podman socket:** sessions never receive the host Podman API (`{{ENV_PREFIX}}_PODMAN=1` is refused). Container tests use an isolated session engine with image toolchains ([docs/toolchains.md](toolchains.md#container-tests--session-container-engine)).
+3. **No host Podman socket:** sessions never receive the host Podman API (`{{ENV_PREFIX}}_PODMAN=1` is refused). Every session has an isolated session engine for container tests, unless it is started with `{{ENV_PREFIX}}_ENGINE=0`; a session with an engine sees the host's `/sys` read-only ([docs/toolchains.md](toolchains.md#container-tests--session-container-engine)).
 4. **Internal application sandboxing (such as `bwrap`):** separate from outer container isolation; binary presence or exit status `0` alone does not prove an internal sandbox operation succeeded (see [docs/validation.md](validation.md)).
 
 ## Workspace & Git Worktrees

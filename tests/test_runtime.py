@@ -122,10 +122,14 @@ class RuntimeTests(unittest.TestCase):
         # The launcher's unrestricted session directory (mktemp -d under TMPDIR)
         # holds bind sources such as the staged CA bundle: like the workspace, it
         # must exist at the same path for the engine service.
+        # Sessions start without their container engine, which SessionEngineTests
+        # covers: a session then needs no engine image and one container fewer
+        # (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.host_home), 'TMPDIR': str(self.native),
                     'HULL_CORE_NETWORK': 'unrestricted',
                     'HULL_CORE_MAINTENANCE': '1',
                     'HULL_CORE_IMAGE': IMAGE,
+                    'HULL_CORE_ENGINE': '0',
                     'HULL_CORE_STATE_DIR': str(self.state)}
         if os.environ.get('CONTAINER_HOST'):
             self.env['CONTAINER_HOST'] = os.environ['CONTAINER_HOST']
@@ -894,12 +898,69 @@ echo ENGINE_SESSION_OK
         self.assertIn('container engine process budget enforced through the process rlimit (460 tasks', result.stderr)
         self.assertEqual(self.engines(), [])
 
-    def test_no_engine_without_library_images(self):
-        # session-container-engine: Library without images.
+    def test_engine_without_library_images(self):
+        # session-container-engine: Library without images / Empty image store at launch.
         self.toolchain('remove', 'sample')
-        result = self.shell('test -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\necho NO_ENGINE_OK\n')
+        result = self.shell('test "$CONTAINER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test "$DOCKER_HOST" = tcp://127.0.0.1:2375\n'
+                            'test -z "$(podman images --quiet)"\necho ENGINE_WITHOUT_IMAGES_OK\n')
         self.assert_success(result)
-        self.assertNotIn('container engine', result.stderr)
+        self.assertIn('ENGINE_WITHOUT_IMAGES_OK', result.stdout)
+        self.assertEqual(self.engines(), [])
+
+    def test_first_image_added_during_a_session(self):
+        # session-container-engine: First image added during a session / New library.
+        self.env['HULL_CORE_TOOLCHAINS_DIR'] = str(self.native / 'new-library')
+        marker = self.project / '.image-added'
+        session = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project, env=self.env,
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: session.poll() is None and session.kill())
+        session.stdin.write(r"""set -Eeuo pipefail
+test -z "$(podman images --quiet)"
+echo EMPTY_STORE_READY
+while [ ! -e .image-added ]; do sleep 0.2; done
+podman run --rm --network=none localhost/hull-test-first:1 true
+echo FIRST_IMAGE_OK
+""")
+        session.stdin.close()
+        session.stdin = None
+        self.assertEqual(session.stdout.readline().strip(), 'EMPTY_STORE_READY',
+                         session.stderr.read() if session.poll() is not None else '')
+        self.assertTrue((self.native / 'new-library/.images/storage/overlay-images/images.lock').is_file())
+        self.add_image('first', 'localhost/hull-test-first:1')
+        marker.touch()
+        stdout, stderr = session.communicate(timeout=180)
+        self.assertEqual(session.returncode, 0, stdout + stderr)
+        self.assertIn('FIRST_IMAGE_OK', stdout)
+        self.assertEqual(self.engines(), [])
+
+    def test_engine_without_the_library(self):
+        # session-container-engine: Library mount disabled / Engine without the library.
+        result = self.shell('test ! -e /toolchains\n'
+                            'test "$CONTAINER_HOST" = tcp://127.0.0.1:2375\n'
+                            '! podman image exists localhost/hull-test-sample:1\n'
+                            'test -z "$(podman images --quiet)"\necho ENGINE_WITHOUT_LIBRARY_OK\n',
+                            HULL_CORE_TOOLCHAINS='0')
+        self.assert_success(result)
+        self.assertIn('ENGINE_WITHOUT_LIBRARY_OK', result.stdout)
+        self.assertEqual(self.engines(), [])
+
+    def test_no_engine_when_disabled(self):
+        # session-container-engine: Engine disabled for one launch.
+        session = subprocess.Popen([str(WRAPPER), '--hull-shell'], cwd=self.project,
+                                   env=self.env | {'HULL_CORE_ENGINE': '0'}, stdin=subprocess.PIPE,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(lambda: session.poll() is None and session.kill())
+        session.stdin.write('set -Eeuo pipefail\ntest -z "${CONTAINER_HOST+x}${DOCKER_HOST+x}"\n'
+                            'echo NO_ENGINE_READY\nread -r _\necho NO_ENGINE_OK\n')
+        session.stdin.flush()
+        self.assertEqual(session.stdout.readline().strip(), 'NO_ENGINE_READY',
+                         session.stderr.read() if session.poll() is not None else '')
+        self.assertEqual(self.engines(), [])
+        stdout, stderr = session.communicate('\n', timeout=180)
+        self.assertEqual(session.returncode, 0, stdout + stderr)
+        self.assertIn('NO_ENGINE_OK', stdout)
+        self.assertNotIn('container engine', stderr)
 
     def eligibility(self):
         """The engine's delegation as a session launch reports it: None when delegated, else the reason."""

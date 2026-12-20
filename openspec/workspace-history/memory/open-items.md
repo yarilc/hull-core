@@ -272,6 +272,15 @@ modes on the macOS Podman Machine".
 - Record: `hull-core` `docs/validation.md`, section of
   `move-kit-caches-to-hull-cache`.
 
+## Finer image removal rule (candidate change, not started)
+
+- Since the `hull-core` change `always-start-session-engine`, every open
+  session has an engine that reads the image store, so `--hull-toolchain
+  remove`, and an `add` that drops an image, wait until every session of
+  every wrapper is closed. A finer rule would refuse only while an engine has
+  containers of the removed image. Sources: that change's proposal (out of
+  scope) and design (Risks).
+
 ## Small cleanups
 
 - `powershell-toolchain/README.md` is the only kit README that does not list

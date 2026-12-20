@@ -316,8 +316,9 @@ bounded logs contain sanitized destination/port/reason, never secrets or payload
 
 ## Session container engine
 
-A session whose toolchain library holds images gets a private container engine
-(`session-container-engine`). It does not open a path around the boundary:
+Every session gets a private container engine unless the operator starts it with
+`<P>_ENGINE=0` (`session-container-engine`). It does not open a path around the
+boundary:
 
 - **Network:** the engine owns the session's network namespace, created with the
   session's own network options (`--network=none` in offline and provider mode),

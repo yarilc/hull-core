@@ -176,11 +176,14 @@ class NetworkRuntime(unittest.TestCase):
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
         (self.base / 'home').mkdir(mode=0o700)
+        # Sessions start without their container engine unless a case needs it
+        # (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.base / 'home'),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST'],
                     real_env('NETWORK'): 'offline',
                     real_env('STATE_DIR'): str(self.base / 'state'),
-                    real_env('IMAGE'): IMAGE}
+                    real_env('IMAGE'): IMAGE,
+                    real_env('ENGINE'): '0'}
         self._qualified = set()
         self.provider_install = type(self)._provider_install if self._shared_fixtures else None
 
@@ -196,7 +199,8 @@ class NetworkRuntime(unittest.TestCase):
         """
         values = {'PATH': self.env['PATH'], 'HOME': self.env['HOME'], 'CONTAINER_HOST': self.env['CONTAINER_HOST'],
                   fixture_env('IMAGE'): self.fixture_image(), fixture_env('STATE_DIR'): str(self.base / 'fixture-state'),
-                  fixture_env('NETWORK_RUNTIME_DIR'): str(self.runtime)}
+                  fixture_env('NETWORK_RUNTIME_DIR'): str(self.runtime),
+                  fixture_env('ENGINE'): self.env[real_env('ENGINE')]}
         real = REAL_PROFILE.env_prefix + '_'
         for key, value in environment.items():
             values[fixture_env(key[len(real):]) if key.startswith(real) else key] = value
@@ -294,8 +298,9 @@ class NetworkRuntime(unittest.TestCase):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
                 self.skipTest('prepare ' + image + ' in the engine first')
         sample_id = self.podman('image', 'inspect', '--format', '{{.Id}}', sample).removeprefix('sha256:')
-        # Bind sources must exist at the same path for the engine service.
-        values = {'TMPDIR': str(self.base), real_env('ENGINE_IMAGE'): engine_image}
+        # Bind sources must exist at the same path for the engine service. The case
+        # opts in to the default engine.
+        values = {'TMPDIR': str(self.base), real_env('ENGINE_IMAGE'): engine_image, real_env('ENGINE'): ''}
         recipe = self.base / 'sample.json'
         recipe.write_text(json.dumps({'schema': 2, 'name': 'sample', 'version': '1', 'default': False,
                                       'images': [{'local': 'sha256:' + sample_id, 'name': 'localhost/hull-test-sample:1'}],

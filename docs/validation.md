@@ -110,7 +110,32 @@ The pending modes resolve to the next product release's
 | `hull-opal` | Default runtime mode |
 | `hull-slate` | Default runtime mode, `--network`, `--setup-runtime` |
 
-Hosted CI is pending for the 17 repositories after the user pushes `main`.
+**Hosted CI after the push.** The user pushed the 17 `main` branches on
+2026-12-20, after the archive. Unauthenticated HTTPS queries then showed
+each published `main` equal to the local branch, with no other branch on
+GitHub, and the merged `define-two-cycle-process` branches were deleted
+locally. By 03:44Z the GitHub Actions API showed the `verify` job of each
+commit's CI run completed with success.
+
+| Repository | Published main | Hosted CI |
+| --- | --- | --- |
+| `hull-core` | `bfa539e` | [Passed](https://github.com/yarilc/hull-core/actions/runs/50576294888) |
+| `hull-amber` | `df0b227` | [Passed](https://github.com/yarilc/hull-amber/actions/runs/50576282593) |
+| `hull-cobalt` | `b4dbad0` | [Passed](https://github.com/yarilc/hull-cobalt/actions/runs/50576288557) |
+| `hull-jade` | `808db46` | [Passed](https://github.com/yarilc/hull-jade/actions/runs/50576301601) |
+| `hull-opal` | `f523a66` | [Passed](https://github.com/yarilc/hull-opal/actions/runs/50576307657) |
+| `hull-quartz` | `c5a0437` | [Passed](https://github.com/yarilc/hull-quartz/actions/runs/50576313834) |
+| `hull-slate` | `8052218` | [Passed](https://github.com/yarilc/hull-slate/actions/runs/50576320057) |
+| `al2023-systemd-toolchain` | `484238b` | [Passed](https://github.com/yarilc/al2023-systemd-toolchain/actions/runs/50576263324) |
+| `docgen-toolchain` | `b9c9301` | [Passed](https://github.com/yarilc/docgen-toolchain/actions/runs/50576269720) |
+| `go-toolchain` | `2c28ece` | [Passed](https://github.com/yarilc/go-toolchain/actions/runs/50576276721) |
+| `jvm-toolchain` | `764e007` | [Passed](https://github.com/yarilc/jvm-toolchain/actions/runs/50576326442) |
+| `node-toolchain` | `52aaf58` | [Passed](https://github.com/yarilc/node-toolchain/actions/runs/50576332369) |
+| `openspec-toolchain` | `8c5d10c` | [Passed](https://github.com/yarilc/openspec-toolchain/actions/runs/50576338683) |
+| `powershell-toolchain` | `7d641a4` | [Passed](https://github.com/yarilc/powershell-toolchain/actions/runs/50576345033) |
+| `python-toolchain` | `35bb4df` | [Passed](https://github.com/yarilc/python-toolchain/actions/runs/50576352763) |
+| `rocky9-systemd-toolchain` | `5f58ae4` | [Passed](https://github.com/yarilc/rocky9-systemd-toolchain/actions/runs/50576359432) |
+| `rust-toolchain` | `f2a85a4` | [Passed](https://github.com/yarilc/rust-toolchain/actions/runs/50576366714) |
 
 ## Change `fix-wrapper-image-pin-tests` (2026-12-19)
 

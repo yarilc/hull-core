@@ -62,7 +62,7 @@ function changes to the D3 fallback before the change closes.
 ## Workflow follow-up
 
 - Archive the change in `hull-core` once implemented and verified.
-- Tag a new `hull-ref-*` release and propagate the shared files to `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz` and `hull-slate` with `tools/propagate.py` (dry run first, then `--apply`). Each adoption carries the changelog entries for its wrapper.
+- Tag a new `hull-ref-*` release and propagate the shared files to `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz` and `hull-slate` with `tools/propagate.py` (dry run first, then `--apply`). Each adoption carries the changelog entries for its wrapper, and sets `<P>_ENGINE=0` as the default of its own `tests/test_wrapper.py`, `tests/test_runtime.py` and `tests/test_network_runtime.py` harnesses (design D8), as `hull-core` does; its engine cases opt in.
 
 ## Follow-up after closure
 

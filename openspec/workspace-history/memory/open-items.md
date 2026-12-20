@@ -141,7 +141,9 @@ carried reference entries in each wrapper's changelog. Next:
 - at or after 2026-12-20T20:40Z, recheck `node:24-bookworm-slim`
   `57701ab7c5e9` and apply `migrate-hull-runtime-node24` in the seven
   products. The `node:22-bookworm-slim` rebuild with DLA 4975-1
-  (`c88745c2d38b`) is superseded by it;
+  (`c88745c2d38b`) is superseded by it. Its branches are ready and tested in
+  the seven repositories. On 2026-12-20 the user approved archiving the change
+  after the merge;
 - at or after 2026-12-20T23:07:22Z, the proxy base's emergency recheck;
 - at or after 2026-12-21T09:22Z, OpenCode 2.6.5; the Rocky sample
   `e24bdae399e3` at 2026-12-21T17:57Z;

@@ -255,6 +255,7 @@ class PrivacyTests(unittest.TestCase):
             'Example URL: "https://token@github.com/"',
             "npm install @example/tool@1.2.3-beta.preview and tool@1.2.3",
             "dev@example.org and dev@my.example",
+            "Rejected shapes: `user@github.com` and https://user@registry.npmjs.org/",
             r"/mnt/c/Users/operator/project and C:\Users\me\Desktop",
             "/home/user/test and /Users/example",
             "/homebrew/project and /Volumes/<workspace>/project and /Volumes/... and /Users/...",
@@ -265,6 +266,11 @@ class PrivacyTests(unittest.TestCase):
         self.result(self.call("staged"), 1, ("README.md:1",), (DOCUMENT_MAIL,))
         self.stage("README.md", "Address: git@github.com\n")
         self.result(self.call("staged"), 1, ("README.md:1",), ("git@github.com",))
+        # Only the bare placeholder local part is synthetic.
+        for value in ("users@github.com", "user.name@github.com", "superuser@github.com"):
+            with self.subTest(value=value):
+                self.stage("README.md", f"Address: {value}\n")
+                self.result(self.call("staged"), 1, ("README.md:1",), (value,))
 
     def test_invalid_utf8_and_sensitive_path_are_redacted(self):
         filename = f"docs/{DOCUMENT_MAIL}.md"

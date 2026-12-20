@@ -71,6 +71,9 @@ The documentation check recognizes placeholders and the synthetic or system
 profiles `agent`, `alice`, `bob`, `core`, `default`, `example`, `me`, `node`,
 `operator`, `podman`, `public`, `root`, `runner`, `sandbox`, `test` and `user`.
 Prefer `$HOME`, `%USERPROFILE%`, `<workspace>`, `me` or `operator` in new examples.
+Example addresses are synthetic at `example.com`, `example.net` and
+`example.org`, below `.example`, `.invalid` and `.test`, and with the bare
+local part `user` at any domain, as in `user@github.com`.
 
 ## 1. Decide whether a new tag is needed
 

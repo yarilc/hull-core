@@ -119,7 +119,13 @@ The scripts are `.scratch/always-start-session-engine/s1_empty_store.py` and
 `s2_engine_cost.py`, for a Linux host with rootless Podman and the engine
 image (the native Linux host, or the Podman Machine `hull`). In the session
 they ran only with a stand-in image, which checked their skeleton, failure
-and cleanup paths. Results: pending.
+and cleanup paths. Without `--engine-image` they take the engine image that
+the installed release's `setup.json` names, then the checkout tag.
+
+| Spike | Result |
+| --- | --- |
+| S1 (2026-12-20, the operator, Podman Machine guest on the macOS host: Linux 7.2.11 `aarch64`, rootless Podman 6.2.1, `systemd` cgroup manager; the installed release's engine image `10d664c98024`, Podman 6.2.1; checkout `bf5539d`) | Passed. The D3 skeleton held only the two directories (`0700`) and their empty lock files (`0600`), and `store_format_old()` was false. The engine started on it with `--network=none` answered after 0.31 s and listed no image. The store helper pulled `docker.io/library/alpine@sha256:b5ac4df5…ed4a` into the same store (image `d465dffe275a`) and wrote the marker `false`; `store_format_old()` stayed false. Without a restart, the running engine listed the image, and `run --rm` of it exited 0. `cleanup: nothing left`. D3 needs no fallback. |
+| S2 | Pending. |
 
 ## Privacy check: placeholder example address (2026-12-20)
 

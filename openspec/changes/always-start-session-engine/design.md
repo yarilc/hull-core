@@ -65,7 +65,16 @@ user chose to implement first and to run the spikes on a host meanwhile.
   - Expected: the second listing shows the image and the container runs,
     without restarting the engine. The store's marker reads `false`, and
     `store_format_old()` returns false.
-  - Result: pending.
+  - Result (2026-12-20, Podman Machine guest on the macOS host, Linux
+    7.2.11 `aarch64`, rootless Podman 6.2.1 with the `systemd` cgroup
+    manager; the installed release's engine image with Podman 6.2.1;
+    checkout `bf5539d`): passed. `initialize_store()` wrote the D3
+    skeleton, and the engine started on it answered after 0.31 s and
+    listed no image. The helper pulled Alpine by digest into the same
+    store and wrote the marker `false`; `store_format_old()` stayed
+    false. Without a restart, the running engine listed the image and
+    `run --rm` of it exited 0. The script reported `cleanup: nothing
+    left`. D3 stands as designed: no fallback.
 - **S2. What does an engine add to session startup, and what does an idle
   engine cost?**
   - Command: 10 launches each of `<name> --hull-shell -c true` with

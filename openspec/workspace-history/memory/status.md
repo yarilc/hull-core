@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine
@@ -18,20 +18,23 @@ Updated: 2026-12-19
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
-  `openspec-toolchain` at v1.0.1. On local `main` they pin the kit reference
-  `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), tagged on 2026-12-19
-  (unpushed; `origin/main` still carries `kit-ref-5`). Record: `hull-core`
-  `docs/validation.md`, "Kit reference `kit-ref-6`".
-- **Push:** on 2026-12-17 the user pushed the 17 `main` branches and the tag
-  `hull-ref-19`. Later pushes published `share-agent-memory` across the
-  family, `protect-git-and-documentation-privacy` in `hull-core`, and
-  `allow-opal-acli-plugin-download` in `hull-opal`. On 2026-12-19 `hull-core`
-  `origin/main` reached `a0107a6`, which holds every change of that day. No
-  hosted CI result has been reported. On 2026-12-19 the user reported the push
-  of `hull-ref-20`: the seven `origin/main` refs matched the local `main`
-  (`hull-core` at `c6ff2f1`, which the archive of `release-hull-ref-20`
-  follows). The tag on `origin` was not checked, because the session has no
-  SSH.
+  `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
+  published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).
+  Records: `hull-core` `docs/validation.md`, "Kit reference `kit-ref-6`" and
+  [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
+- **Published refs and CI:** GitHub's `hull-ref-20`, `kit-ref-6`,
+  `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's
+  `hull-ref-12^{}` still peels to `48fa126e…`. At the published commits, CI
+  passed in `hull-core`, `hull-opal` and all ten kits. It failed at
+  "Host unit tests" in the other five wrappers. The earlier reference,
+  adoption, shared memory, update policy, privacy and Opal plugin CI results
+  are recorded. Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
+- **Public GitHub evidence in a session:** `git ls-remote https://github.com/<owner>/<repo>.git`
+  reads public refs over HTTPS. The public GitHub Actions API endpoint
+  `repos/<owner>/<repo>/actions/workflows/ci.yml/runs?head_sha=<full-commit>`
+  reads the result for a commit. Its `actions/runs/<id>/jobs` endpoint lists
+  step outcomes. Job log downloads require authentication. Record:
+  [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.
   On 2026-12-18 the 11 repositories in this workspace had them on `origin`;

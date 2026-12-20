@@ -1,5 +1,145 @@
 # Validation record
 
+## Change `migrate-hull-runtime-node24` (2026-12-20)
+
+The planned change moves the shared runtime base of the seven products from
+Node.js 22, supported until 2027-04-30, to Node.js 24 LTS, supported until the
+end of April 2028. The user chose on 2026-12-20 to ship it in product release
+`v1.2.0`. It changes only the root `Containerfile` of each product, so the
+wrappers keep `hull-ref-20`.
+
+### Admission (task 1.1)
+
+- **Candidate:** `docker.io/library/node:24-bookworm-slim` index
+  `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`,
+  with the `linux/amd64` manifest
+  `sha256:1e2a191da7ef812346099744c3eabe9206ad21fdde53e9c2f5d2eaa76aeb60e0`
+  and the `linux/arm64` manifest
+  `sha256:d7c0d0e26a08caae4633b9be54935402065f0fa12746fbeabc4ce59a2e19c365`.
+  Docker Hub pushed `24-bookworm-slim` at 2026-12-19T08:39:45Z and the
+  `24.24.0-bookworm-slim` alias at 08:40:29Z; the later time makes it a
+  candidate at 2026-12-20T20:40:29Z.
+- **Recheck:** at 2026-12-20T23:19Z, 38.6 hours after the later push,
+  Docker Hub still served the same index for `24-bookworm-slim`,
+  `24.24.0-bookworm-slim` and `24-slim`, with the same `linux/amd64` and
+  `linux/arm64` manifests and no push after 2026-12-19T08:40:29Z.
+  nodejs.org `index.json` listed no 24.x newer than v24.24.0. The release is
+  not withdrawn and no younger fix supersedes it.
+- **Contents** (arm64 image, `sha256:dae47219c5f0`): Node.js v24.24.0, npm
+  11.21.3, Debian 12.15, `libc6` 2.36-9+deb12u15 (the glibc fix of
+  DLA 4975-1), `libssl3` 3.0.22-1~deb12u2, `util-linux` 2.38.1-5+deb12u4,
+  `zlib1g` 1:1.2.13.dfsg-1+deb12u1 and `tzdata` 2026f-0+deb12u1. Node.js
+  24.24.0 is the newest 24.x on nodejs.org `index.json` and a security
+  release: its page lists 16 CVEs and OpenSSL 3.5.10.
+- **Node.js 22 to 24 notes** (nodejs.org "Node.js v22 to v24" migration
+  guide): no 32-bit armv7 Linux binaries, outside the family's platforms;
+  Linux arm64 and x64 binaries still need glibc 2.28 or later, and Bookworm
+  has 2.36; OpenSSL 3.5 with default security level 2 refuses RSA, DSA and
+  DH keys under 2048 bits, ECC keys under 224 bits and RC4. Debian's system
+  OpenSSL already defaults to level 2, so a host CA that `apt` accepts in the
+  build also meets Node's rule. The removed or deprecated APIs (for example
+  `process.assert`, the `fs` access constant getters, `dirent.path`) concern
+  code that runs on Node.js; the image runs only the agent CLIs on it.
+- **Engine constraints of the CLI pins** (npm `engines`): Claude Code 2.1.352
+  `>=18.0.0`, Codex 0.179.0 `>=16`, Pi 1.10.0 `>=22.19.0`. OpenCode,
+  Antigravity and ACLI are native binaries, and the reference image runs no
+  agent.
+- **Debian glibc:** the 2026-12-19 rebuilds of both `node:22-bookworm-slim`
+  and `node:24-bookworm-slim` carry DLA 4975-1, so the move needs no
+  separate glibc decision.
+- **Decision:** admitted: a stable LTS line, not withdrawn, public for more than
+  36 hours at the recheck, with no younger fix, and reviewed above. The seven
+  products move to this index in product release `v1.2.0`.
+
+### Pin update (task 2.1)
+
+- The seven root `Containerfile` `FROM` lines move from
+  `node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070`
+  to the admitted index above. The input diff of each product changes only
+  that line in `Containerfile`.
+- `openspec/specs/shared-runtime-base/spec.md` takes the delta: the three
+  modified requirements match the delta text, and the Purpose names
+  `node:24-bookworm-slim`. The `upstream-update-admission` scenario "Line
+  ending soon" and the "Support" example in `docs/propagation.md` describe the
+  2026-12-18 check, and stay as they are.
+- `agent/policies/default.json` `tested.node` reads `24 (base image runtime)`.
+- `CHANGELOG.md` names the previous and new lines.
+- Each wrapper moves the same line and its own Node.js 22 mentions on a
+  branch of the same name, with its own record.
+
+### Verification (task 2.2)
+
+`python3 -I tools/select-tests.py main HEAD` (4 changed paths, tier default):
+
+```text
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_agent_profile test_alignment test_image_pins test_launcher test_macos_launcher test_release_packaging test_render_docs test_setup test_setup_wrapper test_verify_published_release test_wrapper
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate shared-runtime-base --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+- **Image build:** `podman build --pull=never` of the root `Containerfile`
+  on the session's aarch64 engine (Podman 6.2.0 server) passed, with the
+  Debian packages fetched over verified HTTPS. In the image (`26ba6e2c4d59`):
+  Node.js v24.24.0, npm 11.21.3, Debian 12.15, `libc6` 2.36-9+deb12u15, no
+  `openspec`. The reference shell started read-only with
+  `--cap-drop=all` and `no-new-privileges`: `EDITOR=nano`, nano 7.2, Git
+  2.39.5, Python 3.11.2, curl 7.88.1 with OpenSSL 3.0.22, Podman 4.3.1.
+- **Unit tests on the session host** (`HULL_TEST_TMPDIR` on the workspace
+  mount): `test_image_pins`, `test_agent_profile`, `test_alignment`,
+  `test_render_docs`, `test_release_packaging`,
+  `test_verify_published_release` and `test_macos_launcher` ran 156 tests,
+  OK, with 2 skipped (`RealProfileTests`: the reference profile declares no
+  authentication method). `render_docs.py --check`, `legacy-names.py` and
+  `git diff --check` passed.
+- **Unit tests in `localhost/docgen:1.0.0`** (the session host denies Unix
+  sockets): `test_launcher`, `test_setup`, `test_setup_wrapper` and
+  `test_wrapper`. Run as root, 321 tests gave 23 failures and 6 errors,
+  mostly "Run setup as the non-root user". Run again as user 1000, the branch
+  and `main` (`5a0cae8`) each ran 321 tests with the same 3 failures and
+  6 errors, 1 skip (no `/mnt` drive root): the SELinux labeling cases
+  `test_selinux_launch_labels_only_the_directories_it_creates` (both
+  layouts) and `test_selinux_smoke_labels_only_its_disposable_workspace`,
+  and six `test_setup` cases whose fake engine reports `linux amd64` on the
+  aarch64 container (`test_fresh_and_refresh_builds_keep_previous_runtime_tag`,
+  `test_recipe_acquisition_preserves_pins_and_build_failure`,
+  `test_strict_engine_records_and_failed_query_stop_before_images` and three
+  kernels of
+  `test_shared_platform_rules_admit_native_and_active_lsm_without_version_pins`).
+  They fail on `main` too, so they belong to the session's environment. The
+  image freshness cases passed (`test_image_freshness_and_build_arguments`,
+  `test_agent_build_inputs_join_the_hash`): `Containerfile` enters
+  `build-inputs-hash`, so an image built on Node.js 22 is refused as stale
+  until a maintenance rebuild.
+- **OpenSpec:** `openspec validate shared-runtime-base --strict --type spec`
+  and `openspec validate migrate-hull-runtime-node24 --strict` passed.
+- **Unavailable in the session:** the runner modes (`--setup-runtime`,
+  `--qualification`, `--wrapper`, the unrestricted suite and `--network`) and
+  a maintenance rebuild through the wrapper, because the session's Podman
+  service is reached over TCP and the launcher accepts only a same-host Unix
+  launch service; the guard toolchain image, which only the runner modes
+  use; renewed qualification on a real installation; the amd64 image. They
+  move to the host runs of product release `v1.2.0`.
+
+### Follow-up after closure
+
+- Builds, setup, rollback and the supported launch modes of the seven
+  products on x86_64 and aarch64, in the host runs of product release
+  `v1.2.0`.
+
 ## Changelog completion for v1.2.0 (2026-12-20)
 
 A maintenance update before step 3 of the product release. The `## [Unreleased]`

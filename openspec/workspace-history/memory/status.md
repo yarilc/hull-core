@@ -17,7 +17,8 @@ Updated: 2026-12-20
   `docs/validation.md`. On 2026-12-20 four wrappers moved their agent CLI pins
   (Claude Code 2.1.352, Codex 0.179.0, ACLI 1.3.43-stable, Pi 1.10.0); record
   "Agent CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
-  OpenCode and Antigravity are held (see `open-items.md`).
+  Their push passed hosted CI the same day. OpenCode and Antigravity are held
+  (see `open-items.md`).
 - **Product release:** the seven Hull products are at version 1.1.0, published
   on 2026-12-11.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except

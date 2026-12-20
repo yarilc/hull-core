@@ -111,8 +111,8 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   (`hull-amber`), Codex 0.179.0 (`hull-jade`), ACLI 1.3.43-stable
   (`hull-opal`) and Pi 1.10.0 (`hull-quartz`). The superseded
   `upgrade-claude-code`, `upgrade-codex-cli`, `upgrade-acli` and
-  `upgrade-pi-coding-agent` plans were removed. After the push, check hosted
-  CI in the four wrappers.
+  `upgrade-pi-coding-agent` plans were removed. The user pushed them on
+  2026-12-20, and hosted CI passed in the four wrappers and in `hull-core`.
 - Held, each with a younger release under 36 hours whose fixes may touch the
   candidate:
   - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,

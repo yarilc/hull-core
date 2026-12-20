@@ -74,9 +74,12 @@ Prefer `$HOME`, `%USERPROFILE%`, `<workspace>`, `me` or `operator` in new exampl
 
 ## 1. Decide whether a new tag is needed
 
-A change needs a new tag when it modifies, adds or removes a file under
-`network/`, `setup/` or `launcher/`, or a test listed in `SHARED_TESTS`. Changes to the
-wrapper, the agent profile, documentation, `tools/` or per-agent tests do not.
+Shared work is a planned change or a maintenance update that modifies, adds
+or removes a file under `network/`, `setup/` or `launcher/`, or a test listed
+in `SHARED_TESTS`. Tag shared work once per working session with the next
+`hull-ref-N` on its last merge into `main` after the checks below. Each piece
+of work records that tag and its checks in its own `docs/validation.md`
+section. Work outside the shared inventory creates no tag.
 
 Before tagging, run in this repository's working session every mode that
 `python3 -I tools/select-tests.py --tag <previous tag>` prints for the files
@@ -132,10 +135,10 @@ python3 -I tools/select-tests.py --tag hull-ref-N     # since the previous tag, 
 python3 -I tools/select-tests.py --full                  # everything, for a release
 ```
 
-A change's verification task names the selector and runs what it prints; its
-record in `docs/validation.md` keeps that output with its `map sha256`, one
-result per command, the unavailable checks with their reason and the
-follow-up, and cites other sections instead of copying them.
+Run the selector for both planned changes and maintenance updates. Keep
+its output with its `map sha256` in the work's `docs/validation.md` section.
+Record each command's result, the unavailable checks with their reason and
+the follow-up. Cite existing records for any evidence used.
 
 `tests/test_areas.py` fails when a tracked file, a runner mode, a
 qualified file or a launcher entry point is outside the map.
@@ -187,22 +190,22 @@ at, and keep it.
 
 ### Releases
 
-Host verification runs once per release, not after every tag. A release is the
-tag the operator picks for the wrappers' next adoption; the tags since the
-previous release are batched into it. After the release tag, as follow-up,
-`tools/release-run.sh` runs every entry of
-`python3 -I tools/select-tests.py --full` at the tag, modes in full and without
-`-k`, on WSL and on the native Linux host. Record the release under a section
-``## Release `hull-ref-N` (date)`` in `docs/validation.md`, which names the
-tags it covers and lists one pending entry per host:
+Host verification runs once per product release `vX.Y.Z`, after its tags.
+The release's reference is the latest `hull-ref` tag pinned by every
+wrapper at its candidate. At that reference tag, `tools/release-run.sh` runs
+every entry of `python3 -I tools/select-tests.py --full` on WSL and on the
+native Linux host, with modes in full and without `-k`. Record the release
+under ``## Product release `vX.Y.Z` (date)`` in `hull-core`
+`docs/validation.md`. Name the reference tags it covers since the previous
+product release and list a pending entry per host:
 
 ```text
 - `bash tools/release-run.sh hull-ref-N` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-N` on the native Linux host: pending.
 ```
 
-After the user pushes `main` and the tag, run the same lines on each host, in
-that host's hull-core clone:
+After the user pushes `main` and the product release tags, run these lines on
+each host in that host's `hull-core` clone:
 
 ```bash
 git fetch origin --tags
@@ -255,14 +258,16 @@ result: the archive's name, then the build, entry and skip lines of its
 entry that failed, record both archives. Keep the archives with the operator's
 records; the repository holds only the summaries.
 
-A tag that is not a release records only the session's checks. Its host
-follow-up line reads `resolved by the next release`, and names the release once
-the release's host runs pass. The wrappers do not wait for these runs: they
-validate an adoption in their own working session (step 3) and cite the
-release's record. A failure caused by shared code is fixed by a new change here,
-under a new tag, which the wrappers adopt instead.
+Each reference tag's checks are in the work's own record. Its host follow-up
+resolves to the next product release and names that release when the runs
+pass. Wrappers validate adoptions in their own working session (step 3) and
+cite the pending follow-up in their records. Fix a shared failure in a
+planned change or maintenance update under a new reference tag, which the
+wrappers adopt. The fix ships in a patch release when the user asks.
 
 ### Publication checks on GitHub
+
+Start with the [product release steps](release-cycles.md#product-release).
 
 Pull requests and pushes to `main` run the shared `verify` job in
 `.github/workflows/ci.yml`. Make that GitHub Actions check required for merges
@@ -417,7 +422,10 @@ the output, with the tag commit and release URL, in the family release record.
 
 ## 2. Adopt the tag in each wrapper
 
-Run the tool from this checkout, once per wrapper, starting with a dry run:
+Adopt each new reference tag in the continuous cycle as a maintenance update.
+Use a planned change in the wrapper when the adoption needs a wrapper design
+decision. Run the tool from this checkout, once per wrapper, starting with a
+dry run:
 
 ```bash
 python3 -I tools/propagate.py ../hull-jade hull-ref-M hull-ref-N
@@ -457,9 +465,9 @@ The dry run prints:
   need under `Images needed:`, and the map's digest under `checklist map:`;
 - `migration:` lines while the wrapper's own runner still does what the
   narrow perimeter dropped (below);
-- `Follow-up after closure:`, plain bullets with the runner line for WSL or the
-  native Linux host and each manual step (step 5), ready to paste into the
-  adoption's `tasks.md`;
+- `Follow-up after closure:`, plain bullets with the runner line for WSL or
+  the native Linux host and each manual step. Use the runner line with the
+  product release's reference range (step 5);
 - a validation-record template, whose table holds the session commands and whose
   follow-up list marks each entry as pending (step 3), and a commit message.
 
@@ -485,15 +493,16 @@ reference changes: 2
   keep-parity-history-in-propagation: archive/2026-11-26-keep-parity-history-in-propagation; specs: reference-propagation [not in target]
 ```
 
-The wrapper's adoption change takes its spec deltas from these files, with the
-wrapper's names. `[not in target]` means the wrapper has no main spec for the
-capability: either it is reference-only, such as `reference-propagation` and
-`change-validation`, and the adoption skips it, or the adoption brings it to the
-wrapper, as
-`session-container-engine` came with the session engine. The wrappers carry the
-rule of `change-validation` in their `AGENTS.md`, not in a spec. An active
-change may or may not be part of the tag; check its tasks before taking its
-deltas.
+Apply each applicable reference delta directly to the wrapper's main spec.
+Use the wrapper's requirement text, the old reference text and the new
+reference text for a three-way merge, with the wrapper's names. The
+`[not in target]` marker identifies a capability with no main spec in the
+wrapper. Skip those deltas, including reference-only capabilities such as
+`reference-propagation` and `change-validation`. Introduce a capability in
+the wrapper through a planned change when the wrapper needs it.
+Check the tasks and tagged implementation before taking deltas from active
+reference changes. In the adoption record, name each reference change
+transcribed and the main specs it updates.
 
 When the plan is right, apply it:
 
@@ -547,9 +556,11 @@ delete the hook from `agent/launcher.sh`, and render `help/` again with
 `migration:` line while the hook is still defined, and `tests/test_alignment.py`
 fails on a leftover hook, naming `agent/help.txt`.
 
-History stays as written: `docs/validation.md`, `CHANGELOG.md`, `todo.md` and
-archived OpenSpec changes are never rewritten. The tool does not commit, merge,
-tag, push or run suites.
+Apply the reference's applicable changelog entries from the range to the
+wrapper's `## [Unreleased]` section, worded for the wrapper. Keep the
+wrapper's past entries. The tool leaves `docs/validation.md`, `CHANGELOG.md`,
+`todo.md` and archived OpenSpec changes as written. Commit, merge, tag,
+push and test through the steps in this guide.
 
 ### First adoption after `validate-releases-in-batches`
 
@@ -822,9 +833,8 @@ needs the documented rebuild once more.
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.
 
-An adoption is validated in the wrapper's working session: the environment
-where the adoption change is carried out. The copied files are byte-identical
-to the tag, and the reference's record of the tag holds its own runs (step 1).
+Validate an adoption in the wrapper's working session. The copied files are
+byte-identical to the tag, and the reference's record holds its runs (step 1).
 The session runs only the checklist, which covers the wrapper's own image,
 profile and tests; fixture-only shared tests are not rerun, because the
 SHA-256 pin and the reference's record are their evidence.
@@ -838,12 +848,11 @@ adoption. When the adoption also changes the wrapper's own files, run the mode
 that runs them, or its cases that exercise the change (`-k`), and record which.
 
 Fill in the validation-record template in the wrapper's `docs/validation.md`.
-Its table holds one row per session command, and its `Follow-up after closure:`
-list keeps each follow-up entry as pending: `tools/adoption-run.sh` on WSL or
-the native Linux host and the manual steps, which run after closure (step 5).
-List the checks not run, citing the reference's record of the tag as their
-evidence. Paste the plan's follow-up bullets under "Follow-up after closure" in
-the adoption's `tasks.md`, as plain bullets.
+Its table holds one row per session command. Under `Follow-up after closure:`,
+list the manual steps and the pending `tools/adoption-run.sh` run for the next
+product release on WSL or the native Linux host (step 5). List the shared
+checks covered by the reference's record and cite that record. For a planned
+adoption, also list the follow-up in `tasks.md` as plain bullets.
 
 If a session command fails because of shared code, stop: fix it here (step 1)
 under a new tag and adopt that tag instead. Discard the adoption branch first:
@@ -858,12 +867,14 @@ test checks, is fixed in the wrapper on the same branch.
 
 ## 4. Commit, merge and update parity
 
-Commit in each wrapper with the printed message and the co-author trailer, then
-merge `adopt-hull-ref-N` into `main`. The tool already moved the "Contract
-adoption" cells of that wrapper's row and of the reference row. Before the
-merge, add the adoption's results to the wrapper's "Real enforcement" cell in
-its `docs/network-contract.md`, beside the earlier entries, which keep their
-tags. Then align the parity tables from `hull-core`
+Commit in each wrapper with the printed message and the co-author trailer,
+including the main spec and unreleased changelog edits. Verify the packaging
+dry-run on that commit. Commit the validation record and the adoption result
+in the wrapper's "Real enforcement" cell in `docs/network-contract.md`.
+Keep the earlier entries and their tags. The tool already moved the
+"Contract adoption" cells of that wrapper's row and of the reference row.
+Merge `adopt-hull-ref-N` into `main` with
+`--no-ff`, then align the parity tables from `hull-core`
 ([Family alignment](#family-alignment)):
 
 ```bash
@@ -874,17 +885,16 @@ python3 -I tools/parity.py check table
 `sync` takes the reference row from `hull-core` and each wrapper's row from
 that wrapper. The wrapper's new row therefore reaches `hull-core` and the other
 wrappers, and the reference row reaches the wrapper. `check table` must print
-`table: aligned`. Commit the contract in each repository that `sync` wrote,
-the wrapper's on `adopt-hull-ref-N` before its merge. The user pushes the
-branches and the tag.
+`table: aligned`. Commit the family parity sync on `main` in each repository
+that `sync` wrote. The user pushes the main branches and the reference tag.
 
 ## 5. Follow-up after closure
 
-After the adoption is merged, the runner runs its checklist on WSL or on the
-native Linux host where the wrapper is used. The wrappers adopt releases, so
-this runs once per release and wrapper. The user pushes `main`, so that the
-operator's native clone can take it. On that host, in the reference checkout
-beside the wrapper's native clone, run one line:
+After the product release tags, run the adoption checklist once per wrapper
+on WSL or the native Linux host where it is used. Use the previous product
+release's reference as `hull-ref-M` and the current product release's
+reference as `hull-ref-N`. Update the host's wrapper clone to the product
+release and run this from its sibling `hull-core` checkout:
 
 ```bash
 bash tools/adoption-run.sh ../hull-jade hull-ref-M hull-ref-N
@@ -918,11 +928,11 @@ into a new archive:
 bash tools/adoption-run.sh --only unit,network-engine ../hull-jade hull-ref-M hull-ref-N
 ```
 
-Manual steps, such as the Windows validation script, are follow-up too. Add
-each result to the adoption's section of `docs/validation.md`, in place of its
-pending entry. A failure caused by shared code is fixed by a new change here,
-under a new tag that the wrapper adopts in a new adoption. A failure caused by
-the wrapper's own files opens a new change in the wrapper.
+Record each runner result in the product release record and resolve the
+adoption records' pending entries to it. Manual steps, such as the Windows
+validation script, remain follow-up in the adoption's record. Fix failures
+in the continuous cycle. A shared fix gets a new reference tag for wrappers
+to adopt. A wrapper fix lands in that wrapper.
 
 ### macOS entry adoption
 
@@ -1250,15 +1260,23 @@ Below the tables, the record lists:
   vendor pages;
 - each emergency, with its defect, its confirming source, the waived
   conditions and its recheck;
-- the follow-up changes that the check calls for.
+- the follow-up work that the check calls for.
+
+Each repository applies the admitted pins from the check on one branch with
+one maintenance record. Name the held candidates and their recheck times
+alongside the pins that moved. See [pin batches](release-cycles.md#pin-batches).
 
 ### Applying a pin in the reference
 
-A pin change in this repository's image follows the maintenance procedure
-that the `runtime-image` spec requires:
+Batch admitted pins for the reference on one branch and in one record. When
+a new pin changes behavior stated by a requirement, apply it through a
+planned change. For updates that keep that behavior, edit any pinned or
+measured version named by the requirement in the main spec in place and
+identify the edited lines in the record. Use the maintenance procedure of
+the `runtime-image` spec for image pins:
 
 1. Admit the new version or digest under this policy, and record the check.
-2. Edit the pin. Capture a base digest with
+2. Edit the admitted pins. Capture a base digest with
    `podman pull <image>:<tag>` followed by
    `podman image inspect --format '{{index .RepoDigests 0}}' <image>:<tag>`,
    and check it against the registry index.
@@ -1270,8 +1288,9 @@ that the `runtime-image` spec requires:
    build as the `build-ca` secret.
 5. Rerun `--hull-setup`, or `--hull-qualify` for a manually prepared
    installation, because the runtime image identity changes.
-6. Add a dated entry to `docs/validation.md` with the versions, digests and
-   results.
+6. Add one entry per input under `## [Unreleased]` in `CHANGELOG.md`, naming
+   the old and new pins. Add one dated record to `docs/validation.md` for the
+   batch with the versions, digests and results.
 
 A wrapper or a kit applies a pin through its own procedure: its
 "Updating pinned image inputs" section, or the kit release steps above.

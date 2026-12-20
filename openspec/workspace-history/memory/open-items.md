@@ -94,10 +94,8 @@ change runs the check again for its inputs before it moves a pin.
     `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
     `upgrade-openspec-bundle`, `refresh-powershell-dotnet-base`,
     `refresh-python-standalone-build` and `refresh-rocky-systemd-images`.
-- On 2026-12-20 the user set these planned changes aside: updates now move
-  pins in batches, under the policy, without one OpenSpec change per input
-  (next section). They stay in their repositories until the process change
-  decides.
+- On 2026-12-20 the user set the pin-only plans aside. See the decisions in
+  "Two-cycle process" below.
 - Watches: a rebuild of `node:22-bookworm-slim` that carries glibc
   DLA 4975-1 enters the emergency path (the proxy base already took it); an
   OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
@@ -130,18 +128,26 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 - Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
   `--hull-setup`; a provider session with a real account.
 
-## Two-cycle process (next, agreed with the user on 2026-12-20)
+## Two-cycle process
 
-- Continuous cycle: `main` receives every change that is implemented, tested
-  and pushed. Periodic cycle: a tag and a downloadable release.
-- To write as a `hull-core` change (propose when the user asks): pin updates
-  in batches without one OpenSpec change per input; a check-updates tool;
-  wrappers adopt from `hull-core` `main`, with the `hull-ref` tag moved to the
-  periodic cycle; `CHANGELOG.md` `[Unreleased]` entries; host runner modes once
-  per release; tests read pinned versions from the `Containerfile` or
-  `.version` instead of literals (the Codex and Claude Code updates had to
-  edit them).
-- Then the first periodic release, v1.2.0, with the updated CLIs.
+The `hull-core` change `define-two-cycle-process` records the continuous
+and periodic cycles and decides the twelve set-aside plans.
+
+- The maintenance update that applies the input removes its superseded plan:
+  - `hull-slate` `upgrade-opencode`;
+  - `hull-cobalt` `upgrade-antigravity-cli`;
+  - `al2023-systemd-toolchain` `refresh-al2023-image-and-mirror`;
+  - `docgen-toolchain` `refresh-docgen-ubuntu-base`,
+    `upgrade-docgen-pypdf`, `upgrade-docgen-ruff` and `upgrade-docgen-uv`;
+  - `openspec-toolchain` `upgrade-openspec-bundle`;
+  - `powershell-toolchain` `refresh-powershell-dotnet-base`;
+  - `python-toolchain` `refresh-python-standalone-build`;
+  - `rocky9-systemd-toolchain` `refresh-rocky-systemd-images`.
+- Drop the requirement rewordings in `upgrade-antigravity-cli` and
+  `refresh-al2023-image-and-mirror`. Edit the pinned or measured versions
+  in place and name the spec lines in the maintenance records.
+- Keep `hull-core` `migrate-hull-runtime-node24` planned. It moves to a
+  Node.js line named by `shared-runtime-base`.
 
 ## `allow-opal-acli-plugin-download` follow-up
 

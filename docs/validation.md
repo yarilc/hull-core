@@ -1,5 +1,117 @@
 # Validation record
 
+## Change `define-two-cycle-process` (2026-12-20)
+
+The change documents the continuous cycle and the product release cycle,
+aligns the family guidance, and makes four wrappers read their agent CLI
+pins in tests. No shared inventory file changed, so the change needs no
+reference tag. The implementation ran in an `aarch64` Hull session with
+Python 3.11.2, OpenSpec 2.3.0 and a TCP Podman service (client 4.3.1,
+server 6.2.1).
+
+### Reference checks
+
+`python3 -I tools/select-tests.py` printed:
+
+```text
+13 changed paths since HEAD (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate define-two-cycle-process --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+| Check | Result |
+| --- | --- |
+| `git diff --check` | Passed on the working and staged diffs |
+| `python3 -I tools/parity.py check block section` | The initial run identified the expected divergence before task 2.1. After `parity.py sync`, the block, section and `CLAUDE.md` copies aligned. The full `parity.py check` also passed the table check. |
+| `python3 -I tools/render_docs.py --check` | Passed |
+| `python3 -I tools/legacy-names.py .` | Passed |
+| `openspec validate define-two-cycle-process --strict` | Passed |
+| `package_release.py --output-dir` with `SOURCE_DATE_EPOCH` from `HEAD`, `sha256sum -c SHA256SUMS`, and `--verify-archives` | Passed. The two archives contained identical 89-file trees with complete manifests. Version and help passed from the extracted trees. |
+| Process documentation links | All new local links and the existing `propagation.md` anchors cited by the seven repositories resolved using the packager's Markdown link and heading parsing. The process guide is maintained in the source checkout. |
+
+### Wrapper checks
+
+The branch, a detached `main` worktree, and a disposable copy with a
+synthetic pin update each ran `tests.test_image_pins`,
+`tests.test_agent_profile`, `tests.test_network_policy`,
+`tests.test_alignment` and `tests.test_reference_copy`. Each copy had the
+other family products as siblings. The rehearsal changed the pin and
+`tested.cli`, with synthetic checksums and updated versioned artifact URLs
+where the recipes require them. The test sources were identical in the
+branch and rehearsal. Parallel Codex Luna subagents used separate
+directories and logs. Each result was checked against its log.
+
+| Wrapper | Main / branch / rehearsal tests passed | Synthetic bump | Both archives verified |
+| --- | --- | --- | --- |
+| `hull-amber` | 88 / 88 / 88 | `2.1.352` to `2.1.353` | 90 files |
+| `hull-cobalt` | 90 / 90 / 90 | `1.5.25` to `1.5.26` | 91 files |
+| `hull-jade` | 89 / 89 / 89 | `0.179.0` to `0.179.1` | 90 files |
+| `hull-opal` | 82 / 82 / 82 | `1.3.43-stable` to `1.3.44-stable` | 90 files |
+| `hull-quartz` | 89 / 89 / 89 | `1.10.0` to `1.10.1` | 91 files |
+| `hull-slate` | 89 / 89 / 89 | `2.4.4` to `2.4.5` | 91 files |
+
+There were zero branch-only failures. Every wrapper passed the packaging
+dry-run, archive checksum and extraction checks, legacy-name scan, and
+`git diff --check main...HEAD`. All edited Python runtime modules passed
+`py_compile`. Their assertions evaluated to `2.1.352`,
+`codex-cli 0.179.0`, `1.3.43-stable` and `opencode v2.4.4` for their
+respective pins, consistent with the recorded version output. Hull Slate
+passed `bash -n tests/image-smoke.sh` and the reference's pinned
+`tools/shellcheck.sh` against its checkout. The search for literal
+`2.4.4` in its `tests/` found no matches.
+
+The user confirmed that the mismatch scenario can use fixed synthetic
+versions distinct from the current pin. The existing `9.9.9-stable` case in
+`hull-opal` and the `9.9.9` cases in `hull-cobalt` stay in scope for the
+unit and rehearsal checks. The delta and the guide document this rule.
+The selector used the same map digest, and its four documentation and
+OpenSpec checks passed again.
+
+### Set-aside plans and shared memory
+
+The requirement word diff compared the delta blocks with the main specs.
+It confirmed the following edits.
+
+| Plan | Spec word diff |
+| --- | --- |
+| `refresh-al2023-image-and-mirror` | Replaces the version in the recipe and mirror examples with `<release>` and rewords the core repository identity and architecture. Drop the rewording and edit the actual release and digest in place when admitted. |
+| `refresh-docgen-ubuntu-base` | Ubuntu base digest `168a88cc61bd` to `b70dd3c4c010` |
+| `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`, `upgrade-opencode` | No spec deltas |
+| `upgrade-antigravity-cli` | Replaces measured `1.5.25` in the Google account and telemetry requirements with generic pin wording. Drop the rewording and update the measured version in place if the host inventory is unchanged. |
+| `upgrade-openspec-bundle` | Bundle and toolchain version `2.3.0` to `2.4.1` in requirements and examples |
+| `refresh-powershell-dotnet-base` | Runtime base digest `b1a0b1e81160` to `77715ec065db` |
+| `refresh-python-standalone-build` | Build `20261210` to `20261215` in pins, URLs, checksums and recipe names. The delta also describes retention of the old installed recipes in two scenarios. The Bash and PowerShell installers already write versioned recipe paths and preserve earlier versions. |
+| `refresh-rocky-systemd-images` | Rocky image digest `3ac11d4ef367` to `583f3198533d` |
+
+The maintenance updates that eventually apply the eleven inputs remove
+their plans. `migrate-hull-runtime-node24` stays planned because
+`shared-runtime-base` specifies the Node.js line. On 2026-12-20 the Claude
+Code private memory pointer was removed at the user's request, as recorded
+in the design. The family guidance now directs every harness to the
+shared locations.
+
+### Follow-up after closure
+
+These runner modes were unavailable in the session. The isolated session
+engine exposed a TCP endpoint, and the wrapper launchers require a same-host
+Unix service for these runs. The wrapper runtime images were also absent.
+The pending modes resolve to the next product release's
+`tools/adoption-run.sh` on WSL or the native Linux host.
+
+| Wrapper | Pending runner modes |
+| --- | --- |
+| `hull-amber` | `--network` |
+| `hull-jade` | `--network`, `--setup-runtime` |
+| `hull-opal` | Default runtime mode |
+| `hull-slate` | Default runtime mode, `--network`, `--setup-runtime` |
+
+Hosted CI is pending for the 17 repositories after the user pushes `main`.
+
 ## Change `fix-wrapper-image-pin-tests` (2026-12-19)
 
 **Cause.** The `unpinned package` subtest of

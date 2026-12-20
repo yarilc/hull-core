@@ -1850,7 +1850,46 @@ class ToolchainTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, '')
         self.assertIn(str(store) + ' is a symbolic link', result.stderr)
+        self.assertIn('set ' + PROFILE.env('ENGINE') + '=0 to start without a container engine', result.stderr)
         self.assertEqual(list(elsewhere.iterdir()), [])
+
+    def test_launch_env_without_an_engine_leaves_the_store_alone(self):
+        # session-container-engine: Empty image store at launch / Session without an engine.
+        command = [sys.executable, '-I', str(ROOT / 'setup/toolchains.py'), 'launch-env', '--library', str(self.library),
+                   '--no-engine']
+        environment = {'HOME': self.env['HOME'], 'PATH': os.environ['PATH']}
+        store = self.library / '.images'
+        # A new library gets no store and no store line.
+        result = subprocess.run(command, capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['library\t' + str(self.library)])
+        self.assertFalse(os.path.lexists(store))
+        # A .images symbolic link is neither checked nor followed.
+        elsewhere = self.base / 'store-link-target'
+        elsewhere.mkdir(mode=0o700)
+        store.symlink_to(elsewhere)
+        result = subprocess.run(command, capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['library\t' + str(self.library)])
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        store.unlink()
+        # An old-format store with image toolchains gives no warning about an engine.
+        self.add()
+        toolchains.add(self.library, self.image_recipe(), self.env)
+        self.old_store()
+        lines, warnings = toolchains.launch_env(self.library, toolchains.base_reference(toolchains.INSTALLATION),
+                                                env=self.env, engine_enabled=False)
+        self.assertEqual(warnings, [])
+        self.assertFalse([line for line in lines if line[0] == 'store'])
+        self.assertTrue([line for line in lines if line[0] == 'path'])
+        result = subprocess.run(command, capture_output=True, text=True, env=environment)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('container engine', result.stderr)
+        self.assertNotIn('store\t' + str(store), result.stdout.splitlines())
+        # Unknown options still fail.
+        result = subprocess.run(command + ['--engine'], capture_output=True, text=True, env=environment)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('--no-engine', result.stderr)
 
     def test_launch_env_labels_only_a_library_it_creates_on_selinux_engines(self):
         # support-enforcing-selinux-sessions, design D5: an SELinux launch labels a

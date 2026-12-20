@@ -3201,6 +3201,37 @@ class LauncherEngineTests(LauncherCase):
         self.assertIn('qualification call: check --engine\n', result.stderr)
         self.assertIsNotNone(self.engine_run())
 
+    def test_session_without_an_engine_leaves_the_store_alone(self):
+        # session-container-engine: Empty image store at launch / Session without an engine / Unsafe store path.
+        engine_env = self.image_library()
+        store = self.library / '.images'
+        elsewhere = self.base / 'store-link-target'
+        elsewhere.mkdir(mode=0o700)
+        store.symlink_to(elsewhere)
+        result = self.run_wrapper('-c', 'true', FIXTURE_SHELL_ENGINE='0', **engine_env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIsNone(self.engine_run())
+        self.assertEqual(list(elsewhere.iterdir()), [])
+        self.assertTrue(any(v.endswith(':/toolchains:ro,nosuid,nodev') for v in self.volumes()))
+        # With the engine, the same launch stops before any container, naming both opt-outs.
+        self.log.unlink(missing_ok=True)
+        result = self.run_wrapper('-c', 'true', **engine_env)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(str(store) + ' is a symbolic link', result.stderr)
+        self.assertIn('set FIXTURE_SHELL_ENGINE=0 to start without a container engine', result.stderr)
+        self.assertIn('set FIXTURE_SHELL_TOOLCHAINS=0', result.stderr)
+        self.assertFalse([call for call in self.calls() if call[:1] in (['run'], ['create'])])
+        # An old-format store gives a session without an engine no warning about one.
+        store.unlink()
+        marker = store / 'storage/overlay/.has-mount-program'
+        marker.parent.mkdir(parents=True, mode=0o700)
+        marker.write_text('true')
+        self.log.unlink(missing_ok=True)
+        result = self.run_wrapper('-c', 'true', FIXTURE_SHELL_ENGINE='0', **engine_env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('container engine', result.stderr)
+        self.assertIsNone(self.engine_run())
+
     def test_old_format_store_gives_an_engine_without_the_store(self):
         # session-container-engine: Store written for fuse-overlayfs.
         engine_env = self.image_library()

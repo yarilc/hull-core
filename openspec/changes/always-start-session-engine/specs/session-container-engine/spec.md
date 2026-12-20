@@ -103,7 +103,7 @@ The engine SHALL mount the root file systems of nested containers and image buil
 ## ADDED Requirements
 
 ### Requirement: Empty image store at launch
-When the library is mounted and its image store is missing or not initialized, the launch SHALL initialize an empty store in the current format, private to the caller, before the engine starts, so that an image the operator adds during the session reaches the running engine. The launch SHALL change no existing file of the store, and SHALL refuse a store path that is a symbolic link or belongs to another user.
+When the library is mounted for a session with an engine and its image store is missing or not initialized, the launch SHALL initialize an empty store in the current format, private to the caller, before the engine starts, so that an image the operator adds during the session reaches the running engine. The launch SHALL change no existing file of the store, and SHALL refuse a store path that is a symbolic link or belongs to another user. A launch without an engine SHALL not use the store.
 
 #### Scenario: New library
 - **GIVEN** a library that the launch creates, or one that holds only file toolchains
@@ -121,7 +121,11 @@ When the library is mounted and its image store is missing or not initialized, t
 
 #### Scenario: Unsafe store path
 - **WHEN** the library's store path is a symbolic link, or belongs to another user
-- **THEN** the launch fails before any engine or session container is created, naming the store path and `HULL_CORE_TOOLCHAINS=0`
+- **THEN** the launch fails before any engine or session container is created, naming the store path, `HULL_CORE_TOOLCHAINS=0` and `HULL_CORE_ENGINE=0`
+
+#### Scenario: Session without an engine
+- **WHEN** a session starts with `HULL_CORE_ENGINE=0` on a library whose store path is a symbolic link, or whose store is in the old format
+- **THEN** the session starts, and the launch neither checks, initializes nor warns about the store
 
 ### Requirement: Engine errors name the opt-out
 Every launch error caused by the engine SHALL name `HULL_CORE_ENGINE=0` as the way to start without one: a missing engine image, an engine that does not start or answer, and a restricted installation whose qualification lacks the engine checks. A restricted session started with `HULL_CORE_ENGINE=0` SHALL need no engine results in its qualification.

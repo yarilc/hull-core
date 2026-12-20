@@ -1862,12 +1862,14 @@ def render(library):
     write_atomic(library / 'index.json', json.dumps({'schema': SCHEMA, 'toolchains': entries}, indent=2) + '\n')
 
 
-def launch_env(library, base, snapshots=None, *, env=None):
+def launch_env(library, base, snapshots=None, *, env=None, engine_enabled=True):
     """Default toolchains verified on base: PATH entries first, then variables.
 
     State lines list every declared state path of every installed toolchain,
     default or not, with the recipe that declared it: the host snapshot in
-    snapshots when there is one, else the toolchain's manifest.
+    snapshots when there is one, else the toolchain's manifest. A session
+    without an engine gets no store line, and its launch neither checks nor
+    initializes the store (always-start-session-engine).
     """
     index = json.loads((Path(library) / 'index.json').read_text())
     if index.get('schema') != SCHEMA or not isinstance(index.get('toolchains'), list):
@@ -1890,7 +1892,7 @@ def launch_env(library, base, snapshots=None, *, env=None):
     # an earlier Hull wrote for fuse-overlayfs (use-native-overlay-in-session-engine, design D6).
     # A missing store is created empty, so the first image added during a session reaches
     # its running engine (always-start-session-engine, design D3).
-    if store_format_old(library):
+    if engine_enabled and store_format_old(library):
         if any(item.get('images') for item in index['toolchains']):
             # The index does not record which images are local; the manifests do
             # (rebuild-local-images-after-machine-recreation, design D1). An unreadable
@@ -1901,11 +1903,12 @@ def launch_env(library, base, snapshots=None, *, env=None):
                 manifests = {item['name']: item for item in index['toolchains']}
             warnings.append('the container engine of this session runs without library images. ' +
                             old_store_guidance(library, os.environ if env is None else env, manifests))
-    else:
+    elif engine_enabled:
         try:
             store = engine.initialize_store(Path(library) / engine.STORE)
         except engine.EngineError as error:
-            raise SetupError(str(error) + '; fix or remove it, or start without the library') from None
+            raise SetupError(str(error) + '; fix or remove it, or set ' + PROFILE.env('ENGINE') +
+                             '=0 to start without a container engine') from None
         lines.append(('store', str(store)))
     for name in ordered:
         for variable, value in by_name[name]['env'].items():
@@ -1987,13 +1990,15 @@ def main(argv):
         raise SetupError(USAGE)
     operation, args = argv[0], argv[1:]
     if operation == 'launch-env':
-        library, avoid, selinux = None, [], False
+        library, avoid, selinux, engine_enabled = None, [], False, True
         while args:
-            if args[0] == '--selinux':
-                selinux, args = True, args[1:]
+            if args[0] in ('--selinux', '--no-engine'):
+                selinux = selinux or args[0] == '--selinux'
+                engine_enabled = engine_enabled and args[0] != '--no-engine'
+                args = args[1:]
                 continue
             if len(args) < 2 or args[0] not in ('--library', '--avoid'):
-                raise SetupError('launch-env takes --library PATH, --avoid PATH and --selinux options')
+                raise SetupError('launch-env takes --library PATH, --avoid PATH, --selinux and --no-engine options')
             if args[0] == '--library':
                 library = Path(args[1])
             else:
@@ -2011,7 +2016,8 @@ def main(argv):
             with locked(library):
                 if not (library / 'index.json').exists():
                     render(library)
-        lines, warnings = launch_env(library, base_reference(INSTALLATION), recipes_dir(env), env=env)
+        lines, warnings = launch_env(library, base_reference(INSTALLATION), recipes_dir(env), env=env,
+                                     engine_enabled=engine_enabled)
         for warning in warnings:
             print(PREFIX + warning, file=sys.stderr)
         print('library\t' + str(library))

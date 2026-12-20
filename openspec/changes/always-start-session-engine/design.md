@@ -160,10 +160,13 @@ path to the engine for no benefit.
 
 ### D3. The launch initializes an empty store when it is missing
 
-`launch-env` prints the `store` line whenever the library is mounted and the
-store is not old-format, whether or not toolchains list images. Before
-printing it, it initializes the store when needed through one function in
-`setup/engine.py` that qualification also uses:
+`launch-env` prints the `store` line whenever the library is mounted, the
+session has an engine and the store is not old-format, whether or not
+toolchains list images. A launch with `<P>_ENGINE=0` passes `--no-engine`:
+`launch-env` then neither checks nor initializes the store, so a broken
+store never stops a session without an engine. Before printing the line, it
+initializes the store when needed through one function in `setup/engine.py`
+that qualification also uses:
 - it creates `.images/storage/overlay-images/` and
   `.images/storage/overlay-layers/` with mode `0700`, and their lock files
   with mode `0600`;

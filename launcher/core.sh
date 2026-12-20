@@ -1975,6 +1975,8 @@ core_mounts_image() {
         done
         # On an SELinux engine a library created by this launch is labeled first.
         ((container_labels == 0)) || toolchain_avoid+=(--selinux)
+        # A session without an engine neither checks nor initializes the image store.
+        ((engine_enabled)) || toolchain_avoid+=(--no-engine)
         toolchain_output=$(python3 -I "$script_dir/setup/toolchains.py" launch-env "${toolchain_avoid[@]}") \
             || die "toolchain library check failed; set ${P}_TOOLCHAINS=0 to start without it"
         while IFS=$'\t' read -r toolchain_kind toolchain_first toolchain_second toolchain_third toolchain_fourth; do

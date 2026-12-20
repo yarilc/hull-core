@@ -591,7 +591,9 @@ size.
   `toolchains.py launch-env` reports a `store` line: the library is mounted
   and its store is in the current format, which `launch-env` creates empty
   when it is missing. Without that line the engine runs on its image's own
-  empty store, with no store label. Phase 6 starts the engine before the
+  empty store, with no store label. A launch without an engine passes
+  `--no-engine`, and `launch-env` then neither checks nor initializes the
+  store, and prints no `store` line. Phase 6 starts the engine before the
   session, and a restricted launch passes `--engine` to the qualification
   check: it reconciles engines whose launcher no longer runs
   (`hull-engine.owner=<pid>-<start time>`), derives the seccomp profile when

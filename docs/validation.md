@@ -1,5 +1,119 @@
 # Validation record
 
+## Change `add-acl-tunnel-grants` (2026-12-20)
+
+The change adds project tunnel grants (`--hull-acl add --tunnel <host>`),
+runs the CONNECT frontend in every mirror-enabled session, extends mirror
+qualification to the frontend and adds `--hull-netlog --denied`. The
+implementation ran in an `aarch64` Hull session with Python 3.11.2,
+OpenSpec 2.3.0 and a TCP Podman service (client 4.3.1, server 6.2.1).
+`HULL_TEST_TMPDIR` pointed at a workspace scratch directory for every run.
+
+### Test selection
+
+`python3 -I tools/select-tests.py` printed, after the changelog entry (the
+run before it listed 43 changed paths and was otherwise identical):
+
+```text
+44 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/powershell.sh .
+  bash tools/shellcheck.sh .
+  compile with Python 3.9 (Rocky 9 image): network/control.py network/mirror_policy.py network/proxy.py network/qualification_probe.py network/qualification_proxy.py network/qualification_records.py network/qualify.py network/relay.py network/session.py setup/acl.py setup/netlog.py tests/network_tls_fixture.py tests/test_acl.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_netlog.py tests/test_network_policy.py tests/test_network_runtime.py tests/test_qualification.py tests/test_session.py tests/test_tls_proxy.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  python3 -I tools/parity.py check block section
+  python3 -I -B .github/scripts/package_release.py --report-smoke
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate add-acl-tunnel-grants --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+Selects everything: tests/fixtures/agent/help/acl.txt (listed in "full")
+Selects everything: tests/fixtures/agent/help/main.txt (listed in "full")
+Selects everything: tests/fixtures/agent/help/netlog.txt (listed in "full")
+Selects everything: tests/fixtures/shell-agent/help/acl.txt (listed in "full")
+Selects everything: tests/fixtures/shell-agent/help/main.txt (listed in "full")
+Selects everything: tests/fixtures/shell-agent/help/netlog.txt (listed in "full")
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+The six fixture help files select everything, so the selection is the full
+set.
+
+### Results
+
+Independent checks ran in parallel Haiku subagents, each with its own
+prepared script, scratch directory and log. Each report was checked against
+its log. The unit groups use the fake Podman engine; the lint and Python 3.9
+containers ran one at a time on the session engine while they ran.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, group A (`test_launcher`, `test_setup`) | 304 tests in 159 s: 11 failures, 8 errors, 1 skip. Every failure reproduced on the baseline (below). |
+| Unit tests, group B (the other 41 modules) | 924 tests in 139 s: 5 failures, 93 skips. Every failure reproduced on the baseline (below). |
+| Baseline (`b6b1ca1`, the proposal commit, in a disposable worktree) | The 15 failing tests ran again: the same 16 failures and 8 errors, subtest for subtest. |
+| `bash tools/shellcheck.sh .` | Passed (the pinned `amd64` image ran under emulation) |
+| `bash tools/powershell.sh .` | Passed: PSScriptAnalyzer, and 78 shim cases with 0 failures |
+| Python 3.9 compile (Rocky 9 image, `--network=none`) | Passed for the 21 listed files under Python 3.9.25 |
+| `git diff --check`, `render_docs.py --check`, `legacy-names.py .`, `parity.py check block section` | Passed |
+| `package_release.py --report-smoke` | Passed (exit 0; it notes that `release-smoke.json` is absent until the release) |
+| actionlint 1.7.7 on the kit workflows | Passed |
+| `openspec validate add-acl-tunnel-grants --strict` | Passed |
+
+The reproduced failures come from the session, not from the change. The
+fake engine's `x86_64` fixture data contradicts this `aarch64` host: the
+filter name, the ineligible restricted platform and images without a
+verified native Linux architecture. The guest scratch inherits `noexec`
+from `/tmp`, which adds a warning that the launcher cases refuse. The
+session has no SELinux labels and no delegated `pids` controller, and the
+shared file system refuses some descriptors (`Errno 9`).
+
+During implementation the affected suites also ran on their own:
+`test_acl`, `test_netlog`, `test_mirror_profiles`, `test_tls_proxy`,
+`test_network_policy`, `test_mux`, `test_dependency_mirror`,
+`test_qualification`, `test_render_docs`, `test_parity` and
+`test_macos_launcher` passed. The targeted `test_launcher` cases for ACL
+dispatch, help, banners, the mirror entry and `--hull-netlog --denied`
+passed. `test_session` passed except for the five baseline failures above.
+
+### Unavailable in the session
+
+| Check | Reason |
+| --- | --- |
+| `bash tests/run-runtime.sh --qualification` (task 3.2: mirror and offline gates) | Exit 125 before test discovery: `localhost/hull-core:latest` is absent from the session engine. The engine is reached over TCP, and the wrapper launchers require a same-host Unix service. The guard toolchain image is also absent. |
+| `bash tests/run-runtime.sh --network` (task 5.1: the new mirror CONNECT case and the updated ACL case) | Exit 125 before test discovery, for the same reasons. |
+| `--setup`, `--setup-runtime`, `--wrapper`, default, `--network-feasibility`, `--network-policy`, `--mux` and `--guard` runner modes | Not run, for the same reasons. |
+
+### Follow-up after closure
+
+- Run the runner modes above on WSL and on the native Linux host, with
+  `--qualification` and `--network` first: the mirror gate's CONNECT checks,
+  the offline listener refusal and
+  `test_mirror_connect_frontend_admits_only_its_allowlist_and_records_tunnels`.
+- Run `tools/windows-validate.ps1` on Windows PowerShell 5.1, and the Apple
+  Silicon checklist in `docs/macos.md`.
+
 ## Changelog completion for v1.2.0 (2026-12-20)
 
 A maintenance update before step 3 of the product release. The `## [Unreleased]`

@@ -3054,7 +3054,7 @@ class LauncherEngineTests(LauncherCase):
     """The session container engine (session-container-engine)."""
 
     def test_session_engine_owns_the_network_and_joins_the_session(self):
-        # session-container-engine: Engine for sessions with library images / Loopback endpoint /
+        # session-container-engine: Engine in every session / Loopback endpoint /
         # Engine mounts only the workspace and the image store / Engine lifecycle follows the session.
         engine_env = self.image_library()
         restricted = self.restricted_fixture()

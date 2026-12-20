@@ -23,6 +23,28 @@ The `hull-core` change is implemented, validated and archived on the branch
   (mirror CONNECT gate checks and the new mirror runtime case), then the
   other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`
   on Windows PowerShell 5.1 and the Apple Silicon checklist.
+- A review of `develop` found a defect in this change, not yet
+  reproduced: in a project's shared ACL store, a sibling wrapper still at an
+  earlier reference can leave more than 64 ACLs and tunnel grants together.
+  `network/mirror_policy.py` `acl_snapshot` then refuses the snapshot, and the
+  project's mirror and provider launches fail. The fix, a maintenance update
+  before the propagation, waits for the user's request. Record: "Review fix"
+  of "Change `always-start-session-engine`" in `docs/validation.md`.
+
+## `always-start-session-engine` archived on `develop`
+
+The `hull-core` change is implemented, validated and archived on the branch
+`develop`, which starts from the tip of `add-acl-tunnel-grants` and is not
+merged into `main`. Record: `hull-core` `docs/validation.md` on `develop`,
+"Change `always-start-session-engine`".
+- The merge into `main` waits for the user's request, with or after
+  `add-acl-tunnel-grants`.
+- The record's "Follow-up after closure" lists the host runs that wait for a
+  release carrying the change: the runner modes on WSL and the native Linux
+  host, the first image added during a macOS session, the Windows sessions
+  and the startup times.
+- Each wrapper adoption sets `<P>_ENGINE=0` as the default of its own
+  `test_wrapper.py`, `test_runtime.py` and `test_network_runtime.py`.
 
 ## `hull-ref-20` release
 

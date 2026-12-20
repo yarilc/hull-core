@@ -869,11 +869,11 @@ test checks, is fixed in the wrapper on the same branch.
 
 Commit in each wrapper with the printed message and the co-author trailer,
 including the main spec and unreleased changelog edits. Verify the packaging
-dry-run on that commit and commit the validation record. Before merging it,
-add the adoption's results to the wrapper's "Real enforcement" cell in its
-`docs/network-contract.md`, beside the earlier entries, which keep their
-tags. The tool already moved the "Contract adoption" cells of that wrapper's
-row and of the reference row. Merge `adopt-hull-ref-N` into `main` with
+dry-run on that commit. Commit the validation record and the adoption result
+in the wrapper's "Real enforcement" cell in `docs/network-contract.md`.
+Keep the earlier entries and their tags. The tool already moved the
+"Contract adoption" cells of that wrapper's row and of the reference row.
+Merge `adopt-hull-ref-N` into `main` with
 `--no-ff`, then align the parity tables from `hull-core`
 ([Family alignment](#family-alignment)):
 

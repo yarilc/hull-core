@@ -35,9 +35,11 @@ class WrapperTests(unittest.TestCase):
         self.project.mkdir(parents=True)
         self.log = self.base / 'calls.jsonl'
         self.state = self.base / 'state'
+        # The shared launcher tests cover the session container engine; these
+        # shell checks start without it (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'HULL_CORE_NETWORK': 'unrestricted',
                     'FAKE_LABEL_HASH': build_inputs_hash(ROOT),
-                    'HULL_CORE_MAINTENANCE': '1'}
+                    'HULL_CORE_MAINTENANCE': '1', 'HULL_CORE_ENGINE': '0'}
         self.env['HOME'] = str(self.base / 'host-home')
         self.env.pop('HULL_CORE_CONFIG_DIR', None)
         self.env.update(PATH=str(self.bin) + ':' + self.env['PATH'],

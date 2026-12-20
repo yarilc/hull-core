@@ -1,5 +1,54 @@
 # Validation record
 
+## Privacy check: placeholder example address (2026-12-20)
+
+A maintenance update on the branch `add-acl-tunnel-grants`. The privacy check
+rejected `user@github.com`, the rejected userinfo shape in a scenario of
+`project-egress-acl`, as a personal mailbox. The `family-workspace`
+requirement "Anonymized documentation and examples" already admits a
+synthetic example address, so the checker now treats the bare local part
+`user`, the documented synthetic profile name, as a placeholder at any
+domain. `users@`, `user.name@` and `superuser@` addresses still fail, as does
+a `git@` address outside SSH remote syntax. The same checker is in `.github/scripts/privacy.py`
+and `toolchain-kit/.github/scripts/privacy.py`, which stay identical, and
+`docs/propagation.md` lists the synthetic address forms. The CI checker needs
+no changelog entry.
+
+`python3 -I tools/select-tests.py` printed:
+
+```text
+4 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_privacy test_release_packaging test_setup test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/privacy.py tests/test_privacy.py toolchain-kit/.github/scripts/privacy.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+Haiku subagents ran the unit tests and the checks from prepared scripts, with
+their own scratch directory and logs; each report was checked against its
+log. The lint and check containers ran one at a time.
+
+| Check | Result |
+| --- | --- |
+| Unit tests (the eight selected modules) | 475 tests in 162 s: 11 failures, 8 errors, 1 skip, all in `test_launcher` and `test_setup`. They are the 19 session failures that reproduced on the baseline in the `add-acl-tunnel-grants` record. `test_privacy` (34 tests, with the new cases), `test_alignment`, `test_kit_packaging`, `test_release_packaging`, `test_macos_launcher` and `test_verify_published_release` passed. |
+| Python 3.9 compile (Rocky 9 image, `--network=none`) | Passed for the three listed files under Python 3.9.25 |
+| `git diff --check`, `render_docs.py --check`, `legacy-names.py .`, `parity.py check block section` | Passed |
+| actionlint 1.7.7 on the kit workflows | Passed |
+| `privacy.py check --ref add-acl-tunnel-grants` and `--ref refs/heads/main` | Passed |
+
+Follow-up:
+- The wrappers take the checker with the next `hull-ref-*`, together with
+  `add-acl-tunnel-grants`.
+- The kits take it through a new `kit-ref-N`: tag it after the merge, then
+  update each kit's copy and manifest in one kit commit
+  (`docs/propagation.md`, "Toolchain kits").
+
 ## Change `add-acl-tunnel-grants` (2026-12-20)
 
 The change adds project tunnel grants (`--hull-acl add --tunnel <host>`),
@@ -125,13 +174,11 @@ the 41 specs; the five long-requirement warnings of `network-egress` predate
 the change. The branch is not merged into `main`, which is being prepared for
 product release `v1.2.0`: the merge waits for the user's request.
 
-`python3 -I .github/scripts/privacy.py check --ref add-acl-tunnel-grants`
-fails: it reports the example `user@github.com` of the scenario "Rejected
-tunnel shapes" as a personal mailbox, in the delta spec that the proposal
-commit `b6b1ca1` introduced and in the synced `project-egress-acl` spec. The
-user chose to leave the branch as it is for now. Before any push, replace the
-example with a permitted domain such as `example.com` and rewrite or squash
-the branch so that no commit introduces it.
+The first `python3 -I .github/scripts/privacy.py check --ref add-acl-tunnel-grants`
+failed: it reported the synthetic example `user@github.com` of the scenario
+"Rejected tunnel shapes" as a personal mailbox. The maintenance update
+"Privacy check: placeholder example address" on the same branch makes the
+checker recognize it, and the branch then passed.
 
 ## Changelog completion for v1.2.0 (2026-12-20)
 

@@ -492,7 +492,26 @@ The checklist SHALL name the host unit tests of the reference copy, the alignmen
 
 #### Scenario: Claude's adoption of hull-ref-36
 - **WHEN** the checklist is computed for `hull-amber` from `hull-ref-35` to `hull-ref-36`
-- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`, then `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full
+- **THEN** it names, in order, the host unit tests of `tests.test_reference_copy`, `tests.test_alignment`, `tests.test_agent_profile`, `tests.test_image_pins` and `tests.test_setup_wrapper`, then `--setup-runtime`, `--qualification`, `--wrapper`, the default runtime mode and `--network` in full
+
+### Requirement: Checklist runs the target's own unit modules for changed shared files
+The checklist's host unit command SHALL also name each unit module that `tools/test-areas.json` names for a changed file, when the target has that module, the module is not in the release's shared inventory, and no mode of the map runs it. These modules follow the three that read the target's profile, in the map's order, each named once.
+
+#### Scenario: Shared recipe checked by the target's own test
+- **WHEN** the range changes `network/guard-build.Containerfile`, and the target has its own `tests/test_image_pins.py`
+- **THEN** the checklist's host unit command lists `tests.test_image_pins` after `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`
+
+#### Scenario: Shared module named by the map
+- **WHEN** the range changes `network/guard-build.Containerfile`, whose area also names the shared `test_guard` and `test_setup`
+- **THEN** the host unit command lists neither `tests.test_guard` nor `tests.test_setup`
+
+#### Scenario: Own module that a mode runs
+- **WHEN** the range changes `launcher/core.sh`, whose area names `test_wrapper`, and the map runs `test_wrapper` through `--wrapper`
+- **THEN** the host unit command does not list `tests.test_wrapper`, and the checklist names `--wrapper`
+
+#### Scenario: Target without the module
+- **WHEN** the range changes `network/Containerfile`, and the target has no `tests/test_image_pins.py`
+- **THEN** the host unit command lists only `tests.test_reference_copy`, `tests.test_alignment` and `tests.test_agent_profile`
 
 ### Requirement: Adopted manifest names the reference
 An applied run SHALL make the target's `tests/test_reference_copy.py` name the repository the tool runs from: the sibling checkout path it compares against, its docstring and its skip message. The dry run SHALL report this manifest change. A manifest that already names the reference SHALL be left as it is.

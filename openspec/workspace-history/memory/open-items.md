@@ -15,11 +15,12 @@ reported the push on 2026-12-19, before the recheck below.
   `239247b4474b` was withdrawn or superseded by a fix of its own, a new
   emergency check opens its own change, and the corrected pin needs a new tag
   (design D7 of `release-hull-ref-20`, after the push).
-- `bash tools/release-run.sh hull-ref-20` on WSL and on the native Linux host,
-  and `bash tools/adoption-run.sh ../<wrapper> hull-ref-19 hull-ref-20` for
-  each wrapper. These are the first real kernel and engine runs of the new
-  guard, proxy base and session engine: engine startup, `SessionEngineTests`,
-  full qualification, `--network` and nested systemd never ran in a session.
+- Reference and wrapper host runs resolve to the next product release under
+  `define-two-cycle-process`. Run `tools/release-run.sh` on WSL and the
+  native Linux host at that release's reference, and `tools/adoption-run.sh`
+  for each wrapper from the previous product release's reference. Those
+  runs cover the pending kernel and engine checks of the guard, proxy base
+  and session engine.
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change.
 
@@ -115,8 +116,8 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   candidate:
   - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,
     recheck 2.6.5 (2.6.0 to 2.6.5 came out in three days; 2.6.4 was the
-    candidate). Its `AGENTS.md`, `Containerfile` comments and several tests
-    carry `2.4.4` literals;
+    candidate). The pin tests and runtime assertions read the version from
+    `Containerfile` after `define-two-cycle-process`;
   - Antigravity (`hull-cobalt`, pin 1.5.25): at or after
     2026-12-21T09:59Z, recheck 1.6.1 (28 fixes, among them headless modes
     that open `/dev/tty` and start `tmux`). Its
@@ -128,11 +129,15 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 - Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
   `--hull-setup`; a provider session with a real account.
 
-## Two-cycle process
+## Two-cycle process follow-up
 
-The `hull-core` change `define-two-cycle-process` records the continuous
-and periodic cycles and decides the twelve set-aside plans.
+The `hull-core` change `define-two-cycle-process` is merged locally. Next
+are the family update check tool and product release `v1.2.0`. After the
+user pushes the 17 `main` branches, check hosted CI. The next product
+release's record takes the pending host runs. See the
+[release cycles guide](../../../docs/release-cycles.md).
 
+The change also decides the twelve set-aside plans.
 - The maintenance update that applies the input removes its superseded plan:
   - `hull-slate` `upgrade-opencode`;
   - `hull-cobalt` `upgrade-antigravity-cli`;

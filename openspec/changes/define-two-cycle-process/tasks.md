@@ -114,7 +114,7 @@
 
   Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
 - [x] 4.2 In `hull-amber`, `hull-jade`, `hull-opal` and `hull-slate`, add a short section "Tests read the agent CLI pin (2026-12-20)" to `docs/validation.md`. It cites the `hull-core` record, gives the wrapper's results, and lists its runtime modes as pending until the next product release. Add no changelog entry, because only tests and records change (design D6). Verify that `git diff --check` and `privacy.py staged` pass in each.
-- [ ] 4.3 Merge `define-two-cycle-process` into the local `main` of the 17 repositories with `--no-ff`.
+- [x] 4.3 Merge `define-two-cycle-process` into the local `main` of the 17 repositories with `--no-ff`.
 
   Verify on each branch before the merge:
   - `python3 -I .github/scripts/privacy.py check --ref refs/heads/define-two-cycle-process` passes.
@@ -122,7 +122,7 @@
   Verify after the merges:
   - `privacy.py check --ref refs/heads/main` passes and the working tree is clean;
   - `python3 -I tools/parity.py check` prints three `aligned` lines.
-- [ ] 4.4 In the shared memory, on `hull-core` `main`:
+- [x] 4.4 In the shared memory, on `hull-core` `main`:
   - `status.md` names the merged change and the 17 `main` branches that await the push;
   - `open-items.md` moves the two-cycle section to "next: the update check tool and `v1.2.0`".
 

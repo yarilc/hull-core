@@ -2,6 +2,15 @@
 
 Updated: 2026-12-20
 
+- **Two-cycle process:** `define-two-cycle-process` is merged locally.
+  The `main` branches awaiting the user's push and hosted CI are
+  `hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`,
+  `hull-quartz`, `hull-slate`, `al2023-systemd-toolchain`,
+  `docgen-toolchain`, `go-toolchain`, `jvm-toolchain`, `node-toolchain`,
+  `openspec-toolchain`, `powershell-toolchain`, `python-toolchain`,
+  `rocky9-systemd-toolchain` and `rust-toolchain`. The branch and merged
+  refs passed the privacy check, and family parity is aligned.
+  [Validation record](../../../docs/validation.md#change-define-two-cycle-process-2026-12-20).
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine
   refresh, and the privacy gate to the wrappers. The user reported its push on

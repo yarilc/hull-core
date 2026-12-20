@@ -131,8 +131,9 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 
 ## Two-cycle process follow-up
 
-The `hull-core` change `define-two-cycle-process` is merged locally. Next
-are the family update check tool and product release `v1.2.0`. After the
+The `hull-core` change `define-two-cycle-process` is merged and archived
+locally. Next are the family update check tool and product release
+`v1.2.0`. After the
 user pushes the 17 `main` branches, check hosted CI. The next product
 release's record takes the pending host runs. See the
 [release cycles guide](../../../docs/release-cycles.md).

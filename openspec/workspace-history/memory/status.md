@@ -2,7 +2,8 @@
 
 Updated: 2026-12-20
 
-- **Two-cycle process:** `define-two-cycle-process` is merged locally.
+- **Two-cycle process:** `define-two-cycle-process` is merged and archived
+  locally; its spec is `release-cycles`.
   The `main` branches awaiting the user's push and hosted CI are
   `hull-core`, `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-opal`,
   `hull-quartz`, `hull-slate`, `al2023-systemd-toolchain`,

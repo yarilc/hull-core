@@ -10,8 +10,8 @@ Updated: 2026-12-20
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine
   refresh, and the privacy gate to the wrappers. The user reported its push on
-  2026-12-19, before the proxy base's emergency recheck, which is due at or
-  after 2026-12-20T23:07:22Z and still pending. Record: `hull-core`
+  2026-12-19, before the proxy base's emergency recheck, which kept the pin
+  on 2026-12-20. Record: `hull-core`
   `docs/validation.md`, "Release `hull-ref-20`".
 - **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19, and their
   `main` was pushed the same day. Each record is "Adoption of `hull-ref-20`" in the wrapper's

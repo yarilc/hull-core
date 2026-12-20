@@ -663,10 +663,12 @@ Follow-up after closure:
 
 - **Proxy base recheck:** at or after 2026-12-20T23:07:22Z, recheck the proxy
   base admitted under the emergency path ("Change `refresh-proxy-python-base`"),
-  and record the result there and here (pending). The push did not wait for it
-  (next item). If it finds `239247b4474b` withdrawn or superseded by a fix of
-  its own, a new emergency check opens its own change, and the corrected pin
-  needs a new tag: design D7 of `release-hull-ref-20` after the push.
+  and record the result there and here. Done at 2026-12-20T23:31Z: the pin
+  stays, neither withdrawn nor superseded (see that record). The push did not
+  wait for it (next item). If it finds `239247b4474b` withdrawn or superseded
+  by a fix of its own, a new emergency check opens its own change, and the
+  corrected pin needs a new tag: design D7 of `release-hull-ref-20` after the
+  push.
 - **Push:** on 2026-12-19, before the recheck, the user reported the push. At
   23:01Z the seven `origin/main` refs in the session matched the local `main`
   branches (`hull-core` at `c6ff2f1`). Public HTTPS confirmed the tag and the
@@ -1160,6 +1162,14 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 Follow-up after closure: recheck the emergency admission at the time above.
 The push of `hull-ref-20` waits for it. After the adoption of `hull-ref-20`,
 verify wrapper setup and restricted qualification on the operator hosts.
+
+**Emergency recheck (2026-12-20T23:31Z).** 36.4 hours after the later push,
+Docker Hub still pointed `3.11-slim-bookworm` and `3.11.18-slim-bookworm`
+at `239247b4474b`, with the same `linux/amd64` and `linux/arm64/v8`
+manifests as in the table above and no push after 2026-12-19T11:07:21Z. The
+registry still served the index by digest, and python.org listed no 3.11
+release after 3.11.18. The pin is neither withdrawn nor superseded by a fix
+of its own: it stays, and no new emergency check opens.
 
 ## Change `migrate-guard-compiler-alpine` (2026-12-19)
 

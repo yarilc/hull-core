@@ -8,13 +8,9 @@ from. When an item closes, record the result there, then remove the item here.
 ## `hull-ref-20` release
 
 Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The user
-reported the push on 2026-12-19, before the recheck below.
-- **Proxy base recheck:** at or after 2026-12-20T23:07:22Z, run the proxy
-  base's emergency recheck (next section), with scripts under
-  `.scratch/proxy-recheck/`, and record it in both records named there. If
-  `239247b4474b` was withdrawn or superseded by a fix of its own, a new
-  emergency check opens its own change, and the corrected pin needs a new tag
-  (design D7 of `release-hull-ref-20`, after the push).
+reported the push on 2026-12-19. The proxy base's emergency recheck at
+2026-12-20T23:31Z kept `239247b4474b`, recorded there and in "Change
+`refresh-proxy-python-base`".
 - Reference and wrapper host runs resolve to the next product release under
   `define-two-cycle-process`. Run `tools/release-run.sh` on WSL and the
   native Linux host at that release's reference, and `tools/adoption-run.sh`
@@ -45,11 +41,6 @@ paragraph of "Release `hull-ref-20`".
 
 Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
-- **Proxy base emergency recheck:** at or after 2026-12-20T23:07:22Z, recheck
-  `python:3.11-slim-bookworm` `239247b4474b`, admitted before 36 hours for
-  glibc DLA 4975-1. `hull-ref-20` was pushed before it. If it was withdrawn
-  or a younger fix superseded it, a new change decides. Record: "Change
-  `refresh-proxy-python-base`".
 - **.NET base of the PowerShell image:** `dotnet/runtime-deps:10.0-noble`
   `77715ec065db` reaches 36 hours at 2026-12-19T20:27:24Z. The
   `powershell-toolchain` change `refresh-powershell-dotnet-base` admits it;
@@ -89,7 +80,7 @@ change runs the check again for its inputs before it moves a pin.
   `status.md`.
 - Planned on 2026-12-19, not applied. Each change runs the check again first:
   - Node.js 22, which loses support on 2027-04-30: `hull-core`
-    `migrate-hull-runtime-node24`, for the release after `hull-ref-20`;
+    `migrate-hull-runtime-node24`, applied and archived on 2026-12-20;
   - the kit refresh before the kits' next release:
     `refresh-al2023-image-and-mirror`, `refresh-docgen-ubuntu-base`,
     `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
@@ -115,7 +106,9 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   candidate:
   - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,
     recheck 2.6.5 (2.6.0 to 2.6.5 came out in three days; 2.6.4 was the
-    candidate). 2.6.6 (2026-12-20T07:28Z) fixes only Desktop and Web. The
+    candidate). Product release `v1.2.0` ships 2.4.4 (the user's choice of
+    2026-12-20); an admitted update merges through the continuous cycle for
+    a later patch release. 2.6.6 (2026-12-20T07:28Z) fixes only Desktop and Web. The
     pin tests and runtime assertions read the version from `Containerfile`
     after `define-two-cycle-process`. The pin update removes
     `upgrade-opencode`.
@@ -142,13 +135,15 @@ carried reference entries in each wrapper's changelog. The recheck at
 `migrate-hull-runtime-node24` is merged into `main` in the seven products
 and archived in `hull-core`, as the user approved. Records: `hull-core`
 `docs/validation.md`, "Change `migrate-hull-runtime-node24`", and "Node.js 24
-runtime base" in each wrapper's. Next:
-- at or after 2026-12-20T23:07:22Z, the proxy base's emergency recheck;
-- at or after 2026-12-21T09:22Z, OpenCode 2.6.5; the Rocky sample
-  `e24bdae399e3` at 2026-12-21T17:57Z;
-- then step 3 of `docs/release-cycles.md` (`VERSION`, changelog sections),
+runtime base" in each wrapper's. The proxy base's emergency recheck kept its
+pin. On 2026-12-20 the user chose to close `v1.2.0` without waiting for
+OpenCode: `hull-slate` ships the held 2.4.4, and the release record names it.
+Next:
+- step 3 of `docs/release-cycles.md` (`VERSION`, changelog sections),
   the candidates, and the user's steps: push, smoke tests on x86_64 and
   aarch64, CI, tags.
+- outside the release: the Rocky 9 test sample `9-ubi-init` `e24bdae399e3`
+  is a candidate at 2026-12-21T17:57Z (the family update check's table).
 
 ## Two-cycle process follow-up
 

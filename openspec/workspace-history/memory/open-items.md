@@ -1,6 +1,6 @@
 # Open items
 
-Updated: 2026-12-19
+Updated: 2026-12-20
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
@@ -15,8 +15,6 @@ reported the push on 2026-12-19, before the recheck below.
   `239247b4474b` was withdrawn or superseded by a fix of its own, a new
   emergency check opens its own change, and the corrected pin needs a new tag
   (design D7 of `release-hull-ref-20`, after the push).
-- Check that the tag `hull-ref-20` is on `origin`, and check hosted CI in all
-  seven repositories, including the new privacy step.
 - `bash tools/release-run.sh hull-ref-20` on WSL and on the native Linux host,
   and `bash tools/adoption-run.sh ../<wrapper> hull-ref-19 hull-ref-20` for
   each wrapper. These are the first real kernel and engine runs of the new
@@ -24,6 +22,13 @@ reported the push on 2026-12-19, before the recheck below.
   full qualification, `--network` and nested systemd never ran in a session.
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change.
+
+## `fix-wrapper-image-pin-tests` follow-up
+
+Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
+- The user pushes the local `main` branches of `hull-core` and the six
+  wrappers. Check the hosted CI of those commits. The five wrappers must
+  pass "Host unit tests".
 
 ## `hull-ref-20` adoption defects
 
@@ -84,9 +89,6 @@ Record: `hull-core` `docs/validation.md`, "Family-wide update check" (the
 dry run of 2026-12-18), and the change's own record "Update admission
 policy". The decisions hold for the check time, 2026-12-18T15:23Z: each
 change runs the check again for its inputs before it moves a pin.
-- The user pushed the merges: on 2026-12-18 the 11 repositories in this
-  workspace had them on `origin`. The six kits absent from it were not
-  checked. Report the hosted CI.
 - Done on 2026-12-19: the reference's auxiliary pins, the GitHub Actions on
   their `node24` majors (in the kits through `kit-ref-6`), and both lines out
   of support (the guard compiler and the PowerShell lint image). See
@@ -110,11 +112,6 @@ change runs the check again for its inputs before it moves a pin.
   OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
   vulnerable `tar` 7.
 
-## `share-agent-memory` follow-up
-
-- The user pushed the merges (seen on 2026-12-18). Report their hosted CI.
-  Record: `hull-core` `docs/validation.md`, "Shared agent memory".
-
 ## `allow-opal-acli-plugin-download` follow-up
 
 - On the Windows host, the operator smoke test passed. Still pending:
@@ -129,10 +126,6 @@ change runs the check again for its inputs before it moves a pin.
 
 ## `hull-ref-19` follow-up
 
-- Report the hosted CI of the 2026-12-17 push. Then confirm on `origin` that
-  `hull-ref-12^{}` still peels to `48fa126e…` and that `hull-ref-18` and
-  `hull-ref-19` are published. Sessions have no SSH, so the check needs a
-  host.
 - `bash tools/release-run.sh hull-ref-19` ran on the native Linux host (the
   Rocky 9 lab host) on 2026-12-18. It failed only in `--guard`, from two tests
   that cannot pass since `d86e0c6`. Record: `hull-core` `docs/validation.md`,

@@ -102,8 +102,11 @@ file, limited to the wrapper modes the target's runner offers:
 
 - **Always:** `unit`, the host unit tests `tests.test_reference_copy` (the
   pin), `tests.test_alignment` and `tests.test_agent_profile` (the shared
-  modules that read the wrapper's real profile), with `HULL_TEST_TMPDIR` on
-  private storage. `--shared` is never named.
+  modules that read the wrapper's real profile). For each changed file, the
+  checklist appends the unit modules named by its matching areas, in map order,
+  if the target has them, they are outside the release's shared inventory and
+  no mode in the map runs them. Each module appears once. The command uses
+  `HULL_TEST_TMPDIR` on private storage. `--shared` is never named.
 - **A changed shared test module:** the mode that runs it, when it is a
   wrapper mode, and the modes of the target's test modules that import it. A
   fixture-only module runs in the reference only.

@@ -432,6 +432,33 @@ class Propagation(unittest.TestCase):
     def names(self, entries):
         return [entry.name for entry in entries if entry.kind in ('unit', 'mode')]
 
+    def test_checklist_adds_the_targets_image_pin_test_once(self):
+        tool = self.claude_like({'tests/test_image_pins.py': ''})
+        entries = tool.checklist(self.target, ['network/guard-build.Containerfile', 'network/Containerfile'])
+        self.assertEqual(next(entry.command for entry in entries if entry.kind == 'unit').split()[3:], [
+            'tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile', 'tests.test_image_pins'])
+
+    def test_checklist_excludes_shared_modules(self):
+        shared_files = {'tests/test_guard.py', 'tests/test_setup.py', 'tests/test_engine.py'}
+        tool = self.claude_like({path: '' for path in shared_files})
+        entries = tool.checklist(self.target, ['network/guard-build.Containerfile', 'launcher/engine/Containerfile'],
+                                 shared_files=shared_files)
+        self.assertEqual(next(entry.command for entry in entries if entry.kind == 'unit').split()[3:], [
+            'tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile'])
+
+    def test_checklist_does_not_repeat_a_module_run_by_a_mode(self):
+        tool = self.claude_like({'tests/test_wrapper.py': ''})
+        entries = tool.checklist(self.target, ['launcher/core.sh'])
+        self.assertIn('wrapper', self.names(entries))
+        self.assertEqual(next(entry.command for entry in entries if entry.kind == 'unit').split()[3:], [
+            'tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile'])
+
+    def test_checklist_omits_a_module_missing_from_the_target(self):
+        tool = self.claude_like()
+        entries = tool.checklist(self.target, ['network/Containerfile'])
+        self.assertEqual(next(entry.command for entry in entries if entry.kind == 'unit').split()[3:], [
+            'tests.test_reference_copy', 'tests.test_alignment', 'tests.test_agent_profile'])
+
     def test_launcher_core_selects_the_modes_that_run_the_installed_wrapper(self):
         tool = self.claude_like()
         entries = tool.checklist(self.target, ['launcher/core.sh'])
@@ -463,11 +490,13 @@ class Propagation(unittest.TestCase):
                    'network/qualification_records.py', 'network/qualify.py', 'setup/common.py', 'setup/engine.py',
                    'setup/toolchains.py', 'tests/fake_podman.py', 'tests/test_engine.py', 'tests/test_launcher.py',
                    'tests/test_qualification.py', 'tests/test_toolchains.py']
-        tool = self.claude_like(ENGINE_TESTS)
+        tool = self.claude_like(dict(ENGINE_TESTS, **{'tests/test_image_pins.py': '',
+                                                     'tests/test_setup_wrapper.py': ''}))
         entries = tool.checklist(self.target, changed, ('network/qualify.py', 'setup/engine.py'))
         runs = [entry for entry in entries if entry.kind in ('unit', 'mode')]
         self.assertEqual([entry.command for entry in runs], [
-            'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile', 'bash tests/run-runtime.sh --setup-runtime',
+            'python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile '
+            'tests.test_image_pins tests.test_setup_wrapper', 'bash tests/run-runtime.sh --setup-runtime',
             'bash tests/run-runtime.sh --qualification', 'bash tests/run-runtime.sh --wrapper',
             'bash tests/run-runtime.sh', 'bash tests/run-runtime.sh --network'])
 

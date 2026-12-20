@@ -1,5 +1,137 @@
 # Validation record
 
+## Change `fix-wrapper-image-pin-tests` (2026-12-19)
+
+**Cause.** The `unpinned package` subtest of
+`ToolchainRecipeTests.test_toolchain_recipe_is_pinned_and_takes_ca_only_as_secret`
+in five wrappers removed the literal `gcc=13.2.1_git20240309-r1`.
+`hull-ref-20` imported the recipe with `gcc=15.2.0-r9`, so the test edited
+nothing and its mutation guard failed. The reference and the five wrappers
+now remove the pin found on the recipe's `apk add` line. The adoption
+checklist now selects wrapper-owned unit modules from the source-area map
+when the target has them, the release inventory excludes them and the map
+assigns them to no runner mode. These files are outside the shared inventory,
+so this change needs no reference tag.
+
+**Published state.** Unauthenticated HTTPS queries confirmed that
+`hull-ref-20`, `kit-ref-6`, `hull-ref-19` and `hull-ref-18` match their
+local tag and peeled commit objects, and that `hull-ref-12^{}` still resolves
+to `48fa126e3ee389b7012e8659591aa3aa975ce750`. The ten kits' published
+`main` branches match their local branches and pin `kit-ref-6`. The GitHub
+Actions API confirms the failing step at the five wrapper commits. The
+specific subtest was reproduced locally. Hosted job logs require
+authentication.
+
+| Repository | Published main | Hosted CI | Last pre-adoption wrapper CI |
+| --- | --- | --- | --- |
+| `hull-core` | `c6ff2f1` | [Passed](https://github.com/yarilc/hull-core/actions/runs/50550942233) | — |
+| `hull-amber` | `7824711` | [Failed at Host unit tests](https://github.com/yarilc/hull-amber/actions/runs/50550927902) | [`1d7e4c5`, passed](https://github.com/yarilc/hull-amber/actions/runs/50429717750) |
+| `hull-cobalt` | `f842c8e` | [Failed at Host unit tests](https://github.com/yarilc/hull-cobalt/actions/runs/50550934731) | [`e803af6`, passed](https://github.com/yarilc/hull-cobalt/actions/runs/50429724103) |
+| `hull-jade` | `6c424ea` | [Failed at Host unit tests](https://github.com/yarilc/hull-jade/actions/runs/50550949832) | [`b1d403a`, passed](https://github.com/yarilc/hull-jade/actions/runs/50421113636) |
+| `hull-opal` | `7080f1f` | [Passed](https://github.com/yarilc/hull-opal/actions/runs/50550956671) | [`554cba2`, passed](https://github.com/yarilc/hull-opal/actions/runs/50429744822) |
+| `hull-quartz` | `9597412` | [Failed at Host unit tests](https://github.com/yarilc/hull-quartz/actions/runs/50550963428) | [`72b3cb4`, passed](https://github.com/yarilc/hull-quartz/actions/runs/50421131030) |
+| `hull-slate` | `ee0d504` | [Failed at Host unit tests](https://github.com/yarilc/hull-slate/actions/runs/50550970120) | [`3b94011`, passed](https://github.com/yarilc/hull-slate/actions/runs/50421140921) |
+| `al2023-systemd-toolchain` | `463887f` | [Passed](https://github.com/yarilc/al2023-systemd-toolchain/actions/runs/50426408475) | — |
+| `docgen-toolchain` | `9d7baed` | [Passed](https://github.com/yarilc/docgen-toolchain/actions/runs/50426417327) | — |
+| `go-toolchain` | `be8412a` | [Passed](https://github.com/yarilc/go-toolchain/actions/runs/50426424386) | — |
+| `jvm-toolchain` | `5ea8187` | [Passed](https://github.com/yarilc/jvm-toolchain/actions/runs/50426478953) | — |
+| `node-toolchain` | `ad2447e` | [Passed](https://github.com/yarilc/node-toolchain/actions/runs/50426486737) | — |
+| `openspec-toolchain` | `71f8e5f` | [Passed](https://github.com/yarilc/openspec-toolchain/actions/runs/50426494101) | — |
+| `powershell-toolchain` | `9cf605f` | [Passed](https://github.com/yarilc/powershell-toolchain/actions/runs/50426502518) | — |
+| `python-toolchain` | `d8a72dc` | [Passed](https://github.com/yarilc/python-toolchain/actions/runs/50426510312) | — |
+| `rocky9-systemd-toolchain` | `3e133f7` | [Passed](https://github.com/yarilc/rocky9-systemd-toolchain/actions/runs/50426518416) | — |
+| `rust-toolchain` | `9d4c6ea` | [Passed](https://github.com/yarilc/rust-toolchain/actions/runs/50426526302) | — |
+
+**Earlier pushes.** The `hull-ref-19` release CI and the six wrapper adoption
+runs passed. The first pushed revisions carrying `share-agent-memory`
+passed in all 17 repositories. The 17 revisions carrying
+`define-update-admission-policy` also passed. Where a merge was bundled
+with other commits, the recorded CI is for the pushed descendant. These
+checks cover the green
+`protect-git-and-documentation-privacy` run and the green
+`allow-opal-acli-plugin-download` run. [`hull-ref-19` reference CI](https://github.com/yarilc/hull-core/actions/runs/49999634808) · [Privacy and shared memory CI](https://github.com/yarilc/hull-core/actions/runs/50106260593) · [The reference's published policy follow-ups](https://github.com/yarilc/hull-core/actions/runs/50524478482) · [Opal plugin CI](https://github.com/yarilc/hull-opal/actions/runs/50331365046)
+
+**Reproduction before the fix.** The CI host unit list ran in clones without a
+sibling `hull-core` on 2026-12-19. Compared with the pre-adoption baseline,
+`hull-amber` (`1d7e4c5` to `7824711`) and `hull-slate` (`3b94011` to
+`ee0d504`) added just the `unpinned package` failure. The `hull-opal` control
+(`554cba2` to `7080f1f`) added none. The baseline and adopted commits shared
+10 launcher failures in each wrapper. Slate also had the same wrapper
+failure at both revisions. The logs show the session's SELinux and cgroup
+limitations, and the virtiofs path failure in Slate.
+
+**Reference checks.** Linux `aarch64`, host Python 3.11.2. The 60 propagation
+and adoption-run tests passed. The `hull-ref-19` to `hull-ref-20` checklists
+for all six wrappers listed `tests.test_image_pins` after the three fixed
+modules. The nine image-pin tests passed. A temporary recipe passed with
+`gcc=99.0.0-r1` and failed with `toolchain package is not pinned: gcc` after
+the pin was removed.
+
+The working-tree selector printed:
+
+```text
+9 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_image_pins test_parity test_propagate test_release_run
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_image_pins.py tests/test_propagate.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate fix-wrapper-image-pin-tests --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+All commands passed. The five selected unit modules passed 88 tests. Rocky
+Linux 9's Python 3.9.25 compiled the three files in one container. The
+reference implementation was committed as `aa5517b`, and the branch privacy
+check passed.
+
+**Wrapper checks.** Six Luna subagents, one per wrapper with a private
+directory and log, ran the CI host unit list on the published main and the
+fix in isolated clones on 2026-12-20. The operator approved Luna for this
+run. The comparisons and packaging used host processes, with no containers.
+Each report was checked against its log. The five wrappers reproduced only
+the GCC subtest as a main-only failure. Opal's image-pin suite passed at both
+commits. The fix-only failure lists were empty. Every packaging dry-run used
+the fix commit's `SOURCE_DATE_EPOCH`, `--source-repository yarilc/<wrapper>`
+and `--source-revision <commit>`. Both archives passed
+`sha256sum -c SHA256SUMS` and `--verify-archives`, including identical
+extracted trees, the manifest, `--hull-version` and `--hull-help`.
+
+| Repository | Fix commit | Image-pin tests at the fix | Shared failures after retries | Verified archives |
+| --- | --- | ---: | ---: | ---: |
+| `hull-amber` | `8003a8e` | 8 passed | 10 | 90 files |
+| `hull-cobalt` | `af858f5` | 10 passed | 12 | 91 files |
+| `hull-jade` | `ed3d869` | 9 passed | 11 | 90 files |
+| `hull-opal` | `f780226` | 2 passed | 10 | 90 files |
+| `hull-quartz` | `8b48cea` | 9 passed | 11 | 91 files |
+| `hull-slate` | `746437d` | 9 passed | 11 | 91 files |
+
+**Unavailable in the session.** The shared launcher failures reproduced on
+both revisions: SELinux labeling on the workspace share, the `pids`
+controller and offline qualification fixture, and warnings from `noexec`
+native scratch. The wrapper qualification probes in Cobalt, Jade, Quartz
+and Slate require native guest storage and fail on the workspace's virtiofs
+mount. Cobalt's initial setup run also hit the Unix socket path limit. With
+shorter paths, its setup case reached the same restricted-platform
+architecture failure on both commits. One launcher permission test in the
+first three wrappers failed with the scratch runner's private umask and
+passed on both revisions with the standard CI umask. The table counts the
+shared failures after those retries.
+
+All six wrappers passed the legacy-name, whitespace and branch privacy
+checks. Each was merged into local `main` with `--no-ff`. All six working
+trees were clean and the privacy check of each `main` passed.
+
+Follow-up after closure:
+
+- The operator pushes `hull-core` and the six wrapper `main` branches, then
+  checks hosted CI at their published commits. The five wrappers must pass
+  "Host unit tests".
+- The reference's proxy base recheck remains in "Release `hull-ref-20`".
+
 ## Release `hull-ref-20` (2026-12-19)
 
 **Candidate.** The branch `release-hull-ref-20` starts from `main`
@@ -120,7 +252,9 @@ It printed:
 
 **Adoption.** The six wrappers adopted `hull-ref-20` on 2026-12-19, in their
 local `main`. Each record, "Adoption of `hull-ref-20`" in the wrapper's
-`docs/validation.md`, cites this section. Every plan copied the same 15 files,
+`docs/validation.md`, cites this section. The results of the push and the
+wrapper test fix are in [Change `fix-wrapper-image-pin-tests`](#change-fix-wrapper-image-pin-tests-2026-12-19).
+Every plan copied the same 15 files,
 and the applied runs left the 39 commit-pinned record links of
 `docs/network-contract.md` unchanged. The packaging dry-run passed at each
 adoption commit. The runner modes ran in the session where their cases fit two
@@ -150,9 +284,8 @@ Follow-up after closure:
   needs a new tag: design D7 of `release-hull-ref-20` after the push.
 - **Push:** on 2026-12-19, before the recheck, the user reported the push. At
   23:01Z the seven `origin/main` refs in the session matched the local `main`
-  branches (`hull-core` at `c6ff2f1`). The session has no SSH, so it could not
-  check the tag `hull-ref-20` on `origin`. Check hosted CI in the seven
-  repositories, including the new privacy step (pending).
+  branches (`hull-core` at `c6ff2f1`). Public HTTPS confirmed the tag and the
+  hosted CI results. [Change `fix-wrapper-image-pin-tests`](#change-fix-wrapper-image-pin-tests-2026-12-19) records the checks.
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
 - `hull-opal` and `hull-quartz` open the changes that fix their defects, as

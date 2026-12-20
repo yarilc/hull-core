@@ -114,6 +114,17 @@ passed. `test_session` passed except for the five baseline failures above.
 - Run `tools/windows-validate.ps1` on Windows PowerShell 5.1, and the Apple
   Silicon checklist in `docs/macos.md`.
 
+### Archive
+
+On 2026-12-20 the change was archived on its branch `add-acl-tunnel-grants`
+as `openspec/changes/archive/2026-12-20-add-acl-tunnel-grants`. Its delta
+specs were synced into `egress-traffic-log`, `network-egress` and
+`project-egress-acl`, and the Purpose of `project-egress-acl` now covers
+tunnel grants, as the change planned. `openspec validate --specs` passed for
+the 41 specs; the five long-requirement warnings of `network-egress` predate
+the change. The branch is not merged into `main`, which is being prepared for
+product release `v1.2.0`: the merge waits for the user's request.
+
 ## Changelog completion for v1.2.0 (2026-12-20)
 
 A maintenance update before step 3 of the product release. The `## [Unreleased]`

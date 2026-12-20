@@ -5,6 +5,20 @@ Updated: 2026-12-20
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
+## `add-acl-tunnel-grants` archived on its branch
+
+The `hull-core` change is implemented, validated and archived on the branch
+`add-acl-tunnel-grants`, which is not merged into `main`. Record: `hull-core`
+`docs/validation.md` on that branch, "Change `add-acl-tunnel-grants`".
+- The merge into `main` waits for the user's request: product release
+  `v1.2.0` is in preparation without the change.
+- After the merge and `v1.2.0`, tag a new `hull-ref-*` and propagate the
+  shared files to the six wrappers with `tools/propagate.py` (dry run first).
+- Host follow-up: the `--qualification` and `--network` runner modes first
+  (mirror CONNECT gate checks and the new mirror runtime case), then the
+  other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`
+  on Windows PowerShell 5.1 and the Apple Silicon checklist.
+
 ## `hull-ref-20` release
 
 Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The user

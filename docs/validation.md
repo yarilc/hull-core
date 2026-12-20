@@ -195,6 +195,20 @@ new cases to the synced requirements. `develop` starts from the tip of
 `add-acl-tunnel-grants` and is not merged into `main`: the merge waits for
 the user's request.
 
+The checks that `python3 -I tools/select-tests.py develop` printed for the
+archive commit `35eff74` (18 changed paths, the same `map sha256` as above)
+ran on an export of it, the unit groups and the runner mode in Haiku
+subagents from prepared scripts; each report was checked against its log.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, `test_launcher` | 175 tests in 129 s: the same 10 failures as the baseline, subtest for subtest, 1 skip |
+| Unit tests, `test_wrapper` | 7 tests in 10 s, all passed |
+| Runner, `--wrapper` | 182 tests in 154 s: 2 failures, `test_selinux_launch_labels_only_the_directories_it_creates` in both layouts, as on the baseline, 1 skip |
+| Python 3.9 compile (Rocky 9 image, `--network=none`) | Passed for `tests/test_launcher.py` under Python 3.9.25 |
+| `git diff --check develop`, `render_docs.py --check`, `legacy-names.py` | Passed |
+| `openspec validate session-container-engine` and `toolchain-library`, `--strict --type spec` | Exit 1 on the three long-requirement warnings, as on `develop`. The selection's `openspec validate always-start-session-engine --strict` no longer finds the archived change. |
+
 ## Privacy check: placeholder example address (2026-12-20)
 
 A maintenance update on the branch `add-acl-tunnel-grants`. The privacy check

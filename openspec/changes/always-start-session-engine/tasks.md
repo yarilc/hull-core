@@ -45,7 +45,7 @@ function changes to the D3 fallback before the change closes.
 ## 4. Platform Forwarding and Runtime Checks
 
 - [x] 4.1 Verify that the macOS and Windows entries forward `<P>_ENGINE=0` unchanged, with a `tests/test_macos_launcher.py` case and a `tests/windows/shim_tests.ps1` case, run with `python3 -B tools/parallel_tests.py test_macos_launcher` and `bash tools/powershell.sh .`.
-- [ ] 4.2 Set `HULL_CORE_ENGINE=0` as the runtime harness default in `tests/test_runtime.py`, and remove it in the engine cases (design D8). Replace `test_no_engine_without_library_images` with cases for:
+- [x] 4.2 Set `HULL_CORE_ENGINE=0` as the runtime harness default in `tests/test_runtime.py`, and remove it in the engine cases (design D8). Replace `test_no_engine_without_library_images` with cases for:
   - an engine without library images;
   - the first image added during a session, then run in it without a restart;
   - an engine under `HULL_CORE_TOOLCHAINS=0`;

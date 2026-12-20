@@ -1,5 +1,126 @@
 # Validation record
 
+## Change `always-start-session-engine` (2026-12-20)
+
+The change starts the session container engine in every session, whether or
+not the toolchain library holds images, and adds `<P>_ENGINE`: `0`, `false`
+or `no` starts a session without one. With `<P>_TOOLCHAINS=0`, or on an
+old-format store, the engine runs without the library's store. The launch
+creates an empty image store (design D3) when the library has none, engine
+errors name the opt-out, readiness is polled every 0.25 s, and the removal
+refusal explains that every open session reads the store. The
+implementation ran in an `aarch64` Hull session with Python 3.11.2, Bash
+5.2.15, OpenSpec 2.3.0 and a TCP Podman service (client 4.3.1, server 6.2.1,
+`cgroupfs`). `HULL_TEST_TMPDIR` pointed at a workspace scratch directory for
+every run.
+
+The session cannot start an engine container (`newuidmap: write to uid_map
+failed`, record "Change `upgrade-session-engine-podman`"). On 2026-12-20 the
+user chose to implement first and to run the spikes S1 and S2 on a host
+meanwhile; the change closes after their results are recorded below.
+
+### Test selection
+
+`python3 -I tools/select-tests.py dbe15ca` (the proposal commit) printed,
+after the last code change and before this record:
+
+```text
+38 changed paths since dbe15ca (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): network/agent_profile.py network/qualify.py setup/common.py setup/engine.py setup/setup.py setup/toolchains.py tests/fake_podman.py tests/test_engine.py tests/test_launcher.py tests/test_macos_launcher.py tests/test_network_runtime.py tests/test_qualification.py tests/test_runtime.py tests/test_setup.py tests/test_toolchains.py tests/test_wrapper.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  python3 -I tools/parity.py check block section
+  python3 -I -B .github/scripts/package_release.py --report-smoke
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate always-start-session-engine --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+Selects everything: network/agent_profile.py (listed in "full")
+Selects everything: tests/fixtures/agent/help/main.txt (listed in "full")
+Selects everything: tests/fixtures/agent/help/toolchain.txt (listed in "full")
+Selects everything: tests/fixtures/shell-agent/help/main.txt (listed in "full")
+Selects everything: tests/fixtures/shell-agent/help/toolchain.txt (listed in "full")
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+The fixture help files and `network/agent_profile.py` select everything, so
+the selection is the full set.
+
+### Results
+
+Haiku subagents ran the unit groups and the three runner modes from prepared
+scripts, each with its own scratch directory and log; each report was
+checked against its log. The baseline runner checks ran directly. The unit groups ran on exports of the candidate
+(`bf5539d`) and of the baseline (`dbe15ca`) under `.scratch/`. The lint and
+check containers, and the runner modes, used the session engine with at most
+two containers at once: the default mode alone, then `--wrapper` and
+`--setup` together.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, `test_launcher` | Candidate: 174 tests in 165 s, 10 failures (subtests of 4 tests), 1 skip. Baseline: 171 tests, the same 10 failures, subtest for subtest. |
+| Unit tests, the 16 modules `test_a*` to `test_m*` | Candidate: 387 tests in 60 s, all passed, 30 skips. Baseline: 378 tests, all passed. |
+| Unit tests, the 26 modules `test_n*` to `test_z*` | Candidate: 685 tests in 140 s, 19 failures and 8 errors in 20 tests, 70 skips. Baseline: 679 tests, 13 failures and 8 errors, the same 15 tests. The 5 extra failing tests were in `test_wrapper`: its fake-Podman sessions now started the engine. Commit `2d877b1` gives that harness `HULL_CORE_ENGINE=0` (design D8); `test_wrapper` then passed, 7 tests. |
+| `test_setup` on its own, with the D7 case | 134 tests: 1 failure and 8 errors, all on the baseline too; the baseline run had one more failure (`test_selinux_setup_labels_wrapper_owned_directories_with_consent`). |
+| `test_macos_launcher` with the forwarding case | 40 tests passed |
+| `bash tools/powershell.sh .` (`localhost/powershell:1.0.0`) | Passed: PSScriptAnalyzer, and 78 shim cases with 0 failures, the forwarding of `FIXTURE_AGENT_ENGINE=0` included |
+| `bash tools/shellcheck.sh .` | Passed (the pinned `amd64` image ran under emulation) |
+| Python 3.9 compile (Rocky 9 image, `--network=none`) | Passed for the 16 listed files under Python 3.9.25 |
+| `git diff --check dbe15ca`, `render_docs.py --check`, `legacy-names.py .`, `parity.py check block section` | Passed |
+| `package_release.py --report-smoke` | Passed (exit 0; it notes that `release-smoke.json` is absent until the release) |
+| actionlint 1.7.7 on the kit workflows | Passed |
+| `openspec validate always-start-session-engine --strict` | Passed |
+| Runner, default mode | `localhost/hull-core:latest` was built from `2d877b1` as `--hull-build` builds it (46 s, `arm64`, matching `build-inputs-hash`). A copy of the runner ran as the engine user on an export of `2d877b1`: 22 tests in 64 s, all passed. The 21 `RuntimeTests` started their sessions with `HULL_CORE_ENGINE=0` on the real engine; `test_toolchain_library_can_be_omitted` passed. `SessionEngineTests` skipped: no engine image (below). |
+| Runner, `--wrapper` | 181 tests in 135 s: 2 failures, subtests of `test_selinux_launch_labels_only_the_directories_it_creates` ("toolchain library has no container label on this SELinux host"), 1 skip. That case failed the same way on the baseline in the same runner. The other three launcher tests that fail in the session passed in the runner. |
+| Runner, `--setup` | 134 tests in 4 s: 1 failure and 6 errors in 5 tests: the fixture's engine base has no verified native `aarch64` variant, and the SELinux smoke case. The baseline in the same runner: 133 tests, the same failures and errors line for line. |
+
+The failures that reproduced on the baseline come from the session, as in
+the `add-acl-tunnel-grants` record: the guest scratch inherits `noexec` from
+`/tmp`, the session has no SELinux labels, the fake engine's `x86_64` fixture
+data contradicts this `aarch64` host, and the offline qualification fixture
+state does not match. No failure is caused by the change.
+
+### Unavailable in the session
+
+| Check | Reason |
+| --- | --- |
+| Default mode, `SessionEngineTests` (task 4.2: an engine without library images, the first image added during a session, an engine without the library, no engine when disabled) | The session cannot start an engine container (`newuidmap: write to uid_map failed`), so the engine image was not built; the class skipped. |
+| `--setup-runtime` | Setup's smoke session now starts the engine (design D7), which the session cannot run. |
+| `--qualification`, `--network`, `--network-feasibility`, `--network-policy`, `--mux`, `--guard` | The guard toolchain, proxy and engine images are absent, the qualification engine case needs an engine, and most cases need three containers. |
+| S1 and S2 | They need an engine: the scripts wait for a host (below). |
+
+### Spikes
+
+The scripts are `.scratch/always-start-session-engine/s1_empty_store.py` and
+`s2_engine_cost.py`, for a Linux host with rootless Podman and the engine
+image (the native Linux host, or the Podman Machine `hull`). In the session
+they ran only with a stand-in image, which checked their skeleton, failure
+and cleanup paths. Results: pending.
+
 ## Privacy check: placeholder example address (2026-12-20)
 
 A maintenance update on the branch `add-acl-tunnel-grants`. The privacy check

@@ -25,7 +25,10 @@ Updated: 2026-12-20
   Their push passed hosted CI the same day. Antigravity 1.6.1 was merged
   locally on 2026-12-20; OpenCode is held (see `open-items.md`).
 - **Product release:** the seven Hull products are at version 1.1.0, published
-  on 2026-12-11. `v1.2.0` is in progress (see `open-items.md`).
+  on 2026-12-11. `v1.2.0` is in progress (see `open-items.md`). On
+  2026-12-20 the seven products moved their runtime base to Node.js 24.24.0
+  (`node:24-bookworm-slim`) locally; `migrate-hull-runtime-node24` is merged
+  and archived, not pushed.
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
   published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).

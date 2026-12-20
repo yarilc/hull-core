@@ -137,13 +137,12 @@ change edits only the root `Containerfile` of each product, so `v1.2.0` keeps
 `hull-ref-20`. Done locally on 2026-12-20, not pushed: the family update check
 (`hull-core` `docs/validation.md`, "Family update check for product release
 v1.2.0"), Antigravity 1.6.1, the `hull-core` changelog completion and the
-carried reference entries in each wrapper's changelog. Next:
-- at or after 2026-12-20T20:40Z, recheck `node:24-bookworm-slim`
-  `57701ab7c5e9` and apply `migrate-hull-runtime-node24` in the seven
-  products. The `node:22-bookworm-slim` rebuild with DLA 4975-1
-  (`c88745c2d38b`) is superseded by it. Its branches are ready and tested in
-  the seven repositories. On 2026-12-20 the user approved archiving the change
-  after the merge;
+carried reference entries in each wrapper's changelog. The recheck at
+2026-12-20T23:19Z admitted `node:24-bookworm-slim` `57701ab7c5e9`, and
+`migrate-hull-runtime-node24` is merged into `main` in the seven products
+and archived in `hull-core`, as the user approved. Records: `hull-core`
+`docs/validation.md`, "Change `migrate-hull-runtime-node24`", and "Node.js 24
+runtime base" in each wrapper's. Next:
 - at or after 2026-12-20T23:07:22Z, the proxy base's emergency recheck;
 - at or after 2026-12-21T09:22Z, OpenCode 2.6.5; the Rocky sample
   `e24bdae399e3` at 2026-12-21T17:57Z;

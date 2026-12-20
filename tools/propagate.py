@@ -258,7 +258,7 @@ def plan(target, old, new):
     return dict(target=target, old=old, new=new, old_commit=old_commit, new_commit=new_commit, branch=branch,
                 modified=modified, added=added, removed=removed, not_adopted=sorted(not_adopted),
                 documents=documents, rendered_docs=rendered_docs,
-                entries=checklist(target, modified + added + removed, qualified_code(new)),
+                entries=checklist(target, modified + added + removed, qualified_code(new), shared_files=new_shared),
                 uncovered=uncovered(modified + added + removed), map_sha256=map_digest(),
                 migration=migration_notes(target),
                 review=review_lines(target, added + removed, set(adopted) | set(added), old_shared | new_shared),
@@ -340,7 +340,7 @@ def adopted_checklist(target, old, new):
     _, new_shared, _ = shared_set(new, new_files)
     changed = sorted({path for path in adopted if old_files.get(path) != new_files.get(path)}
                      | (old_shared - new_shared))
-    return checklist(target, changed, qualified_code(new))
+    return checklist(target, changed, qualified_code(new), shared_files=new_shared)
 
 
 def tag_pattern(tag):
@@ -583,7 +583,7 @@ def uncovered(changed):
     return [path for path in changed if areas.classify(amap, path) in ('unmapped', 'full')]
 
 
-def checklist(target, changed, shared_code=()):
+def checklist(target, changed, shared_code=(), *, shared_files=()):
     """The entries that validate an adoption: what the map selects for each changed file (docs/propagation.md)."""
     areas = areas_library()
     amap = load_map(areas)
@@ -604,6 +604,12 @@ def checklist(target, changed, shared_code=()):
         if path in shared_code:
             modes.add('--qualification')
         for area in areas.matched_areas(amap, path):
+            for module in area.get('unit', []):
+                test_path = f'tests/{module}.py'
+                name = f'tests.{module}'
+                if (module not in amap['modes'] and test_path not in shared_files
+                        and name not in unit and (target / test_path).is_file()):
+                    unit.append(name)
             modes.update(area.get('modes', []))
             for name in area.get('prepare', []):
                 if not images.get('agent'):

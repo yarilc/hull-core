@@ -111,13 +111,15 @@ state does not match. No failure is caused by the change.
 | Default mode, `SessionEngineTests` (task 4.2: an engine without library images, the first image added during a session, an engine without the library, no engine when disabled) | The session cannot start an engine container (`newuidmap: write to uid_map failed`), so the engine image was not built; the class skipped. |
 | `--setup-runtime` | Setup's smoke session now starts the engine (design D7), which the session cannot run. |
 | `--qualification`, `--network`, `--network-feasibility`, `--network-policy`, `--mux`, `--guard` | The guard toolchain, proxy and engine images are absent, the qualification engine case needs an engine, and most cases need three containers. |
-| S1 and S2 | They need an engine: the scripts wait for a host (below). |
+| S1 and S2 | They need an engine: they ran on a host (below). |
 
 ### Spikes
 
-The scripts are `.scratch/always-start-session-engine/s1_empty_store.py` and
-`s2_engine_cost.py`, for a Linux host with rootless Podman and the engine
-image (the native Linux host, or the Podman Machine `hull`). In the session
+The scripts were session scratch, `.scratch/always-start-session-engine/s1_empty_store.py`
+and `s2_engine_cost.py`, removed after this record. They ran on a Linux host with
+rootless Podman and the engine image (the native Linux host, or a Podman
+Machine guest), with the checkout's `setup/engine.py` and
+`setup/toolchains.py`. In the session
 they ran only with a stand-in image, which checked their skeleton, failure
 and cleanup paths. Without `--engine-image` they take the engine image that
 the installed release's `setup.json` names, then the checkout tag.
@@ -125,7 +127,26 @@ the installed release's `setup.json` names, then the checkout tag.
 | Spike | Result |
 | --- | --- |
 | S1 (2026-12-20, the operator, Podman Machine guest on the macOS host: Linux 7.2.11 `aarch64`, rootless Podman 6.2.1, `systemd` cgroup manager; the installed release's engine image `10d664c98024`, Podman 6.2.1; checkout `bf5539d`) | Passed. The D3 skeleton held only the two directories (`0700`) and their empty lock files (`0600`), and `store_format_old()` was false. The engine started on it with `--network=none` answered after 0.31 s and listed no image. The store helper pulled `docker.io/library/alpine@sha256:b5ac4df5…ed4a` into the same store (image `d465dffe275a`) and wrote the marker `false`; `store_format_old()` stayed false. Without a restart, the running engine listed the image, and `run --rm` of it exited 0. `cleanup: nothing left`. D3 needs no fallback. |
-| S2 | Pending. |
+| S2 (2026-12-20, the operator, the same host and engine image) | Engine-side parts passed. Twenty store-less engines, started with `--network=none` one at a time and polled as the launcher polls, all answered on the first poll: ten polled every second in 0.24 to 0.30 s (median 0.25) after `podman run`, ten polled every 0.25 s in 0.24 to 0.31 s (median 0.26). On this host the interval changes nothing; D6 caps the wait after a missed poll at 0.25 s instead of 1 s. An engine idle for 60 seconds used 119.2 MB of memory (1.44 % of 8.3 GB), 0.72 % CPU and 39 PIDs. `cleanup: nothing left`. The timed session launches were not run: the installed release predates this change, so they move to the follow-up. |
+
+### Follow-up after closure
+
+Pending:
+- The runner modes on WSL and on the native Linux host at the product
+  release that carries the new reference tag, including the default mode
+  with `SessionEngineTests` (the four task 4.2 cases), `--network`,
+  `--setup-runtime` and `--qualification`.
+- On the macOS host, with a new library: open a session, add the first image
+  toolchain from another shell, and run it in that session without a
+  restart.
+- On a Windows host (PowerShell 5.1): a session without an engine through
+  `$env:<P>_ENGINE='0'`, and a default session with an engine.
+- The startup time of a default session and of one with `<P>_ENGINE=0`,
+  unrestricted and offline, on the native Linux host, on WSL and on the macOS
+  host once a release carries this change, next to the S2 results.
+- Each wrapper adoption sets `<P>_ENGINE=0` as the default of its own
+  `test_wrapper.py`, `test_runtime.py` and `test_network_runtime.py`
+  harnesses.
 
 ## Privacy check: placeholder example address (2026-12-20)
 

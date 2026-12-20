@@ -82,7 +82,16 @@ user chose to implement first and to run the spikes on a host meanwhile.
     `/proc/uptime`. Read the engine's memory use with `podman stats
     --no-stream` after 60 idle seconds. Repeat the engine launches with the
     D6 polling interval.
-  - Result: pending.
+  - Result (2026-12-20, the same host and engine image as S1): the
+    engine-side parts ran; the session launches did not, because the
+    installed release predates this change, and they move to the follow-up.
+    Twenty store-less engines started with `--network=none`, ten polled every
+    second and ten every 0.25 s as the launcher does, all answered on the
+    first poll: 0.24 to 0.30 s (median 0.25) and 0.24 to 0.31 s (median
+    0.26) after `podman run`. On this host the interval changes nothing; D6
+    caps the wait after a missed poll at 0.25 s instead of 1 s. An engine
+    idle for 60 seconds used 119.2 MB of memory (1.44 % of 8.3 GB), 0.72 %
+    CPU and 39 PIDs. The script reported `cleanup: nothing left`.
 
 ## Goals / Non-Goals
 

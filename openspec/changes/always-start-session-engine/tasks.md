@@ -57,7 +57,7 @@ function changes to the D3 fallback before the change closes.
 
 - [x] 5.1 Add the `CHANGELOG.md` entries under `## [Unreleased]`: `Changed` for the engine in every session and for `<P>_TOOLCHAINS=0`, which now keeps the engine, and `Added` for `<P>_ENGINE`. Verify that `CHANGELOG.md` names the variable and the changed meaning of `<P>_TOOLCHAINS=0`.
 - [x] 5.2 Add a follow-up entry to `openspec/workspace-history/memory/open-items.md` for a finer removal rule: refuse only while an engine has containers of the image. Update the file's `Updated:` line and its line in the memory index. Verify that the entry names this change.
-- [ ] 5.3 Run what `python3 -I tools/select-tests.py` prints for the changed files, with independent checks in parallel Haiku subagents. Give each one a prepared script, its own scratch directory and its own log under `.scratch/always-start-session-engine/`. Also run `git diff --check`, `python3 -I tools/legacy-names.py .`, `bash tools/shellcheck.sh .` and `openspec validate always-start-session-engine --strict`. Check each report against its log, then record in `docs/validation.md` the selection output with its `map sha256`, the S1 and S2 results, and every result or unavailable check. Confirm that no failure is caused by the change.
+- [x] 5.3 Run what `python3 -I tools/select-tests.py` prints for the changed files, with independent checks in parallel Haiku subagents. Give each one a prepared script, its own scratch directory and its own log under `.scratch/always-start-session-engine/`. Also run `git diff --check`, `python3 -I tools/legacy-names.py .`, `bash tools/shellcheck.sh .` and `openspec validate always-start-session-engine --strict`. Check each report against its log, then record in `docs/validation.md` the selection output with its `map sha256`, the S1 and S2 results, and every result or unavailable check. Confirm that no failure is caused by the change.
 
 ## Workflow follow-up
 
@@ -69,4 +69,4 @@ function changes to the D3 fallback before the change closes.
 - Runner modes on WSL and on the native Linux host, including the default mode, `--network`, `--setup-runtime` and `--qualification`, at the product release that carries the new reference tag.
 - Operator check on the macOS host: with a new library, open a session, add the first image toolchain from another shell, and run it in that session without a restart.
 - Operator check on a Windows host (PowerShell 5.1): a session without an engine through `$env:<P>_ENGINE='0'`, and a default session with an engine.
-- Startup time of a default session and of one with `<P>_ENGINE=0` on the native Linux host and on WSL, recorded next to the S2 results.
+- Startup time of a default session and of one with `<P>_ENGINE=0`, unrestricted and offline, on the native Linux host, on WSL and on the macOS host once a release carries this change, recorded next to the S2 results.

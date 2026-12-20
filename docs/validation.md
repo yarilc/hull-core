@@ -1,5 +1,75 @@
 # Validation record
 
+## Family update check for product release v1.2.0 (2026-12-20)
+
+Step 1 of the product release (`docs/release-cycles.md`). The check covers the
+pinned upstream inputs of the seven products: the agent CLIs, the runtime base,
+the auxiliary images of `hull-core` and the GitHub Actions. The kit inputs are
+left to the kit refresh before the kits' next release (`open-items.md`).
+
+- **Check time:** 2026-12-20T11:05Z. A release counts as 36 hours old when it
+  was published by 2026-12-18T23:05Z. Times are 2026 UTC. Digests are
+  shortened to 12 hexadecimal digits, except the admitted ones.
+- **Queries:** npm `time` and `dist-tags`, GitHub `published_at`, Docker Hub
+  `tag_last_pushed`, Quay `last_modified`, the Antigravity update manifests,
+  the ACLI download headers, nodejs.org `index.json` and the PowerShell
+  Gallery. The main agent ran them with scripts under `.scratch/release-v1.2.0/`.
+
+### Agent CLIs
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Claude Code (`hull-amber`) | 2.1.352 | 2.1.353 (12-18T17:37Z, npm) | 2.1.353: stability channel, `stable` still designates 2.1.352 | keep | the next `stable` designation |
+| Codex (`hull-jade`) | 0.179.0 | none (npm `latest` is 0.179.0) | none | keep | none |
+| Pi (`hull-quartz`) | 1.10.0 | none (npm and GitHub) | none | keep | none |
+| ACLI (`hull-opal`) | 1.3.43-stable | none: `latest` serves the same 5974614-byte `arm64` archive (`Last-Modified` 12-17T03:21Z) | none | keep | none |
+| Antigravity CLI (`hull-cobalt`) | 1.5.25 | 1.5.26 to 1.6.0 (12-08 to 12-17), 1.6.1 (12-18T21:59Z, GitHub, later than the artifact) | 1.5.26 to 1.6.0: superseded by 1.6.1, which fixes headless startup probes | admit 1.6.1, applied in `hull-cobalt` ("Antigravity CLI update (2026-12-20)") | none |
+| OpenCode (`hull-slate`) | 2.4.4 | 2.4.5 to 2.6.4 (12-04 to 12-18T11:30Z), 2.6.5 (12-19T21:22Z), 2.6.6 (12-20T07:28Z); GitHub `published_at` | 2.6.5 and 2.6.6: under 36 hours. 2.6.4: not reviewed further. 2.6.5 fixes two core defects (#73539, an empty stop response ends the session; #72486, the first streamed delta waits for another event), and the review of 2.6.5 decides whether 2.6.4 carries them. Release notes of 2.6.5 and 2.6.6 read: 2.6.6 fixes only Desktop and Web, outside the family's use | hold | 2.6.5 at 12-21T09:22Z |
+
+### Base and reference images
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| `node:22-bookworm-slim` (reference and six wrappers) | `bb1bfa8eeb0e` (Node.js 22.24.0) | `c88745c2d38b` (12-19T08:38Z, Docker Hub) | under 36 hours | replace by the Node.js 24 line, below | none |
+| `node:24-bookworm-slim` (planned change `migrate-hull-runtime-node24`) | not pinned | `57701ab7c5e9` (12-19T08:39:45Z for `24-bookworm-slim`, 08:40:29Z for the `24.24.0-bookworm-slim` alias; Docker Hub) | under 36 hours. The image reports Node.js 24.24.0, the newest 24.x on nodejs.org, on Debian 12.15 with `libc6` 2.36-9+deb12u15 (DLA 4975-1), `util-linux` deb12u4 and `zlib1g` deb12u1 | hold until it reaches 36 hours | `sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202` at 12-20T20:40Z |
+| Proxy base `python:3.11-slim-bookworm` | `239247b4474b` (emergency admission of 12-19) | none: the tag still points at the pin (12-19T11:07Z) | none | keep; the emergency recheck stays due | recheck at or after 12-20T23:07Z |
+| Guard compiler `alpine:3.25.1` | `deacde40308b` | none (`3.25`, `3.25.1` and `latest` point at the pin; no `3.25.2`) | none | keep | none |
+| Session engine `quay.io/podman/stable` | `v6.2.1-immutable` `1e0371fee6f5` | none on the `-immutable` line; the mutable `v6.2.1` rebuild `41fe0c05e78b` (12-18T04:20Z) | the mutable tags | keep | none |
+| ShellCheck (`tools/shellcheck.sh`) | v0.12.0 | none | none | keep | none |
+| PowerShell lint image base (`tools/powershell.Containerfile`) | `runtime-deps` `b1a0b1e81160` | `77715ec065db` (admitted at 12-19T20:27Z by the 12-18 check) | none | keep: it follows the `powershell-toolchain` refresh, with its own change | none |
+| PSScriptAnalyzer | 1.25.0 | none (PowerShell Gallery latest, 2026-03-20) | none | keep | none |
+| Rocky 9 test sample | amd64 `0e02ee0d2051` | `9-ubi-init` `e24bdae399e3` (12-20T05:57Z, Docker Hub) | under 36 hours | keep | `e24bdae399e3` at 12-21T17:57Z |
+| Node.js 24 recipe of `tools/windows-validate.ps1` | v24.24.0 | none | none | keep | none |
+
+### GitHub Actions
+
+| Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| `actions/checkout` | v7.0.1 | none | none | keep | none |
+| `actions/setup-python` | v7.1.0 | none | none | keep | none |
+| `actions/attest-build-provenance` | v4.2.2 | none | none | keep | none |
+
+### Support windows past or within 180 days
+
+- **Node.js 22**, the runtime base: ends on 2027-04-30 (Node.js release
+  schedule). The user chose on 2026-12-20 to ship the move to Node.js 24, which
+  is supported until 2028-04-30, in v1.2.0.
+- **ACLI**: deprecation announced without a date, in favor of the Teamwork
+  Graph CLI.
+
+### Emergencies
+
+None admitted. The `node:22-bookworm-slim` rebuild and the Node.js 24 image
+both carry glibc DLA 4975-1. The Node.js 24 image reaches 36 hours before the
+candidates are built, so the regular path admits it.
+
+### Follow-up
+
+- At or after 12-20T20:40Z: recheck `node:24-bookworm-slim` and apply
+  `migrate-hull-runtime-node24` in the seven products.
+- At or after 12-20T23:07Z: the proxy base's emergency recheck.
+- At or after 12-21T09:22Z: recheck OpenCode 2.6.5 in `hull-slate`.
+
 ## Change `define-two-cycle-process` (2026-12-20)
 
 The change documents the continuous cycle and the product release cycle,

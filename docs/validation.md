@@ -65,6 +65,13 @@ passed `bash -n tests/image-smoke.sh` and the reference's pinned
 `tools/shellcheck.sh` against its checkout. The search for literal
 `2.4.4` in its `tests/` found no matches.
 
+The user confirmed that the mismatch scenario can use fixed synthetic
+versions distinct from the current pin. The existing `9.9.9-stable` case in
+`hull-opal` and the `9.9.9` cases in `hull-cobalt` stay in scope for the
+unit and rehearsal checks. The delta and the guide document this rule.
+The selector used the same map digest, and its four documentation and
+OpenSpec checks passed again.
+
 ### Set-aside plans and shared memory
 
 The requirement word diff compared the delta blocks with the main specs.

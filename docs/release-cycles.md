@@ -62,9 +62,10 @@ each edited line in the record. See the
 [update admission policy](propagation.md#updating-pinned-upstream-inputs).
 
 Wrapper tests read the expected CLI version from its `Containerfile` build
-argument or `.version`. Derive a mismatching version from the pin and check
-that the error identifies both versions. A pin bump with its checksums and
-policy `tested` metadata then needs no test edits.
+argument or `.version`. A mismatch test uses a fixed or derived synthetic
+version that differs from the current pin. The error identifies both
+versions. A pin bump with its checksums and policy `tested` metadata then
+needs no test edits.
 
 ### Changelog
 

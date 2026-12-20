@@ -25,9 +25,9 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 - This memory is published with `hull-core`. Name the user only as "the user"
   or "the operator". Write no email address, credential, token or account
   detail.
-- A note that applies to one harness names that harness inside its entry. A
-  harness's private memory holds only a pointer to this file and notes for that
-  harness alone.
+- Keep all agent instructions and notes in `AGENTS.md` or here. No harness
+  keeps a private memory. A note that applies to one harness names that
+  harness inside its entry.
 
 ## Index
 
@@ -36,7 +36,7 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 - [open-items.md](open-items.md): pending follow-ups and backlog, with links or
   references to their records and changes. Updated 2026-12-20.
 - [working-practices.md](working-practices.md): how the user wants work done,
-  beyond the `AGENTS.md` block: limits, subagent runs, OpenSpec, releases and
-  adoptions, kits.
+  beyond the `AGENTS.md` block: limits, subagent runs, OpenSpec, maintenance,
+  releases and adoptions, kits. Updated 2026-12-20.
 - [session-environment.md](session-environment.md): what an agent session in a
   Hull wrapper looks like on each host, its traps and their workarounds.

@@ -1,6 +1,6 @@
 # Working practices
 
-Updated: 2026-12-17
+Updated: 2026-12-20
 
 How the user wants work done, beyond the "Family workspace" block of
 `AGENTS.md`.
@@ -25,6 +25,8 @@ How the user wants work done, beyond the "Family workspace" block of
 
 ## Subagent runs
 
+- In Claude Code, use Haiku as the faster model for independent checks
+  (`define-two-cycle-process`, D8).
 - Give each subagent a prepared script, outside the repositories, that:
   - sets the working directory, a `PATH` without `/usr/local/bin` and
     `HULL_TEST_TMPDIR`;
@@ -51,12 +53,18 @@ How the user wants work done, beyond the "Family workspace" block of
 
 These come in addition to `hull-core` `docs/propagation.md`.
 
+- **Maintenance updates** (`define-two-cycle-process`, D3): commit the edits
+  with their changelog entries when applicable, commit the validation record,
+  then merge with `--no-ff` using `Merge <subject>`.
 - **Wrapper spec deltas:** start from the wrapper's own requirement text.
   - Build each MODIFIED block with a three-way merge: the wrapper's text, the
     old reference text and the new reference text, with the product prefix and
     name substituted.
   - Resolve conflicts by applying the reference's sentence edits to the
     wrapper's wording.
+  - Apply the deltas directly to the wrapper's main specs and name each
+    transcribed change and capability in the adoption record
+    (`define-two-cycle-process`, D4).
 - **Adoption commits, in order:**
   1. "Adopt hull-ref-N";
   2. the CI-equivalent packaging dry-run on that commit;

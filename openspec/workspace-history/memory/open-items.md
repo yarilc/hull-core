@@ -23,13 +23,6 @@ reported the push on 2026-12-19, before the recheck below.
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change.
 
-## `fix-wrapper-image-pin-tests` follow-up
-
-Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
-- The user pushes the local `main` branches of `hull-core` and the six
-  wrappers. Check the hosted CI of those commits. The five wrappers must
-  pass "Host unit tests".
-
 ## `hull-ref-20` adoption defects
 
 Found by the runner modes of the adoptions; each also fails before the

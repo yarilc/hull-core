@@ -125,11 +125,28 @@ All six wrappers passed the legacy-name, whitespace and branch privacy
 checks. Each was merged into local `main` with `--no-ff`. All six working
 trees were clean and the privacy check of each `main` passed.
 
+**Hosted CI after the push.** The user pushed `hull-core` and the six wrapper
+`main` branches on 2026-12-20. At 01:04Z unauthenticated HTTPS queries showed
+each published `main` equal to the local branch, and the privacy check of each
+`main` passed. By 01:12Z the GitHub Actions API showed each commit's CI run
+completed with success, so the five wrappers pass "Host unit tests" again.
+
+| Repository | Published main | Hosted CI |
+| --- | --- | --- |
+| `hull-core` | `dd6b814` | [Passed](https://github.com/yarilc/hull-core/actions/runs/50562792614) |
+| `hull-amber` | `66ec6b5` | [Passed](https://github.com/yarilc/hull-amber/actions/runs/50562778334) |
+| `hull-cobalt` | `38b73c9` | [Passed](https://github.com/yarilc/hull-cobalt/actions/runs/50562785159) |
+| `hull-jade` | `6e6d51f` | [Passed](https://github.com/yarilc/hull-jade/actions/runs/50562798985) |
+| `hull-opal` | `1672c95` | [Passed](https://github.com/yarilc/hull-opal/actions/runs/50562806395) |
+| `hull-quartz` | `9d0a4aa` | [Passed](https://github.com/yarilc/hull-quartz/actions/runs/50562813669) |
+| `hull-slate` | `250bc83` | [Passed](https://github.com/yarilc/hull-slate/actions/runs/50562820346) |
+
 Follow-up after closure:
 
 - The operator pushes `hull-core` and the six wrapper `main` branches, then
-  checks hosted CI at their published commits. The five wrappers must pass
-  "Host unit tests".
+  checks hosted CI at their published commits: done on 2026-12-20. Hosted
+  CI passed at all seven published commits, including "Host unit tests" in
+  the five wrappers (above).
 - The reference's proxy base recheck remains in "Release `hull-ref-20`".
 
 ## Release `hull-ref-20` (2026-12-19)

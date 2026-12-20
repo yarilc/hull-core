@@ -24,11 +24,12 @@ Updated: 2026-12-20
   [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Published refs and CI:** GitHub's `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's
-  `hull-ref-12^{}` still peels to `48fa126e…`. At the published commits, CI
-  passed in `hull-core`, `hull-opal` and all ten kits. It failed at
-  "Host unit tests" in the other five wrappers. The earlier reference,
-  adoption, shared memory, update policy, privacy and Opal plugin CI results
-  are recorded. Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
+  `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
+  published commits. The adoption pushes of 2026-12-19 failed at "Host unit
+  tests" in five wrappers. On 2026-12-20 the push of the
+  `fix-wrapper-image-pin-tests` change passed CI in `hull-core` and all six
+  wrappers. The earlier reference, adoption, shared memory, update policy,
+  privacy and Opal plugin CI results are recorded. Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Public GitHub evidence in a session:** `git ls-remote https://github.com/<owner>/<repo>.git`
   reads public refs over HTTPS. The public GitHub Actions API endpoint
   `repos/<owner>/<repo>/actions/workflows/ci.yml/runs?head_sha=<full-commit>`

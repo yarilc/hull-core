@@ -97,8 +97,7 @@ change runs the check again for its inputs before it moves a pin.
     `refresh-python-standalone-build` and `refresh-rocky-systemd-images`.
 - On 2026-12-20 the user set the pin-only plans aside. See the decisions in
   "Two-cycle process" below.
-- Watches: a rebuild of `node:22-bookworm-slim` that carries glibc
-  DLA 4975-1 enters the emergency path (the proxy base already took it); an
+- Watches: an
   OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
   vulnerable `tar` 7.
 
@@ -116,18 +115,39 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   candidate:
   - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,
     recheck 2.6.5 (2.6.0 to 2.6.5 came out in three days; 2.6.4 was the
-    candidate). The pin tests and runtime assertions read the version from
-    `Containerfile` after `define-two-cycle-process`;
-  - Antigravity (`hull-cobalt`, pin 1.5.25): at or after
-    2026-12-21T09:59Z, recheck 1.6.1 (28 fixes, among them headless modes
-    that open `/dev/tty` and start `tmux`). Its
-    `openspec/specs/network-egress/spec.md` names 1.5.25 in requirement text.
-  - The pin updates remove `upgrade-opencode` and `upgrade-antigravity-cli`.
+    candidate). 2.6.6 (2026-12-20T07:28Z) fixes only Desktop and Web. The
+    pin tests and runtime assertions read the version from `Containerfile`
+    after `define-two-cycle-process`. The pin update removes
+    `upgrade-opencode`.
+- Antigravity 1.6.1 (`hull-cobalt`) was admitted at the 2026-12-20T11:05Z
+  check and merged into local `main` the same day, with the
+  `upgrade-antigravity-cli` plan removed. Record: "Antigravity CLI update
+  (2026-12-20)" in `hull-cobalt` `docs/validation.md`. Not pushed yet.
 - `hull-opal`: the ACLI 1.3.43 help announces that Atlassian will deprecate
   ACLI in favor of the Teamwork Graph CLI (`twg`). A later change evaluates
   the move.
 - Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
   `--hull-setup`; a provider session with a real account.
+
+## Product release v1.2.0 in progress
+
+The user asked on 2026-12-20 for product release `v1.2.0`, chose to wait for
+the pending rechecks, and to ship `migrate-hull-runtime-node24` in it. That
+change edits only the root `Containerfile` of each product, so `v1.2.0` keeps
+`hull-ref-20`. Done locally on 2026-12-20, not pushed: the family update check
+(`hull-core` `docs/validation.md`, "Family update check for product release
+v1.2.0"), Antigravity 1.6.1, the `hull-core` changelog completion and the
+carried reference entries in each wrapper's changelog. Next:
+- at or after 2026-12-20T20:40Z, recheck `node:24-bookworm-slim`
+  `57701ab7c5e9` and apply `migrate-hull-runtime-node24` in the seven
+  products. The `node:22-bookworm-slim` rebuild with DLA 4975-1
+  (`c88745c2d38b`) is superseded by it;
+- at or after 2026-12-20T23:07:22Z, the proxy base's emergency recheck;
+- at or after 2026-12-21T09:22Z, OpenCode 2.6.5; the Rocky sample
+  `e24bdae399e3` at 2026-12-21T17:57Z;
+- then step 3 of `docs/release-cycles.md` (`VERSION`, changelog sections),
+  the candidates, and the user's steps: push, smoke tests on x86_64 and
+  aarch64, CI, tags.
 
 ## Two-cycle process follow-up
 

@@ -29,9 +29,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `--scratch`, `--netlog`, `--all`, `--older-than <days>` and `--dry-run`.
   It skips the caches of live sessions and never touches Podman images.
   `--hull-cache help` prints its help.
+- **Tunnel grants.** `--hull-acl add --tunnel <host>` stores a project grant
+  that lets mirror and provider sessions open CONNECT tunnels to one DNS host
+  on port 443, beside the read ACLs and within their limit of 64 entries. A
+  grant is full access to that host: methods, paths and bodies inside the
+  tunnel are not inspected, client credentials are not removed, and the host
+  can receive session data. The command prints this before it stores the
+  grant. Special and private addresses stay refused, and the proxy binds the
+  TLS server name to the grant's host. `list` and `remove` cover both kinds,
+  and the traffic log names the grant of each tunnel. See `docs/mirrors.md`.
+- **`--hull-netlog --denied`** groups the denials of a session log by kind,
+  host and port. For each CONNECT to port 443 that policy refused, it prints
+  the `--hull-acl add --tunnel` command without running it, and it marks
+  hosts that the project's grants already hold. Other denials name the reason
+  a grant cannot help.
 
 ### Changed
 
+- **Mirror sessions run the CONNECT frontend.** Every mirror-enabled session
+  sets `HTTP_PROXY`/`HTTPS_PROXY` (both cases) to `http://127.0.0.1:18080`
+  with the loopback bypass, so a client that honors them gets a recorded
+  CONNECT denial instead of a name resolution failure. In `mirror` mode only
+  the project's tunnel grants are admitted. Mirror qualification now checks
+  the frontend: a denied authority, then a fixture tunnel with matching and
+  mismatched server names. Mirror installations requalify on their next
+  launch.
 - **Toolchain state (breaking).** A schema 3 recipe can no longer declare
   `state` below `.cache/`; only `.config/`, `.local/share/` and
   `.local/state/` remain. `--hull-toolchain check` and `add` refuse such a

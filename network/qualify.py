@@ -21,6 +21,9 @@ ROOT = Path(__file__).resolve().parents[1]
 ACTIVE_GATE = None
 # Connected Unix positive-control endpoints served by the confined fixture.
 UNIX_CONTROLS = ('external.sock', 'seq.sock', 'dgram.sock')
+# The controlled TLS peer of the TLS phase: the provider fixture policy's only
+# destination, and the mirror fixture proxy's session allowlist (connect.json).
+FIXTURE_DESTINATION = {'host': 'qualification.invalid', 'port': 8443, 'addresses': ['127.0.0.1']}
 sys.path.insert(0, str(ROOT / 'network'))
 from policy import PolicyError, canonical, load, trusted_path
 import agent_budgets
@@ -311,10 +314,17 @@ class Gate:
             if identity['mode'] == 'provider':
                 policy = load(self.env[name('NETWORK_POLICY')], PROFILE.policy_rules())
                 policy['profiles']['qualification-fixture'] = dict(authentication='custom', disable_optional_traffic=True,
-                    destinations=[dict(host='qualification.invalid', port=8443, addresses=['127.0.0.1'])])
+                    destinations=[dict(FIXTURE_DESTINATION)])
                 policy_path = phase / 'policy.json'; policy_path.write_bytes(canonical(policy)); policy_path.chmod(0o600)
                 env.update({name('NETWORK_PROFILE'): 'qualification-fixture',
                             name('NETWORK_POLICY'): str(policy_path)})
+            else:
+                # Mirror mode accepts no policy file: the fixture proxy takes the same
+                # destination as its session allowlist (design D5 of add-acl-tunnel-grants),
+                # outside every project ACL store.
+                fixture = phase / 'connect.json'
+                fixture.write_bytes(canonical({'schema': 1, 'destinations': [dict(FIXTURE_DESTINATION)]}))
+                fixture.chmod(0o600)
         # The Unix fixture relabels this gate-created tree; the control and the
         # guarded probe use it as relabeled, in every mode.
         control = ['podman', 'run', '--rm', *self.common(identity['runtime'], network),
@@ -353,7 +363,7 @@ class Gate:
                     if len(sessions) != 1:
                         raise GateError('ambiguous fixture proxy ownership')
                     logs = sessions[0] / 'logs'
-                    if identity['mode'] == 'provider':
+                    if identity['mode'] in ('mirror', 'provider'):
                         counts = logs / 'qualification-counts.json'
                         deadline = time.monotonic() + 3
                         values = []

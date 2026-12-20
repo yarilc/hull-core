@@ -9,6 +9,7 @@ import base64
 import hashlib
 import time
 import json
+import os
 
 sys.path.insert(0, '/opt/hull-egress')
 import proxy
@@ -259,4 +260,11 @@ def acl_resolver(host, port, addresses):
     return proxy.resolved_addresses(host, port, addresses)
 
 
-asyncio.run(proxy.main(mirror_resolver=acl_resolver))
+# The mirror case's CONNECT allowlist (add-acl-tunnel-grants, design D5): the
+# controlled peer with its loopback exception, passed by this test entrypoint as
+# the qualification fixture passes its own, never read from a project store.
+MIRROR_CONNECT = [{'host': 'localhost.localdomain', 'port': 8443, 'addresses': ['127.0.0.1']}]
+
+
+asyncio.run(proxy.main(mirror_resolver=acl_resolver,
+                       connect_fixture=MIRROR_CONNECT if os.environ.get('EGRESS_MODE') == 'mirror' else None))

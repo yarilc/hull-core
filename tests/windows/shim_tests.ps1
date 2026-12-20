@@ -593,8 +593,10 @@ try {
     }
     Test-Case 'Arguments reach Bash unchanged / Host data commands' {
         foreach ($arguments in @(@('--hull-mirror', 'list'), @('--hull-acl', 'add', 'github.com/octo-org/docs-site'),
+                @('--hull-acl', 'add', '--tunnel', 'github.com'),
                 @('--hull-acl', 'remove', '4985b2a3'), @('--hull-netlog', '--follow'),
-                @('--hull-netlog', '--session', '2', '--json'), @('--hull-cache', 'list', '--json'),
+                @('--hull-netlog', '--session', '2', '--json'), @('--hull-netlog', '--denied', '--json'),
+                @('--hull-cache', 'list', '--json'),
                 @('--hull-cache', 'prune', '--project', '--dry-run'))) {
             Assert-Equal $arguments (Get-Argument (Invoke-Entry { & $Entry @arguments })) ('arguments ' + $arguments[0])
         }

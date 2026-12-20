@@ -17,8 +17,12 @@ Explicit `mirror` mode serves operator-approved read-only dependencies through
 `http://127.0.0.1:18081/mirror/`. The trusted service opens verified HTTPS
 connections to the configured repositories. Approved upstreams can see the
 requested paths, allowed read headers and timing. Provider mode also offers
-this endpoint and keeps its end-to-end CONNECT tunnels. Offline mode starts
-without either channel.
+this endpoint and keeps its end-to-end CONNECT tunnels. Every mirror-enabled
+session also runs the CONNECT frontend at `127.0.0.1:18080` and sets the
+uppercase and lowercase HTTP/HTTPS proxy variables with the loopback bypass
+`localhost,127.0.0.1,::1`; in `mirror` mode its allowlist holds only the
+project's tunnel grants, so without them every CONNECT is denied and recorded.
+Offline mode starts without either channel.
 
 A nested container or build step uses `--network=host` to join the session
 engine's network namespace and reach the confined listener. The private
@@ -65,7 +69,7 @@ literals, plain HTTP, credentials, query strings, fragments, dot segments and
 unsafe encoding are refused, and a project holds at most 64 ACLs.
 
 ACLs are active only in mirror-enabled modes: `mirror`, and `provider` on agent
-wrappers, where they never extend the CONNECT destinations. The launcher writes
+wrappers, where read ACLs never extend the CONNECT destinations. The launcher writes
 a per-session snapshot next to the mirror snapshot; `control.py` validates it,
 copies it read-only into the proxy configuration and binds its SHA-256 into the
 manifest and the readiness identity (`acl=`). The trusted mirror accepts only
@@ -80,6 +84,40 @@ An `offline` launch prints the number of inactive ACLs and opens no channel.
 Approved ACL hosts see the paths read and their timing and may return arbitrary
 content; a request path can carry data to them. The prefix bounds this residual
 channel to the hosts and prefixes the operator chose.
+
+### Tunnel grants
+
+Gateway reads and tunnel grants are separate ACL kinds. `--hull-acl add --tunnel
+<host>` stores a tunnel grant: one exact DNS hostname, lower case without a
+trailing dot, with no scheme, path, port, wildcard, IP literal or userinfo. It
+lives in `<store>/tunnel/<key>.json`, with the project key, library lock and
+file checks of the read ACLs; releases before tunnel grants never read that
+directory, so they give a project less access, never more. Both kinds share the
+64-entry limit, the launch snapshot (`tunnels` next to `acls`, covered by the
+same `acl=` binding), activation, IDs, `list`, `remove` and the inactive-ACL
+notice. `add`, `list` and the startup banner mark a tunnel grant as full access.
+
+In mirror-enabled sessions the CONNECT allowlist is the selected provider
+profile's destinations (none in `mirror` mode) plus `(<host>, 443)` for each
+grant, without an address exception; a grant for a host the profile already
+holds keeps the profile entry. A granted tunnel meets every provider tunnel
+requirement: exact destination match, initial and retried ClientHello
+server-name binding, ECH and non-TLS rejection, trusted resolution and
+connection-time address validation. No LAN exception applies, and a direct
+socket to a granted host still fails. A tunnel admitted only by a grant records
+the grant's ID in its `connect` records; denial records are unchanged.
+
+A tunnel grant is a destination boundary only. The session gets a two-way
+channel to everything the host serves; methods, paths and bodies inside the
+tunnel are not inspected, client credentials are not removed, and the host and
+the services it carries can receive session data, including an account named by
+a prompt injection on a multi-tenant host. Encrypted HTTP Host, shared services
+and domain fronting with a matching server name stay out of reach, with the same
+limits as provider tunnels. `hull-fetch` stays the read ACL helper: for a URL
+outside every read ACL whose host has a tunnel grant it fails without a request
+and says to use the URL directly. `--hull-netlog --denied` summarizes the denials
+of a log and prints `--hull-acl add --tunnel <host>` for each CONNECT denied by
+policy on port 443; it never adds a grant.
 
 The trusted proxy also writes a session traffic log, `traffic.jsonl`, in its
 private log directory: one record per mirror or ACL request and per CONNECT
@@ -98,6 +136,7 @@ retained log. `offline` and `unrestricted` sessions produce none.
 | --- | --- | --- |
 | unset/empty effective mode | Agent wrappers: ordinary launch stops with setup guidance. Reference shell: `offline` | As the selected mode |
 | `offline` | Own loopback, pipes and fixed-peer socket pairs only | No external path; library images only |
+| `mirror` (explicit) | Loopback/pipes/pairs, read-only mirror and ACL routes, CONNECT only to project tunnel grants | The session's mirror routes and tunnel grants; library images only |
 | `provider` (profiles with authentication methods) | Loopback/pipes/pairs and preconnected exact-destination proxy | The session's proxy policy; library images only |
 | `unrestricted` (explicit only) | Ordinary runtime networking | The session's network; may also pull |
 

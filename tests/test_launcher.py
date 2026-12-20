@@ -2198,15 +2198,22 @@ class LauncherMountImageTests(LauncherCase):
         for route in ('https://raw.githubusercontent.com/octo-org/docs-site/',
                       'https://github.com/octo-org/docs-site/archive/', 'https://codeload.github.com/octo-org/docs-site/'):
             self.assertIn(route, result.stdout)
+        result = self.run_wrapper('--hull-acl', 'add', '--tunnel', 'GitHub.com')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('opens CONNECT tunnels to github.com:443 with full access', result.stdout)
+        self.assertIn('methods, paths and bodies inside the tunnel are not inspected', result.stdout)
         result = self.run_wrapper('--hull-acl', 'list')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('github.com/octo-org/docs-site', result.stdout)
+        self.assertIn('\tread\tgithub.com/octo-org/docs-site', result.stdout)
+        self.assertIn('\ttunnel\tgithub.com:443 (full access', result.stdout)
         self.assertIn(f'Project: {self.project.resolve()}', result.stdout)
         for args, message in ((('--hull-shell', '--hull-acl', 'list'), '--hull-acl must be the first argument'),
                               (('-c', 'true', '--hull-acl'), '--hull-acl must be the first argument'),
                               (('--hull-acl', 'snapshot', '--project', '/'), 'use --hull-acl add, list, or remove'),
                               (('--hull-acl', 'count', '--project', '/'), 'use --hull-acl add, list, or remove'),
                               (('--hull-acl', 'add', 'http://example.org/'), 'must use https'),
+                              (('--hull-acl', 'add', '--tunnel', 'github.com:8443'), 'port 443'),
+                              (('--hull-acl', 'add', '--tunnel'), 'usage: --hull-acl'),
                               (('--hull-acl',), 'usage: --hull-acl')):
             with self.subTest(args=args):
                 result = self.run_wrapper(*args)
@@ -2214,13 +2221,19 @@ class LauncherMountImageTests(LauncherCase):
                 self.assertIn(message, result.stderr)
         self.assertEqual(self.calls(), [])
         result = self.run_wrapper('--hull-help')
-        self.assertIn('--hull-acl        manage read-only web ACLs of the current project', result.stdout)
+        self.assertIn('--hull-acl        manage read ACLs and tunnel grants of the current project', result.stdout)
         self.assertIn('details: --hull-acl help', result.stdout)
         self.assertIn('a path itself can carry data to them', result.stdout)
         result = self.run_wrapper('--hull-acl', 'help')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('add <rule>', result.stdout)
         self.assertIn('https://<host>[:<port>]/<prefix>', result.stdout)
+        # The tunnel kind and its disclosure are described apart from the read rules.
+        self.assertIn('add --tunnel <host>', result.stdout)
+        self.assertLess(result.stdout.index('read ACL '), result.stdout.index('tunnel grant '))
+        for text in ('two-way channel to everything', 'are not inspected', 'client credentials are not removed',
+                     'can receive session data'):
+            self.assertIn(text, result.stdout.replace('\n                 ', ' '))
 
     def test_unsafe_toolchain_library_stops_before_engine_operations(self):
         self.library.mkdir(parents=True, mode=0o700)
@@ -2535,7 +2548,7 @@ save(root / 'setup.json', value)
             os.close(slave)
             os.close(master)
 
-    def test_explicit_mirror_uses_restricted_entry_without_provider_settings(self):
+    def test_explicit_mirror_uses_restricted_entry_with_the_connect_frontend(self):
         values = self.restricted_fixture()
         runtime = self.base / 'egress'
         runtime.mkdir(mode=0o700)
@@ -2548,16 +2561,21 @@ save(root / 'setup.json', value)
                      and any(arg.startswith('CONTAINER_NAME=') for arg in call))
         command = self.created_command(agent)
         self.assertIn('--mirror', command)
-        self.assertIn('--mirror-only', command)
+        # Both relay listeners and the proxy variables, without a provider policy or profile.
+        self.assertIn('--mirror-with-provider', command)
+        self.assertNotIn('--mirror-only', command)
         self.assertNotIn('--provider', command)
-        self.assertNotIn('HTTPS_PROXY=http://127.0.0.1:18080', agent)
+        for value in ('HTTP_PROXY=http://127.0.0.1:18080', 'HTTPS_PROXY=http://127.0.0.1:18080',
+                      'http_proxy=http://127.0.0.1:18080', 'https_proxy=http://127.0.0.1:18080',
+                      'NO_PROXY=localhost,127.0.0.1,::1', 'no_proxy=localhost,127.0.0.1,::1'):
+            self.assertIn(value, agent)
 
     def test_project_acls_are_announced_and_snapshotted_at_launch(self):
         values = self.mirror_values()
         result = self.run_wrapper('-c', 'true', **values)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('fixture-shell: project ACLs: none (add one on the host with --hull-acl add <rule>)',
-                      result.stderr)
+        self.assertIn('fixture-shell: project ACLs: none (add one on the host with --hull-acl add <rule> '
+                      'or --hull-acl add --tunnel <host>)', result.stderr)
         self.assertLess(result.stderr.index('network mode=mirror'), result.stderr.index('project ACLs: none'))
         # hull-fetch, in the mounted client files, follows the image PATH.
         self.assertIn('PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/hull-egress/client',
@@ -2583,14 +2601,24 @@ subprocess.run([{str(self.wrapper)!r}, '--hull-acl', 'add', 'https://docs.test/v
         self.assertIn('project ACLs (2):', result.stderr)
         self.assertIn('  https://docs.test/v2/ (1 route)', result.stderr)
         self.assertNotIn('inactive in offline mode', result.stderr)
+        # A tunnel grant is announced after the read ACLs, marked as full access.
+        self.assertEqual(self.run_wrapper('--hull-acl', 'add', '--tunnel', 'github.com').returncode, 0)
+        result = self.run_wrapper('-c', 'true', **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('fixture-shell: project ACLs (3):\n', result.stderr)
+        self.assertIn('fixture-shell:   https://docs.test/v2/ (1 route)\n'
+                      'fixture-shell:   tunnel github.com:443 (full access: methods, paths and bodies not inspected)\n',
+                      result.stderr)
+        self.assertIn('client credentials are not removed', result.stderr)
 
     def test_offline_launch_reports_inactive_acls_without_a_gateway(self):
         values = self.restricted_fixture()
         result = self.run_wrapper('-c', 'true', **values)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('project ACL', result.stderr)
-        for rule in ('github.com/octo-org/docs-site', 'https://docs.test/v2/'):
-            self.assertEqual(self.run_wrapper('--hull-acl', 'add', rule).returncode, 0)
+        # One read ACL and one tunnel grant count as two inactive ACLs.
+        for args in (('github.com/octo-org/docs-site',), ('--tunnel', 'github.com')):
+            self.assertEqual(self.run_wrapper('--hull-acl', 'add', *args).returncode, 0)
         self.log.unlink(missing_ok=True)
         result = self.run_wrapper('-c', 'true', **values)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -3752,7 +3780,7 @@ pathlib.Path({str(self.base / 'pointers')!r}).write_text(json.dumps([str(session
         help_text = self.run_wrapper('--hull-help').stdout
         self.assertIn('--hull-netlog     show the traffic log of the current project', help_text)
         self.assertIn('details: --hull-netlog help', help_text)
-        self.assertIn('[--follow] [--session <n>] [--json]', self.run_wrapper('--hull-netlog', 'help').stdout)
+        self.assertIn('[--follow | --denied] [--session <n>] [--json]', self.run_wrapper('--hull-netlog', 'help').stdout)
         first = json.dumps({'time': 1, 'kind': 'mirror', 'id': 'rocky/os', 'method': 'GET', 'host': 'packages.test',
                             'port': 443, 'path': '/first', 'outcome': 'allowed', 'status': 200, 'bytes_out': 1,
                             'bytes_in': 2, 'duration_ms': 3, 'reason': ''}) + '\n'
@@ -3790,6 +3818,27 @@ time.sleep(1)
         result = self.run_wrapper('--hull-netlog', '--session', '3', **values)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('only 2 retained traffic log(s) exist', result.stderr)
+
+    def test_denied_summary_reads_the_retained_log_without_an_engine(self):
+        values = self.mirror_values()
+        runtime = self.base / 'egress'
+        logs = runtime / 'netlog' / hashlib.sha256(str(self.project.resolve()).encode()).hexdigest()
+        logs.mkdir(parents=True, mode=0o700)
+        logs.parent.chmod(0o700)
+        denied = [{'time': 1796738790 + index, 'session': 's', 'kind': 'connect', 'outcome': 'denied',
+                   'host': 'github.com', 'port': 443, 'reason': 'policy-denied'} for index in range(3)]
+        retained = logs / '20261220T100000Z-session.Ret41n3d.jsonl'
+        retained.write_text(''.join(json.dumps(record) + '\n' for record in denied))
+        retained.chmod(0o600)
+        result = self.run_wrapper('--hull-netlog', '--denied', **values)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('retained log ' + retained.name, result.stderr)
+        self.assertNotIn('warning', result.stderr)
+        self.assertRegex(result.stdout, r'^connect github.com:443 count=3 first=\S+ \S+ last=\S+ \S+ reasons=policy-denied\n'
+                                        r'  fixture-shell --hull-acl add --tunnel github.com\n$')
+        self.assertEqual(json.loads(self.run_wrapper('--hull-netlog', '--denied', '--json', **values).stdout)['count'], 3)
+        self.assertIn('usage: --hull-netlog', self.run_wrapper('--hull-netlog', '--denied', '--follow', **values).stderr)
+        self.assertEqual(self.calls(), [])
 
     def test_traffic_log_retention_failure_keeps_the_exit_status(self):
         values = self.mirror_values()

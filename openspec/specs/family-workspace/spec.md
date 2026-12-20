@@ -65,7 +65,7 @@ The family SHALL keep one agent-neutral memory in `hull-core` under `openspec/wo
 - **THEN** the text names the user only as "the user" or "the operator", and holds no email address, credential, token or account detail
 
 ### Requirement: The block directs agents to the shared memory
-The family workspace block SHALL tell every agent to read the shared memory's index when a session starts, and to keep the memory current through `hull-core` commits. When an agent's harness keeps a private memory, that memory SHALL hold only a pointer to the shared index and notes that apply to that harness alone.
+The family workspace block SHALL tell every agent to read the shared memory's index when a session starts, and to keep the memory current through `hull-core` commits. No agent SHALL keep a harness-private memory. Every instruction and note for the agents SHALL live in `AGENTS.md` or in the shared memory. A note that applies to one harness SHALL name that harness inside its entry.
 
 #### Scenario: Session starts in a wrapper
 - **WHEN** an agent starts in a wrapper checkout, such as Codex in `hull-jade`
@@ -81,8 +81,12 @@ The family workspace block SHALL tell every agent to read the shared memory's in
 - **THEN** it corrects or removes the entry in the same way, instead of acting on it
 
 #### Scenario: Harness with a private memory
-- **WHEN** a harness loads a private memory when a session starts
-- **THEN** that memory points to the shared index and holds no copy of the shared entries
+- **WHEN** an agent's harness offers a private memory, such as Claude Code's project memory
+- **THEN** the agent writes nothing there, and records the note in the shared memory, naming the harness when the note applies only to it
+
+#### Scenario: Instruction only in a harness-specific file
+- **WHEN** an instruction for the agents exists only in a file that one harness reads
+- **THEN** it is added to `AGENTS.md` or to the shared memory, so that every CLI reads it
 
 ### Requirement: Private email addresses stay out of new Git identities
 Each family repository SHALL require GitHub user noreply addresses for new human authors, committers and annotated taggers. Only the exact GitHub web-flow service address is additionally allowed for a committer. The check SHALL inspect raw identities independently of display aliases, cover every commit reachable beyond the repository's fixed public baseline, and refuse an incomplete inspection.

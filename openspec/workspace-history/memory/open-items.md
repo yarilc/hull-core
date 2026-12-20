@@ -138,10 +138,22 @@ and archived in `hull-core`, as the user approved. Records: `hull-core`
 runtime base" in each wrapper's. The proxy base's emergency recheck kept its
 pin. On 2026-12-20 the user chose to close `v1.2.0` without waiting for
 OpenCode: `hull-slate` ships the held 2.4.4, and the release record names it.
-Next:
-- step 3 of `docs/release-cycles.md` (`VERSION`, changelog sections),
-  the candidates, and the user's steps: push, smoke tests on x86_64 and
-  aarch64, CI, tags.
+Step 3 is done: "Prepare v1.2.0 release metadata" in each product, with its
+checks in the commit body.
+- **Candidates:** the head of each product's `main` after that commit; in
+  `hull-core`, the shared memory commit that follows it. The archives and
+  their self-check logs are in `.scratch/release-v1.2.0/candidates/`.
+- **Until the `v1.2.0` tags:** commit nothing to these seven `main` branches
+  except the `release-smoke.json` record, because the smoke record requires
+  that nothing else changed since the candidate. Shared memory, records and
+  maintenance updates (OpenCode included) wait on branches.
+- **The user's steps:** push, the smoke on x86_64 and aarch64 recorded in
+  `release-smoke.json` and merged, a passing `verify` run on that commit,
+  the annotated tags, `tools/verify-published-release.py`.
+- **Then:** the record "Product release v1.2.0 (date)" in `hull-core`
+  `docs/validation.md`: the family update check, `hull-ref-20`, the held
+  OpenCode 2.4.4, and per product the candidate, CI run, smoke runs, tag,
+  release URL and published-asset check, with the host runs pending.
 - outside the release: the Rocky 9 test sample `9-ubi-init` `e24bdae399e3`
   is a candidate at 2026-12-21T17:57Z (the family update check's table).
 

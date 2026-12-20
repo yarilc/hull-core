@@ -89,21 +89,59 @@ change runs the check again for its inputs before it moves a pin.
 - Planned on 2026-12-19, not applied. Each change runs the check again first:
   - Node.js 22, which loses support on 2027-04-30: `hull-core`
     `migrate-hull-runtime-node24`, for the release after `hull-ref-20`;
-  - the agent CLI pins: `upgrade-claude-code` (`hull-amber`),
-    `upgrade-antigravity-cli` (`hull-cobalt`), `upgrade-codex-cli`
-    (`hull-jade`), `upgrade-acli` (`hull-opal`), `upgrade-pi-coding-agent`
-    (`hull-quartz`) and `upgrade-opencode` (`hull-slate`). Each adds to the
-    wrapper's "Updating pinned image inputs" section a line that points to
-    the policy;
   - the kit refresh before the kits' next release:
     `refresh-al2023-image-and-mirror`, `refresh-docgen-ubuntu-base`,
     `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
     `upgrade-openspec-bundle`, `refresh-powershell-dotnet-base`,
     `refresh-python-standalone-build` and `refresh-rocky-systemd-images`.
+- On 2026-12-20 the user set these planned changes aside: updates now move
+  pins in batches, under the policy, without one OpenSpec change per input
+  (next section). They stay in their repositories until the process change
+  decides.
 - Watches: a rebuild of `node:22-bookworm-slim` that carries glibc
   DLA 4975-1 enters the emergency path (the proxy base already took it); an
   OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
   vulnerable `tar` 7.
+
+## Agent CLI update of 2026-12-20
+
+One check at 2026-12-20T01:29Z covered the six agent CLIs. Records: "Agent
+CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
+- Pinned and merged into `main` on 2026-12-20: Claude Code 2.1.352
+  (`hull-amber`), Codex 0.179.0 (`hull-jade`), ACLI 1.3.43-stable
+  (`hull-opal`) and Pi 1.10.0 (`hull-quartz`). The superseded
+  `upgrade-claude-code`, `upgrade-codex-cli`, `upgrade-acli` and
+  `upgrade-pi-coding-agent` plans were removed. After the push, check hosted
+  CI in the four wrappers.
+- Held, each with a younger release under 36 hours whose fixes may touch the
+  candidate:
+  - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,
+    recheck 2.6.5 (2.6.0 to 2.6.5 came out in three days; 2.6.4 was the
+    candidate). Its `AGENTS.md`, `Containerfile` comments and several tests
+    carry `2.4.4` literals;
+  - Antigravity (`hull-cobalt`, pin 1.5.25): at or after
+    2026-12-21T09:59Z, recheck 1.6.1 (28 fixes, among them headless modes
+    that open `/dev/tty` and start `tmux`). Its
+    `openspec/specs/network-egress/spec.md` names 1.5.25 in requirement text.
+  - The pin updates remove `upgrade-opencode` and `upgrade-antigravity-cli`.
+- `hull-opal`: the ACLI 1.3.43 help announces that Atlassian will deprecate
+  ACLI in favor of the Teamwork Graph CLI (`twg`). A later change evaluates
+  the move.
+- Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
+  `--hull-setup`; a provider session with a real account.
+
+## Two-cycle process (next, agreed with the user on 2026-12-20)
+
+- Continuous cycle: `main` receives every change that is implemented, tested
+  and pushed. Periodic cycle: a tag and a downloadable release.
+- To write as a `hull-core` change (propose when the user asks): pin updates
+  in batches without one OpenSpec change per input; a check-updates tool;
+  wrappers adopt from `hull-core` `main`, with the `hull-ref` tag moved to the
+  periodic cycle; `CHANGELOG.md` `[Unreleased]` entries; host runner modes once
+  per release; tests read pinned versions from the `Containerfile` or
+  `.version` instead of literals (the Codex and Claude Code updates had to
+  edit them).
+- Then the first periodic release, v1.2.0, with the updated CLIs.
 
 ## `allow-opal-acli-plugin-download` follow-up
 

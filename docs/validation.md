@@ -1,5 +1,26 @@
 # Validation record
 
+## Changelog completion for v1.2.0 (2026-12-20)
+
+A maintenance update before step 3 of the product release. The `## [Unreleased]`
+section of `CHANGELOG.md` lacked entries for work that ships in the product
+since `v1.1.0`. A review of the merges into `main` from `v1.1.0` to `bf83e39`,
+and of the files each one changed in the payload, added:
+
+- `storage-classes-foundation`, `trusted-mirror-cache` and
+  `guest-storage-hygiene` (`hull-ref-18`): the storage classes, the trusted
+  mirror cache, `--hull-cache`, and the breaking narrowing of toolchain
+  `state` paths;
+- `migrate-guard-compiler-alpine`, `refresh-proxy-python-base` and
+  `upgrade-session-engine-podman` (`hull-ref-20`): one pin entry each, with
+  the previous and new versions read from `v1.1.0` and the records;
+- `align-toolchain-docs-and-pssa-pin`: the toolchains guide change.
+
+The other merges change no payload file, or already have an entry: tests,
+CI, tools, records, OpenSpec artifacts, shared memory and `docs/propagation.md`.
+`git diff --check` passed. Each wrapper carries these entries with its own
+adoption block in its `CHANGELOG.md`.
+
 ## Family update check for product release v1.2.0 (2026-12-20)
 
 Step 1 of the product release (`docs/release-cycles.md`). The check covers the

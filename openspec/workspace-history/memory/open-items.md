@@ -12,6 +12,10 @@ The `hull-core` change is implemented, validated and archived on the branch
 `docs/validation.md` on that branch, "Change `add-acl-tunnel-grants`".
 - The merge into `main` waits for the user's request: product release
   `v1.2.0` is in preparation without the change.
+- Before any push: the privacy check fails on the example `user@github.com`
+  ("Rejected tunnel shapes", introduced by the proposal commit `b6b1ca1`).
+  The user chose to leave it for now. Replace it with a permitted domain and
+  rewrite or squash the branch so that no commit introduces it.
 - After the merge and `v1.2.0`, tag a new `hull-ref-*` and propagate the
   shared files to the six wrappers with `tools/propagate.py` (dry run first).
 - Host follow-up: the `--qualification` and `--network` runner modes first

@@ -125,6 +125,14 @@ the 41 specs; the five long-requirement warnings of `network-egress` predate
 the change. The branch is not merged into `main`, which is being prepared for
 product release `v1.2.0`: the merge waits for the user's request.
 
+`python3 -I .github/scripts/privacy.py check --ref add-acl-tunnel-grants`
+fails: it reports the example `user@github.com` of the scenario "Rejected
+tunnel shapes" as a personal mailbox, in the delta spec that the proposal
+commit `b6b1ca1` introduced and in the synced `project-egress-acl` spec. The
+user chose to leave the branch as it is for now. Before any push, replace the
+example with a permitted domain such as `example.com` and rewrite or squash
+the branch so that no commit introduces it.
+
 ## Changelog completion for v1.2.0 (2026-12-20)
 
 A maintenance update before step 3 of the product release. The `## [Unreleased]`

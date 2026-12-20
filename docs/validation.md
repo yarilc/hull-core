@@ -84,7 +84,7 @@ two containers at once: the default mode alone, then `--wrapper` and
 | --- | --- |
 | Unit tests, `test_launcher` | Candidate: 174 tests in 165 s, 10 failures (subtests of 4 tests), 1 skip. Baseline: 171 tests, the same 10 failures, subtest for subtest. |
 | Unit tests, the 16 modules `test_a*` to `test_m*` | Candidate: 387 tests in 60 s, all passed, 30 skips. Baseline: 378 tests, all passed. |
-| Unit tests, the 26 modules `test_n*` to `test_z*` | Candidate: 685 tests in 140 s, 19 failures and 8 errors in 20 tests, 70 skips. Baseline: 679 tests, 13 failures and 8 errors, the same 15 tests. The 5 extra failing tests were in `test_wrapper`: its fake-Podman sessions now started the engine. Commit `2d877b1` gives that harness `HULL_CORE_ENGINE=0` (design D8); `test_wrapper` then passed, 7 tests. |
+| Unit tests, the 26 modules `test_n*` to `test_z*` | Candidate: 685 tests in 140 s, 19 failures and 8 errors in 23 tests, 70 skips. Baseline: 679 tests, 13 failures and 8 errors in 18 of those tests. The 5 extra failing tests were in `test_wrapper`: its fake-Podman sessions now started the engine. Commit `2d877b1` gives that harness `HULL_CORE_ENGINE=0` (design D8); `test_wrapper` then passed, 7 tests. |
 | `test_setup` on its own, with the D7 case | 134 tests: 1 failure and 8 errors, all on the baseline too; the baseline run had one more failure (`test_selinux_setup_labels_wrapper_owned_directories_with_consent`). |
 | `test_macos_launcher` with the forwarding case | 40 tests passed |
 | `bash tools/powershell.sh .` (`localhost/powershell:1.0.0`) | Passed: PSScriptAnalyzer, and 78 shim cases with 0 failures, the forwarding of `FIXTURE_AGENT_ENGINE=0` included |
@@ -128,6 +128,36 @@ the installed release's `setup.json` names, then the checkout tag.
 | --- | --- |
 | S1 (2026-12-20, the operator, Podman Machine guest on the macOS host: Linux 7.2.11 `aarch64`, rootless Podman 6.2.1, `systemd` cgroup manager; the installed release's engine image `10d664c98024`, Podman 6.2.1; checkout `bf5539d`) | Passed. The D3 skeleton held only the two directories (`0700`) and their empty lock files (`0600`), and `store_format_old()` was false. The engine started on it with `--network=none` answered after 0.31 s and listed no image. The store helper pulled `docker.io/library/alpine@sha256:b5ac4df5…ed4a` into the same store (image `d465dffe275a`) and wrote the marker `false`; `store_format_old()` stayed false. Without a restart, the running engine listed the image, and `run --rm` of it exited 0. `cleanup: nothing left`. D3 needs no fallback. |
 | S2 (2026-12-20, the operator, the same host and engine image) | Engine-side parts passed. Twenty store-less engines, started with `--network=none` one at a time and polled as the launcher polls, all answered on the first poll: ten polled every second in 0.24 to 0.30 s (median 0.25) after `podman run`, ten polled every 0.25 s in 0.24 to 0.31 s (median 0.26). On this host the interval changes nothing; D6 caps the wait after a missed poll at 0.25 s instead of 1 s. An engine idle for 60 seconds used 119.2 MB of memory (1.44 % of 8.3 GB), 0.72 % CPU and 39 PIDs. `cleanup: nothing left`. The timed session launches were not run: the installed release predates this change, so they move to the follow-up. |
+
+### Review fix
+
+A `/code-review` of the branch found that `<P>_ENGINE=0` did not keep the
+launch away from the image store: `launch-env` still initialized it and
+warned about an old-format store, so a store path that is a symbolic link or
+belongs to another user refused a session that has no engine. Commit
+`d51aeac` makes the launcher pass `--no-engine` to `launch-env`, which then
+neither checks nor initializes the store and prints no `store` line or
+warning. The store error now names `<P>_ENGINE=0`. The requirement "Empty
+image store at launch", design D3 and `docs/launcher-contract.md` say so, with
+the new scenario "Session without an engine". The two other findings belong
+to earlier work on the branch, not to this change: the combined limit of 64
+ACL entries (`add-acl-tunnel-grants`), and the `user@` placeholder of the
+privacy check, which its record describes as intended.
+
+The checks ran again on an export of `d51aeac`, the unit groups and the
+default runner mode in Haiku subagents from prepared scripts; each report
+was checked against its log. `python3 -I tools/select-tests.py dbe15ca` then
+listed 40 changed paths with the same selection and `map sha256` as above.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, `test_launcher` | 175 tests in 151 s: the same 10 failures as the baseline, subtest for subtest, 1 skip. The new `test_session_without_an_engine_leaves_the_store_alone` passed. |
+| Unit tests, `test_a*` to `test_m*` | 387 tests in 60 s, all passed, 30 skips |
+| Unit tests, `test_n*` to `test_z*` | 686 tests in 135 s: 13 failures and 8 errors, in the same 18 tests as the baseline, 70 skips. `test_toolchains` passed, with the new `test_launch_env_without_an_engine_leaves_the_store_alone`. |
+| Runner, default mode | 22 tests in 64 s, all passed; `SessionEngineTests` skipped as above. The image's `build-inputs-hash` still matched the tree. |
+| `bash tools/shellcheck.sh .` | Passed |
+| Python 3.9 compile (Rocky 9 image, `--network=none`) | Passed for the three changed Python files under Python 3.9.25 |
+| `git diff --check dbe15ca`, `render_docs.py --check`, `legacy-names.py .`, `parity.py check block section`, `openspec validate always-start-session-engine --strict` | Passed |
 
 ### Follow-up after closure
 

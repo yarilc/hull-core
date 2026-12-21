@@ -36,16 +36,13 @@ paragraph of "Release `hull-ref-20`".
 
 Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
-- **.NET base of the PowerShell image:** `powershell-toolchain` merged
-  `dotnet/runtime-deps:10.0-noble` `77715ec065db` locally on 2026-12-21
-  ("Kit update check (2026-12-21)", awaiting push and CI). The `hull-core`
-  lint image (`tools/powershell.Containerfile`), which pins the kit's base,
-  still needs a maintenance update of its own. Record: "Change
-  `migrate-powershell-lint-lts`".
 - **Host checks:** the amd64 build of the PowerShell lint image on an x86_64
-  host (QEMU cannot run .NET 10); `tools/windows-validate.ps1` on Windows
-  PowerShell 5.1 with the Node.js 24.24.0 recipe; the Rocky fixtures natively
-  on amd64. The release runs cover the guard, proxy and engine checks.
+  host (QEMU cannot run .NET 10; `tools/powershell.Containerfile` moved to
+  `77715ec065db` locally on 2026-12-21, record "PowerShell lint image base
+  refresh (2026-12-21)", after `powershell-toolchain` passed CI on
+  `4fa2fe25a397`); `tools/windows-validate.ps1` on Windows PowerShell 5.1 with
+  the Node.js 24.24.0 recipe; the Rocky fixtures natively on amd64. The
+  release runs cover the guard, proxy and engine checks.
 
 ## `fix-non-dumpable-guard-tests` follow-up
 
@@ -76,9 +73,10 @@ change runs the check again for its inputs before it moves a pin.
   `status.md`.
 - Done on 2026-12-20: the runtime base left Node.js 22 with `hull-core`
   `migrate-hull-runtime-node24`, archived and shipped in `v1.2.0`.
-- Done on 2026-12-21 (merged locally, awaiting push and hosted CI): the ten
-  kits' maintenance refresh ("Kit update check (2026-12-21)" in `hull-core`
-  `docs/validation.md`), which removed all nine superseded kit plans.
+- Done on 2026-12-21: the ten kits' maintenance refresh and `hull-core`
+  record ("Kit update check (2026-12-21)" in `hull-core` `docs/validation.md`),
+  removing all nine superseded kit plans; pushed and passed hosted CI across
+  all eleven repositories on 2026-12-21.
 - Watches: an OpenSpec release on `skills` 1.11.0 or later moves the bundle
   off the vulnerable `tar` 7 (OpenSpec 2.4.1 still uses `skills` 1.9.1 and
   `tar` 7.5.24, outside the family's use).
@@ -228,19 +226,25 @@ modes on the macOS Podman Machine".
 
 ## Kit caches host follow-up and kit v1.1.0 release
 
-- Hull `v1.2.0` is published (`hull-ref-20`), and the 2026-12-21 kit
-  maintenance refresh is merged locally in all ten kits (including the Hull
-  `v1.2.0` prerequisite updates in the five language kits), awaiting push and
-  hosted CI `verify`.
-- Next, when the user starts the kit `v1.1.0` release:
-  - bump `VERSION` and move `## [Unreleased]` in each kit's `CHANGELOG.md`;
+- Hull `v1.2.0` is published (`hull-ref-20`), the 2026-12-21 kit maintenance
+  refresh passed hosted CI in all ten kits, and all ten `v1.1.0` release
+  candidates are merged locally into `main`, awaiting push and hosted CI
+  `verify`.
+- Next, to complete the kit `v1.1.0` release:
+  - push the ten kit `main` branches and confirm hosted CI `verify` passes on
+    each candidate commit listed in "Kit release v1.1.0 candidates
+    (2026-12-21)";
   - on `x86_64` and `aarch64` hosts with Hull `v1.2.0`, register the updated
     recipes and images (including the five language kits' `/hull-cache` /
-    `/hull-scratch` recipes) and run offline and mirror smoke tests;
-  - record the results in each kit's `release-smoke.json`, push, verify CI,
-    and tag.
-- Records: `hull-core` `docs/validation.md`, "Kit update check (2026-12-21)"
-  and section of `move-kit-caches-to-hull-cache`.
+    `/hull-scratch` recipes) and run each kit's required offline smoke test
+    (plus optional mirror smoke tests);
+  - commit only `release-smoke.json` on top of each candidate, confirm
+    `package_kit.py --check-smoke v1.1.0`, push, verify CI `--report-smoke`,
+    tag `v1.1.0`, and verify published assets with
+    `tools/verify-published-release.py`.
+- Records: `hull-core` `docs/validation.md`, "Kit release v1.1.0 candidates
+  (2026-12-21)", "Kit update check (2026-12-21)", and section of
+  `move-kit-caches-to-hull-cache`.
 
 ## Small cleanups
 

@@ -224,26 +224,22 @@ modes on the macOS Podman Machine".
   under SELinux.
 - `--setup` hits the known `amd64` fixture errors.
 
-## Kit caches host follow-up and kit v1.1.0 release
+## Kit v1.1.0 release
 
-- Hull `v1.2.0` is published (`hull-ref-20`), the 2026-12-21 kit maintenance
-  refresh passed hosted CI in all ten kits, and all ten `v1.1.0` release
-  candidates are merged locally into `main`, awaiting push and hosted CI
-  `verify`.
-- Next, to complete the kit `v1.1.0` release:
-  - push the ten kit `main` branches and confirm hosted CI `verify` passes on
-    each candidate commit listed in "Kit release v1.1.0 candidates
-    (2026-12-21)";
-  - on `x86_64` and `aarch64` hosts with Hull `v1.2.0`, register the updated
-    recipes and images (including the five language kits' `/hull-cache` /
-    `/hull-scratch` recipes) and run each kit's required offline smoke test
-    (plus optional mirror smoke tests);
-  - commit only `release-smoke.json` on top of each candidate, confirm
-    `package_kit.py --check-smoke v1.1.0`, push, verify CI `--report-smoke`,
-    tag `v1.1.0`, and verify published assets with
-    `tools/verify-published-release.py`.
-- Records: `hull-core` `docs/validation.md`, "Kit release v1.1.0 candidates
-  (2026-12-21)", "Kit update check (2026-12-21)", and section of
+- All ten `v1.1.0` candidates passed hosted CI on 2026-12-21, and the
+  operator confirmed all offline and mirror smoke tests (including the five
+  language kits' `/hull-cache` and `/hull-scratch` recipes from
+  `move-kit-caches-to-hull-cache`) on both `x86_64` (Windows 11 with WSL)
+  and `aarch64` (Apple Silicon macOS) under Hull `v1.2.0`.
+- `release-smoke.json` is recorded and merged locally into `main` in all ten
+  kits (`package_kit.py --check-smoke v1.1.0` passed on every kit).
+- Remaining steps to publish `v1.1.0`:
+  - push the ten kit `main` branches and confirm hosted CI `verify` passes
+    on each smoke-record commit;
+  - create and push the annotated `v1.1.0` tags, then verify the published
+    assets and attestations with `tools/verify-published-release.py`.
+- Records: `hull-core` `docs/validation.md`, "Kit release v1.1.0 smoke record
+  (2026-12-21)", "Kit release v1.1.0 candidates (2026-12-21)", and section of
   `move-kit-caches-to-hull-cache`.
 
 ## Small cleanups

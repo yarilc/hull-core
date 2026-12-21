@@ -1,5 +1,68 @@
 # Validation record
 
+## Kit release v1.1.0 smoke record (2026-12-21)
+
+Follow-up to "Kit release v1.1.0 candidates (2026-12-21)" and "PowerShell
+lint image base refresh (2026-12-21)".
+
+### Candidate push and hosted CI confirmation
+
+Confirmed against public GitHub refs (`git ls-remote`) and the GitHub Actions
+API (`actions/workflows/ci.yml/runs?head_sha=<commit>`) on 2026-12-21: all
+eleven `main` commits matched `origin/main` and passed `verify` on attempt 1.
+
+| Repository | Pushed `main` commit | CI run (`ci.yml`) | Conclusion |
+| --- | --- | --- | --- |
+| `hull-core` | `57322312d942` | 50851909969 | success (attempt 1) |
+| `al2023-systemd-toolchain` | `fd1c25c8ff1e` | 50851845851 | success (attempt 1) |
+| `docgen-toolchain` | `2bd504a7f0c1` | 50851858835 | success (attempt 1) |
+| `go-toolchain` | `2169d903fa89` | 50851871592 | success (attempt 1) |
+| `jvm-toolchain` | `1d62ac81080e` | 50851973241 | success (attempt 1) |
+| `node-toolchain` | `afb250476513` | 50851986891 | success (attempt 1) |
+| `openspec-toolchain` | `8371d6d073b7` | 50852000322 | success (attempt 1) |
+| `powershell-toolchain` | `202ae4178f36` | 50852014430 | success (attempt 1) |
+| `python-toolchain` | `2651c00ed438` | 50852026929 | success (attempt 1) |
+| `rocky9-systemd-toolchain` | `039a714b4134` | 50852042851 | success (attempt 1) |
+| `rust-toolchain` | `b9246a116abe` | 50852056442 | success (attempt 1) |
+
+### Operator smoke confirmation and local `release-smoke.json` merges
+
+On 2026-12-21 the operator registered all ten updated toolchains and ran all
+required offline smoke tests (and optional mirror smoke tests, including the
+five language kits' `/hull-cache` and `/hull-scratch` recipes from
+`move-kit-caches-to-hull-cache`) on both `x86_64` (Windows 11 with WSL,
+Podman Machine) and `aarch64` (Apple Silicon macOS, Podman Machine) under
+Hull `v1.2.0`, reporting zero errors and zero failures on both platforms.
+
+Each kit committed only `release-smoke.json` on branch `release-smoke-v1.1.0`
+and merged it locally into `main` with `--no-ff`. Every merged commit passed
+`git diff --name-only <candidate> HEAD` (only `release-smoke.json`),
+`package_kit.py --check-smoke v1.1.0`, `package_kit.py --report-smoke`
+(`release-smoke.json confirms v1.1.0`), `privacy.py check --ref refs/heads/main`,
+and a reproducible `--tag v1.1.0` packaging dry-run.
+
+| Kit | Candidate commit | Local `main` smoke-record merge (commit to tag `v1.1.0`) | Gate check |
+| --- | --- | --- | --- |
+| `al2023-systemd-toolchain` | `fd1c25c8ff1e` | `45bf3277d362` (`45bf3277d36274f836b2ab181a7ac8fa0a6550c5`) | `release-smoke.json confirms v1.1.0` |
+| `docgen-toolchain` | `2bd504a7f0c1` | `1cb105c077bb` (`1cb105c077bb709857885c186fb6caa43d96ac37`) | `release-smoke.json confirms v1.1.0` |
+| `go-toolchain` | `2169d903fa89` | `a9581e2d742a` (`a9581e2d742a87542d5df9f378d5867204639299`) | `release-smoke.json confirms v1.1.0` |
+| `jvm-toolchain` | `1d62ac81080e` | `14533a66a68a` (`14533a66a68a027498895bbe0c2ba1e332d1a003`) | `release-smoke.json confirms v1.1.0` |
+| `node-toolchain` | `afb250476513` | `4347759113f7` (`4347759113f741aebe6e7dce1bc8d4215223a513`) | `release-smoke.json confirms v1.1.0` |
+| `openspec-toolchain` | `8371d6d073b7` | `474e23c6779b` (`474e23c6779bf030a3b4a3b8deda10ab8a697e35`) | `release-smoke.json confirms v1.1.0` |
+| `powershell-toolchain` | `202ae4178f36` | `83c4936857f4` (`83c4936857f416a44f1b7facee7be7c0e2be7287`) | `release-smoke.json confirms v1.1.0` |
+| `python-toolchain` | `2651c00ed438` | `2c1f30e26bf9` (`2c1f30e26bf9e16ac560726948313a186a7dab04`) | `release-smoke.json confirms v1.1.0` |
+| `rocky9-systemd-toolchain` | `039a714b4134` | `38d2314f4a22` (`38d2314f4a2249cd371a65a0ff6c6fec5933e5a3`) | `release-smoke.json confirms v1.1.0` |
+| `rust-toolchain` | `b9246a116abe` | `2320a00b17c9` (`2320a00b17c9521d95c8918728efd7abcbbc0043`) | `release-smoke.json confirms v1.1.0` |
+
+### Follow-up
+
+- Push the ten kit `main` branches (and this `hull-core` record) and confirm
+  GitHub Actions `verify` passes on each smoke-record commit above (confirming
+  `--report-smoke` prints `release-smoke.json confirms v1.1.0`).
+- Once CI passes on every pushed smoke-record commit, create and push the
+  annotated `v1.1.0` tags, wait for `release.yml`, and verify the published
+  assets and attestations with `tools/verify-published-release.py`.
+
 ## Kit release v1.1.0 candidates (2026-12-21)
 
 Preparation of the `v1.1.0` release candidates across all ten toolchain kits

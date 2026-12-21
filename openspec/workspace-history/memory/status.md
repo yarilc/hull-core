@@ -23,7 +23,8 @@ Updated: 2026-12-21
   (Claude Code 2.1.352, Codex 0.179.0, ACLI 1.3.43-stable, Pi 1.10.0); record
   "Agent CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   Their push passed hosted CI the same day. Antigravity 1.6.1 followed in
-  `hull-cobalt`; OpenCode is held at 2.4.4 (see `open-items.md`).
+  `hull-cobalt`. `hull-slate` moved to OpenCode 2.6.5 on 2026-12-21, after
+  `v1.2.0` (see `open-items.md`).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The attestation signature check and the host runs

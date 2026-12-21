@@ -58,11 +58,20 @@ all ten releases. Every kit passed every line:
 | `package_release.verify_archives(product=False)` | Identical trees, bytes and modes across tar and ZIP; zero repository records; nothing executed |
 | Attestation contents (public API, signature not verified) | One per archive (20 total), naming its SHA-256 digest, `.github/workflows/release.yml`, `refs/tags/v1.1.0` and the tagged commit |
 
+The user then verified the attestation signatures on a Mac with `gh` logged
+in, on 2026-12-21, with `tools/verify-published-release.py --kit v1.1.0` for
+all ten toolchain kits. It ended with `All 10 releases verified`, which the
+tool prints only when every check of every kit passes; the user reported this
+line. In the session, the files that run downloaded matched `SHA256SUMS` and
+the GitHub API digests / byte-identical clean-clone rebuilds at `v1.1.0`, and
+each remote `v1.1.0` tag still peeled to the tagged commit above. The
+previous `hull-core` publication-record push (`588115714ad4`) also passed
+hosted CI (`ci.yml`, run `50906907255`, attempt 1).
+
 ### Follow-up
 
-- On an operator host with `gh` logged in, verify the attestation signatures
-  for all ten kits:
-  `python3 -I tools/verify-published-release.py --kit v1.1.0 al2023-systemd-toolchain docgen-toolchain go-toolchain jvm-toolchain node-toolchain openspec-toolchain powershell-toolchain python-toolchain rocky9-systemd-toolchain rust-toolchain`.
+None. All ten kit `v1.1.0` releases and their attestation signatures are
+verified.
 
 ## Kit release v1.1.0 smoke record (2026-12-21)
 

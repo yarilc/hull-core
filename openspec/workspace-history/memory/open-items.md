@@ -224,17 +224,6 @@ modes on the macOS Podman Machine".
   under SELinux.
 - `--setup` hits the known `amd64` fixture errors.
 
-## Kit v1.1.0 release follow-up
-
-- All ten toolchain kits are published at `v1.1.0` on 2026-12-21 (resolving
-  the `move-kit-caches-to-hull-cache` host follow-up). Assets, checksums,
-  byte-identical rebuilds, tar/ZIP equivalence and public attestation
-  payloads are verified.
-- Pending on an operator host with `gh` logged in: verify the attestation
-  signatures of all ten releases with
-  `python3 -I tools/verify-published-release.py --kit v1.1.0 al2023-systemd-toolchain docgen-toolchain go-toolchain jvm-toolchain node-toolchain openspec-toolchain powershell-toolchain python-toolchain rocky9-systemd-toolchain rust-toolchain`.
-- Record: `hull-core` `docs/validation.md`, "Kit release v1.1.0 (2026-12-21)".
-
 ## Small cleanups
 
 - `hull-core` `test_privacy`

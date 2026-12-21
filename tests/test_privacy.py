@@ -26,7 +26,11 @@ class PrivacyTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.repo = self.root / "source"
-        self.env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+        # The runner's Git and GitHub event variables never reach the checker:
+        # each case sets the ones it tests, so a run started by a tag behaves
+        # like one started by a branch.
+        self.env = {key: value for key, value in os.environ.items()
+                    if not key.startswith(("GIT_", "GITHUB_", "HULL_PRIVACY_"))}
         self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
         self.git("init", "-q", "-b", "main", str(self.repo), cwd=self.root)
         self.git("config", "user.name", "Sample Reviewer")

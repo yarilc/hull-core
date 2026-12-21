@@ -40,3 +40,4 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
   releases and adoptions, kits. Updated 2026-12-20.
 - [session-environment.md](session-environment.md): what an agent session in a
   Hull wrapper looks like on each host, its traps and their workarounds.
+  Updated 2026-12-21.

@@ -73,9 +73,9 @@ change runs the check again for its inputs before it moves a pin.
   their `node24` majors (in the kits through `kit-ref-6`), and both lines out
   of support (the guard compiler and the PowerShell lint image). See
   `status.md`.
+- Done on 2026-12-20: the runtime base left Node.js 22 with `hull-core`
+  `migrate-hull-runtime-node24`, archived and shipped in `v1.2.0`.
 - Planned on 2026-12-19, not applied. Each change runs the check again first:
-  - Node.js 22, which loses support on 2027-04-30: `hull-core`
-    `migrate-hull-runtime-node24`, applied and archived on 2026-12-20;
   - the kit refresh before the kits' next release:
     `refresh-al2023-image-and-mirror`, `refresh-docgen-ubuntu-base`,
     `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
@@ -104,14 +104,15 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   later patch release when the user asks; `v1.2.0` ships 2.4.4. 2.6.6 is a
   candidate at 2026-12-21T19:28Z; its notes hold no fix for the family's use.
 - Antigravity 1.6.1 (`hull-cobalt`) was admitted at the 2026-12-20T11:05Z
-  check and merged into local `main` the same day, with the
+  check and merged into `main` the same day, with the
   `upgrade-antigravity-cli` plan removed. Record: "Antigravity CLI update
   (2026-12-20)" in `hull-cobalt` `docs/validation.md`. `v1.2.0` ships it.
 - `hull-opal`: the ACLI 1.3.43 help announces that Atlassian will deprecate
   ACLI in favor of the Teamwork Graph CLI (`twg`). A later change evaluates
   the move.
-- Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
-  `--hull-setup`; a provider session with a real account.
+- Host follow-up: a provider session with a real account for each updated CLI.
+  For OpenCode 2.6.5, which `v1.2.0` does not ship, also the rebuild and setup
+  that its record names. The setup of `v1.2.0` is in the next section.
 
 ## Product release v1.2.0 follow-up
 
@@ -121,7 +122,9 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
   the macOS help. It is a shared file, so a fix belongs to the next work that
   takes a reference tag; then remove `allow_macos_help` from
   `tools/verify-published-release.py`.
-- **Host runs, all pending in the record:** `tools/release-run.sh hull-ref-20`
+- **Host runs, deferred:** on 2026-12-21 the user had no time for them and left
+  them as follow-up. They block nothing. Record a result when the user brings
+  it. They are `tools/release-run.sh hull-ref-20`
   on WSL and on the native Linux host, and `tools/adoption-run.sh` for each
   wrapper from `hull-ref-15` (the reference of `v1.1.0`) to `hull-ref-20`. They
   cover the older pending release and adoption runs. A defect they find is
@@ -142,10 +145,9 @@ Its push passed hosted CI in the 17 repositories on 2026-12-20. Next is the
 family update check tool. The `v1.2.0` record holds the pending host runs. See
 the [release cycles guide](../../../docs/release-cycles.md).
 
-The change also decides the twelve set-aside plans.
+The change also decides the set-aside plans. The three of the products are
+done. Nine remain, all in the kits.
 - The maintenance update that applies the input removes its superseded plan:
-  - `hull-slate` `upgrade-opencode`;
-  - `hull-cobalt` `upgrade-antigravity-cli`;
   - `al2023-systemd-toolchain` `refresh-al2023-image-and-mirror`;
   - `docgen-toolchain` `refresh-docgen-ubuntu-base`,
     `upgrade-docgen-pypdf`, `upgrade-docgen-ruff` and `upgrade-docgen-uv`;
@@ -153,11 +155,9 @@ The change also decides the twelve set-aside plans.
   - `powershell-toolchain` `refresh-powershell-dotnet-base`;
   - `python-toolchain` `refresh-python-standalone-build`;
   - `rocky9-systemd-toolchain` `refresh-rocky-systemd-images`.
-- Drop the requirement rewordings in `upgrade-antigravity-cli` and
-  `refresh-al2023-image-and-mirror`. Edit the pinned or measured versions
-  in place and name the spec lines in the maintenance records.
-- Keep `hull-core` `migrate-hull-runtime-node24` planned. It moves to a
-  Node.js line named by `shared-runtime-base`.
+- Drop the requirement rewordings in `refresh-al2023-image-and-mirror`. Edit
+  the pinned or measured versions in place and name the spec lines in the
+  maintenance records.
 
 ## `allow-opal-acli-plugin-download` follow-up
 
@@ -181,19 +181,32 @@ The change also decides the twelve set-aside plans.
     its follow-up is above.
   - On that host, prepare the Rocky Linux 9 UBI Init sample in the engine
     and run `test_systemd_runs_in_nested_containers`.
-- On WSL, from a clean `hull-core` clone detached at the tag, run
-  `bash tools/release-run.sh hull-ref-19`.
-- On WSL and on the native Linux host, from `hull-core`, run
-  `bash tools/adoption-run.sh ../<wrapper> hull-ref-18 hull-ref-19` for each
-  of the six wrappers.
+- The WSL release run and the adoption runs of `hull-ref-19` resolve to the host
+  runs of "Product release v1.2.0 follow-up". Do not run them at this tag.
 - `--hull-setup` was rerun on macOS and on Windows with WSL at `v1.2.0`. On the
   native Linux host, if a wrapper is installed there, run `--hull-toolchain
   add`, `restore` and `remove` only from `hull-core` or from an adopted wrapper
   until the last one has rerun it.
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
-- The host runs of "Product release v1.2.0 follow-up" cover `hull-ref-19`: the
-  WSL release run and the adoption runs above resolve to them.
+
+## Unmerged `hull-core` branches
+
+Two planned changes of 2026-12-20 are implemented, validated and archived on
+local branches that are not on `origin`. Do not change, delete or merge the
+branches before the user asks: the user said on 2026-12-20 that they merge
+later, outside `v1.2.0`.
+- `add-acl-tunnel-grants` (`146a186`): project tunnel grants. It also carries a
+  privacy checker fix for the wrappers and the kits.
+- `develop` (`cf63fe3`): starts from the tip of `add-acl-tunnel-grants` and adds
+  `always-start-session-engine`.
+- Read this file on `develop` before the merge:
+  `git show develop:openspec/workspace-history/memory/open-items.md`. It holds
+  the follow-ups of both changes and a defect to fix before the propagation
+  (more than 64 ACLs and tunnel grants together in one project).
+- Both change shared files, so the merge needs a new `hull-ref-*` and its
+  adoption by the six wrappers. It conflicts in `docs/validation.md`, where
+  both sides add sections at the top.
 
 ## Session engine performance (not started; start only when the user asks)
 

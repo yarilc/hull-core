@@ -27,9 +27,15 @@ Updated: 2026-12-21
   `v1.2.0` (see `open-items.md`).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
-  (`node:24-bookworm-slim`). The published assets are verified, with
-  their attestation signatures; the host runs are pending. Record: `hull-core` `docs/validation.md`, "Product release
-  v1.2.0 (2026-12-21)".
+  (`node:24-bookworm-slim`). The published assets are verified, with their
+  attestation signatures, and `--hull-setup` passed on the Mac and on Windows
+  with WSL. The user deferred the other host runs (see `open-items.md`).
+  Record: `hull-core` `docs/validation.md`, "Product release v1.2.0
+  (2026-12-21)".
+- **After `v1.2.0`:** the pushed `main` of `hull-slate` (`76e99357dcb6`) and
+  of `hull-core` (`4c38055`) passed hosted CI on 2026-12-21. `hull-core` has
+  two local branches that wait for the user's request to merge, `develop` and
+  `add-acl-tunnel-grants` (see `open-items.md`).
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
   published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).
@@ -43,7 +49,9 @@ Updated: 2026-12-21
   `fix-wrapper-image-pin-tests` change passed CI in `hull-core` and all six
   wrappers. The earlier reference, adoption, shared memory, update policy,
   privacy and Opal plugin CI results are recorded. Record: [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
-- **Public GitHub evidence in a session:** `git ls-remote https://github.com/<owner>/<repo>.git`
+- **Public GitHub evidence in a session:** the user pushes and reports the CI
+  result; confirm it on the exact commit before you record it.
+  `git ls-remote https://github.com/<owner>/<repo>.git`
   reads public refs over HTTPS. The public GitHub Actions API endpoint
   `repos/<owner>/<repo>/actions/workflows/ci.yml/runs?head_sha=<full-commit>`
   reads the result for a commit. Its `actions/runs/<id>/jobs` endpoint lists

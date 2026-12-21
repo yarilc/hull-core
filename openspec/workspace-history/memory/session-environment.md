@@ -1,6 +1,6 @@
 # Session environment
 
-Updated: 2026-12-19
+Updated: 2026-12-21
 
 What an agent session inside a Hull wrapper looks like, and its traps.
 
@@ -49,7 +49,9 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 
 - **Unix sockets:** on the `aarch64` host, `AF_UNIX` sockets are denied.
   - `tests.test_wrapper` `ProviderTests` fail on the session host and pass in
-    `localhost/docgen:1.0.0`.
+    `localhost/docgen:1.0.0`. For `test_wrapper` and `test_setup_wrapper` there,
+    use `--user 1000:1000`, `--network=none`, the workspace read-only and
+    `HULL_TEST_TMPDIR` on a `0700` directory of the container's own storage.
   - `hull-slate`'s and `hull-quartz`'s `tests/run-runtime.sh` look only for a
     Unix Podman socket. On 2026-12-19 their scratch copies set it to the
     engine's own `/run/user/1000/podman/podman.sock`, as the other runners do
@@ -94,6 +96,12 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 - **`--tmpfs`:** Podman client 4.3 rejects `--tmpfs` with `uid=`. Use
   `setpriv` to drop to a non-root user.
 - **PTY:** a `script -qec` PTY run of `openspec init` hangs waiting for input.
+- **macOS entry without a Mac:** mount a script that prints `Darwin` over
+  `/usr/bin/uname` in `localhost/docgen:1.0.0`, and the Bash entry runs
+  `launcher/macos/entry.py`. It covers only what needs no Podman Machine, such
+  as `--hull-help` and `--hull-version`. Record: "Published-release check on
+  macOS (2026-12-21)".
+- **`git merge -F -`:** it does not read standard input. Use `-m`.
 - **`pkill -f`:** `pkill -f <pattern>` kills its own shell when the command
   line contains the pattern.
 

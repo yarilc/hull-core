@@ -39,7 +39,12 @@ Updated: 2026-12-21
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
   published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).
-  Records: `hull-core` `docs/validation.md`, "Kit reference `kit-ref-6`" and
+  On 2026-12-21 a formal kit update check and maintenance refresh merged
+  locally into `main` in all ten kits (pins refreshed in seven kits, Hull
+  `v1.2.0` prerequisites and doc cleanups applied, all nine superseded kit
+  plans removed; awaiting push and hosted CI before `v1.1.0` candidate prep).
+  Records: `hull-core` `docs/validation.md`, "Kit update check (2026-12-21)",
+  "Kit reference `kit-ref-6`", each kit's `docs/validation.md`, and
   [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Published refs and CI:** GitHub's `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's

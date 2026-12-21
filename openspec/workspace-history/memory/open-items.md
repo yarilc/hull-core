@@ -36,11 +36,12 @@ paragraph of "Release `hull-ref-20`".
 
 Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
-- **.NET base of the PowerShell image:** `dotnet/runtime-deps:10.0-noble`
-  `77715ec065db` reaches 36 hours at 2026-12-19T20:27:24Z. The
-  `powershell-toolchain` change `refresh-powershell-dotnet-base` admits it;
-  the `hull-core` lint image, which pins the kit's base, then needs a change of
-  its own. Record: "Change `migrate-powershell-lint-lts`".
+- **.NET base of the PowerShell image:** `powershell-toolchain` merged
+  `dotnet/runtime-deps:10.0-noble` `77715ec065db` locally on 2026-12-21
+  ("Kit update check (2026-12-21)", awaiting push and CI). The `hull-core`
+  lint image (`tools/powershell.Containerfile`), which pins the kit's base,
+  still needs a maintenance update of its own. Record: "Change
+  `migrate-powershell-lint-lts`".
 - **Host checks:** the amd64 build of the PowerShell lint image on an x86_64
   host (QEMU cannot run .NET 10); `tools/windows-validate.ps1` on Windows
   PowerShell 5.1 with the Node.js 24.24.0 recipe; the Rocky fixtures natively
@@ -75,17 +76,12 @@ change runs the check again for its inputs before it moves a pin.
   `status.md`.
 - Done on 2026-12-20: the runtime base left Node.js 22 with `hull-core`
   `migrate-hull-runtime-node24`, archived and shipped in `v1.2.0`.
-- Planned on 2026-12-19, not applied. Each change runs the check again first:
-  - the kit refresh before the kits' next release:
-    `refresh-al2023-image-and-mirror`, `refresh-docgen-ubuntu-base`,
-    `upgrade-docgen-pypdf`, `upgrade-docgen-ruff`, `upgrade-docgen-uv`,
-    `upgrade-openspec-bundle`, `refresh-powershell-dotnet-base`,
-    `refresh-python-standalone-build` and `refresh-rocky-systemd-images`.
-- On 2026-12-20 the user set the pin-only plans aside. See the decisions in
-  "Two-cycle process" below.
-- Watches: an
-  OpenSpec release on `skills` 1.11.0 or later moves the bundle off the
-  vulnerable `tar` 7.
+- Done on 2026-12-21 (merged locally, awaiting push and hosted CI): the ten
+  kits' maintenance refresh ("Kit update check (2026-12-21)" in `hull-core`
+  `docs/validation.md`), which removed all nine superseded kit plans.
+- Watches: an OpenSpec release on `skills` 1.11.0 or later moves the bundle
+  off the vulnerable `tar` 7 (OpenSpec 2.4.1 still uses `skills` 1.9.1 and
+  `tar` 7.5.24, outside the family's use).
 
 ## Agent CLI update of 2026-12-20
 
@@ -145,19 +141,11 @@ Its push passed hosted CI in the 17 repositories on 2026-12-20. Next is the
 family update check tool. The `v1.2.0` record holds the pending host runs. See
 the [release cycles guide](../../../docs/release-cycles.md).
 
-The change also decides the set-aside plans. The three of the products are
-done. Nine remain, all in the kits.
-- The maintenance update that applies the input removes its superseded plan:
-  - `al2023-systemd-toolchain` `refresh-al2023-image-and-mirror`;
-  - `docgen-toolchain` `refresh-docgen-ubuntu-base`,
-    `upgrade-docgen-pypdf`, `upgrade-docgen-ruff` and `upgrade-docgen-uv`;
-  - `openspec-toolchain` `upgrade-openspec-bundle`;
-  - `powershell-toolchain` `refresh-powershell-dotnet-base`;
-  - `python-toolchain` `refresh-python-standalone-build`;
-  - `rocky9-systemd-toolchain` `refresh-rocky-systemd-images`.
-- Drop the requirement rewordings in `refresh-al2023-image-and-mirror`. Edit
-  the pinned or measured versions in place and name the spec lines in the
-  maintenance records.
+The change also decided the twelve set-aside plans: all twelve are now closed
+(the three product plans on 2026-12-20 and 2026-12-21; the nine kit plans
+removed by the 2026-12-21 kit maintenance refresh, dropping the requirement
+rewordings in `refresh-al2023-image-and-mirror` and naming every edited spec
+line in each kit's `docs/validation.md`).
 
 ## `allow-opal-acli-plugin-download` follow-up
 
@@ -238,15 +226,21 @@ modes on the macOS Podman Machine".
   under SELinux.
 - `--setup` hits the known `amd64` fixture errors.
 
-## Kit caches host follow-up (parked by the user)
+## Kit caches host follow-up and kit v1.1.0 release
 
-- On a host with a wrapper at `hull-ref-18` or later, on x86_64 and aarch64:
-  - register the five language kits' new recipes;
-  - run their offline and mirror smoke tests;
-  - record the results in each kit's `release-smoke.json`.
-- The kits release v1.1.0 after the next Hull product release.
-- Record: `hull-core` `docs/validation.md`, section of
-  `move-kit-caches-to-hull-cache`.
+- Hull `v1.2.0` is published (`hull-ref-20`), and the 2026-12-21 kit
+  maintenance refresh is merged locally in all ten kits (including the Hull
+  `v1.2.0` prerequisite updates in the five language kits), awaiting push and
+  hosted CI `verify`.
+- Next, when the user starts the kit `v1.1.0` release:
+  - bump `VERSION` and move `## [Unreleased]` in each kit's `CHANGELOG.md`;
+  - on `x86_64` and `aarch64` hosts with Hull `v1.2.0`, register the updated
+    recipes and images (including the five language kits' `/hull-cache` /
+    `/hull-scratch` recipes) and run offline and mirror smoke tests;
+  - record the results in each kit's `release-smoke.json`, push, verify CI,
+    and tag.
+- Records: `hull-core` `docs/validation.md`, "Kit update check (2026-12-21)"
+  and section of `move-kit-caches-to-hull-cache`.
 
 ## Small cleanups
 
@@ -256,8 +250,6 @@ modes on the macOS Podman Machine".
   linked worktree's commit stops with "Author identity unknown". It passes
   within the module and on GitHub. Record: "Privacy test: runner variables
   (2026-12-21)".
-- `powershell-toolchain/README.md` is the only kit README that does not list
-  `hull-opal` among the wrappers.
 - `hull-core` `tests/test_alignment.py` `ADOPTION_PENDING` still holds the
   `hull-amber` OpenSpec entry (`hull-ref-12`) and ten `hull-ref-17` entries.
   Their products have moved on, so the entries no longer apply, and the stale

@@ -11,13 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Tunnel grants.** `--hull-acl add --tunnel <host>` stores a project grant
   that lets mirror and provider sessions open CONNECT tunnels to one DNS host
-  on port 443, beside the read ACLs and within their limit of 64 entries. A
-  grant is full access to that host: methods, paths and bodies inside the
-  tunnel are not inspected, client credentials are not removed, and the host
-  can receive session data. The command prints this before it stores the
-  grant. Special and private addresses stay refused, and the proxy binds the
-  TLS server name to the grant's host. `list` and `remove` cover both kinds,
-  and the traffic log names the grant of each tunnel. See `docs/mirrors.md`.
+  on port 443. Each project can hold up to 64 read ACLs and up to 64 tunnel
+  grants. A grant gives full access to that host. Methods, paths, bodies and
+  client credentials pass through the tunnel, and the host can receive session
+  data. The command prints this before it stores the grant. Special and private
+  addresses stay refused, and the proxy binds the TLS server name to the
+  grant's host. `list` and `remove` cover both kinds, and the traffic log names
+  the grant of each tunnel. See `docs/mirrors.md`.
 - **`--hull-netlog --denied`** groups the denials of a session log by kind,
   host and port. For each CONNECT to port 443 that policy refused, it prints
   the `--hull-acl add --tunnel` command without running it, and it marks

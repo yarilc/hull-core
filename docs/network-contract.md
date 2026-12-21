@@ -66,7 +66,8 @@ repository only when the main repository names the worktree back. A rule is an
 exact HTTPS host, optional port and normalized, segment-bounded path prefix, or
 the `github.com/<owner>/<repo>` preset for raw files and archives. Wildcards, IP
 literals, plain HTTP, credentials, query strings, fragments, dot segments and
-unsafe encoding are refused, and a project holds at most 64 ACLs.
+unsafe encoding are refused. A project holds at most 64 read ACLs, counted
+separately from its tunnel grants.
 
 ACLs are active only in mirror-enabled modes: `mirror`, and `provider` on agent
 wrappers, where read ACLs never extend the CONNECT destinations. The launcher writes
@@ -92,10 +93,11 @@ Gateway reads and tunnel grants are separate ACL kinds. `--hull-acl add --tunnel
 trailing dot, with no scheme, path, port, wildcard, IP literal or userinfo. It
 lives in `<store>/tunnel/<key>.json`, with the project key, library lock and
 file checks of the read ACLs; releases before tunnel grants never read that
-directory, so they give a project less access, never more. Both kinds share the
-64-entry limit, the launch snapshot (`tunnels` next to `acls`, covered by the
-same `acl=` binding), activation, IDs, `list`, `remove` and the inactive-ACL
-notice. `add`, `list` and the startup banner mark a tunnel grant as full access.
+directory, so they give a project less access, never more. A project holds at
+most 64 tunnel grants, counted separately from its read ACLs. Both kinds share
+the launch snapshot (`tunnels` next to `acls`, covered by the same `acl=` binding),
+activation, IDs, `list`, `remove` and the inactive-ACL notice. `add`, `list` and
+the startup banner mark a tunnel grant as full access.
 
 In mirror-enabled sessions the CONNECT allowlist is the selected provider
 profile's destinations (none in `mirror` mode) plus `(<host>, 443)` for each

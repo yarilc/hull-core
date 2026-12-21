@@ -170,6 +170,7 @@ def snapshot(value):
 # Project egress ACLs (project-egress-acl): read-only web routes, each an exact
 # HTTPS host and port with a path prefix that ends at a segment boundary.
 MAX_ACLS = 64
+MAX_TUNNELS = 64
 MAX_RULE = 1024
 MAX_ACL_SNAPSHOT = 262144
 DEFAULT_PORT = 443
@@ -295,7 +296,7 @@ def acl_entry(rule):
 def acl_list(values):
     """Validate stored or snapshot ACL entries against their own rules."""
     if not isinstance(values, list) or len(values) > MAX_ACLS:
-        raise PolicyError(f'a project holds at most {MAX_ACLS} ACLs')
+        raise PolicyError(f'a project holds at most {MAX_ACLS} read ACLs')
     result = []
     for value in values:
         fields(value, ('id', 'rule', 'routes'))
@@ -352,8 +353,8 @@ def tunnel_entry(host):
 
 def tunnel_list(values):
     """Validate stored or snapshot tunnel grants against their own hosts."""
-    if not isinstance(values, list) or len(values) > MAX_ACLS:
-        raise PolicyError(f'a project holds at most {MAX_ACLS} ACLs')
+    if not isinstance(values, list) or len(values) > MAX_TUNNELS:
+        raise PolicyError(f'a project holds at most {MAX_TUNNELS} tunnel grants')
     result = []
     for value in values:
         fields(value, ('id', 'host'))
@@ -371,8 +372,6 @@ def acl_snapshot(value):
     if type(value['schema']) is not int or value['schema'] != 1:
         raise PolicyError('invalid ACL snapshot')
     acls, tunnels = acl_list(value['acls']), tunnel_list(value.get('tunnels', []))
-    if len(acls) + len(tunnels) > MAX_ACLS:
-        raise PolicyError(f'a project holds at most {MAX_ACLS} ACLs')
     if {entry['id'] for entry in acls} & {entry['id'] for entry in tunnels}:
         raise PolicyError('duplicate ACL entry')
     return {'schema': 1, 'acls': acls, 'tunnels': tunnels}

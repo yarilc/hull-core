@@ -242,11 +242,9 @@ def project_acls(project, mounts, env):
         return read_all(store, project, env=env)
 
 
-def check_capacity(entry, acls, tunnels, project):
+def check_duplicate(entry, acls, tunnels, project):
     if any(item['id'] == entry['id'] for item in (*acls, *tunnels)):
         raise SetupError(f"ACL {entry.get('rule') or entry['host']} is already stored for {project}.")
-    if len(acls) + len(tunnels) >= mirror_policy.MAX_ACLS:
-        raise SetupError(f'A project holds at most {mirror_policy.MAX_ACLS} ACLs; remove one first.')
 
 
 def describe_routes(entry):
@@ -261,7 +259,9 @@ def add(rule, project, mounts, env):
     store = open_store(env, mounts, create=True)
     with library_lock(store, env=env):
         acls, tunnels = read_all(store, project, env=env)
-        check_capacity(entry, acls, tunnels, project)
+        check_duplicate(entry, acls, tunnels, project)
+        if len(acls) >= mirror_policy.MAX_ACLS:
+            raise SetupError(f'A project holds at most {mirror_policy.MAX_ACLS} read ACLs; remove one first.')
         write_project(store, project, [*acls, entry])
     print(f"Added ACL {entry['id']} for {project} in {store}")
     print('It applies to the next mirror-enabled launch; run hull-fetch <https-url> in the session.')
@@ -279,7 +279,9 @@ def add_tunnel(host, project, mounts, env):
     store = open_store(env, mounts, create=True)
     with library_lock(store, env=env):
         acls, tunnels = read_all(store, project, env=env)
-        check_capacity(entry, acls, tunnels, project)
+        check_duplicate(entry, acls, tunnels, project)
+        if len(tunnels) >= mirror_policy.MAX_TUNNELS:
+            raise SetupError(f'A project holds at most {mirror_policy.MAX_TUNNELS} tunnel grants; remove one first.')
         write_tunnels(store, project, [*tunnels, entry], env=env)
     print(f"Added tunnel grant {entry['id']} for {project} in {store}")
     print(f"It applies to the next mirror-enabled launch; in the session, use https://{entry['host']}/ "

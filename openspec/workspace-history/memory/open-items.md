@@ -100,7 +100,8 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   `upgrade-pi-coding-agent` plans were removed. The user pushed them on
   2026-12-20, and hosted CI passed in the four wrappers and in `hull-core`.
 - OpenCode (`hull-slate`): the check of 2026-12-21T10:27Z admitted 2.6.5,
-  merged into `main` the same day with the user's agreement. Record: "OpenCode
+  merged into `main` the same day with the user's agreement. The user pushed it
+  that day, and hosted CI passed on `76e99357dcb6`. Record: "OpenCode
   update (2026-12-21)" in `hull-slate` `docs/validation.md`. It ships in a
   later patch release when the user asks; `v1.2.0` ships 2.4.4. 2.6.6 is a
   candidate at 2026-12-21T19:28Z; its notes hold no fix for the family's use.
@@ -121,7 +122,12 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
 - **Attestation signatures:** the user runs
   `tools/verify-published-release.py` for the seven products on a host with
   `gh` logged in; the record holds the command. A session without `gh` checked
-  the names, tags, checksums, a byte-identical rebuild and the self-check.
+  the names, tags, checksums, a byte-identical rebuild and the self-check. The
+  tool runs on a Mac since "Published-release check on macOS (2026-12-21)".
+- **Packager on macOS:** `package_release.py --verify-archives` still refuses
+  the macOS help. It is a shared file, so a fix belongs to the next work that
+  takes a reference tag; then remove `allow_macos_help` from
+  `tools/verify-published-release.py`.
 - **Host runs, all pending in the record:** `tools/release-run.sh hull-ref-20`
   on WSL and on the native Linux host, and `tools/adoption-run.sh` for each
   wrapper from `hull-ref-15` (the reference of `v1.1.0`) to `hull-ref-20`. They

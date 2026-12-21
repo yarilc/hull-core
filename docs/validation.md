@@ -1,5 +1,82 @@
 # Validation record
 
+## Merge of `develop` into `main` (2026-12-21)
+
+Merged local branch `develop` (`cf63fe3`) into `main` (`5d61229`) with
+`--no-ff` at `766ea8a` (awaiting push). The merge brings in the archived
+changes `add-acl-tunnel-grants` and `always-start-session-engine` and the
+maintenance update "Privacy check: placeholder example address".
+
+Merge resolutions verified before committing:
+- `CHANGELOG.md`: moved the six entries added on `develop` (`Tunnel grants`,
+  `--hull-netlog --denied`, `HULL_CORE_ENGINE`, `Container engine in every
+  session`, `HULL_CORE_TOOLCHAINS=0` keeps the engine, and `Mirror sessions
+  run the CONNECT frontend`) under `## [Unreleased]`, keeping `## [1.2.0]`
+  and older sections byte-identical to `5d61229`.
+- `docs/validation.md`: preserved every section from `main` above the three
+  2026-12-20 sections from `develop`, before "Changelog completion for
+  v1.2.0 (2026-12-20)".
+- `openspec/workspace-history/memory/open-items.md`: kept `main`'s post-`v1.2.0`
+  and kit `v1.1.0` state, removed the shipped kit-caches follow-up and
+  `Unmerged hull-core branches`, and folded in the follow-ups of both merged
+  changes, the >64 combined ACL/tunnel-grant defect note and the
+  `Finer image removal rule` candidate.
+- `docs/propagation.md` and `tests/test_privacy.py`: auto-merged cleanly.
+
+### Test selection
+
+`python3 -I tools/select-tests.py HEAD` on the merged working tree (89 changed
+paths, tier `default`, `map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`)
+selected the full set (`network/agent_profile.py` and the fixture help files
+are listed in `full`): all unit tests, `tools/shellcheck.sh`,
+`tools/powershell.sh`, Python 3.9 compile of 35 changed Python files,
+`git diff --check`, `render_docs.py --check`, `legacy-names.py`, `actionlint`
+on `toolchain-kit/.github/workflows/{ci,release}.yml`,
+`parity.py check block section`, `package_release.py --report-smoke`,
+`openspec validate --strict --type spec` on the five updated specs, the ten
+runner modes, and the Windows PowerShell 5.1 and Apple Silicon macOS manual
+checks.
+
+### Results
+
+The checks ran in an `aarch64` Linux session on `virtiofs` with host Python
+3.11.2 (without `/usr/local/bin` in `PATH`) and a TCP Podman service. Four
+parallel Gemini Hydrogen subagents ran the three unit groups and the
+containerized lint checks (one container at a time) from prepared scripts
+with separate scratch directories and logs; every log was inspected directly.
+
+| Check | Result |
+| --- | --- |
+| Unit tests, `test_a*` to `test_m*` (16 modules, excluding `test_launcher`) | 387 tests in 59.8 s: OK (28 skips, 0 failures, 0 errors) |
+| Unit tests, `test_launcher` | 175 tests in 157.1 s: 4 failures (subtests of 2 tests), 1 skip. Only the two known session failures (`test_process_rlimit_step_wraps_the_entry_program` and `test_selinux_launch_labels_only_the_directories_it_creates`, both layouts: undelegated `pids` / offline fixture mismatch and missing SELinux labels on the workspace mount). |
+| Unit tests, `test_n*` to `test_z*` (26 modules) | 688 tests in 140.1 s: 6 failures and 9 errors, 68 skips. All 14 `test_session` (4 tests, 5 subtests) and `test_setup` (6 tests, 1 failure and 8 errors) entries match the recorded `aarch64` / `virtiofs` / non-SELinux session baseline (`hull-ref-20` record). The single `test_privacy` error (`test_documented_hook_commands_share_installation_with_linked_worktree`, `FileNotFoundError` on `virtiofs`) was re-checked on native `ext4` below. |
+| Unit tests, `test_privacy` on native `ext4` (`/hull-scratch`) | 34 tests in 0.84 s: OK (0 failures, 0 errors) |
+| `bash tools/powershell.sh .` (`localhost/powershell:1.1.0`, `--network=none`) | Passed: PSScriptAnalyzer clean and 78 shim cases, 0 failed |
+| Python 3.9 compile (Rocky 9 image `459155a169a0`, `--network=none`) | Passed for all 35 changed Python files under Python 3.9.25 (after setting `PYTHONPYCACHEPREFIX=/tmp/pycache` on the read-only mount) |
+| `bash tools/shellcheck.sh .` (pinned ShellCheck 0.12.0, `amd64` under emulation) | Passed (0 findings) |
+| `actionlint 1.7.7` on `toolchain-kit/.github/workflows/{ci,release}.yml` | Passed (0 findings) |
+| `git diff --check`, `render_docs.py --check`, `legacy-names.py`, `parity.py check block section`, `package_release.py --report-smoke` | Passed |
+| `openspec validate --specs` | 41 passed, 0 failed. Under `--strict --type spec`: `egress-traffic-log` and `project-egress-acl` passed; `network-egress` (5), `session-container-engine` (1) and `toolchain-library` (2) reported only their pre-existing long-requirement warnings. |
+| `python3 -I .github/scripts/privacy.py check --ref refs/heads/main` | Passed on `766ea8a` and re-verified after this record commit |
+
+### Unavailable in the session
+
+| Check | Reason |
+| --- | --- |
+| All 10 runner modes (`--setup`, `--setup-runtime`, `--qualification`, `--wrapper`, default, `--network-feasibility`, `--network-policy`, `--mux`, `--guard`, `--network`) | `localhost/hull-core:latest`, the guard toolchain image, the proxy image and the engine image are absent from the session engine, the engine is reached over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`) while the launcher requires a same-host Unix service, the session cannot start an engine container (`newuidmap`), and the session runs at most two containers at once. |
+| Windows PowerShell 5.1 (`tools/windows-validate.ps1`) and Apple Silicon macOS checklist (`docs/macos.md`) | Require a Windows host and a Mac. |
+
+### Follow-up
+
+- Push `main` when the user asks, and confirm hosted CI `verify` on the
+  pushed commit.
+- Fix the >64 combined ACL and tunnel-grant snapshot defect noted in
+  `open-items.md` before tagging `hull-ref-21` and propagating to the six
+  wrappers; tag `kit-ref-7` for the kits' privacy checker copy.
+- Runner modes and manual Windows/macOS checks: tracked in the follow-ups of
+  `add-acl-tunnel-grants` and `always-start-session-engine` and resolved at
+  the next product release.
+
 ## Kit release v1.1.0 (2026-12-21)
 
 All ten Hull toolchain kits are published at `v1.1.0` on `kit-ref-6`

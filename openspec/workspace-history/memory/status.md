@@ -37,8 +37,12 @@ Updated: 2026-12-21
   `57322312d942` run `50851909969` moving `tools/powershell.Containerfile`
   to `77715ec065db`, `0ca44b190edc` run `50903494739`, `588115714ad4` run
   `50906907255`, and `16d4846f300c` run `50913783237`) passed hosted CI on
-  2026-12-21. `hull-core` has two local branches that wait for the user's
-  request to merge, `develop` and `add-acl-tunnel-grants` (see
+  2026-12-21. On 2026-12-21 `develop` (`cf63fe3`, carrying
+  `add-acl-tunnel-grants`, the privacy placeholder fix and
+  `always-start-session-engine`) was merged locally into `main` (`766ea8a`,
+  awaiting push); fixing the >64 ACL/tunnel-grant defect before propagation,
+  tagging `hull-ref-21`/`kit-ref-7`, propagating to wrappers/kits and
+  deleting the merged local branches wait for the user's request (see
   `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all

@@ -33,22 +33,24 @@ Updated: 2026-12-21
   Record: `hull-core` `docs/validation.md`, "Product release v1.2.0
   (2026-12-21)".
 - **After `v1.2.0`:** the pushed `main` of `hull-slate` (`76e99357dcb6`) and
-  of `hull-core` (`4c38055`, then `c173a516d0af` run `50848545994`) passed
-  hosted CI on 2026-12-21. `hull-core` merged the reference-only
-  `tools/powershell.Containerfile` base refresh (`77715ec065db`, `fc247a6`)
-  and the kit `v1.1.0` candidate record locally into `main` on 2026-12-21,
-  awaiting push and hosted CI. `hull-core` has two local branches that wait
-  for the user's request to merge, `develop` and `add-acl-tunnel-grants`
-  (see `open-items.md`).
+  of `hull-core` (`4c38055`, `c173a516d0af` run `50848545994`, and
+  `57322312d942` run `50851909969`, which moved `tools/powershell.Containerfile`
+  to `77715ec065db`) passed hosted CI on 2026-12-21. `hull-core` has two local
+  branches that wait for the user's request to merge, `develop` and
+  `add-acl-tunnel-grants` (see `open-items.md`).
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
   published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).
-  On 2026-12-21 the kit pin/doc refresh passed hosted CI in all ten kits, and
-  all ten `v1.1.0` release candidates merged locally into `main` (awaiting
-  push, CI, and operator smoke runs on `x86_64` and `aarch64` against Hull
-  `v1.2.0`). Records: `hull-core` `docs/validation.md`, "Kit release v1.1.0
-  candidates (2026-12-21)", "Kit update check (2026-12-21)", "Kit reference
-  `kit-ref-6`", each kit's `docs/validation.md`, and
+  On 2026-12-21 all ten `v1.1.0` release candidates passed hosted CI, the
+  operator confirmed all offline and mirror smoke tests on both `x86_64`
+  (Windows 11 with WSL) and `aarch64` (Apple Silicon macOS) under Hull
+  `v1.2.0`, and `release-smoke.json` merged locally into `main` in all ten
+  kits (awaiting push, CI on the smoke-record commits, annotated `v1.1.0`
+  tags, and published-asset verification). Records: `hull-core`
+  `docs/validation.md`, "Kit release v1.1.0 smoke record (2026-12-21)",
+  "Kit release v1.1.0 candidates (2026-12-21)", "Kit update check
+  (2026-12-21)", "Kit reference `kit-ref-6`", each kit's `docs/validation.md`,
+  and
   [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Published refs and CI:** GitHub's `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's

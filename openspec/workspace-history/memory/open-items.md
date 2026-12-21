@@ -224,23 +224,16 @@ modes on the macOS Podman Machine".
   under SELinux.
 - `--setup` hits the known `amd64` fixture errors.
 
-## Kit v1.1.0 release
+## Kit v1.1.0 release follow-up
 
-- All ten `v1.1.0` candidates passed hosted CI on 2026-12-21, and the
-  operator confirmed all offline and mirror smoke tests (including the five
-  language kits' `/hull-cache` and `/hull-scratch` recipes from
-  `move-kit-caches-to-hull-cache`) on both `x86_64` (Windows 11 with WSL)
-  and `aarch64` (Apple Silicon macOS) under Hull `v1.2.0`.
-- `release-smoke.json` is recorded and merged locally into `main` in all ten
-  kits (`package_kit.py --check-smoke v1.1.0` passed on every kit).
-- Remaining steps to publish `v1.1.0`:
-  - push the ten kit `main` branches and confirm hosted CI `verify` passes
-    on each smoke-record commit;
-  - create and push the annotated `v1.1.0` tags, then verify the published
-    assets and attestations with `tools/verify-published-release.py`.
-- Records: `hull-core` `docs/validation.md`, "Kit release v1.1.0 smoke record
-  (2026-12-21)", "Kit release v1.1.0 candidates (2026-12-21)", and section of
-  `move-kit-caches-to-hull-cache`.
+- All ten toolchain kits are published at `v1.1.0` on 2026-12-21 (resolving
+  the `move-kit-caches-to-hull-cache` host follow-up). Assets, checksums,
+  byte-identical rebuilds, tar/ZIP equivalence and public attestation
+  payloads are verified.
+- Pending on an operator host with `gh` logged in: verify the attestation
+  signatures of all ten releases with
+  `python3 -I tools/verify-published-release.py --kit v1.1.0 al2023-systemd-toolchain docgen-toolchain go-toolchain jvm-toolchain node-toolchain openspec-toolchain powershell-toolchain python-toolchain rocky9-systemd-toolchain rust-toolchain`.
+- Record: `hull-core` `docs/validation.md`, "Kit release v1.1.0 (2026-12-21)".
 
 ## Small cleanups
 

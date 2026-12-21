@@ -1,5 +1,110 @@
 # Validation record
 
+## Kit update check (2026-12-21)
+
+Formal upstream update check under the update admission policy ("Updating
+pinned upstream inputs" in `docs/propagation.md`) covering every pinned
+upstream input of the ten toolchain kits in the continuous cycle, before
+preparing the next kit release (`v1.1.0`). No kit `VERSION`, tag, or
+`release-smoke.json` changed in this batch.
+
+- **Check time:** `2026-12-21T16:19Z`. A release counts as 36 hours old when
+  published by `2026-12-20T04:19Z`. Times are 2026 UTC. Digests are shortened
+  to 12 hexadecimal digits, except the admitted ones.
+- **Queries:** Docker Hub tags and OCI manifests/layers, Public ECR tags and
+  image configs, MCR image configs, GHCR manifests, GitHub Releases, npm
+  registry `time`, PyPI JSON, PowerShell Gallery (`IsLatestVersion eq true`),
+  `nodejs.org/dist/index.json`, `go.dev`, `static.rust-lang.org`, Adoptium
+  API, `cdn.amazonlinux.com` (`mirror.list` and `repomd.xml`),
+  `snapshot.ubuntu.com`, ALAS2023 RSS, Ubuntu Noble USNs, Rocky Linux 9 RLSA
+  (Apollo v2 and errata v3), and OSV for all 89 locked packages (66 npm in
+  `openspec-toolchain` and 23 PyPI in `docgen-toolchain`).
+
+### Kit components and base images
+
+| Input | Previous pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
+| --- | --- | --- | --- | --- | --- |
+| Go (`go-toolchain`) | `golang:1.27.5` `x86_64` `6db9523eb7ed`, `aarch64` `415670ab4a30` | 12-19 rebuild: index `3e9fdd830830` (12-19T16:23Z, Docker Hub; amd64 `187ee4553ae5` 12-19T04:15Z, arm64 `18472be64fa4` 12-19T04:17Z). `go.dev` remains 1.27.5 | none; layer 4 (`/usr/local/go`) verified byte-identical on both architectures | admit `x86_64` `sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a` and `aarch64` `sha256:18472be64fa41bf765d64a23f6e4098f52cc60f10bfb9e17fd217a08010a58ae` | none |
+| Temurin 21 (`jvm-toolchain`) | `eclipse-temurin:21.0.13.1_2-jdk` (`x86_64` `e96f80a2a472`, `aarch64` `0495408e4437`) | none (`21.0.13.1+2` latest on Adoptium API; `x86_64` index resolves to the exact same `amd64` manifest `66219c4020fd` with all 6 layers identical) | none | keep | none |
+| Maven 3.9 (`jvm-toolchain`) | `maven:3.9.16-eclipse-temurin-21` | none on 3.9 (`3.9.16`); `4.0.0-rc-*` pre-releases | `4.0.0-rc-*`: not general availability | keep | none |
+| Node.js 24 (`node-toolchain`, `openspec-toolchain`) | `v24.24.0` | none (`nodejs.org/dist/index.json`) | none | keep | none |
+| CPython 3.13 (`python-toolchain`) | `3.13.18+20261210` (12-10T18:35Z) | `20261211` (12-11T16:06Z), `20261215` (12-15T21:46Z); GitHub `published_at` | none; release notes read (`20261215` fixes `sys.exec_prefix` on Linux for 3.11–3.13; CPython stays `3.13.18`) | admit `3.13.18+20261215` (`x86_64` `f047c0214cc4…`, `aarch64` `afa942232391…`) | none |
+| Rust stable (`rust-toolchain`) | `1.100.1` | none (`channel-rust-stable.toml`, 11-27) | none | keep | none |
+| OpenSpec bundle (`openspec-toolchain`) | `2.3.0` (`42f0fcf7ade9`) | `2.4.0` (12-11T22:54Z), `2.4.1` (12-12T21:06Z); npm `time`, later than GitHub | none; GitHub release notes read. Transitive changes: `skills` `1.9.0` -> `1.9.1` (11-27T05:08Z), `brace-expansion` `5.1.4` -> `5.1.6` (12-17T09:29Z). OSV shows only the known `tar@7.5.24` 22 advisories outside family use | admit `2.4.1` (bundle SHA-256 `54c122cee8cf9346644608961824e10d09f94e576a0ebced8e2ad40127beebcb`) | none |
+| PowerShell 7.6 LTS (`powershell-toolchain`) | `v7.6.11` | none (GitHub) | none | keep | none |
+| PSScriptAnalyzer (`powershell-toolchain`) | `1.25.0` | none (PowerShell Gallery `IsLatestVersion eq true`, 2026-03-20) | none | keep | none |
+| `dotnet/runtime-deps:10.0-noble` (`powershell-toolchain`) | `b1a0b1e81160` | `77715ec065db` (amd64 `008af12c19b7` 12-18T08:27:19Z, arm64 `03215cec9a7c` 12-18T08:27:24Z; MCR config `created`) | none; carries 19 Ubuntu 24.04 security updates including `USN-9730-1` (glibc), `USN-9755-1` (tar), `USN-9815-1` (dpkg), `USN-9867-1` (shadow), `USN-9884-1` (Perl) | admit `sha256:77715ec065db6f182bcccc57fe46b35d526b81d31c0bb0ff951ade2d2adcd414` | none |
+| `amazonlinux:2023` and mirror (`al2023-systemd-toolchain`) | image `1c4790c50f55` (`2023.12.20261210`); GUID `f88b55b6ebc7` | `2023.12.20261217.0` (`fac8d9a44a3e`, 12-16T22:55Z), `2023.12.20261218.1` (`9285a494aa14`, 12-18T08:03Z), `2023.12.20261219.0` / `2023` (`9e9af0f76012`, amd64 12-19T06:03:06Z, arm64 12-19T06:03:23Z; Public ECR); mirror GUID `1440aede5294` (`mirror.list` 12-19T19:14Z–19:15Z, `repomd.xml` 12-19T06:09:55Z) | none; ALAS2023 read through `ALAS2023-2026-3671` (12-19T19:14Z) | admit image `sha256:9e9af0f7601231ecd771b27e649d6a6e857f3b527d269950c648cc5eaf4cfa1f` (`2023.12.20261219`) and GUID `1440aede52946ab4a3801f6faee38c3a0f7e631e4a475c437a9668e9dd2bda76` | none |
+| `ubuntu:24.04` and archive snapshot (`docgen-toolchain`) | image `168a88cc61bd`; snapshot `20261211T000000Z` | image `b70dd3c4c010` (12-16T07:04Z), `541f4bc68ba6` (12-20T19:04Z, Docker Hub); snapshots through `20261221T000000Z` | `541f4bc68ba6` and `20261221T000000Z`: under 36 hours. `541f4bc68ba6` resolves to the exact same `amd64` (`2cdbdced2e49`) and `arm64` (`90aa95dc2dc1`) manifests as `b70dd3c4c010`. Ubuntu Noble USNs read through `USN-9888-1` | admit image `sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18` and snapshot `20261220T000000Z` | `541f4bc68ba6` at `2026-12-22T07:04Z` |
+| `uv` image (`docgen-toolchain/tools/lock.sh`) | `0.13.10-python3.12-trixie-slim` (`a3fdff607889`) | `0.13.11` (12-01T18:57Z) through `0.13.17` (12-16T21:39Z), `0.14.0` (12-17T22:59Z, GitHub `published_at`) | none; full `0.14.0` release notes read — none of the breaking changes affect `tools/lock.sh`, verified by byte-identical lockfile reproduction | admit `0.14.0-python3.12-trixie-slim` (`sha256:fd279291e8bc9a27f105c097ecb4827625ef874b142a214bad13304dbeaaab91`) | none |
+| `docgen-toolchain/image/requirements.lock` (23 packages) | `pypdf 7.3.1`, `ruff 0.17.7`, 21 others | `pypdf` `7.4.0` (12-14T15:14Z), `7.4.1` (12-17T14:23Z), `7.4.2` (12-19T09:24Z); `ruff` `0.17.8` (12-17T17:08Z); PyPI and GitHub `published_at`. No other package has a newer release | none; release notes read; OSV reports 0 vulnerabilities across all 23 locked packages | admit `pypdf 7.4.2` and `ruff 0.17.8`; keep the other 21 packages | none |
+| Rocky 9 (`rocky9-systemd-toolchain`) | `x86_64` `3e35859042c5`, `aarch64` `3ac11d4ef367` | 12-13 build (index `64a737ce96c4`: amd64 `0e02ee0d2051` 12-13T14:12Z, arm64 `583f3198533d` 12-13T14:13Z); 12-20 build (index `e24bdae399e3`: amd64 `74bdd96082e5` 12-20T05:56Z, arm64 `c4d308ca5b38` 12-20T05:57Z; Docker Hub) | `e24bdae399e3`: under 36 hours at check time; RLSA feeds read and full `rpm -qa` diff confirmed 161 identical RPMs between `3ac11d4ef367` and `c4d308ca5b38` | admit 12-13 build (`x86_64` `sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d`, `aarch64` `sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25`) | `e24bdae399e3` at `2026-12-21T17:57Z` |
+| Rocky 9 mirror revision (`rocky9-systemd-toolchain`) | `9-<arch>-1` | not an upstream release (live Rocky 9 mirrors) | none | nothing to admit | none |
+| Kit workflow Actions (`kit-ref-6`) | `checkout v7.0.1`, `setup-python v7.1.0`, `attest-build-provenance v4.2.2` | none | none | keep | none |
+
+### Support windows past or within 180 days
+
+None across the ten kits. Every dated line pinned by a kit (Ubuntu 24.04,
+Amazon Linux 2023, Rocky Linux 9, .NET 10, PowerShell 7.6, Python 3.13,
+Node.js 24, Temurin 21, Go 1.27) remains supported beyond 180 days.
+
+### Emergencies
+
+None admitted:
+
+- **`tar@7.5.24` in `openspec-toolchain` 2.4.1:** OSV still reports the 22
+  known advisories through `skills 1.9.1`. They remain outside the family's
+  use (OpenSpec installs bundled local skills; `skills` is not placed on
+  `PATH`). Watch remains open for an upstream OpenSpec release moving to
+  `skills >= 1.11.0`.
+- **Younger container rebuilds (`ubuntu:24.04` `541f4bc68ba6` and
+  `rockylinux:9-ubi-init` `e24bdae399e3`):** both were verified against their
+  older admitted builds (`ubuntu:24.04` has identical `amd64`/`arm64`
+  manifests; Rocky 9 Dec 20 has 161 identical RPMs), so neither qualifies as
+  an emergency.
+
+### Kit merges applied locally
+
+Each kit received one maintenance branch, one edit commit (including
+`CHANGELOG.md`, in-place main spec version edits, and removal of its
+superseded OpenSpec plans), one `docs/validation.md` commit, and a `--no-ff`
+merge into `main`. All ten local `main` commits passed `privacy.py check
+--ref refs/heads/main`, ShellCheck 0.12.0 (0 findings), PSScriptAnalyzer
+1.25.0 (0 findings), `legacy-names.py`, CRLF checks, and reproducible
+packaging dry-runs (`package_kit.py` twice + `sha256sum -c` + `cmp`). Unit
+tests ran across four parallel `Gemini Hydrogen` subagents from prepared
+scripts with separate scratch directories and logs, each verified directly
+against its log. All ten kits are merged locally and await push and hosted CI.
+
+| Kit | Branch | Edit commit | Local `main` merge | Summary (plans removed, builds/tests verified) |
+| --- | --- | --- | --- | --- |
+| `al2023-systemd-toolchain` | `refresh-kit-pins` | `03f2356` | `01b73dd` | AL2023 `2023.12.20261219` + mirror GUID `1440aede5294`; removed `refresh-al2023-image-and-mirror`; `aarch64` build & `smoke-systemd.sh` passed; unit & PS tests passed except known `aarch64`-host default-arch cases |
+| `docgen-toolchain` | `refresh-kit-pins` | `cd646da` | `2027bb1` | Ubuntu `b70dd3c4c010`, snapshot `20261220T000000Z`, `uv 0.14.0`, `pypdf 7.4.2`, `ruff 0.17.8`; removed 4 plans (`refresh-docgen-ubuntu-base`, `upgrade-docgen-{pypdf,ruff,uv}`); 42 host tests, `aarch64` build, `selftest` (10/10), and `pytest test_readme.py` (15/15) passed |
+| `go-toolchain` | `refresh-kit-pins` | `7393ca5` | `e53e9a4` | `golang:1.27.5` Dec 19 digests + Hull `v1.2.0` prereq; 29 unit tests, 13 PS tests, `validate_recipe` passed |
+| `jvm-toolchain` | `refresh-kit-docs` | `226174e` | `2d7010e` | Pins kept; Hull `v1.2.0` prereq; 28 unit tests, 11 PS tests, `validate_recipe` passed |
+| `node-toolchain` | `refresh-kit-docs` | `8beed62` | `9f6d9e7` | Pin kept; Hull `v1.2.0` prereq + removed stale "Node.js 22" runtime wording; 28 unit tests, 11 PS tests, `validate_recipe` passed |
+| `openspec-toolchain` | `refresh-kit-pins` | `015f98e` | `d4a16a5` | OpenSpec `2.4.1` (`54c122cee8cf`); removed `upgrade-openspec-bundle`; `update-lock.sh` matched `npm ci`, 79 unit tests, 12 PS tests (2 Windows-only skips), real `build.sh` + offline `smoke-openspec.sh` passed |
+| `powershell-toolchain` | `refresh-kit-pins` | `c54c955` | `4fa2fe2` | `.NET 10 runtime-deps` `77715ec065db` + listed `hull-opal` in `README.md`; removed `refresh-powershell-dotnet-base`; 37 unit tests, 3 PS tests, offline `aarch64` build & `smoke.sh` passed |
+| `python-toolchain` | `refresh-kit-pins` | `302f31f` | `a367676` | CPython `3.13.18+20261215` + Hull `v1.2.0` prereq; removed `refresh-python-standalone-build`; 29 unit tests, 11 PS tests, `validate_recipe`, and real `aarch64` archive check passed |
+| `rocky9-systemd-toolchain` | `refresh-kit-pins` | `ad90241` | `cf6d70b` | Rocky `9-ubi-init` Dec 13 digests; removed `refresh-rocky-systemd-images`; 11 PS tests and unit tests passed except 2 known `aarch64`-host default-arch cases |
+| `rust-toolchain` | `refresh-kit-docs` | `7522178` | `9ba5d05` | Pin kept; Hull `v1.2.0` prereq; 28 unit tests, 11 PS tests, `validate_recipe` passed |
+
+### Follow-up
+
+- Push the ten kit `main` branches and this `hull-core` record, then confirm
+  GitHub Actions `verify` passes on every pushed commit (including `x86_64`
+  host unit tests for `al2023-systemd-toolchain` and `rocky9-systemd-toolchain`
+  and `docgen-toolchain` `build_ps1_tests.ps1`).
+- Pending candidates for a future check: `rockylinux:9-ubi-init` `e24bdae399e3`
+  at `2026-12-21T17:57Z` and `ubuntu:24.04` `541f4bc68ba6` at
+  `2026-12-22T07:04Z`.
+- Update `hull-core` `tools/powershell.Containerfile` to `77715ec065db` in its
+  own follow-up maintenance update.
+- When the user starts the next kit release (`v1.1.0`), bump `VERSION`, move
+  `## [Unreleased]` in each kit's `CHANGELOG.md`, run operator smokes on
+  `x86_64` and `aarch64` against Hull `v1.2.0`, record `release-smoke.json`,
+  and tag.
+
 ## Product release v1.2.0 (2026-12-21)
 
 The seven Hull products are published at `v1.2.0`. The six wrappers were

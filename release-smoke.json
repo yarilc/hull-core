@@ -3,8 +3,8 @@
   "runs": [
     {
       "arch": "x86_64",
-      "commit": "f8869659c41512c6800016e1a9312f2c9166a0e7",
-      "date": "2026-12-20",
+      "commit": "83c57eb5158f4fcb5715f57d6da5421930c6c941",
+      "date": "2026-12-21",
       "operator": "yarilc",
       "host": "Windows, WSL2 distribution of the Podman Machine",
       "tests": {
@@ -15,8 +15,8 @@
     },
     {
       "arch": "aarch64",
-      "commit": "f8869659c41512c6800016e1a9312f2c9166a0e7",
-      "date": "2026-12-20",
+      "commit": "83c57eb5158f4fcb5715f57d6da5421930c6c941",
+      "date": "2026-12-21",
       "operator": "yarilc",
       "host": "Apple Silicon macOS, Podman Machine",
       "tests": {

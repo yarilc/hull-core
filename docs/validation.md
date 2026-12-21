@@ -78,6 +78,8 @@ These host runs also resolve the pending release and adoption runs of
 - Verification of the published assets with their attestation signatures, on a
   host with `gh` logged in (pending):
   `python3 -I tools/verify-published-release.py v1.2.0 hull-core hull-amber hull-cobalt hull-jade hull-opal hull-quartz hull-slate`.
+  On a Mac it needs the fix of "Published-release check on macOS
+  (2026-12-21)", or `--kit`, which leaves out only the self-check above.
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
 - From `hull-core`, on the host where each wrapper runs:
@@ -91,6 +93,63 @@ These host runs also resolve the pending release and adoption runs of
   - `hull-slate`: pending.
 - `--hull-setup` again for every installed wrapper on each host, because the
   runtime, proxy, engine and guard images change (pending).
+
+## Published-release check on macOS (2026-12-21)
+
+A maintenance update to the reference-only tool
+`tools/verify-published-release.py`. The behavior the specs state does not
+change.
+
+- **Defect:** the tool's self-check failed on a Mac for every product, with
+  `--hull-help did not print help/main.txt`. The user started it on a Mac for
+  `v1.2.0` and interrupted it because of errors. The message itself was not
+  seen here; the cause below was reproduced in the session.
+- **Cause:** on a Mac `--hull-help` prints one macOS paragraph and a blank line
+  before `help/main.txt` (`launcher/macos/entry.py`). The self-check requires
+  exactly `help/main.txt`. The published archives are correct.
+- **Fix:** on macOS the tool drops that paragraph, recognized by its
+  `<name> on macOS ` start, and compares the rest with `help/main.txt` as
+  before. On other hosts nothing changes.
+- **Packager unchanged:** `.github/scripts/package_release.py` is a shared file
+  that the workflows run on Linux only. Its own `--verify-archives` still
+  refuses the macOS help, and `docs/propagation.md` now says to run it on
+  Linux. The change needs no reference tag and no adoption. Tools and tests
+  need no changelog entry.
+
+`python3 -I tools/select-tests.py` (3 changed paths, tier default):
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_verify_published_release.py tools/verify-published-release.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+The checks ran on `0c6e165` in two Haiku subagents from prepared scripts; each
+report was checked against its log.
+
+| Check | Result |
+| --- | --- |
+| `test_verify_published_release` | 10 tests, OK. One of the two new tests runs the product's own macOS entry |
+| Mutation: the paragraph is dropped on every host | `test_macos_help_paragraph_passes_on_macos_only` fails, as it must |
+| Mutation: any first paragraph is dropped | The `other-paragraph` case of `test_macos_self_check_still_compares_the_common_help` fails, as it must |
+| Previous tool, macOS simulation | Exit 1: the seven products fail with the message above |
+| Fixed tool, macOS simulation | Exit 0: the seven products pass |
+| Python 3.9 compile (Rocky 9 image `b8e4494df188`, `--network=none`) | Passed under Python 3.9.25 |
+| `git diff --check`, `render_docs.py --check`, `legacy-names.py`, `privacy.py check` | Passed |
+
+The macOS simulation ran the tool on the seven published `v1.2.0` archives in
+the `docgen` image without network, with a `uname` that prints `Darwin`,
+`sys.platform` set to `darwin` and a fake `gh`. It covers the self-check, not
+the attestation signatures.
+
+Follow-up (pending): the run on a real Mac with `gh` logged in, which is the
+attestation check of "Product release v1.2.0 (2026-12-21)".
 
 ## Privacy test: runner variables (2026-12-21)
 

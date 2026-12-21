@@ -1,6 +1,6 @@
 # Open items
 
-Updated: 2026-12-20
+Updated: 2026-12-21
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
@@ -11,12 +11,9 @@ Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The user
 reported the push on 2026-12-19. The proxy base's emergency recheck at
 2026-12-20T23:31Z kept `239247b4474b`, recorded there and in "Change
 `refresh-proxy-python-base`".
-- Reference and wrapper host runs resolve to the next product release under
-  `define-two-cycle-process`. Run `tools/release-run.sh` on WSL and the
-  native Linux host at that release's reference, and `tools/adoption-run.sh`
-  for each wrapper from the previous product release's reference. Those
-  runs cover the pending kernel and engine checks of the guard, proxy base
-  and session engine.
+- Reference and wrapper host runs: those of "Product release v1.2.0
+  follow-up" below. They cover the pending kernel and engine checks of the
+  guard, proxy base and session engine.
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change.
 
@@ -115,68 +112,38 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 - Antigravity 1.6.1 (`hull-cobalt`) was admitted at the 2026-12-20T11:05Z
   check and merged into local `main` the same day, with the
   `upgrade-antigravity-cli` plan removed. Record: "Antigravity CLI update
-  (2026-12-20)" in `hull-cobalt` `docs/validation.md`. Not pushed yet.
+  (2026-12-20)" in `hull-cobalt` `docs/validation.md`. `v1.2.0` ships it.
 - `hull-opal`: the ACLI 1.3.43 help announces that Atlassian will deprecate
   ACLI in favor of the Teamwork Graph CLI (`twg`). A later change evaluates
   the move.
 - Host follow-up: rebuild each updated wrapper with `--hull-build` and rerun
   `--hull-setup`; a provider session with a real account.
 
-## Product release v1.2.0 in progress
+## Product release v1.2.0 follow-up
 
-The user asked on 2026-12-20 for product release `v1.2.0`, chose to wait for
-the pending rechecks, and to ship `migrate-hull-runtime-node24` in it. That
-change edits only the root `Containerfile` of each product, so `v1.2.0` keeps
-`hull-ref-20`. Done locally on 2026-12-20, not pushed: the family update check
-(`hull-core` `docs/validation.md`, "Family update check for product release
-v1.2.0"), Antigravity 1.6.1, the `hull-core` changelog completion and the
-carried reference entries in each wrapper's changelog. The recheck at
-2026-12-20T23:19Z admitted `node:24-bookworm-slim` `57701ab7c5e9`, and
-`migrate-hull-runtime-node24` is merged into `main` in the seven products
-and archived in `hull-core`, as the user approved. Records: `hull-core`
-`docs/validation.md`, "Change `migrate-hull-runtime-node24`", and "Node.js 24
-runtime base" in each wrapper's. The proxy base's emergency recheck kept its
-pin. On 2026-12-20 the user chose to close `v1.2.0` without waiting for
-OpenCode: `hull-slate` ships the held 2.4.4, and the release record names it.
-Step 3 is done: "Prepare v1.2.0 release metadata" in each product, with its
-checks in the commit body. The user pushed, ran the smoke on 2026-12-20
-(x86_64 on WSL2, aarch64 on Apple Silicon macOS) and pushed the
-`release-smoke.json` merges; `hull-quartz` CI passed on its second attempt
-after a PowerShell Gallery 403 (run 50702675952).
-- **Published on 2026-12-21:** the six wrappers' `v1.2.0` releases. Their
-  tags are on the smoke merges (`hull-amber` `91d5946c64c6`, `hull-cobalt`
-  `fcc1e4b91230`, `hull-jade` `ba41a0df5c59`, `hull-opal` `826193d89e26`,
-  `hull-quartz` `f3adae11dd54`, `hull-slate` `3f803e491c56`).
-- **`hull-core`:** its release run failed on a test defect, fixed by the
-  maintenance update "Privacy test: runner variables (2026-12-21)" in its
-  `docs/validation.md`; nothing was published. The user chose to move its
-  pushed `v1.2.0` tag (first at `a1fb08008587`) to the new candidate: the
-  head of `main` after the shared memory commit that follows that fix. The
-  archives are in `.scratch/release-v1.2.0/candidates/hull-core/`.
-- **Until the moved tag:** commit nothing to `hull-core` `main` except its
-  `release-smoke.json` record. The wrappers' `main` branches are free again;
-  the OpenCode update still waits for the user's agreement.
-- **Next:** the user pushes `hull-core` `main` and runs the `hull-core` smoke
-  on x86_64 and aarch64; then the new `release-smoke.json`, a passing
-  `verify` run on its merge, the tag recreated there (the user deletes the
-  remote tag and pushes the new one), the release run, and
+Published on 2026-12-21 for the seven products. Record: `hull-core`
+`docs/validation.md`, "Product release v1.2.0 (2026-12-21)".
+- **Attestation signatures:** the user runs
   `tools/verify-published-release.py` for the seven products on a host with
-  `gh` logged in.
-- **Then:** the record "Product release v1.2.0 (date)" in `hull-core`
-  `docs/validation.md`: the family update check, `hull-ref-20`, the held
-  OpenCode 2.4.4, and per product the candidate, CI run, smoke runs, tag,
-  release URL and published-asset check, with the host runs pending. Name
-  the `hull-quartz` CI retry and the `hull-core` tag move.
-- outside the release: the Rocky 9 test sample `9-ubi-init` `e24bdae399e3`
-  is a candidate at 2026-12-21T17:57Z (the family update check's table).
+  `gh` logged in; the record holds the command. A session without `gh` checked
+  the names, tags, checksums, a byte-identical rebuild and the self-check.
+- **Host runs, all pending in the record:** `tools/release-run.sh hull-ref-20`
+  on WSL and on the native Linux host, and `tools/adoption-run.sh` for each
+  wrapper from `hull-ref-15` (the reference of `v1.1.0`) to `hull-ref-20`. They
+  cover the older pending release and adoption runs. A defect they find is
+  fixed in the continuous cycle and ships in a patch release when the user
+  asks.
+- **OpenCode:** `hull-slate` ships the held 2.4.4; see "Agent CLI update of
+  2026-12-20". Its update waits for the user's agreement before the merge.
+- **Rocky 9 test sample:** `9-ubi-init` `e24bdae399e3` is a candidate at
+  2026-12-21T17:57Z (the family update check's table), outside the release.
 
 ## Two-cycle process follow-up
 
-The `hull-core` change `define-two-cycle-process` is merged and archived
-locally. Next are the family update check tool and product release
-`v1.2.0`. Its push passed hosted CI in the 17 repositories on 2026-12-20.
-The next product release's record takes the pending host runs. See the
-[release cycles guide](../../../docs/release-cycles.md).
+The `hull-core` change `define-two-cycle-process` is merged and archived.
+Its push passed hosted CI in the 17 repositories on 2026-12-20. Next is the
+family update check tool. The `v1.2.0` record holds the pending host runs. See
+the [release cycles guide](../../../docs/release-cycles.md).
 
 The change also decides the twelve set-aside plans.
 - The maintenance update that applies the input removes its superseded plan:
@@ -228,9 +195,8 @@ The change also decides the twelve set-aside plans.
   old-format store: recreate the machine and restore.
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
-- `hull-ref-20` is the next release, so its host runs cover `hull-ref-19`:
-  the WSL release run and the adoption runs above resolve to those of
-  `hull-ref-20` (`AGENTS.md`, "After closure").
+- The host runs of "Product release v1.2.0 follow-up" cover `hull-ref-19`: the
+  WSL release run and the adoption runs above resolve to them.
 
 ## Session engine performance (not started; start only when the user asks)
 

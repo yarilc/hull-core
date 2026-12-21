@@ -1,5 +1,97 @@
 # Validation record
 
+## Product release v1.2.0 (2026-12-21)
+
+The seven Hull products are published at `v1.2.0`. The six wrappers were
+published on 2026-12-21 between 01:06Z and 01:09Z, and `hull-core` at 09:44Z.
+The published assets' attestation signatures and the host runs are pending
+(below).
+
+- **Update check:** "Family update check for product release v1.2.0
+  (2026-12-20)". It led to Antigravity 1.6.1 in `hull-cobalt` and, after the
+  recheck of 2026-12-20T23:19Z, to the Node.js 24.24.0 runtime base in the
+  seven products ("Change `migrate-hull-runtime-node24`"). The emergency
+  recheck of 2026-12-20T23:31Z kept the proxy base ("Change
+  `refresh-proxy-python-base`").
+- **Held input:** `hull-slate` ships OpenCode 2.4.4. 2.6.5 reaches 36 hours at
+  2026-12-21T09:22Z, and the user chose on 2026-12-20 not to wait for it. An
+  admitted update merges through the continuous cycle and ships in a later
+  release.
+- **Agent CLIs:** Claude Code 2.1.352, Antigravity CLI 1.6.1, Codex 0.179.0,
+  ACLI 1.3.43-stable, Pi 1.10.0 and OpenCode 2.4.4.
+- **Reference:** `hull-ref-20`, adopted by the six wrappers. The previous
+  product release, `v1.1.0`, was on `hull-ref-15`, so this release covers
+  `hull-ref-16` to `hull-ref-20`.
+
+### Candidates, gate and publication
+
+The candidate is the commit the operator smoke ran on. The tagged commit is
+the merge of its `release-smoke.json`, the only file changed after the
+candidate. CI is the `main` run on the tagged commit: its `verify` job passed,
+including "Release packaging dry-run".
+
+| Product | Candidate | Tagged commit | CI run | Release run | Release |
+| --- | --- | --- | --- | --- | --- |
+| `hull-core` | `83c57eb5158f` | `b2db6651e792` | 50762184839 | 50772140988 | [v1.2.0](https://github.com/yarilc/hull-core/releases/tag/v1.2.0), 89 files |
+| `hull-amber` | `bd8288eb26d5` | `91d5946c64c6` | 50702634211 | 50704675578 | [v1.2.0](https://github.com/yarilc/hull-amber/releases/tag/v1.2.0), 90 files |
+| `hull-cobalt` | `fb89480444d3` | `fcc1e4b91230` | 50702642176 | 50704683516 | [v1.2.0](https://github.com/yarilc/hull-cobalt/releases/tag/v1.2.0), 91 files |
+| `hull-jade` | `c56a31623f6f` | `ba41a0df5c59` | 50702658841 | 50704698934 | [v1.2.0](https://github.com/yarilc/hull-jade/releases/tag/v1.2.0), 90 files |
+| `hull-opal` | `af0c834d9a19` | `826193d89e26` | 50702667126 | 50704706640 | [v1.2.0](https://github.com/yarilc/hull-opal/releases/tag/v1.2.0), 90 files |
+| `hull-quartz` | `7f78ee1d8485` | `f3adae11dd54` | 50702675952, attempt 2 | 50704715083 | [v1.2.0](https://github.com/yarilc/hull-quartz/releases/tag/v1.2.0), 91 files |
+| `hull-slate` | `39d7f4fe997c` | `3f803e491c56` | 50702684967 | 50704723352 | [v1.2.0](https://github.com/yarilc/hull-slate/releases/tag/v1.2.0), 91 files |
+
+- **Smoke:** setup, version and an offline session passed for every product on
+  `x86_64` (Windows, WSL2 distribution of the Podman Machine) and `aarch64`
+  (Apple Silicon macOS, Podman Machine). The operator ran them on 2026-12-20
+  for the wrappers and on 2026-12-21 for the `hull-core` candidate above.
+- **`hull-quartz` CI retry:** the first attempt of run 50702675952 failed
+  because the PowerShell Gallery answered HTTP 403 to the download of
+  PSScriptAnalyzer 1.25.0. The pinned package was served again later with its
+  pinned SHA-256, and the second attempt passed with no change.
+- **`hull-core` tag move:** `v1.2.0` was first pushed at `a1fb08008587`, with a
+  smoke of 2026-12-20 on candidate `f8869659c415`. Its release run
+  50704690977 failed in the `verify` job, on a defect of `test_privacy`, before
+  publishing anything ("Privacy test: runner variables (2026-12-21)"). The user
+  chose to move the tag: the fix gave a new candidate, with a new smoke and CI
+  run, and the tag was deleted and pushed again at `b2db6651e792`. No release
+  existed at the first commit.
+
+### Published-asset check
+
+Run in the session on 2026-12-21, without `gh`, on the assets downloaded from
+the seven releases. All seven products passed every line:
+
+| Check | Result |
+| --- | --- |
+| Asset names | Exactly the `.tar.gz`, the `.zip` and `SHA256SUMS` |
+| Tag | The remote annotated tag and its commit match the local ones |
+| Checksums | The files match `SHA256SUMS` and the digests of the GitHub API |
+| Rebuild | Both archives, rebuilt from a clean clone at the tag with the release workflow's inputs, are byte-identical to the published ones |
+| `package_release.py --verify-archives` | Identical trees, manifest complete, `--hull-version` and `--hull-help` passed |
+| Attestation contents (public API, signature not verified) | One per archive, naming its digest, `.github/workflows/release.yml`, `refs/tags/v1.2.0` and the tagged commit |
+
+### Follow-up
+
+These host runs also resolve the pending release and adoption runs of
+`hull-ref-16` to `hull-ref-20`.
+
+- Verification of the published assets with their attestation signatures, on a
+  host with `gh` logged in (pending):
+  `python3 -I tools/verify-published-release.py v1.2.0 hull-core hull-amber hull-cobalt hull-jade hull-opal hull-quartz hull-slate`.
+- `bash tools/release-run.sh hull-ref-20` on WSL: pending.
+- `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
+- From `hull-core`, on the host where each wrapper runs:
+  `bash tools/adoption-run.sh ../<wrapper> hull-ref-15 hull-ref-20`:
+  - `hull-amber`: pending;
+  - `hull-cobalt`: pending;
+  - `hull-jade`: pending;
+  - `hull-opal`: pending; its known test defects are in "Release
+    `hull-ref-20`", "Adoption";
+  - `hull-quartz`: pending; its known test defects are in the same place;
+  - `hull-slate`: pending.
+- `--hull-setup` again for every installed wrapper on each host, because the
+  runtime, proxy, engine and guard images change (pending).
+
 ## Privacy test: runner variables (2026-12-21)
 
 A maintenance update to a test, found by the release run of product release
@@ -61,7 +153,8 @@ shared memory's open items.
 Follow-up: product release `v1.2.0` takes a new `hull-core` candidate with
 this fix, a new operator smoke on `x86_64` and `aarch64`, and its `v1.2.0`
 tag moved to the new commit, as the user chose on 2026-12-21. The release run
-on the moved tag confirms the fix.
+on the moved tag, 50772140988, passed on 2026-12-21 and confirms the fix; see
+"Product release v1.2.0 (2026-12-21)".
 
 ## Change `migrate-hull-runtime-node24` (2026-12-20)
 
@@ -736,15 +829,14 @@ Follow-up after closure:
   23:01Z the seven `origin/main` refs in the session matched the local `main`
   branches (`hull-core` at `c6ff2f1`). Public HTTPS confirmed the tag and the
   hosted CI results. [Change `fix-wrapper-image-pin-tests`](#change-fix-wrapper-image-pin-tests-2026-12-19) records the checks.
-- `bash tools/release-run.sh hull-ref-20` on WSL: pending.
-- `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
+- `bash tools/release-run.sh hull-ref-20` on WSL and on the native Linux host:
+  tracked in "Product release v1.2.0 (2026-12-21)".
 - `hull-opal` and `hull-quartz` open the changes that fix their defects, as
   their adoption records state (pending).
 - A `hull-core` change fixes the `shared_dirs` text of `setup/setup.py`
   (pending).
-- From `hull-core` on WSL or the native Linux host, for each of the six
-  wrappers: `bash tools/adoption-run.sh ../<wrapper> hull-ref-19 hull-ref-20`
-  (pending).
+- The adoption run of each wrapper: covered by the run from `hull-ref-15` to
+  `hull-ref-20` tracked in "Product release v1.2.0 (2026-12-21)".
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
   proxy, engine and guard images change (pending).
 

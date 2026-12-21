@@ -7,6 +7,52 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Tunnel grants.** `--hull-acl add --tunnel <host>` stores a project grant
+  that lets mirror and provider sessions open CONNECT tunnels to one DNS host
+  on port 443, beside the read ACLs and within their limit of 64 entries. A
+  grant is full access to that host: methods, paths and bodies inside the
+  tunnel are not inspected, client credentials are not removed, and the host
+  can receive session data. The command prints this before it stores the
+  grant. Special and private addresses stay refused, and the proxy binds the
+  TLS server name to the grant's host. `list` and `remove` cover both kinds,
+  and the traffic log names the grant of each tunnel. See `docs/mirrors.md`.
+- **`--hull-netlog --denied`** groups the denials of a session log by kind,
+  host and port. For each CONNECT to port 443 that policy refused, it prints
+  the `--hull-acl add --tunnel` command without running it, and it marks
+  hosts that the project's grants already hold. Other denials name the reason
+  a grant cannot help.
+- **`HULL_CORE_ENGINE`.** `0`, `false` or `no` starts a session without its
+  container engine: no `CONTAINER_HOST` or `DOCKER_HOST`, no engine container
+  and no read-only host `/sys`. A restricted session without an engine needs no
+  engine qualification. Engine errors now name this setting. See
+  `docs/toolchains.md`.
+
+### Changed
+
+- **Container engine in every session.** Every session starts its private
+  container engine, in every network mode and whether or not the toolchain
+  library holds images, so the first image toolchain added during a session is
+  available in it at once. The launch creates an empty image store when the
+  library has none. Every session now waits for the engine's startup, runs
+  beside the engine container with its documented hardening exceptions, and
+  sees the host's `/sys` read-only. Setup's smoke session starts the engine
+  too. `--hull-toolchain remove` still waits for engines that read the image
+  store, which now means every open session of any Hull wrapper, and its
+  message says so.
+- **`HULL_CORE_TOOLCHAINS=0` keeps the engine.** **Breaking:** a session
+  without the library now still has an engine, without the library's images.
+  Use `HULL_CORE_ENGINE=0` for a session without an engine.
+- **Mirror sessions run the CONNECT frontend.** Every mirror-enabled session
+  sets `HTTP_PROXY`/`HTTPS_PROXY` (both cases) to `http://127.0.0.1:18080`
+  with the loopback bypass, so a client that honors them gets a recorded
+  CONNECT denial instead of a name resolution failure. In `mirror` mode only
+  the project's tunnel grants are admitted. Mirror qualification now checks
+  the frontend: a denied authority, then a fixture tunnel with matching and
+  mismatched server names. Mirror installations requalify on their next
+  launch.
+
 ## [1.2.0]
 
 ### Added

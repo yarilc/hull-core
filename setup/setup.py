@@ -232,8 +232,8 @@ def questionnaire(*, advanced=True):
     host_prefs = None if old else load_host_preferences()
     previous = load(old / 'setup.json', migrate=True) if old else seed_from_host_preferences(defaults(root), host_prefs)
     if old and saved_delegation(read_preferences(old / 'setup.json')):
-        print('The saved host Podman delegation was removed and will not be kept. Sessions get a private '
-              'container engine when the toolchain library holds images (--hull-toolchain add).')
+        print('The saved host Podman delegation was removed and will not be kept. Every session gets its own '
+              'private container engine; add the images your tests need with --hull-toolchain add.')
     value = previous.copy()
     value['installation'] = str(root)
     if not advanced:

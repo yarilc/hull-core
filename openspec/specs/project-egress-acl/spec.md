@@ -2,8 +2,10 @@
 
 ## Purpose
 
-Give restricted sessions least-privilege, read-only access to exact web locations
-that the operator grants per project, without opening general network access.
+Give restricted sessions least-privilege access that the operator grants per
+project, without opening general network access: read-only access to exact web
+locations, and tunnel grants that open CONNECT tunnels to one named host on port
+443 with full, disclosed access to that host.
 
 ## Requirements
 
@@ -23,11 +25,19 @@ Project ACLs SHALL be stored on the host in the shared hull data root (`acl/` ne
 - **THEN** the command or launch fails with an actionable message and does not repair permissions recursively
 
 ### Requirement: ACL management command
-The host SHALL provide `--hull-acl add <rule>`, `list` and `remove <id>` as the first argument, acting on the project of the current directory. `add` SHALL show the routes the rule grants before storing it. `list` SHALL print each ACL with its ID, rule and expanded routes. It SHALL also report stored ACL files whose project path no longer exists. The command SHALL need no engine.
+The host SHALL provide `--hull-acl add <rule>`, `add --tunnel <host>`, `list` and `remove <id>` as the first argument, acting on the project of the current directory. `add` SHALL show what an ACL grants before storing it: the routes of a read ACL, or a tunnel grant's destination with a full-access warning. `list` SHALL print each ACL with its ID, kind and grant. It SHALL also report stored ACL files whose project path no longer exists. The command SHALL need no engine.
 
 #### Scenario: Add a rule
 - **WHEN** the operator runs `--hull-acl add https://docs.example.org/v2/` in a project
 - **THEN** the rule is validated, its routes are printed and it is stored for that project
+
+#### Scenario: Add a tunnel grant
+- **WHEN** the operator runs `--hull-acl add --tunnel github.com` in a project
+- **THEN** the grant is validated, `github.com:443` is printed with the warning that methods, paths and bodies are not inspected and credentials are not removed, and it is stored for that project
+
+#### Scenario: List shows the kind of each ACL
+- **WHEN** a project holds the GitHub preset ACL and a tunnel grant for `github.com`
+- **THEN** `list` prints the preset as a read ACL with its 3 routes and the grant as a tunnel to `github.com:443`, each with its ID
 
 #### Scenario: List orphaned ACLs
 - **WHEN** a stored ACL file names a project path that no longer exists
@@ -66,16 +76,28 @@ ACLs SHALL be active only in mirror-enabled modes. The launcher SHALL snapshot t
 - **WHEN** the operator launches offline in a project with two ACLs
 - **THEN** a notice states that 2 project ACLs are inactive and names `mirror` mode, and the session has no loopback gateway
 
+#### Scenario: Offline launch with a tunnel grant
+- **WHEN** the operator launches offline in a project with one read ACL and one tunnel grant
+- **THEN** the notice states that 2 project ACLs are inactive, and the session has no loopback gateway and no CONNECT frontend
+
 #### Scenario: Change during a session
 - **WHEN** the operator adds an ACL while a mirror session of that project runs
 - **THEN** the running session keeps its launch snapshot and the next launch uses the new ACL
 
+#### Scenario: Tunnel grant added during a session
+- **WHEN** the operator adds a tunnel grant for `github.com` while a mirror session of that project runs
+- **THEN** a CONNECT to `github.com:443` in the running session is still denied, and the next launch admits it
+
 ### Requirement: ACL startup announcement
-Mirror-enabled launches SHALL print the active project ACLs after the active mirror profiles, giving each rule and its route count, or state that the project has no ACLs.
+Mirror-enabled launches SHALL print the active project ACLs after the active mirror profiles, giving each read ACL with its route count and each tunnel grant with its destination marked as full access, or state that the project has no ACLs.
 
 #### Scenario: Banner lists ACLs
 - **WHEN** a mirror session starts in a project with the GitHub preset ACL
 - **THEN** startup prints `github.com/yarilc/hull-core` with its 3 routes under the project ACL heading
+
+#### Scenario: Banner marks tunnel grants
+- **WHEN** a mirror session starts in a project with a tunnel grant for `github.com`
+- **THEN** startup prints `github.com:443` under the project ACL heading, marked as a full-access tunnel
 
 ### Requirement: Read-only enforcement of ACL routes
 The trusted mirror SHALL serve active ACL routes at the loopback endpoint under `/acl/<host>/<path>`. It SHALL accept only bodyless `GET`/`HEAD` within an active route, with no query string. It SHALL use the existing verified HTTPS, trusted resolution, address validation, header filtering and credential stripping. Redirects SHALL be followed only to another active ACL route.
@@ -93,7 +115,7 @@ The trusted mirror SHALL serve active ACL routes at the loopback endpoint under 
 - **THEN** the connection is denied as for any other unapproved destination
 
 ### Requirement: In-session fetch helper
-Mirror-enabled sessions SHALL provide `hull-fetch <https-url> [curl options]` on `PATH`, which rewrites an HTTPS URL to its local ACL route and performs the read. A URL outside every active ACL SHALL fail with a message naming `--hull-acl add` on the host.
+Mirror-enabled sessions SHALL provide `hull-fetch <https-url> [curl options]` on `PATH`, which rewrites an HTTPS URL to its local ACL route and performs the read. A URL outside every active read ACL SHALL fail with a message naming `--hull-acl add` on the host, or, when its host has an active tunnel grant, with guidance to use the URL directly.
 
 #### Scenario: Helper reads an approved URL
 - **WHEN** the session runs `hull-fetch https://raw.githubusercontent.com/yarilc/hull-core/main/README.md`
@@ -102,3 +124,65 @@ Mirror-enabled sessions SHALL provide `hull-fetch <https-url> [curl options]` on
 #### Scenario: Helper refuses an unapproved URL
 - **WHEN** the session runs `hull-fetch https://example.com/`
 - **THEN** it exits non-zero with guidance to add an ACL on the host and makes no request
+
+#### Scenario: Helper and a tunnel-granted host
+- **WHEN** the session runs `hull-fetch https://github.com/yarilc/hull-core` with a tunnel grant for `github.com` and no read ACL covering the URL
+- **THEN** it exits non-zero without a request and states that the host is reachable directly through the tunnel grant
+
+### Requirement: Tunnel grant validation
+A tunnel grant SHALL name one exact DNS hostname, normalized to lower case without a trailing dot, and SHALL grant CONNECT to that host on port 443 only. Schemes, paths, ports, wildcards, IP literals, userinfo and invalid hostnames SHALL be rejected. A tunnel grant SHALL count toward the 64-ACL project limit, and a grant the project already holds SHALL be refused.
+
+#### Scenario: Rejected tunnel shapes
+- **WHEN** the operator runs `--hull-acl add --tunnel` with `https://github.com`, `github.com:8443`, `*.github.com`, `140.82.112.3`, `github.com/owner` or `user@github.com`
+- **THEN** the command fails naming the violated rule and stores nothing
+
+#### Scenario: Hostname is normalized
+- **WHEN** the operator adds the tunnel grant `GitHub.com.`
+- **THEN** the stored grant names `github.com` on port 443
+
+#### Scenario: Duplicate tunnel grant
+- **WHEN** the operator adds a tunnel grant for `github.com` to a project that already holds one
+- **THEN** the command fails stating that the grant is already stored, and the project's ACLs are unchanged
+
+#### Scenario: Read ACL and tunnel grant for the same host
+- **WHEN** a project holds the read ACL `https://github.com/` and the operator adds a tunnel grant for `github.com`
+- **THEN** both are stored with different IDs and each can be removed alone
+
+### Requirement: Tunnel grant enforcement
+In mirror-enabled sessions the trusted proxy SHALL admit a CONNECT to `<host>:443` when the session's launch snapshot holds a tunnel grant for that host. Such tunnels SHALL meet the `network-egress` requirements for provider tunnels: exact destination match, initial and retried TLS ClientHello server-name binding, rejection of ECH and non-TLS clients, trusted resolution and connection-time address validation. No local address exception SHALL apply.
+
+#### Scenario: Granted host through the proxy
+- **WHEN** a mirror session of a project with a tunnel grant for `github.com` runs a client that uses the session's proxy variables for `https://github.com/`
+- **THEN** the tunnel to `github.com:443` opens and TLS stays end to end with certificate verification by the client
+
+#### Scenario: Host without a grant
+- **WHEN** the same session opens a CONNECT to `api.github.com:443`
+- **THEN** the proxy denies it before any client bytes reach an upstream, and the traffic log records the denial with `policy-denied`
+
+#### Scenario: Mismatched server name inside a granted tunnel
+- **WHEN** a client opens a CONNECT to `github.com:443` and sends a TLS ClientHello whose server name is another host
+- **THEN** the tunnel is rejected with zero client bytes forwarded upstream
+
+#### Scenario: Granted host resolves to a private address
+- **WHEN** the granted host resolves only to private, loopback, link-local or metadata addresses
+- **THEN** the proxy refuses the tunnel without connecting to any of them
+
+#### Scenario: Provider session with tunnel grants
+- **WHEN** a provider session starts in a project with a tunnel grant for `github.com`
+- **THEN** the CONNECT allowlist holds the selected provider profile's destinations and `github.com:443`
+- **AND** the provider profile and its policy file are unchanged
+
+#### Scenario: Direct connection to a granted host
+- **WHEN** a session process opens a socket to an address of a granted host without the proxy
+- **THEN** the connection fails as for any other direct external connection
+
+### Requirement: Tunnel grant risk disclosure
+`--hull-acl` help, the startup banner and the network contract SHALL state that a tunnel grant gives the session a two-way channel to everything the host serves, that methods, paths and bodies inside the tunnel are not inspected, that client credentials are not removed, and that the host and the services it carries can receive session data.
+
+#### Scenario: Operator reads the ACL help
+- **WHEN** the operator runs `--hull-acl help`
+- **THEN** the help describes `add --tunnel <host>` and the disclosure, separately from the read-only ACL rules
+
+#### Scenario: Operator reads the network contract
+- **WHEN** the operator reads the network contract section on project ACLs
+- **THEN** it distinguishes gateway reads from tunnel grants and states that tunnel grants are a destination boundary only

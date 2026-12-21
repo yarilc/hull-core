@@ -12,6 +12,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import secrets
 import shutil
 import select
@@ -175,11 +176,14 @@ class NetworkRuntime(unittest.TestCase):
         self.runtime = self.base / 'runtime'
         self.runtime.mkdir(mode=0o700)
         (self.base / 'home').mkdir(mode=0o700)
+        # Sessions start without their container engine unless a case needs it
+        # (always-start-session-engine, design D8).
         self.env = {'PATH': os.environ['PATH'], 'HOME': str(self.base / 'home'),
                     'CONTAINER_HOST': os.environ['CONTAINER_HOST'],
                     real_env('NETWORK'): 'offline',
                     real_env('STATE_DIR'): str(self.base / 'state'),
-                    real_env('IMAGE'): IMAGE}
+                    real_env('IMAGE'): IMAGE,
+                    real_env('ENGINE'): '0'}
         self._qualified = set()
         self.provider_install = type(self)._provider_install if self._shared_fixtures else None
 
@@ -195,7 +199,8 @@ class NetworkRuntime(unittest.TestCase):
         """
         values = {'PATH': self.env['PATH'], 'HOME': self.env['HOME'], 'CONTAINER_HOST': self.env['CONTAINER_HOST'],
                   fixture_env('IMAGE'): self.fixture_image(), fixture_env('STATE_DIR'): str(self.base / 'fixture-state'),
-                  fixture_env('NETWORK_RUNTIME_DIR'): str(self.runtime)}
+                  fixture_env('NETWORK_RUNTIME_DIR'): str(self.runtime),
+                  fixture_env('ENGINE'): self.env[real_env('ENGINE')]}
         real = REAL_PROFILE.env_prefix + '_'
         for key, value in environment.items():
             values[fixture_env(key[len(real):]) if key.startswith(real) else key] = value
@@ -293,8 +298,9 @@ class NetworkRuntime(unittest.TestCase):
             if subprocess.run(['podman', 'image', 'exists', image], capture_output=True).returncode:
                 self.skipTest('prepare ' + image + ' in the engine first')
         sample_id = self.podman('image', 'inspect', '--format', '{{.Id}}', sample).removeprefix('sha256:')
-        # Bind sources must exist at the same path for the engine service.
-        values = {'TMPDIR': str(self.base), real_env('ENGINE_IMAGE'): engine_image}
+        # Bind sources must exist at the same path for the engine service. The case
+        # opts in to the default engine.
+        values = {'TMPDIR': str(self.base), real_env('ENGINE_IMAGE'): engine_image, real_env('ENGINE'): ''}
         recipe = self.base / 'sample.json'
         recipe.write_text(json.dumps({'schema': 2, 'name': 'sample', 'version': '1', 'default': False,
                                       'images': [{'local': 'sha256:' + sample_id, 'name': 'localhost/hull-test-sample:1'}],
@@ -960,28 +966,62 @@ os.execv(real,[real,*args])
                 self.assertFalse((self.project / 'agent-started').exists())
                 self.assertFalse(list(self.sessions()))
 
-    def test_mirror_listener_is_separate_from_provider_connect(self):
-        _, provider = self.provider_fixture()
+    def test_mirror_connect_frontend_admits_only_its_allowlist_and_records_tunnels(self):
+        # add-acl-tunnel-grants: mirror sessions run the CONNECT frontend. The fixture
+        # image passes the controlled peer as the session allowlist, like the
+        # qualification fixture (design D5); no project store of the host is read.
+        context, provider = self.provider_fixture()
         environment = {real_env('NETWORK'): 'mirror', real_env('NETWORK_RUNTIME_DIR'): str(self.runtime),
-                       real_env('EGRESS_IMAGE'): provider[fixture_env('EGRESS_IMAGE')]}
-        result = self.shell('''python3 - <<'PY'
+                       real_env('EGRESS_IMAGE'): provider[fixture_env('EGRESS_IMAGE')],
+                       real_env('TRUST_HOST_CA'): '1', real_env('CA_BUNDLE'): str(context / 'cert.pem')}
+        result = self.shell('''test "$HTTPS_PROXY" = http://127.0.0.1:18080
+test "$https_proxy" = "$HTTPS_PROXY"
+test "$NO_PROXY" = localhost,127.0.0.1,::1
+python3 - <<'PY'
 import http.client
 import socket
 connection = http.client.HTTPConnection('127.0.0.1', 18081, timeout=5)
 connection.request('GET', '/mirror/unknown/repo/repodata/repomd.xml')
 assert connection.getresponse().status == 403
 connection.close()
-try:
-    socket.create_connection(('127.0.0.1', 18080), timeout=5).close()
-except ConnectionRefusedError:
-    pass
-else:
-    raise AssertionError('unexpected CONNECT listener')
+# Without tunnel grants, an authority outside the session allowlist is denied.
+with socket.create_connection(('127.0.0.1', 18080), timeout=5) as raw:
+    raw.sendall(b'CONNECT tunnel-denied.test:443 HTTP/1.1\\r\\n\\r\\n')
+    response = raw.recv(64)
+    assert not response.startswith(b'HTTP/1.1 200'), response
+print('mirror-connect-denied-ok')
 PY
+test "$(curl --fail --silent --show-error --max-time 10 https://localhost.localdomain:8443/)" = controlled-production-proxy-ok
+if curl --noproxy '*' --silent --show-error --max-time 3 https://localhost.localdomain:8443/; then exit 47; fi
+if curl --noproxy '' --silent --show-error --max-time 3 https://127.0.0.1:8443/; then exit 48; fi
+echo mirror-tunnel-ok
 ''', **environment)
         self.assert_success(result)
         self.assertIn('network mode=mirror', result.stderr)
+        self.assertIn('mirror-connect-denied-ok', result.stdout)
+        self.assertIn('mirror-tunnel-ok', result.stdout)
         self.assertFalse(list(self.sessions()))
+        shown = subprocess.run([str(self.wrapper), '--hull-netlog', '--json'], cwd=self.project,
+                               env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(shown)
+        records = [json.loads(line) for line in shown.stdout.splitlines()]
+        connect = [(item['host'], item['port'], item['outcome']) for item in records if item['kind'] == 'connect']
+        self.assertIn(('tunnel-denied.test', 443, 'denied'), connect)
+        self.assertIn(('localhost.localdomain', 8443, 'allowed'), connect)
+        self.assertIn(('localhost.localdomain', 8443, 'closed'), connect)
+        self.assertEqual([item['reason'] for item in records if item.get('host') == 'tunnel-denied.test'],
+                         ['policy-denied'])
+        summary = subprocess.run([str(self.wrapper), '--hull-netlog', '--denied'], cwd=self.project,
+                                 env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(summary)
+        self.assertIn('retained log ', summary.stderr)
+        self.assertRegex(summary.stdout, r'(?m)^connect tunnel-denied\.test:443 count=1 .* reasons=policy-denied\n'
+                                         r'  ' + re.escape(REAL_PROFILE.name) + r' --hull-acl add --tunnel tunnel-denied\.test$')
+        # The summary only prints the command: the project still holds no tunnel grant.
+        listed = subprocess.run([str(self.wrapper), '--hull-acl', 'list'], cwd=self.project,
+                                env=self.env | environment, capture_output=True, text=True, timeout=30)
+        self.assert_success(listed)
+        self.assertNotIn('tunnel', listed.stdout)
 
     def test_project_acl_reads_are_confined_and_recorded(self):
         context, provider = self.provider_fixture()
@@ -1013,8 +1053,11 @@ echo acl-runtime-ok
                    and item['outcome'] == 'allowed']
         self.assertEqual(allowed, [('/guide/page.txt', 200), ('/guide/moved', 200)])
         denied = [item for item in records if item['outcome'] == 'denied']
-        self.assertEqual([(item['kind'], item['host'], item['port']) for item in denied],
+        self.assertEqual([(item['kind'], item['host'], item['port']) for item in denied if item['kind'] == 'acl'],
                          [('acl', 'docs.acl.test', 443)] * 2)
+        # The direct HTTPS read went through the CONNECT frontend, which read ACLs never extend.
+        self.assertEqual([(item['host'], item['port'], item['reason']) for item in denied if item['kind'] == 'connect'],
+                         [('docs.acl.test', 443, 'policy-denied')])
         self.assertNotIn('path', denied[0])
         self.assertNotIn('/other/', shown.stdout)
         readable = subprocess.run([str(self.wrapper), '--hull-netlog'], cwd=self.project,

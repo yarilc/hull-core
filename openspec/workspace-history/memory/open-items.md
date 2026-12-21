@@ -5,6 +5,43 @@ Updated: 2026-12-21
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
+## `add-acl-tunnel-grants` follow-up
+
+Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
+`openspec/changes/archive/2026-12-20-add-acl-tunnel-grants`). Record:
+`hull-core` `docs/validation.md`, "Change `add-acl-tunnel-grants`".
+- The merged history also carries the maintenance update "Privacy check:
+  placeholder example address": the checker treats the bare local part
+  `user` as synthetic, so the example `user@github.com` passes. The
+  wrappers take it with the next `hull-ref-*`; the kits need a new
+  `kit-ref-N` and their copy and manifest updates.
+- **Defect to fix before propagation:** a review of `develop` found a defect
+  in this change, not yet reproduced: in a project's shared ACL store, a
+  sibling wrapper still at an earlier reference can leave more than 64 ACLs
+  and tunnel grants together. `network/mirror_policy.py` `acl_snapshot` then
+  refuses the snapshot, and the project's mirror and provider launches fail.
+  The fix, a maintenance update before the propagation, waits for the user's
+  request. Record: "Review fix" of "Change `always-start-session-engine`" in
+  `docs/validation.md`.
+- After the defect fix, tag a new `hull-ref-*` and propagate the shared files
+  to the six wrappers with `tools/propagate.py` (dry run first).
+- Host follow-up: the `--qualification` and `--network` runner modes first
+  (mirror CONNECT gate checks and the new mirror runtime case), then the
+  other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`
+  on Windows PowerShell 5.1 and the Apple Silicon checklist.
+
+## `always-start-session-engine` follow-up
+
+Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
+`openspec/changes/archive/2026-12-20-always-start-session-engine`). Record:
+`hull-core` `docs/validation.md`, "Change `always-start-session-engine`".
+- The record's "Follow-up after closure" lists the host runs that wait for a
+  release carrying the change: the runner modes on WSL and the native Linux
+  host, the first image added during a macOS session, the Windows sessions
+  and the startup times.
+- Each wrapper adoption sets `<P>_ENGINE=0` as the default of its own
+  `test_wrapper.py`, `test_runtime.py` and `test_network_runtime.py`.
+
 ## `hull-ref-20` release
 
 Record: `hull-core` `docs/validation.md`, "Release `hull-ref-20`". The user
@@ -180,24 +217,6 @@ line in each kit's `docs/validation.md`).
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
 
-## Unmerged `hull-core` branches
-
-Two planned changes of 2026-12-20 are implemented, validated and archived on
-local branches that are not on `origin`. Do not change, delete or merge the
-branches before the user asks: the user said on 2026-12-20 that they merge
-later, outside `v1.2.0`.
-- `add-acl-tunnel-grants` (`146a186`): project tunnel grants. It also carries a
-  privacy checker fix for the wrappers and the kits.
-- `develop` (`cf63fe3`): starts from the tip of `add-acl-tunnel-grants` and adds
-  `always-start-session-engine`.
-- Read this file on `develop` before the merge:
-  `git show develop:openspec/workspace-history/memory/open-items.md`. It holds
-  the follow-ups of both changes and a defect to fix before the propagation
-  (more than 64 ACLs and tunnel grants together in one project).
-- Both change shared files, so the merge needs a new `hull-ref-*` and its
-  adoption by the six wrappers. It conflicts in `docs/validation.md`, where
-  both sides add sections at the top.
-
 ## Session engine performance (not started; start only when the user asks)
 
 - **Task cliff:** at about six parallel systemd targets, the engine API stopped
@@ -227,6 +246,15 @@ modes on the macOS Podman Machine".
 - `test_setup_runtime` expects an unchanged report, but `reusable` is false
   under SELinux.
 - `--setup` hits the known `amd64` fixture errors.
+
+## Finer image removal rule (candidate change, not started)
+
+- Since the `hull-core` change `always-start-session-engine`, every open
+  session has an engine that reads the image store, so `--hull-toolchain
+  remove`, and an `add` that drops an image, wait until every session of
+  every wrapper is closed. A finer rule would refuse only while an engine has
+  containers of the removed image. Sources: that change's proposal (out of
+  scope) and design (Risks).
 
 ## Small cleanups
 

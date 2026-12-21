@@ -1,5 +1,68 @@
 # Validation record
 
+## Privacy test: runner variables (2026-12-21)
+
+A maintenance update to a test, found by the release run of product release
+`v1.2.0`. The checker's behavior does not change.
+
+- **Defect:** the `Release` workflow run for the `hull-core` tag `v1.2.0`
+  (`a1fb08008587426793cf904f3440345a4a99fa2e`) failed in the "Host unit tests"
+  step of its `verify` job: 1188 tests, 1 failure, 128 skips. The failure was
+  `test_privacy` `test_ci_pull_request_checks_history_and_the_tested_tree`:
+  `'invalid pull request head' not found in 'Privacy check: Expected an
+  existing object ID or an unambiguous Git ref.'`. Its `release` job did not
+  run, so no `hull-core` release or asset was published. The CI run on `main`
+  at the same commit had passed, and the six wrappers have no `test_privacy`.
+- **Cause:** `setUp` copied the runner's environment except `GIT_*`. The
+  case's second call sets no `GITHUB_REF`, so on a run started by a tag it
+  received `GITHUB_REF=refs/tags/v1.2.0`, and `ci_findings` took the release
+  tag path, which checks the tag before the pull request head. `v1.2.0` is the
+  first `v*` tag since the privacy gate (`e5b6b04`, after `v1.1.0`), and
+  `hull-ref-*` tags do not start `release.yml`.
+- **Reproduction before the fix:** the case failed with the same message under
+  `GITHUB_REF=refs/tags/v1.2.0` and passed under `refs/heads/main`.
+- **Fix:** `setUp` also drops the runner's `GITHUB_*` and `HULL_PRIVACY_*`
+  variables, so each case sets the ones it tests. `test_privacy.py` exists
+  only here and is not a shared test, so no reference tag is needed. Tests
+  need no changelog entry.
+
+`python3 -I tools/select-tests.py` (1 changed path, tier default):
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py test_privacy
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_privacy.py
+Checks:
+  git diff --check
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+The checks ran on `4f69364` in Haiku subagents from prepared scripts; each
+report was checked against its log.
+
+| Check | Result |
+| --- | --- |
+| `test_privacy`, no GitHub variables | 34 tests, OK |
+| `test_privacy`, tag push (`GITHUB_REF=refs/tags/v1.2.0`) | 34 tests, OK |
+| `test_privacy`, branch push (`refs/heads/main`) | 34 tests, OK |
+| `test_privacy`, pull request (`refs/pull/1/merge` with a head object ID) | 34 tests, OK |
+| Python 3.9 compile (Rocky 9 image `b8e4494df188`, `--network=none`) | Passed under Python 3.9.25 |
+| `git diff --check` | Passed |
+
+**Session environment:** run alone, with `unittest` or with
+`parallel_tests.py -k`, `test_documented_hook_commands_share_installation_with_linked_worktree`
+fails in this session, on this branch and on an export of `main` alike: the
+commit in the linked worktree stops with "Author identity unknown", because
+Git cannot derive an address from the session's host name. It passed in the
+module runs above and in GitHub's runs. It is not changed here; see the
+shared memory's open items.
+
+Follow-up: product release `v1.2.0` takes a new `hull-core` candidate with
+this fix, a new operator smoke on `x86_64` and `aarch64`, and its `v1.2.0`
+tag moved to the new commit, as the user chose on 2026-12-21. The release run
+on the moved tag confirms the fix.
+
 ## Change `migrate-hull-runtime-node24` (2026-12-20)
 
 The planned change moves the shared runtime base of the seven products from

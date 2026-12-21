@@ -119,11 +119,6 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 
 Published on 2026-12-21 for the seven products. Record: `hull-core`
 `docs/validation.md`, "Product release v1.2.0 (2026-12-21)".
-- **Attestation signatures:** the user runs
-  `tools/verify-published-release.py` for the seven products on a host with
-  `gh` logged in; the record holds the command. A session without `gh` checked
-  the names, tags, checksums, a byte-identical rebuild and the self-check. The
-  tool runs on a Mac since "Published-release check on macOS (2026-12-21)".
 - **Packager on macOS:** `package_release.py --verify-archives` still refuses
   the macOS help. It is a shared file, so a fix belongs to the next work that
   takes a reference tag; then remove `allow_macos_help` from

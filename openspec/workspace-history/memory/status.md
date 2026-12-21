@@ -27,8 +27,8 @@ Updated: 2026-12-21
   `v1.2.0` (see `open-items.md`).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
-  (`node:24-bookworm-slim`). The attestation signature check and the host runs
-  are pending. Record: `hull-core` `docs/validation.md`, "Product release
+  (`node:24-bookworm-slim`). The published assets are verified, with
+  their attestation signatures; the host runs are pending. Record: `hull-core` `docs/validation.md`, "Product release
   v1.2.0 (2026-12-21)".
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the

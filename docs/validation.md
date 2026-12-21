@@ -4,8 +4,8 @@
 
 The seven Hull products are published at `v1.2.0`. The six wrappers were
 published on 2026-12-21 between 01:06Z and 01:09Z, and `hull-core` at 09:44Z.
-The published assets' attestation signatures and the host runs are pending
-(below).
+The published assets are verified, with their attestation signatures. The host
+runs are pending (below).
 
 - **Update check:** "Family update check for product release v1.2.0
   (2026-12-20)". It led to Antigravity 1.6.1 in `hull-cobalt` and, after the
@@ -70,16 +70,19 @@ the seven releases. All seven products passed every line:
 | `package_release.py --verify-archives` | Identical trees, manifest complete, `--hull-version` and `--hull-help` passed |
 | Attestation contents (public API, signature not verified) | One per archive, naming its digest, `.github/workflows/release.yml`, `refs/tags/v1.2.0` and the tagged commit |
 
+The user then verified the attestation signatures on a Mac with `gh` logged in,
+on 2026-12-21 between 14:45Z and 14:47Z, with
+`tools/verify-published-release.py v1.2.0` for the seven products. It ended
+with `All 7 releases verified`, which the tool prints only when every check of
+every product passes. The user reported this last line. In the session, the
+files that run downloaded matched `SHA256SUMS` and the digests of the GitHub
+API, and each remote tag still peeled to the tagged commit above.
+
 ### Follow-up
 
 These host runs also resolve the pending release and adoption runs of
 `hull-ref-16` to `hull-ref-20`.
 
-- Verification of the published assets with their attestation signatures, on a
-  host with `gh` logged in (pending):
-  `python3 -I tools/verify-published-release.py v1.2.0 hull-core hull-amber hull-cobalt hull-jade hull-opal hull-quartz hull-slate`.
-  On a Mac it needs the fix of "Published-release check on macOS
-  (2026-12-21)", or `--kit`, which leaves out only the self-check above.
 - `bash tools/release-run.sh hull-ref-20` on WSL: pending.
 - `bash tools/release-run.sh hull-ref-20` on the native Linux host: pending.
 - From `hull-core`, on the host where each wrapper runs:
@@ -148,8 +151,9 @@ the `docgen` image without network, with a `uname` that prints `Darwin`,
 `sys.platform` set to `darwin` and a fake `gh`. It covers the self-check, not
 the attestation signatures.
 
-Follow-up (pending): the run on a real Mac with `gh` logged in, which is the
-attestation check of "Product release v1.2.0 (2026-12-21)".
+Follow-up, done on 2026-12-21: the user pushed the fix, CI run 50824249591
+passed on `4c38055`, and the tool then passed on a real Mac for the seven
+products ("Product release v1.2.0 (2026-12-21)", "Published-asset check").
 
 ## Privacy test: runner variables (2026-12-21)
 

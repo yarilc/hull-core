@@ -16,17 +16,22 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 - `$HOME`, `/tmp` and `/var/tmp` are `noexec`, and `/tmp` is a 128 MiB `tmpfs`.
   `/hull-scratch` is native `ext4` storage that allows execution.
   - How to apply: point `HULL_TEST_TMPDIR` at a new `0700` directory under
-    `.scratch/<topic>/`. In `openspec-toolchain`, do the same with
-    `OPENSPEC_TOOLCHAIN_TEST_TMPDIR`.
+    `.scratch/<topic>/`. Do the same with `OPENSPEC_TOOLCHAIN_TEST_TMPDIR` in
+    `openspec-toolchain` and `DOCGEN_TEST_TMPDIR` in `docgen-toolchain`
+    (otherwise the three macOS machine-lease cases in
+    `tests/host/test_build_sh.py` skip).
   - On a `drvfs` workspace, use a new `0700` directory under
     `/hull-scratch/<topic>/` instead, and remove it afterwards. `drvfs` does
     not enforce file modes: every directory reads `0777`, so wrapper tests stop
     with `state directory must be private`.
 - Podman is a rootless TCP service (`CONTAINER_HOST=tcp://127.0.0.1:2375`),
   with client 4.3.1 and server 6.2.0 on both hosts.
-  - Pulls failed on the `aarch64` host, and the `localhost` registry refused
-    connections. On the `x86_64` host the engine pulled the pinned ShellCheck
-    image from `docker.io`.
+  - Without unrestricted network access, pulls failed on the `aarch64` host,
+    and the `localhost` registry refused connections. With unrestricted
+    network access (2026-12-21), the `aarch64` host pulled public images
+    including ShellCheck (`linux/amd64` under emulation) and `uv`. On the
+    `x86_64` host the engine pulled the pinned ShellCheck image from
+    `docker.io`.
   - Check `podman images` for what is available. On 2026-12-17 (`aarch64`)
     that was `localhost/docgen:1.0.0` (Python 3.12.3),
     `localhost/al2023-systemd:1.0.0` (Python 3.9.25),
@@ -89,10 +94,14 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   relay holds, and
   `test_npm_install_uses_rewritten_tarball_in_a_fresh_cache` can hang a
   worker.
-- **Linters:** ShellCheck's image could not be pulled on the `aarch64` host;
-  on the `x86_64` host `tools/shellcheck.sh` pulled it and ran. For
-  PSScriptAnalyzer, use `localhost/powershell:1.0.0` with `--user 1000` where
-  it exists. The `mcr` PowerShell images are `amd64` and hang under emulation.
+- **Linters:** with unrestricted network access, `tools/shellcheck.sh` pulls
+  the pinned ShellCheck image and runs on both hosts (on `aarch64` under
+  `linux/amd64` emulation, confirmed on 2026-12-21); without network access,
+  the pull fails unless the image is cached. For PSScriptAnalyzer, use
+  `localhost/powershell:1.0.0` with `--user 1000` where it exists (note that
+  `docgen-toolchain`'s `tests/windows/build_ps1_tests.ps1` also needs
+  `python3` in the same environment, which that image omits). The `mcr`
+  PowerShell images are `amd64` and hang under emulation.
 - **`--tmpfs`:** Podman client 4.3 rejects `--tmpfs` with `uid=`. Use
   `setpriv` to drop to a non-root user.
 - **PTY:** a `script -qec` PTY run of `openspec init` hangs waiting for input.
@@ -109,6 +118,11 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 
 - **`hull-core` unit suite:** the failing IDs in a session are listed, with
   their session reasons, in the record "Release `hull-ref-20`".
+- **`al2023-systemd-toolchain`:** on `aarch64`, seven cases in
+  `tests/test_build_sh.py` (4 fail, 3 error) and three cases in
+  `tests/build_ps1_tests.ps1` fail because they omit `--arch`/`-Arch` and
+  assert the default `x86_64` mirror filename. The `x86_64` CI is the
+  reference.
 - **`rocky9-systemd-toolchain`:** on `aarch64`, two unit tests fail because
   they expect `x86_64` digests:
   `test_smoke_dnf_mirror_passes_default…` and `SandboxCrossValidationTests`.

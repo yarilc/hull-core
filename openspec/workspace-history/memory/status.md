@@ -35,10 +35,11 @@ Updated: 2026-12-21
 - **After `v1.2.0`:** the pushed `main` of `hull-slate` (`76e99357dcb6`) and
   of `hull-core` (`4c38055`, `c173a516d0af` run `50848545994`,
   `57322312d942` run `50851909969` moving `tools/powershell.Containerfile`
-  to `77715ec065db`, `0ca44b190edc` run `50903494739`, and `588115714ad4`
-  run `50906907255`) passed hosted CI on 2026-12-21. `hull-core` has two
-  local branches that wait for the user's request to merge, `develop` and
-  `add-acl-tunnel-grants` (see `open-items.md`).
+  to `77715ec065db`, `0ca44b190edc` run `50903494739`, `588115714ad4` run
+  `50906907255`, and `16d4846f300c` run `50913783237`) passed hosted CI on
+  2026-12-21. `hull-core` has two local branches that wait for the user's
+  request to merge, `develop` and `add-acl-tunnel-grants` (see
+  `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

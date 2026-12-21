@@ -38,11 +38,12 @@ Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
 - **Host checks:** the amd64 build of the PowerShell lint image on an x86_64
   host (QEMU cannot run .NET 10; `tools/powershell.Containerfile` moved to
-  `77715ec065db` locally on 2026-12-21, record "PowerShell lint image base
-  refresh (2026-12-21)", after `powershell-toolchain` passed CI on
-  `4fa2fe25a397`); `tools/windows-validate.ps1` on Windows PowerShell 5.1 with
-  the Node.js 24.24.0 recipe; the Rocky fixtures natively on amd64. The
-  release runs cover the guard, proxy and engine checks.
+  `77715ec065db` on 2026-12-21, pushed at `57322312d942`, CI `50851909969`,
+  record "PowerShell lint image base refresh (2026-12-21)", after
+  `powershell-toolchain` passed CI on `4fa2fe25a397`);
+  `tools/windows-validate.ps1` on Windows PowerShell 5.1 with the Node.js
+  24.24.0 recipe; the Rocky fixtures natively on amd64. The release runs
+  cover the guard, proxy and engine checks.
 
 ## `fix-non-dumpable-guard-tests` follow-up
 
@@ -75,8 +76,9 @@ change runs the check again for its inputs before it moves a pin.
   `migrate-hull-runtime-node24`, archived and shipped in `v1.2.0`.
 - Done on 2026-12-21: the ten kits' maintenance refresh and `hull-core`
   record ("Kit update check (2026-12-21)" in `hull-core` `docs/validation.md`),
-  removing all nine superseded kit plans; pushed and passed hosted CI across
-  all eleven repositories on 2026-12-21.
+  removing all nine superseded kit plans; pushed, passed hosted CI across all
+  eleven repositories, and shipped in kit release `v1.1.0` ("Kit release
+  v1.1.0 (2026-12-21)").
 - Watches: an OpenSpec release on `skills` 1.11.0 or later moves the bundle
   off the vulnerable `tar` 7 (OpenSpec 2.4.1 still uses `skills` 1.9.1 and
   `tar` 7.5.24, outside the family's use).
@@ -95,8 +97,9 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   merged into `main` the same day with the user's agreement. The user pushed it
   that day, and hosted CI passed on `76e99357dcb6`. Record: "OpenCode
   update (2026-12-21)" in `hull-slate` `docs/validation.md`. It ships in a
-  later patch release when the user asks; `v1.2.0` ships 2.4.4. 2.6.6 is a
-  candidate at 2026-12-21T19:28Z; its notes hold no fix for the family's use.
+  later patch release when the user asks; `v1.2.0` ships 2.4.4. 2.6.6 reached
+  the 36-hour window at 2026-12-21T19:28Z; its notes hold no fix for the
+  family's use.
 - Antigravity 1.6.1 (`hull-cobalt`) was admitted at the 2026-12-20T11:05Z
   check and merged into `main` the same day, with the
   `upgrade-antigravity-cli` plan removed. Record: "Antigravity CLI update
@@ -129,8 +132,9 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
   pending, if a wrapper is installed there.
 - **OpenCode:** `hull-slate` ships the held 2.4.4. Its `main` moved to 2.6.5
   after the release; see "Agent CLI update of 2026-12-20".
-- **Rocky 9 test sample:** `9-ubi-init` `e24bdae399e3` is a candidate at
-  2026-12-21T17:57Z (the family update check's table), outside the release.
+- **Rocky 9 test sample:** `9-ubi-init` `e24bdae399e3` reached the 36-hour
+  window at 2026-12-21T17:57Z (outside `v1.2.0`; the 2026-12-21 kit update
+  check confirmed 161 identical RPMs to the Dec 13 pin).
 
 ## Two-cycle process follow-up
 

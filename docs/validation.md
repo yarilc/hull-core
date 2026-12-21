@@ -1,5 +1,115 @@
 # Validation record
 
+## Kit release v1.1.0 candidates (2026-12-21)
+
+Preparation of the `v1.1.0` release candidates across all ten toolchain kits
+after the 2026-12-21 kit pin and documentation refresh passed hosted CI.
+
+### Prior refresh push and hosted CI confirmation
+
+Confirmed against public GitHub refs (`git ls-remote`) and the GitHub Actions
+API (`actions/workflows/ci.yml/runs?head_sha=<commit>`) on 2026-12-21: all
+eleven `main` commits matched `origin/main` and passed `verify` on attempt 1
+(including `x86_64` host tests for `al2023-systemd-toolchain` and
+`rocky9-systemd-toolchain`, and `tests/windows/build_ps1_tests.ps1` for
+`docgen-toolchain`).
+
+| Repository | Pushed `main` commit | CI run (`ci.yml`) | Conclusion |
+| --- | --- | --- | --- |
+| `hull-core` | `c173a516d0af` | 50848545994 | success (attempt 1) |
+| `al2023-systemd-toolchain` | `01b73ddbc431` | 50848474617 | success (attempt 1) |
+| `docgen-toolchain` | `2027bb1ebaa4` | 50848490657 | success (attempt 1) |
+| `go-toolchain` | `e53e9a44ab27` | 50848507991 | success (attempt 1) |
+| `jvm-toolchain` | `2d7010ec1e81` | 50848605884 | success (attempt 1) |
+| `node-toolchain` | `9f6d9e7e2d64` | 50848621610 | success (attempt 1) |
+| `openspec-toolchain` | `d4a16a516c60` | 50848639439 | success (attempt 1) |
+| `powershell-toolchain` | `4fa2fe25a397` | 50848655589 | success (attempt 1) |
+| `python-toolchain` | `a367676e5002` | 50848670671 | success (attempt 1) |
+| `rocky9-systemd-toolchain` | `cf6d70bc8838` | 50848687416 | success (attempt 1) |
+| `rust-toolchain` | `9ba5d053f9e1` | 50848702661 | success (attempt 1) |
+
+### Candidates merged locally
+
+Each kit bumped `VERSION` to `1.1.0`, promoted `## [Unreleased]` in
+`CHANGELOG.md` to `## [1.1.0] - 2026-12-21` with an explicit `### Pinned
+components` list, updated `README.md` release archive names/URLs and
+kit-versioned recipes/scripts/specs where applicable (`al2023-systemd`,
+`docgen`, `powershell`, `rocky9-systemd`), recorded checks in
+`docs/validation.md`, and merged branch `prepare-v1.1.0` into `main` with
+`--no-ff`. `release-smoke.json` was left untouched in every kit pending real
+operator smoke runs.
+
+All ten candidate commits passed `package_kit.py --check-version`,
+`--check-tag v1.1.0`, `--extract-notes 1.1.0`, reproducible `v1.1.0`
+packaging dry-runs (twice + `sha256sum -c` + `cmp`), `legacy-names.py`, CRLF
+checks, PSScriptAnalyzer 1.25.0 (0 findings), `openspec validate`, and
+`privacy.py check --ref refs/heads/main`. Unit tests ran across parallel
+`Gemini Hydrogen` subagents from prepared scripts with separate scratch
+directories and logs, each verified directly against its log. ShellCheck
+0.12.0 passed with 0 findings on the modified shell kits (`al2023-systemd`
+and `rocky9-systemd`), and `docgen-toolchain` `tests/test_readme.py` passed
+15/15 offline in `localhost/docgen:1.0.0`.
+
+| Kit | Candidate `main` commit | Required offline smoke (`release.json`) | Status |
+| --- | --- | --- | --- |
+| `al2023-systemd-toolchain` | `fd1c25c8ff1e` (`fd1c25c8ff1e303f4bfc6b3915928379e7900a9a`) | `tests/smoke-systemd.sh` (`localhost/al2023-systemd:1.1.0`) | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `docgen-toolchain` | `2bd504a7f0c1` (`2bd504a7f0c1a84a16da9026b2f52c735ea60a52`) | `README.md#linux-or-wsl-host-with-a-sandbox-installation` (`localhost/docgen:1.1.0`) | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `go-toolchain` | `2169d903fa89` (`2169d903fa8968546af41a98e946dbfa342727b7`) | `tests/smoke-go.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `jvm-toolchain` | `1d62ac81080e` (`1d62ac81080edb92fb99f43086fe1e58e5af053e`) | `tests/smoke-jvm.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `node-toolchain` | `afb250476513` (`afb2504765134036d5e616bb13b7856f6a97f366`) | `tests/smoke-node.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `openspec-toolchain` | `8371d6d073b7` (`8371d6d073b751977746b621f348ec67b2828296`) | `tests/smoke-openspec.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `powershell-toolchain` | `202ae4178f36` (`202ae4178f3640913a2d1f76d1da601dce4dcaa5`) | `tests/smoke.sh` (`localhost/powershell:1.1.0`) | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `python-toolchain` | `2651c00ed438` (`2651c00ed438e22e670fd750ef1efe221670890f`) | `tests/smoke-python.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `rocky9-systemd-toolchain` | `039a714b4134` (`039a714b41342ac3773426a27d5f36f73022a298`) | `tests/smoke-systemd.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+| `rust-toolchain` | `b9246a116abe` (`b9246a116abebecac047106b26ef4efc944a0240`) | `tests/smoke-rust.sh` | merged locally; awaiting push, CI, and operator smokes (`x86_64`, `aarch64`) |
+
+### Follow-up
+
+- Push the ten kit `main` branches and confirm hosted CI `verify` passes on
+  each candidate commit above.
+- Run the required offline smoke tests (plus optional mirror smoke tests for
+  the language and systemd kits) on `x86_64` and `aarch64` hosts with Hull
+  `v1.2.0` against the candidate commits above.
+- Commit only `release-smoke.json` on top of each candidate, confirm
+  `package_kit.py --check-smoke v1.1.0`, push, confirm CI `--report-smoke`,
+  create and push annotated tags `v1.1.0`, and verify published assets with
+  `tools/verify-published-release.py`.
+
+## PowerShell lint image base refresh (2026-12-21)
+
+Maintenance update on branch `refresh-powershell-lint-and-kit-v1.1.0-candidates`
+(edit commit `fc247a6`), aligning `tools/powershell.Containerfile` with
+`powershell-toolchain` by moving `mcr.microsoft.com/dotnet/runtime-deps:10.0-noble`
+from `sha256:b1a0b1e81160…` to
+`sha256:77715ec065db6f182bcccc57fe46b35d526b81d31c0bb0ff951ade2d2adcd414`
+(admitted in "Kit update check (2026-12-21)"). `tools/powershell.Containerfile`
+is reference-only, so the update needs no `hull-ref-*` tag and no changelog
+entry.
+
+`python3 -I tools/select-tests.py` (1 changed path, tier default):
+
+```text
+Unit tests:
+  python3 -B tools/parallel_tests.py test_powershell_tool
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+Checks:
+  git diff --check
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_powershell_tool` (via `Gemini Hydrogen` subagent, verified against log) | Pass: 12 tests, OK |
+| `HULL_TOOLCHAINS_INDEX=/dev/null bash tools/powershell.sh .` (`aarch64` fallback build + PSSA 1.25.0 + `shim_tests.ps1`) | Pass: built `localhost/hull-tools-powershell:e25bfd7ab405` (`2584cb809744`) offline from `77715ec065db`; PSSA 1.25.0 0 findings; `shim_tests.ps1` `78 cases, 0 failed` |
+| `bash tools/shellcheck.sh .` (ShellCheck 0.12.0, warning level) | Pass: 0 findings |
+| `git diff --check`, `render_docs.py --check`, `legacy-names.py`, `parity.py check`, `privacy.py` | Pass |
+
+Unavailable in this session: the `linux/amd64` build of
+`tools/powershell.Containerfile` (QEMU cannot run .NET 10); remains in host
+follow-up. Merged locally into `main`, awaiting push and hosted CI.
+
 ## Kit update check (2026-12-21)
 
 Formal upstream update check under the update admission policy ("Updating

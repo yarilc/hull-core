@@ -1,7 +1,7 @@
 # PowerShell check image for tools/powershell.sh. Reference-only: never copied.
 # PowerShell 7.6 LTS on Ubuntu 24.04 (.NET 10 runtime-deps), packaged like the
 # powershell toolchain. The build rechecks both downloaded archives offline.
-FROM mcr.microsoft.com/dotnet/runtime-deps@sha256:b1a0b1e8116082810ca5962a25a5fbbbc5c1254562305454f6747122dbf25545
+FROM mcr.microsoft.com/dotnet/runtime-deps@sha256:77715ec065db6f182bcccc57fe46b35d526b81d31c0bb0ff951ade2d2adcd414
 ARG PWSH_SHA256
 ARG PSSA_VERSION
 ARG PSSA_SHA256

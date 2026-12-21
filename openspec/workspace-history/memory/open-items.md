@@ -15,16 +15,9 @@ Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
   `user` as synthetic, so the example `user@github.com` passes. The
   wrappers take it with the next `hull-ref-*`; the kits need a new
   `kit-ref-N` and their copy and manifest updates.
-- **Defect to fix before propagation:** a review of `develop` found a defect
-  in this change, not yet reproduced: in a project's shared ACL store, a
-  sibling wrapper still at an earlier reference can leave more than 64 ACLs
-  and tunnel grants together. `network/mirror_policy.py` `acl_snapshot` then
-  refuses the snapshot, and the project's mirror and provider launches fail.
-  The fix, a maintenance update before the propagation, waits for the user's
-  request. Record: "Review fix" of "Change `always-start-session-engine`" in
-  `docs/validation.md`.
-- After the defect fix, tag a new `hull-ref-*` and propagate the shared files
-  to the six wrappers with `tools/propagate.py` (dry run first).
+- Include `separate-acl-and-tunnel-grant-limits` in the next `hull-ref-*` and
+  propagate the shared files to the six wrappers with `tools/propagate.py`
+  (dry run first).
 - Host follow-up: the `--qualification` and `--network` runner modes first
   (mirror CONNECT gate checks and the new mirror runtime case), then the
   other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`

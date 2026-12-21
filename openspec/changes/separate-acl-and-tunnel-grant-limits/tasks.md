@@ -11,7 +11,7 @@
 
 ## 3. Working-session validation and records
 
-- [ ] 3.1 Run the full selection printed by `python3 -I tools/select-tests.py` (unit tests, Python 3.9 compile of changed Python files, lint and checks, `openspec validate separate-acl-and-tunnel-grant-limits --strict`, and `python3 -I .github/scripts/privacy.py check`), record results and unavailable checks in `docs/validation.md`, and remove the resolved >64 defect note from `openspec/workspace-history/memory/open-items.md`.
+- [x] 3.1 Run the full selection printed by `python3 -I tools/select-tests.py` (unit tests, Python 3.9 compile of changed Python files, lint and checks, `openspec validate separate-acl-and-tunnel-grant-limits --strict`, and `python3 -I .github/scripts/privacy.py check`), record results and unavailable checks in `docs/validation.md`, and remove the resolved >64 defect note from `openspec/workspace-history/memory/open-items.md`.
 
 ## Follow-up after closure
 

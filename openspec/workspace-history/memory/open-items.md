@@ -99,16 +99,13 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   `upgrade-claude-code`, `upgrade-codex-cli`, `upgrade-acli` and
   `upgrade-pi-coding-agent` plans were removed. The user pushed them on
   2026-12-20, and hosted CI passed in the four wrappers and in `hull-core`.
-- Held, each with a younger release under 36 hours whose fixes may touch the
-  candidate:
-  - OpenCode (`hull-slate`, pin 2.4.4): at or after 2026-12-21T09:22Z,
-    recheck 2.6.5 (2.6.0 to 2.6.5 came out in three days; 2.6.4 was the
-    candidate). Product release `v1.2.0` ships 2.4.4 (the user's choice of
-    2026-12-20); an admitted update merges through the continuous cycle for
-    a later patch release. 2.6.6 (2026-12-20T07:28Z) fixes only Desktop and Web. The
-    pin tests and runtime assertions read the version from `Containerfile`
-    after `define-two-cycle-process`. The pin update removes
-    `upgrade-opencode`.
+- OpenCode (`hull-slate`): the check of 2026-12-21T10:27Z admitted 2.6.5. The
+  update is on the local branch `opencode-2.6.5` of `hull-slate`, with its
+  record "OpenCode update (2026-12-21)" and the `upgrade-opencode` plan
+  removed. It is not merged: it waits for the user's agreement, and ships in a
+  later patch release when the user asks. Until then `main` and `v1.2.0` pin
+  2.4.4. 2.6.6 is a candidate at 2026-12-21T19:28Z; its notes hold no fix for
+  the family's use.
 - Antigravity 1.6.1 (`hull-cobalt`) was admitted at the 2026-12-20T11:05Z
   check and merged into local `main` the same day, with the
   `upgrade-antigravity-cli` plan removed. Record: "Antigravity CLI update
@@ -133,8 +130,8 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
   cover the older pending release and adoption runs. A defect they find is
   fixed in the continuous cycle and ships in a patch release when the user
   asks.
-- **OpenCode:** `hull-slate` ships the held 2.4.4; see "Agent CLI update of
-  2026-12-20". Its update waits for the user's agreement before the merge.
+- **OpenCode:** `hull-slate` ships the held 2.4.4. Its update to 2.6.5 waits on
+  a branch; see "Agent CLI update of 2026-12-20".
 - **Rocky 9 test sample:** `9-ubi-init` `e24bdae399e3` is a candidate at
   2026-12-21T17:57Z (the family update check's table), outside the release.
 

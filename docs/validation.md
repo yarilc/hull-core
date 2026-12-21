@@ -71,9 +71,22 @@ Full `--qualification`, `--network` and `--setup-runtime` need at least three
 containers for some cases. The selections above fit this session's limit of
 two containers.
 
+### Archive (2026-12-21)
+
+Synced both modified requirements and their three new scenarios into
+`project-egress-acl`. Verified that the spec's purpose and unrelated
+requirements remained intact, then archived the change in
+[`2026-12-21-separate-acl-and-tunnel-grant-limits`](../openspec/changes/archive/2026-12-21-separate-acl-and-tunnel-grant-limits/proposal.md).
+
+The selector (`map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate separate-acl-and-tunnel-grant-limits --strict` and
+`openspec validate project-egress-acl --strict --type spec`. All passed, with
+the change validated before the move. `openspec validate --specs` passed all
+41 specs and reported existing length warnings in other specs.
+
 ### Follow-up after closure
 
-- Archive this change on request, syncing its `project-egress-acl` delta.
 - Include it in the next `hull-ref-*` and wrapper adoptions. Run the full
   runtime modes on WSL and native Linux at the next product release.
 

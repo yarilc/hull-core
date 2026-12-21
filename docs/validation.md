@@ -95,7 +95,10 @@ These host runs also resolve the pending release and adoption runs of
   - `hull-quartz`: pending; its known test defects are in the same place;
   - `hull-slate`: pending.
 - `--hull-setup` again for every installed wrapper on each host, because the
-  runtime, proxy, engine and guard images change (pending).
+  runtime, proxy, engine and guard images change:
+  - macOS: passed, reported by the user on 2026-12-21;
+  - Windows with WSL: passed, reported by the user on 2026-12-21;
+  - native Linux host, if a wrapper is installed there: pending.
 
 ## Published-release check on macOS (2026-12-21)
 
@@ -901,7 +904,8 @@ Follow-up after closure:
 - The adoption run of each wrapper: covered by the run from `hull-ref-15` to
   `hull-ref-20` tracked in "Product release v1.2.0 (2026-12-21)".
 - Rerun `--hull-setup` for every installed wrapper on each host, because the
-  proxy, engine and guard images change (pending).
+  proxy, engine and guard images change: tracked by host in "Product release
+  v1.2.0 (2026-12-21)".
 
 ## Change `refresh-rocky-test-sample` (2026-12-19)
 

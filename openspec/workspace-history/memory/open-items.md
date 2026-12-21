@@ -14,8 +14,6 @@ reported the push on 2026-12-19. The proxy base's emergency recheck at
 - Reference and wrapper host runs: those of "Product release v1.2.0
   follow-up" below. They cover the pending kernel and engine checks of the
   guard, proxy base and session engine.
-- Rerun `--hull-setup` for every installed wrapper on each host, because the
-  proxy, engine and guard images change.
 
 ## `hull-ref-20` adoption defects
 
@@ -129,6 +127,9 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
   cover the older pending release and adoption runs. A defect they find is
   fixed in the continuous cycle and ships in a patch release when the user
   asks.
+- **Setup:** the user reran `--hull-setup` for the installed wrappers on macOS
+  and on Windows with WSL, and it passed (2026-12-21). The native Linux host is
+  pending, if a wrapper is installed there.
 - **OpenCode:** `hull-slate` ships the held 2.4.4. Its `main` moved to 2.6.5
   after the release; see "Agent CLI update of 2026-12-20".
 - **Rocky 9 test sample:** `9-ubi-init` `e24bdae399e3` is a candidate at
@@ -185,10 +186,10 @@ The change also decides the twelve set-aside plans.
 - On WSL and on the native Linux host, from `hull-core`, run
   `bash tools/adoption-run.sh ../<wrapper> hull-ref-18 hull-ref-19` for each
   of the six wrappers.
-- Rerun `--hull-setup` for every installed wrapper. Until the last one has,
-  run `--hull-toolchain add`, `restore` and `remove` only from `hull-core` or
-  from an adopted wrapper. On Windows, the first setup stops on the
-  old-format store: recreate the machine and restore.
+- `--hull-setup` was rerun on macOS and on Windows with WSL at `v1.2.0`. On the
+  native Linux host, if a wrapper is installed there, run `--hull-toolchain
+  add`, `restore` and `remove` only from `hull-core` or from an adopted wrapper
+  until the last one has rerun it.
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
 - The host runs of "Product release v1.2.0 follow-up" cover `hull-ref-19`: the

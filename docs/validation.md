@@ -1,5 +1,82 @@
 # Validation record
 
+## Change `separate-acl-and-tunnel-grant-limits` (2026-12-21)
+
+A project can hold 64 read ACLs and 64 tunnel grants. Store writes and launch
+snapshots enforce each limit and reject duplicate IDs across kinds. Regression
+tests cover a mixed-version store with 65 total entries and verify that a
+snapshot with both lists full of maximum-length entries fits in 256 KiB.
+
+### Test selection
+
+`python3 -I tools/select-tests.py ce93976` selected the following checks, with
+`map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`:
+
+```text
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Unit tests:
+  python3 -B tools/parallel_tests.py test_acl test_alignment test_cache test_dependency_mirror test_guard test_launcher test_macos_launcher test_mirror_profiles test_mux test_netlog test_network_policy test_platform test_propagate test_qualification test_release_packaging test_render_docs test_session test_setup test_setup_wrapper test_tls_proxy test_toolchains test_verify_published_release test_wrapper
+Lint:
+  compile with Python 3.9 (Rocky 9 image): network/mirror_policy.py setup/acl.py tests/test_acl.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate separate-acl-and-tunnel-grant-limits --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --network
+```
+
+### Working-session results
+
+Validation ran on Linux `aarch64` with host Python 3.11.2, a `virtiofs`
+workspace and a TCP session engine (Podman client 4.3.1, server 6.2.1).
+Parallel Luna subagents ran unit and runner checks from separate scripts and
+logs, which were checked directly. The `--setup` and `--wrapper` runners
+shared the engine, one container each. The other modes ran serially. A
+scratch copy of the runner selected UID/GID `1000:1000` to write the
+engine-owned native test volume. The runtime (`cc2dc8470e41`) and guard
+toolchain (`83d0a2e875f5`) images were built from the repository's pinned
+inputs. The first runtime image lacked `build-inputs-hash`. After rebuilding
+it with the launcher label, the network selection passed and the setup smoke
+check reached the engine budget validation.
+
+| Check | Result |
+| --- | --- |
+| `test_acl`, `test_mirror_profiles` | 40 and 18 tests passed after the snapshot change. All 42 ACL tests passed after the store change. |
+| `test_render_docs`, `test_alignment` | 14 and 31 tests passed. |
+| Selected units, `test_launcher` | 175 tests, 12 failed subcases, 1 skip. The isolated retry of the ENOSPC case passed. The unrestricted `rlimit` subcase passed on retry. The other 10 failures reproduced on `ce93976`, covering process limits, SELinux labels and inherited `noexec` warnings. |
+| Selected units, `test_session test_setup test_setup_wrapper test_wrapper` | 188 tests, 6 failures and 8 errors. All reproduced on `ce93976` in the same 11 test methods. The failures involve `amd64` fixtures on `aarch64`, SELinux labeling and file descriptor errors on the workspace mount. |
+| Selected units, remaining 18 modules | 573 tests, 33 skips, 0 failures or errors. |
+| Python 3.9 compilation | All three files compiled under Rocky Linux 9 Python 3.9.25. |
+| Static checks | `git diff --check`, the rendered docs check, the legacy-name scan and strict validation with OpenSpec 2.4.1 passed. |
+| Privacy | `privacy.py identity`, `privacy.py staged` and `privacy.py check --ref refs/heads/separate-acl-and-tunnel-grant-limits` passed. |
+| `--network-policy` | All 17 tests passed. |
+| `--setup` | 134 tests, 1 failure and 6 errors, all matching fixture architecture or SELinux failures reproduced in the host baseline. |
+| `--wrapper` | 182 tests, 1 skip and 2 failures, both layouts of `test_selinux_launch_labels_only_the_directories_it_creates`, matching the host baseline. |
+| `--qualification -k QualificationContracts -k test_ordinary_report_check_interruption_preserves_shutdown_budget -k test_record_publication_is_atomic_and_refuses_unsafe_paths` | 56 tests, 1 failure. The ordinary report check failed before reaching its metadata marker, with the same assertion on `ce93976`. |
+| `--network -k NetworkRuntimeInstallation -k test_unsafe_policy_and_missing_proxy_image_fail_before_agent -k test_tampered_bootstrap_fails_before_application` | All 4 tests passed with the labeled runtime image. |
+| `--setup-runtime -k test_unrestricted_fresh_setup_and_shell` | The smoke check could not verify the nested engine's budgets under `cgroupfs`. The same test failed at the same check on `ce93976`. |
+
+### Unavailable in the session
+
+Full `--qualification`, `--network` and `--setup-runtime` need at least three
+containers for some cases. The selections above fit this session's limit of
+two containers.
+
+### Follow-up after closure
+
+- Archive this change on request, syncing its `project-egress-acl` delta.
+- Include it in the next `hull-ref-*` and wrapper adoptions. Run the full
+  runtime modes on WSL and native Linux at the next product release.
+
 ## Merge of `develop` into `main` (2026-12-21)
 
 Merged local branch `develop` (`cf63fe3`) into `main` (`5d61229`) with

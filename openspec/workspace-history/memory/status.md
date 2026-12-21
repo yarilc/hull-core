@@ -40,10 +40,10 @@ Updated: 2026-12-21
   2026-12-21. On 2026-12-21 `develop` (`cf63fe3`, carrying
   `add-acl-tunnel-grants`, the privacy placeholder fix and
   `always-start-session-engine`) was merged locally into `main` (`766ea8a`,
-  awaiting push); fixing the >64 ACL/tunnel-grant defect before propagation,
-  tagging `hull-ref-21`/`kit-ref-7`, propagating to wrappers/kits and
-  deleting the merged local branches wait for the user's request (see
-  `open-items.md`).
+  awaiting push). `separate-acl-and-tunnel-grant-limits` resolves the shared
+  store defect before propagation. Tagging `hull-ref-21`/`kit-ref-7`,
+  propagating to wrappers/kits and deleting the merged local branches wait
+  for the user's request (see `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

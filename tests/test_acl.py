@@ -108,8 +108,7 @@ class RuleTests(unittest.TestCase):
         widened = dict(entry, routes=[{'host': 'docs.example.org', 'port': 443, 'prefix': '/'}])
         for value in ({'schema': 1, 'acls': [widened]}, {'schema': 2, 'acls': []},
                       {'schema': 1, 'acls': [entry, entry]}, {'schema': 1, 'acls': [dict(entry, id='00000000')]},
-                      {'schema': 1, 'acls': [entry], 'extra': 1},
-                      {'schema': 1, 'acls': [acl_entry(f'https://h{index}.example.org/') for index in range(65)]}):
+                      {'schema': 1, 'acls': [entry], 'extra': 1}):
             with self.subTest(value=str(value)[:80]), self.assertRaises(PolicyError):
                 acl_snapshot(value)
 
@@ -147,22 +146,45 @@ class TunnelRuleTests(unittest.TestCase):
         self.assertNotIn(entry['id'], {acl_entry(rule)['id'] for rule in (
             'https://github.com/', 'github.com/octo-org/docs-site')})
 
-    def test_snapshot_tunnels_are_validated_and_share_the_limit(self):
+    def test_snapshot_tunnels_are_validated(self):
         read, tunnel = acl_entry('https://github.com/'), tunnel_entry('github.com')
         self.assertEqual(acl_snapshot({'schema': 1, 'acls': [read], 'tunnels': [tunnel]}),
                          {'schema': 1, 'acls': [read], 'tunnels': [tunnel]})
         self.assertEqual(acl_snapshot({'schema': 1, 'acls': [read]})['tunnels'], [])
-        reads = [acl_entry(f'https://h{index}.example.org/') for index in range(40)]
-        tunnels = [tunnel_entry(f't{index}.example.org') for index in range(25)]
         for value in ({'schema': 1, 'acls': [], 'tunnels': [dict(tunnel, host='api.github.com')]},
                       {'schema': 1, 'acls': [], 'tunnels': [dict(tunnel, port=443)]},
                       {'schema': 1, 'acls': [], 'tunnels': [tunnel, tunnel]},
                       {'schema': 1, 'acls': [], 'tunnels': [{'id': tunnel['id'], 'host': '140.82.112.3'}]},
-                      {'schema': 1, 'acls': [], 'tunnels': {}},
-                      {'schema': 1, 'acls': reads, 'tunnels': tunnels},
-                      {'schema': 1, 'acls': [read], 'tunnels': [dict(tunnel, id=read['id'])]}):
+                      {'schema': 1, 'acls': [], 'tunnels': {}}):
             with self.subTest(value=str(value)[:80]), self.assertRaises(PolicyError):
                 acl_snapshot(value)
+
+    def test_snapshot_at_both_capacity_limits_fits_the_byte_limit(self):
+        reads, tunnels = [], []
+        for index in range(64):
+            host = '.'.join((f'h{index:02d}' + 'a' * 60, 'b' * 63, 'c' * 63, 'd' * 61))
+            prefix = f'https://{host}:65535/'
+            rule = prefix + 'a' * (mirror_policy.MAX_RULE - len(prefix) - 1) + '/'
+            reads.append(acl_entry(rule))
+            tunnels.append(tunnel_entry(host + '.'))
+        value = {'schema': 1, 'acls': reads, 'tunnels': tunnels}
+        data = json.dumps(value, separators=(',', ':')).encode('ascii')
+        self.assertLessEqual(len(data), mirror_policy.MAX_ACL_SNAPSHOT)
+        self.assertEqual(acl_snapshot(mirror_policy.decode(data, mirror_policy.MAX_ACL_SNAPSHOT)), value)
+
+    def test_snapshot_rejects_more_than_64_entries_of_either_kind(self):
+        reads = [acl_entry(f'https://h{index}.example.org/') for index in range(65)]
+        tunnels = [tunnel_entry(f't{index}.example.org') for index in range(65)]
+        with self.assertRaisesRegex(PolicyError, 'at most 64 read ACLs'):
+            acl_snapshot({'schema': 1, 'acls': reads, 'tunnels': tunnels[:64]})
+        with self.assertRaisesRegex(PolicyError, 'at most 64 tunnel grants'):
+            acl_snapshot({'schema': 1, 'acls': reads[:64], 'tunnels': tunnels})
+
+    def test_snapshot_rejects_duplicate_ids_across_kinds(self):
+        with unittest.mock.patch.object(mirror_policy, 'acl_id', return_value='1234abcd'):
+            read, tunnel = acl_entry('https://example.org/'), tunnel_entry('example.org')
+            with self.assertRaisesRegex(PolicyError, 'duplicate ACL entry'):
+                acl_snapshot({'schema': 1, 'acls': [read], 'tunnels': [tunnel]})
 
 
 class StoreTests(unittest.TestCase):
@@ -242,12 +264,17 @@ class StoreTests(unittest.TestCase):
             with self.subTest(args=args), self.assertRaisesRegex(SetupError, 'usage: --hull-acl'):
                 self.run_command(*args)
 
-    def test_project_limit(self):
+    def test_full_read_acl_store_can_still_add_tunnel_grants(self):
         self.store.mkdir(mode=0o700, parents=True)
-        acls = [acl_entry(f'https://h{index}.example.org/') for index in range(mirror_policy.MAX_ACLS)]
+        acls = [acl_entry(f'https://h{index}.example.org/') for index in range(64)]
         acl.write_project(self.store, self.project, acls)
-        with self.assertRaisesRegex(SetupError, 'at most 64'):
+        with self.assertRaisesRegex(SetupError, 'at most 64 read ACLs'):
             self.run_command('add', 'https://more.example.org/')
+        tunnels = [tunnel_entry(f't{index}.example.org') for index in range(64)]
+        acl.write_tunnels(self.store, self.project, tunnels[:-1])
+        self.run_command('add', '--tunnel', tunnels[-1]['host'])
+        self.assertEqual(acl_snapshot(json.loads(self.launch('snapshot')[0])),
+                         {'schema': 1, 'acls': acls, 'tunnels': tunnels})
 
     def test_projects_are_separate_and_orphans_are_reported(self):
         self.run_command('add', 'https://docs.example.org/v2/')
@@ -407,16 +434,41 @@ class StoreTests(unittest.TestCase):
         self.assertTrue(self.tunnel_path(other).exists())
         self.assertNotIn(f'orphaned\t{self.project}', listing)
 
-    def test_tunnel_grants_share_the_project_limit(self):
+    def test_full_tunnel_grant_store_can_still_add_read_acls(self):
         self.store.mkdir(mode=0o700, parents=True)
-        acl.write_project(self.store, self.project, [acl_entry(f'https://h{index}.example.org/')
-                                                     for index in range(40)])
-        acl.write_tunnels(self.store, self.project, [tunnel_entry(f't{index}.example.org') for index in range(24)])
-        with self.assertRaisesRegex(SetupError, 'at most 64'):
+        tunnels = [tunnel_entry(f't{index}.example.org') for index in range(64)]
+        acl.write_tunnels(self.store, self.project, tunnels)
+        with self.assertRaisesRegex(SetupError, 'at most 64 tunnel grants'):
             self.run_command('add', '--tunnel', 'more.example.org')
-        with self.assertRaisesRegex(SetupError, 'at most 64'):
-            self.run_command('add', 'https://more.example.org/')
-        self.assertEqual(self.launch('count')[0], '64\n')
+        acls = [acl_entry(f'https://h{index}.example.org/') for index in range(64)]
+        acl.write_project(self.store, self.project, acls[:-1])
+        self.run_command('add', acls[-1]['rule'])
+        self.assertEqual(acl_snapshot(json.loads(self.launch('snapshot')[0])),
+                         {'schema': 1, 'acls': acls, 'tunnels': tunnels})
+
+    def test_snapshot_and_count_accept_a_mixed_version_store(self):
+        self.run_command('add', '--tunnel', 'github.com')
+        # An older wrapper can fill the read ACL file without seeing the tunnel file.
+        acls = [acl_entry(f'https://h{index}.example.org/') for index in range(64)]
+        acl.write_project(self.store, self.project, acls)
+        output, error = self.launch('snapshot')
+        self.assertEqual(acl_snapshot(json.loads(output)),
+                         {'schema': 1, 'acls': acls, 'tunnels': [tunnel_entry('github.com')]})
+        self.assertIn('project ACLs (65):', error)
+        self.assertEqual(self.launch('count')[0], '65\n')
+
+    def test_add_refuses_duplicate_ids_across_kinds(self):
+        rule, host = 'https://example.org/', 'example.org'
+        with unittest.mock.patch.object(mirror_policy, 'acl_id', return_value='1234abcd'):
+            self.run_command('add', rule)
+            with self.assertRaisesRegex(SetupError, 'already stored'):
+                self.run_command('add', '--tunnel', host)
+            self.assertFalse(self.tunnel_path().exists())
+            self.run_command('remove', '1234abcd')
+            self.run_command('add', '--tunnel', host)
+            with self.assertRaisesRegex(SetupError, 'already stored'):
+                self.run_command('add', rule)
+            self.assertEqual(self.launch('count')[0], '1\n')
 
     def test_unsafe_tunnel_files_are_refused_without_repair(self):
         self.run_command('add', '--tunnel', 'github.com')

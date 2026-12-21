@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-20
+Updated: 2026-12-21
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.
@@ -22,13 +22,13 @@ Updated: 2026-12-20
   `docs/validation.md`. On 2026-12-20 four wrappers moved their agent CLI pins
   (Claude Code 2.1.352, Codex 0.179.0, ACLI 1.3.43-stable, Pi 1.10.0); record
   "Agent CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
-  Their push passed hosted CI the same day. Antigravity 1.6.1 was merged
-  locally on 2026-12-20; OpenCode is held (see `open-items.md`).
-- **Product release:** the seven Hull products are at version 1.1.0, published
-  on 2026-12-11. `v1.2.0` is in progress (see `open-items.md`). On
-  2026-12-20 the seven products moved their runtime base to Node.js 24.24.0
-  (`node:24-bookworm-slim`) locally; `migrate-hull-runtime-node24` is merged
-  and archived, not pushed.
+  Their push passed hosted CI the same day. Antigravity 1.6.1 followed in
+  `hull-cobalt`; OpenCode is held at 2.4.4 (see `open-items.md`).
+- **Product release:** the seven Hull products are at version 1.2.0, published
+  on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
+  (`node:24-bookworm-slim`). The attestation signature check and the host runs
+  are pending. Record: `hull-core` `docs/validation.md`, "Product release
+  v1.2.0 (2026-12-21)".
 - **Toolchain kits:** the ten kits are released at v1.0.0, except
   `openspec-toolchain` at v1.0.1. All ten published `main` branches pin the
   published kit reference `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions).

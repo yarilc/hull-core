@@ -139,21 +139,34 @@ runtime base" in each wrapper's. The proxy base's emergency recheck kept its
 pin. On 2026-12-20 the user chose to close `v1.2.0` without waiting for
 OpenCode: `hull-slate` ships the held 2.4.4, and the release record names it.
 Step 3 is done: "Prepare v1.2.0 release metadata" in each product, with its
-checks in the commit body.
-- **Candidates:** the head of each product's `main` after that commit; in
-  `hull-core`, the shared memory commit that follows it. The archives and
-  their self-check logs are in `.scratch/release-v1.2.0/candidates/`.
-- **Until the `v1.2.0` tags:** commit nothing to these seven `main` branches
-  except the `release-smoke.json` record, because the smoke record requires
-  that nothing else changed since the candidate. Shared memory, records and
-  maintenance updates (OpenCode included) wait on branches.
-- **The user's steps:** push, the smoke on x86_64 and aarch64 recorded in
-  `release-smoke.json` and merged, a passing `verify` run on that commit,
-  the annotated tags, `tools/verify-published-release.py`.
+checks in the commit body. The user pushed, ran the smoke on 2026-12-20
+(x86_64 on WSL2, aarch64 on Apple Silicon macOS) and pushed the
+`release-smoke.json` merges; `hull-quartz` CI passed on its second attempt
+after a PowerShell Gallery 403 (run 50702675952).
+- **Published on 2026-12-21:** the six wrappers' `v1.2.0` releases. Their
+  tags are on the smoke merges (`hull-amber` `91d5946c64c6`, `hull-cobalt`
+  `fcc1e4b91230`, `hull-jade` `ba41a0df5c59`, `hull-opal` `826193d89e26`,
+  `hull-quartz` `f3adae11dd54`, `hull-slate` `3f803e491c56`).
+- **`hull-core`:** its release run failed on a test defect, fixed by the
+  maintenance update "Privacy test: runner variables (2026-12-21)" in its
+  `docs/validation.md`; nothing was published. The user chose to move its
+  pushed `v1.2.0` tag (first at `a1fb08008587`) to the new candidate: the
+  head of `main` after the shared memory commit that follows that fix. The
+  archives are in `.scratch/release-v1.2.0/candidates/hull-core/`.
+- **Until the moved tag:** commit nothing to `hull-core` `main` except its
+  `release-smoke.json` record. The wrappers' `main` branches are free again;
+  the OpenCode update still waits for the user's agreement.
+- **Next:** the user pushes `hull-core` `main` and runs the `hull-core` smoke
+  on x86_64 and aarch64; then the new `release-smoke.json`, a passing
+  `verify` run on its merge, the tag recreated there (the user deletes the
+  remote tag and pushes the new one), the release run, and
+  `tools/verify-published-release.py` for the seven products on a host with
+  `gh` logged in.
 - **Then:** the record "Product release v1.2.0 (date)" in `hull-core`
   `docs/validation.md`: the family update check, `hull-ref-20`, the held
   OpenCode 2.4.4, and per product the candidate, CI run, smoke runs, tag,
-  release URL and published-asset check, with the host runs pending.
+  release URL and published-asset check, with the host runs pending. Name
+  the `hull-quartz` CI retry and the `hull-core` tag move.
 - outside the release: the Rocky 9 test sample `9-ubi-init` `e24bdae399e3`
   is a candidate at 2026-12-21T17:57Z (the family update check's table).
 
@@ -261,6 +274,12 @@ modes on the macOS Podman Machine".
 
 ## Small cleanups
 
+- `hull-core` `test_privacy`
+  `test_documented_hook_commands_share_installation_with_linked_worktree`
+  fails when run alone in a session whose host name has no domain: the
+  linked worktree's commit stops with "Author identity unknown". It passes
+  within the module and on GitHub. Record: "Privacy test: runner variables
+  (2026-12-21)".
 - `powershell-toolchain/README.md` is the only kit README that does not list
   `hull-opal` among the wrappers.
 - `hull-core` `tests/test_alignment.py` `ADOPTION_PENDING` still holds the

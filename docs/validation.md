@@ -1,5 +1,69 @@
 # Validation record
 
+## Kit release v1.1.0 (2026-12-21)
+
+All ten Hull toolchain kits are published at `v1.1.0` on `kit-ref-6`
+(`cff7736`, Node.js 24 GitHub Actions). The `hull-core` smoke-record push
+(`0ca44b190edc`) also passed hosted CI `ci.yml` (`verify`, run `50903494739`,
+attempt 1).
+
+- **Update check:** "Kit update check (2026-12-21)" (`2026-12-21T16:19Z`),
+  which refreshed pins in seven kits (`al2023-systemd`, `docgen`, `go`,
+  `openspec`, `powershell`, `python`, `rocky9-systemd`), removed all nine
+  superseded kit plans, named Hull `v1.2.0` in the five language kits'
+  prerequisites, fixed stale Node.js 22 wording in `node-toolchain`, and
+  added `hull-opal` to `powershell-toolchain/README.md`.
+- **Held candidates:** `rockylinux:9-ubi-init` `e24bdae399e3` (161 identical
+  RPMs; 36 hours at `2026-12-21T17:57Z`) and `ubuntu:24.04` `541f4bc68ba6`
+  (identical `amd64`/`arm64` manifests; 36 hours at `2026-12-22T07:04Z`)
+  were under 36 hours at the check and stay outside `v1.1.0`.
+- **Smoke:** on 2026-12-21 the operator registered all ten updated
+  toolchains and confirmed every required offline smoke test and optional
+  mirror smoke test on both `x86_64` (Windows 11 with WSL, Podman Machine)
+  and `aarch64` (Apple Silicon macOS, Podman Machine) under Hull `v1.2.0`
+  ("Kit release v1.1.0 smoke record (2026-12-21)").
+
+### Candidates, gate and publication
+
+The candidate is the commit the operator smoke ran on. The tagged commit is
+the merge of its `release-smoke.json`, the only file changed after the
+candidate. CI is the `main` `ci.yml` run on the tagged commit (`verify`,
+attempt 1); Release run is the tag-triggered `release.yml` run (attempt 1).
+
+| Kit | Candidate | Tagged commit | CI run | Release run | Release |
+| --- | --- | --- | --- | --- | --- |
+| `al2023-systemd-toolchain` | `fd1c25c8ff1e` | `45bf3277d362` | 50903428822 | 50904299416 | [v1.1.0](https://github.com/yarilc/al2023-systemd-toolchain/releases/tag/v1.1.0), 11 files |
+| `docgen-toolchain` | `2bd504a7f0c1` | `1cb105c077bb` | 50903442178 | 50904313328 | [v1.1.0](https://github.com/yarilc/docgen-toolchain/releases/tag/v1.1.0), 27 files |
+| `go-toolchain` | `2169d903fa89` | `a9581e2d742a` | 50903456513 | 50904326895 | [v1.1.0](https://github.com/yarilc/go-toolchain/releases/tag/v1.1.0), 9 files |
+| `jvm-toolchain` | `1d62ac81080e` | `14533a66a68a` | 50903554501 | 50904420135 | [v1.1.0](https://github.com/yarilc/jvm-toolchain/releases/tag/v1.1.0), 11 files |
+| `node-toolchain` | `afb250476513` | `4347759113f7` | 50903566739 | 50904432384 | [v1.1.0](https://github.com/yarilc/node-toolchain/releases/tag/v1.1.0), 9 files |
+| `openspec-toolchain` | `8371d6d073b7` | `474e23c6779b` | 50903580693 | 50904448167 | [v1.1.0](https://github.com/yarilc/openspec-toolchain/releases/tag/v1.1.0), 12 files |
+| `powershell-toolchain` | `202ae4178f36` | `83c4936857f4` | 50903593383 | 50904460906 | [v1.1.0](https://github.com/yarilc/powershell-toolchain/releases/tag/v1.1.0), 9 files |
+| `python-toolchain` | `2651c00ed438` | `2c1f30e26bf9` | 50903608027 | 50904474849 | [v1.1.0](https://github.com/yarilc/python-toolchain/releases/tag/v1.1.0), 9 files |
+| `rocky9-systemd-toolchain` | `039a714b4134` | `38d2314f4a22` | 50903623357 | 50904488025 | [v1.1.0](https://github.com/yarilc/rocky9-systemd-toolchain/releases/tag/v1.1.0), 10 files |
+| `rust-toolchain` | `b9246a116abe` | `2320a00b17c9` | 50903639268 | 50904503853 | [v1.1.0](https://github.com/yarilc/rust-toolchain/releases/tag/v1.1.0), 9 files |
+
+### Published-asset check
+
+Run in the session on 2026-12-21, without `gh`, on the assets downloaded from
+all ten releases. Every kit passed every line:
+
+| Check | Result |
+| --- | --- |
+| Asset names | Exactly `<kit>-v1.1.0.tar.gz`, `<kit>-v1.1.0.zip` and `SHA256SUMS` |
+| Tag | Remote annotated tag `v1.1.0` and its peeled commit match the local tag and commit |
+| Release notes | Published release body matches `package_kit.py --extract-notes 1.1.0` |
+| Checksums | Downloaded files match `SHA256SUMS` and the GitHub API `digest` |
+| Rebuild | Both archives and `SHA256SUMS`, rebuilt from a clean clone at `v1.1.0` with `SOURCE_DATE_EPOCH` from the tagged commit, are byte-identical to the published ones |
+| `package_release.verify_archives(product=False)` | Identical trees, bytes and modes across tar and ZIP; zero repository records; nothing executed |
+| Attestation contents (public API, signature not verified) | One per archive (20 total), naming its SHA-256 digest, `.github/workflows/release.yml`, `refs/tags/v1.1.0` and the tagged commit |
+
+### Follow-up
+
+- On an operator host with `gh` logged in, verify the attestation signatures
+  for all ten kits:
+  `python3 -I tools/verify-published-release.py --kit v1.1.0 al2023-systemd-toolchain docgen-toolchain go-toolchain jvm-toolchain node-toolchain openspec-toolchain powershell-toolchain python-toolchain rocky9-systemd-toolchain rust-toolchain`.
+
 ## Kit release v1.1.0 smoke record (2026-12-21)
 
 Follow-up to "Kit release v1.1.0 candidates (2026-12-21)" and "PowerShell

@@ -1,23 +1,23 @@
 # Open items
 
-Updated: 2026-12-21
+Updated: 2026-12-22
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 
 ## `add-acl-tunnel-grants` follow-up
 
-Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
-`openspec/changes/archive/2026-12-20-add-acl-tunnel-grants`). Record:
-`hull-core` `docs/validation.md`, "Change `add-acl-tunnel-grants`".
+Merged into `main` on 2026-12-21 via `develop`, pushed at `eb49313` and
+archived as `openspec/changes/archive/2026-12-20-add-acl-tunnel-grants`.
+Record: `hull-core` `docs/validation.md`, "Change `add-acl-tunnel-grants`".
 - The merged history also carries the maintenance update "Privacy check:
   placeholder example address": the checker treats the bare local part
   `user` as synthetic, so the example `user@github.com` passes. The
   wrappers take it with the next `hull-ref-*`; the kits need a new
   `kit-ref-N` and their copy and manifest updates.
-- Include `separate-acl-and-tunnel-grant-limits` in the next `hull-ref-*` and
-  propagate the shared files to the six wrappers with `tools/propagate.py`
-  (dry run first).
+- Include `separate-acl-and-tunnel-grant-limits` (archived on 2026-12-21,
+  pushed at `eb49313`) in the next `hull-ref-*` and propagate the shared
+  files to the six wrappers with `tools/propagate.py` (dry run first).
 - Host follow-up: the `--qualification` and `--network` runner modes first
   (mirror CONNECT gate checks and the new mirror runtime case), then the
   other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`
@@ -25,9 +25,10 @@ Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
 
 ## `always-start-session-engine` follow-up
 
-Merged into `main` on 2026-12-21 via `develop` (awaiting push; archived as
-`openspec/changes/archive/2026-12-20-always-start-session-engine`). Record:
-`hull-core` `docs/validation.md`, "Change `always-start-session-engine`".
+Merged into `main` on 2026-12-21 via `develop`, pushed at `eb49313` and
+archived as `openspec/changes/archive/2026-12-20-always-start-session-engine`.
+Record: `hull-core` `docs/validation.md`, "Change
+`always-start-session-engine`".
 - The record's "Follow-up after closure" lists the host runs that wait for a
   release carrying the change: the runner modes on WSL and the native Linux
   host, the first image added during a macOS session, the Windows sessions

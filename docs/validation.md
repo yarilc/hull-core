@@ -1,5 +1,18 @@
 # Validation record
 
+## Push of `main` at `eb49313` (2026-12-21)
+
+The user pushed `main` at `eb49313` (`eb49313777dc45bddec08515d453b34d7c741088`).
+The push carries the merge of `develop` at `766ea8a` and its record at
+`ce93976` ("Merge of `develop` into `main`" below, written before the push).
+It also carries the change `separate-acl-and-tunnel-grant-limits`, merged at
+`28ffe0a` and archived at `fa83f45`.
+
+Confirmed on 2026-12-22 against the public ref (`git ls-remote`) and the
+GitHub Actions API (`actions/workflows/ci.yml/runs?head_sha=<commit>`):
+GitHub's `refs/heads/main` is `eb49313`, and `ci.yml` run `50926413015`
+(push event) passed on attempt 1, completing at 2026-12-21T23:38Z.
+
 ## Change `separate-acl-and-tunnel-grant-limits` (2026-12-21)
 
 A project can hold 64 read ACLs and 64 tunnel grants. Store writes and launch

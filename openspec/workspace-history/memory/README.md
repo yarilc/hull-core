@@ -1,6 +1,6 @@
 # Shared agent memory
 
-Updated: 2026-12-21
+Updated: 2026-12-22
 
 What every agent of the Hull family should know about this workspace that no
 repository records: where the family stands, open follow-ups, how the user
@@ -32,9 +32,9 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 ## Index
 
 - [status.md](status.md): releases, adoptions, published refs, CI and operator
-  hosts. Updated 2026-12-21.
+  hosts. Updated 2026-12-22.
 - [open-items.md](open-items.md): pending follow-ups and backlog, with links or
-  references to their records and changes. Updated 2026-12-21.
+  references to their records and changes. Updated 2026-12-22.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: limits, subagent runs, OpenSpec, maintenance,
   releases and adoptions, kits. Updated 2026-12-20.

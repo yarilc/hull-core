@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-21
+Updated: 2026-12-22
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.
@@ -37,13 +37,13 @@ Updated: 2026-12-21
   `57322312d942` run `50851909969` moving `tools/powershell.Containerfile`
   to `77715ec065db`, `0ca44b190edc` run `50903494739`, `588115714ad4` run
   `50906907255`, and `16d4846f300c` run `50913783237`) passed hosted CI on
-  2026-12-21. On 2026-12-21 `develop` (`cf63fe3`, carrying
-  `add-acl-tunnel-grants`, the privacy placeholder fix and
-  `always-start-session-engine`) was merged locally into `main` (`766ea8a`,
-  awaiting push). `separate-acl-and-tunnel-grant-limits` resolves the shared
-  store defect before propagation. Tagging `hull-ref-21`/`kit-ref-7`,
-  propagating to wrappers/kits and deleting the merged local branches wait
-  for the user's request (see `open-items.md`).
+  2026-12-21. `hull-core` `main` then took `develop` (`add-acl-tunnel-grants`,
+  the privacy placeholder fix and `always-start-session-engine`) and
+  `separate-acl-and-tunnel-grant-limits`, which resolves the shared store
+  defect before propagation. The user pushed them at `eb49313`, which passed
+  hosted CI. Record: `hull-core` `docs/validation.md`, "Push of `main` at
+  `eb49313` (2026-12-21)". Tagging `hull-ref-21`/`kit-ref-7` and propagating
+  to wrappers and kits wait for the user's request (see `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

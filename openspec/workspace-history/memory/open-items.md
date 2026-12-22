@@ -185,9 +185,18 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
 ## Two-cycle process follow-up
 
 The `hull-core` change `define-two-cycle-process` is merged and archived.
-Its push passed hosted CI in the 17 repositories on 2026-12-20. Next is the
-family update check tool. The `v1.2.0` record holds the pending host runs. See
-the [release cycles guide](../../../docs/release-cycles.md).
+Its push passed hosted CI in the 17 repositories on 2026-12-20. The `v1.2.0`
+record holds the pending host runs. See the
+[release cycles guide](../../../docs/release-cycles.md).
+
+Its next step, the family update check tool (`add-update-check-tool`), was
+merged into `hull-core` `main` on 2026-12-22 and awaits the push. Then check
+hosted CI on the exact commit. Start the next family update check, for a
+product release or for the kits, from `python3 -I tools/update-check.py check`
+("Running a check" in `docs/propagation.md`). The trial in
+[its record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22)
+names candidates and pending releases as of 2026-12-22T08:32Z, which that
+check reviews.
 
 The change also decided the twelve set-aside plans: all twelve are now closed
 (the three product plans on 2026-12-20 and 2026-12-21; the nine kit plans

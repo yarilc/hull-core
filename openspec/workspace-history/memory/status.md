@@ -7,6 +7,11 @@ Updated: 2026-12-22
   The user pushed the 17 `main` branches on 2026-12-20, and hosted CI
   passed at every published commit. Family parity is aligned.
   [Validation record](../../../docs/validation.md#change-define-two-cycle-process-2026-12-20).
+- **Update check tool:** `add-update-check-tool` was merged into `hull-core`
+  `main` on 2026-12-22 and awaits the push. `tools/update-check.py` and the
+  inventory `tools/update-inputs.json` (41 inputs of the 17 repositories) add
+  the `upstream-update-check` spec.
+  [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine
   refresh, and the privacy gate to the wrappers. The user reported its push on

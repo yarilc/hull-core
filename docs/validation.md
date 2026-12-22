@@ -1,5 +1,194 @@
 # Validation record
 
+## Change `add-update-check-tool` (2026-12-22)
+
+The branch `add-update-check-tool` started from `main` at
+`370a8220b4f009c50e7253fa6ec760cf6275128e`, the commit named when the change
+was planned. It adds `tools/update-check.py`, the family inventory
+`tools/update-inputs.json`, the `update-check` and `pinned-test-modules`
+areas of the test map, and the guidance in `docs/propagation.md` and
+`docs/release-cycles.md`. No file of the 16 sibling checkouts changed:
+`git status --porcelain` was empty in each after every run.
+
+### Inventory
+
+`python3 -I tools/update-check.py inventory`, run from `hull-core` on the
+workspace, exited 0. It read 41 inputs, 20 `products` and 21 `kits`, from 248
+locations in the 17 checkouts. It found no inventory gap and no copy that
+differs from its owner. The scan uses 11 patterns and 5 skip rules (Markdown,
+OpenSpec, `release-smoke.json`, the recipe version of `rocky9-systemd`, which
+is the kit's own version, and the synthetic answers of the tests). The
+inventory's SHA-256 is
+`ed27703f9712043d665960be67f6bc7d131189729184f7720a1501aa50b18f4a`.
+
+A hand comparison found every input of "Family update check for product
+release v1.2.0 (2026-12-20)" and "Kit update check (2026-12-21)" in the
+inventory. The Rocky 9 mirror revision `9-<arch>-1` stays out: both records
+call it the kit's own revision of the live Rocky 9 mirrors, with nothing to
+admit. The OpenSpec bundle is two inputs, the CLI and its lock. The Actions
+and PSScriptAnalyzer are each one input for the products and one for the
+kits, whose owner is `toolchain-kit/.github/workflows` in `hull-core`.
+
+The scan found these beyond the two records:
+- the inputs `powershell-lint`, PowerShell 7.6.11 of `tools/powershell.sh`,
+  and `mirror-validate-al2023`, the Amazon Linux 2023 GUID `ef51fd8bd6ba` of
+  `tools/mirror-validate.sh` and `tools/mirror-validate.ps1`;
+- PSScriptAnalyzer 1.25.0 in the CI workflow of the 17 repositories and of
+  `toolchain-kit`, and in `powershell-toolchain` `build.sh` and
+  `tests/smoke.sh`;
+- copies in tests: the Go, Temurin and Maven digests in `go-toolchain` and
+  `jvm-toolchain` `tests/test_build_sh.py`, the Rocky 9 digests in
+  `rocky9-systemd-toolchain` `tests/test_build_sh.py`, the Ubuntu digest in
+  `docgen-toolchain` `tests/host/test_build_sh.py`, the GUID in
+  `al2023-systemd-toolchain` `tests/build_ps1_tests.ps1`, and the base digest
+  and versions in `powershell-toolchain` `build.sh` and `tests/smoke.sh`;
+- the `tested.cli` version in the six wrapper policies, the release URLs of
+  the Antigravity and OpenCode `Containerfile`s, and the Alpine `amd64`
+  digest and Node.js 24 recipe of `tools/windows-validate.ps1`.
+
+### Support windows
+
+The dated ends were read on 2026-12-22 from each vendor's page. A month-only
+end counts as the first day of that month.
+
+| Line | End | Page |
+| --- | --- | --- |
+| Node.js 24 | 2028-04-30 | `github.com/nodejs/Release/blob/main/schedule.json` |
+| Python 3.11 | 2027-10-01 | `devguide.python.org/versions/` |
+| Python 3.13 | 2029-10-01 | `devguide.python.org/versions/` |
+| Alpine 3.25 | 2028-11-01 | `alpinelinux.org/releases.json` |
+| .NET 10 | 2028-11-14 | `dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json` |
+| PowerShell 7.6 | 2028-11-14 | `learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle` |
+| Rocky Linux 9 | 2032-05-31 | `docs.rockylinux.org/releases/` |
+| Amazon Linux 2023 | 2029-06-30 | `docs.aws.amazon.com/linux/al2023/ug/release-cadence.html` |
+| Temurin 21 | 2031-09-01 | `adoptium.net/support/` ("at least Sep 2031") |
+| Ubuntu 24.04 | 2029-05-01 | `ubuntu.com/about/release-cycle` |
+
+The other 23 inputs give a reason for having no dated end: the agent CLIs,
+Podman, ShellCheck, PSScriptAnalyzer, the Actions, Go 1.27 (until Go 1.29),
+Maven 3.9, Rust stable, OpenSpec, uv and the two locks. No dated end falls
+within 180 days.
+
+### Red and green
+
+The unit runs used prepared scripts with their own `HULL_TEST_TMPDIR` under
+`.scratch/add-update-check-tool/`, `PATH=/usr/bin:/bin` and `timeout 590`.
+
+| Step | Result |
+| --- | --- |
+| 1.1, before the tool | The inventory cases failed: 6 tests with 10 failures and 7 tests with 7 failures, all on the missing `tools/update-check.py`. |
+| 1.2 | 13 inventory tests passed. Both files parsed with the Python 3.9 grammar. |
+| 3.1, before the check code | 44 tests, 31 errors; the 13 inventory tests passed. |
+| 3.2 to 3.5 | 44 tests, 3 errors: only the guard cases, which read the inventory of task 2.1. |
+| 2.1 to 2.3 | 44 tests passed with the real inventory. |
+| Each trial fix (5.1) | Its new cases failed on the previous commit in a disposable worktree, then passed. |
+| Final, at `7972cf3` | `test_areas`, `test_propagate` and `test_update_check`: 133 tests passed, 1 skipped (`needs the hull-ref-52 and hull-ref-53 tags`). |
+
+### Guard and test selection
+
+In a disposable worktree of `a2d9afb`, a digest line appended to
+`tests/test_runtime.py` made `test_this_checkout_is_covered` fail, naming
+`hull-core/tests/test_runtime.py:1106`. The same run named the synthetic
+digests of `tests/fixtures/update-check/answers.json`, tracked since that
+commit. The scan now skips that directory. The worktree was removed.
+
+`test_update_check` joined the areas `runtime-image`, `proxy-image`,
+`guard`, `engine`, `windows`, `mirror-validation`, `lint-tools`,
+`github-releases` and `toolchain-kit`. The new `pinned-test-modules` area
+holds the test modules with pins. The test helpers with pins
+(`tests/systemd-sample.Containerfile`, `tests/mirror_rpm_runtime.py`) stay
+helpers: `test_update_check` names them. Its guard checks that every
+`hull-core` location selects the module. On a lone scratch edit of
+`network/Containerfile`, reverted afterwards, the selector printed
+`test_image_pins test_setup test_update_check` (`map sha256
+8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`).
+
+The offline commands of the new guidance ran as written:
+- `inventory` exited 0;
+- `inventory --repo hull-core --group products` exited 0;
+- `inventory --input nope` exited 2.
+
+### Trial check
+
+The trial ran `check --group products` and `check --group kits` with direct
+network access, each also with `--json`. It is not an update check and
+admits nothing. Its outputs stayed under the scratch directory. The first
+runs, at 08:03Z and 08:07Z, showed six defects. Each was fixed with a test
+case:
+
+| Defect | Fix |
+| --- | --- |
+| The PowerShell Gallery's `VersionDownloadCount` was read as a PSScriptAnalyzer version (`567` to `11532972`). | The adapter matches whole element names (`51aa37d`). |
+| 118 Codex alpha builds were marked as bursts. | Only general-availability releases form a burst (`51aa37d`). |
+| Transitive packages of the OpenSpec lock were offered at majors that no dependent accepts, such as `@inquirer/ansi` 3.0.0 against `^2.1.2`. | A locked npm package's line is the ranges its dependents declare. The lock root declares none. This follows the kit record's practice: the lock follows OpenSpec (`1824ab5`). |
+| `python-build-standalone` was unavailable: a page of 100 releases returned HTTP 504. Each release carries 991 assets, and 10 releases take 17.8 MB. | A `github-releases` source may set `per_page`, and this input uses 10 (`ac00b9b`). |
+| Kit rows repeated the owner's repository after the name. | The owner follows the name only when the name does not give it (`d88e518`). |
+| Docker Hub lists Windows images under `amd64`, so Temurin's `amd64` child was read from a Windows image. A tag that held only some pinned forms was called "nothing newer". | Only Linux images are children, on Docker Hub and in OCI indexes. Such a tag is a release for the review, with a signal that names the forms it still holds (`15c0031`, `7972cf3`). |
+
+The final runs at `d88e518` (08:25Z to 08:27Z) exited 0 for both groups, in
+the draft and in JSON, with no input unavailable. At `7972cf3` (08:31Z and
+08:32Z), the kits draft and the products image inputs ran again and exited 0.
+The four full runs took 42 of the 60 unauthenticated GitHub requests of the
+hour. Against the latest records and the pins on `main`:
+- **Products.** Claude Code 2.1.352 is what `stable` designates, so 2.1.353
+  to 2.1.355 are outside the channel. Codex has only 0.180.0 alphas after
+  0.179.0. Antigravity 1.6.2 is pending until 2026-12-23T19:01Z, counted from
+  its GitHub time, which is later than the artifact's `Last-Modified`. Pi
+  1.11.0 is pending until 2026-12-23T10:24Z. OpenCode 2.6.6 (2026-12-20T07:28Z)
+  is a candidate for review. ACLI's `latest` has the pinned build's ETag.
+- **Products, images.** The Rocky 9 sample is a candidate
+  (`e24bdae399e3`, 2026-12-20T05:57Z). So is the GUID `1440aede5294`, which
+  the AL2023 kit already pins, for `tools/mirror-validate`.
+- **Kits.** Temurin's `21-jdk` index was pushed again on
+  2026-12-11T02:18Z when Windows images joined it. Its Linux children
+  `66219c4020fd` and `d0f10a14974e` are unchanged, as the kit record found.
+  The Rocky 9 images (`e24bdae399e3`) and Ubuntu 24.04 (`541f4bc68ba6`,
+  2026-12-20T19:04Z) are candidates. The snapshots `20261221T000000Z` and
+  `20261222T000000Z` are pending. OpenSpec 2.4.2 is pending until
+  2026-12-23T06:38Z, and the lock's `chardet` 2.2.1 until 2026-12-23T08:25Z.
+  OSV lists the 22 known `tar` 7.5.24 advisories, which the kit record found
+  outside the family's use.
+- Every other input has nothing newer, which matches its pin on `main`.
+
+### Working-session checks
+
+Claude Haiku subagents ran the checks from prepared scripts, each with its
+own log, and every report was checked against its log. The Python 3.9
+compile was the only container check.
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_areas test_propagate test_update_check` | 133 tests passed, 1 skipped (above). |
+| Python 3.9 compile in `localhost/al2023-systemd:1.1.0` (`2f5d3803c584`, `--network=none`) | Both files compiled under Python 3.9.25. The selector names a Rocky 9 image, and the plan named this one. Both provide Python 3.9.25. |
+| `git diff --check main HEAD`, `render_docs.py --check`, `legacy-names.py` and `legacy-names.py .` | Passed. |
+| `openspec validate add-update-check-tool --strict` | Passed. |
+
+Output of `python3 -I tools/select-tests.py main HEAD`
+
+```text
+12 changed paths since main to HEAD, tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_areas test_propagate test_update_check
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_update_check.py tools/update-check.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate add-update-check-tool --strict
+map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
+```
+
+All selected checks were available in the session.
+
+### Follow-up after closure
+
+- Pending: the user pushes `hull-core` `main`. Then check hosted CI on the
+  exact commit, `test_update_check` and `test_areas` included.
+- Pending: the first real use is the next family update check, for a product
+  release or for the kits, when the user asks. Its record starts from the
+  tool's draft, and its review decides the candidates that the trial saw.
+
 ## Change `clean-alignment-pending-and-privacy-clone` (2026-12-22)
 
 The branch started from `fabf8cafe0796988b20d0a42bfaf44bfd3f50527`. All six

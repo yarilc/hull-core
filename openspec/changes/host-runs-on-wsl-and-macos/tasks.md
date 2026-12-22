@@ -1,10 +1,10 @@
 # Tasks
 
-Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspace root, with one directory and one log per subagent or runner run. Runner modes run one at a time, with at most two containers at once. Host unit checks run in parallel Claude Haiku subagents. Each subagent gets a prepared script that sets the working directory, a `PATH` without `/usr/local/bin`, a new `HULL_TEST_TMPDIR` under its scratch directory and `timeout 590`. `test_launcher` and `test_wrapper` also get a `TMPDIR` under `/hull-scratch/host-runs-on-wsl-and-macos/` (shared memory, "Test storage on the macOS `virtiofs` workspace"). Every report is checked against its log.
+Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspace root, with one directory and one log per subagent or runner run. Runner modes run one at a time, with at most two containers at once. Host unit checks run in parallel subagents on a cheaper, faster model, to spend fewer tokens. Each subagent gets a prepared script that sets the working directory, a `PATH` without `/usr/local/bin`, a new `HULL_TEST_TMPDIR` under its scratch directory and `timeout 590`. `test_launcher` and `test_wrapper` also get a `TMPDIR` under `/hull-scratch/host-runs-on-wsl-and-macos/` (shared memory, "Test storage on the macOS `virtiofs` workspace"). Every report is checked against its log.
 
 ## 1. Baseline in `hull-core`
 
-- [ ] 1.1 On the branch `host-runs-on-wsl-and-macos`, before any code edit, run `python3 -B tools/parallel_tests.py test_setup test_session test_image_pins test_update_check test_propagate test_release_run test_adoption_run test_guard test_mirror_validate test_areas` in Haiku subagents. Also run `python3 -I tools/update-check.py inventory --input rocky-sample` and `--input guard-alpine`.
+- [ ] 1.1 On the branch `host-runs-on-wsl-and-macos`, before any code edit, run `python3 -B tools/parallel_tests.py test_setup test_session test_image_pins test_update_check test_propagate test_release_run test_adoption_run test_guard test_mirror_validate test_areas` in subagents on a cheaper, faster model. Also run `python3 -I tools/update-check.py inventory --input rocky-sample` and `--input guard-alpine`.
 
   Verify that the scratch notes list:
   - each failing test ID with its reason;
@@ -113,7 +113,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 ## 5. `hull-core` checks and commit
 
 - [ ] 5.1 Run `python3 -I tools/select-tests.py` for the branch's changes, and keep its output and `map sha256` for the record. Run everything it prints:
-  - unit modules through `tools/parallel_tests.py`, in Haiku subagents, with `test_launcher` alone;
+  - unit modules through `tools/parallel_tests.py`, in subagents on a cheaper, faster model, with `test_launcher` alone;
   - lint, and the checks: `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, and `openspec validate host-runs-on-wsl-and-macos --strict`;
   - runner modes one at a time, as 1.2 allows.
 
@@ -140,7 +140,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `hull-quartz`'s replacement of the fake engine's architecture stays until its next adoption (D8).
 
   Verify as in 6.1.
-- [ ] 6.4 Run the branch checks of each wrapper in Haiku subagents, and commit with the co-author trailer:
+- [ ] 6.4 Run the branch checks of each wrapper in subagents on a cheaper, faster model, and commit with the co-author trailer:
   - the checklist's unit command, `python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_image_pins tests.test_setup_wrapper`, with `HULL_TEST_TMPDIR` on a private directory;
   - `bash ../hull-core/tools/shellcheck.sh .`, when 1.2 allows it;
   - `python3 -I ../hull-core/tools/legacy-names.py .` and `git diff --check`;

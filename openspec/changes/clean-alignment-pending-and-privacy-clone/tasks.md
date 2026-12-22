@@ -53,11 +53,11 @@ Session scratch goes under `.scratch/clean-alignment-pending-and-privacy-clone/`
   - in `README.md`, update the `Updated:` lines.
 
   Verify that each new entry names its record, and that no entry names the user or an account.
-- [ ] 4.3 Commit the records, then merge the branch into `main` with `--no-ff` using `Merge clean-alignment-pending-and-privacy-clone`. Verify:
+- [x] 4.3 Commit the records, then merge the branch into `main` with `--no-ff` using `Merge clean-alignment-pending-and-privacy-clone`. Verify:
   - `python3 -B tools/parallel_tests.py test_alignment test_privacy` passes on `main`;
   - `python3 -I .github/scripts/privacy.py check --ref refs/heads/main` passes;
   - `git status --short` is empty.
-- [ ] 4.4 Check the contents of `.scratch/clean-alignment-pending-and-privacy-clone/` and of `/hull-scratch/clean-alignment-pending-and-privacy-clone/`, then remove both. Verify that neither directory exists, and that `git worktree list` in `hull-core` shows only the main checkout.
+- [x] 4.4 Check the contents of `.scratch/clean-alignment-pending-and-privacy-clone/` and of `/hull-scratch/clean-alignment-pending-and-privacy-clone/`, then remove both. Verify that neither directory exists, and that `git worktree list` in `hull-core` shows only the main checkout.
 
 ## Workflow follow-up
 

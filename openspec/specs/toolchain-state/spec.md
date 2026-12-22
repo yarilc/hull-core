@@ -168,13 +168,17 @@ The shared code SHALL list every family product's configuration directory, share
 - **THEN** the reference test fails naming that sibling and the table
 
 #### Scenario: Amber moves off the bundled OpenSpec release
-- **WHEN** Amber's manifest no longer pins the release that bundled OpenSpec
-- **THEN** the legacy exception for `.config/openspec` no longer suppresses the table difference and is no longer treated as pending
+- **WHEN** Amber's manifest no longer pins the release that bundled OpenSpec and Amber's checkout still declares `.config/openspec`
+- **THEN** the reference test fails, naming Amber and the path, because no adoption-pending entry covers it
 
 #### Scenario: Siblings transition off hull-ref-17 onto four-class storage paths
-- **WHEN** `setup/family-paths.json` records the migrated `cache_dirs`, `scratch_dirs`, `shared_dirs`, and `agent_mounts` entries for `hull-opal`, `hull-quartz`, and `hull-slate`
-- **THEN** the adoption-pending exceptions suppress table differences for a sibling only while that sibling's manifest still pins `hull-ref-17`
-- **AND** once a sibling adopts `hull-ref-18`, any unmigrated path difference fails the alignment test immediately and the legacy pin exception is no longer treated as pending
+- **WHEN** `hull-opal`, `hull-quartz` or `hull-slate` pins a tag after `hull-ref-17` and its checkout still declares a path that the table does not list for it
+- **THEN** the reference test fails, naming the product and the path, because no adoption-pending entry covers it
+
+#### Scenario: Adoption-pending entry follows the product's pin
+- **WHEN** an adoption-pending entry names a product, a path kind, a path and a reference tag, and the product's checkout differs from the table only by that path
+- **THEN** the reference test passes while the product's manifest pins that tag
+- **AND** once the manifest pins another tag, the same difference fails the test, naming the product and the path
 
 #### Scenario: Sibling checkout absent
 - **WHEN** the reference test runs without a sibling checkout

@@ -50,6 +50,11 @@ Updated: 2026-12-22
   "Change `fix-hull-ref-20-adoption-defects` (2026-12-22)". Tagging
   `hull-ref-21`/`kit-ref-7` and propagating to wrappers and kits wait for the
   user's request (see `open-items.md`).
+- **Local, not pushed:** `hull-core` `main` holds
+  `clean-alignment-pending-and-privacy-clone`, merged and archived on
+  2026-12-22. Record: `hull-core` `docs/validation.md`, "Change
+  `clean-alignment-pending-and-privacy-clone` (2026-12-22)". Its hosted CI
+  waits for the user's push.
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

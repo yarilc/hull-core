@@ -73,6 +73,24 @@ map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
 
 All selected checks were available in the session.
 
+### Archive (2026-12-22)
+
+Synced the modified requirement "Family reserved-path table" into
+`toolchain-state`. The scenarios "Amber moves off the bundled OpenSpec
+release" and "Siblings transition off hull-ref-17 onto four-class storage
+paths" keep their names and now state that no adoption-pending entry covers
+those paths. The new scenario "Adoption-pending entry follows the product's
+pin" follows them. The requirement text, the spec's title, purpose and other
+requirements are unchanged. The change is archived in
+[`2026-12-22-clean-alignment-pending-and-privacy-clone`](../openspec/changes/archive/2026-12-22-clean-alignment-pending-and-privacy-clone/proposal.md).
+
+The selector (`map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate clean-alignment-pending-and-privacy-clone --strict` and
+`openspec validate toolchain-state --strict --type spec`. All four passed.
+The change was validated before the move. `openspec validate --specs`
+passed all 41 specs, with the existing length warnings.
+
 ### Follow-up after closure
 
 - Check hosted CI after the user pushes the exact `hull-core` `main` commit.

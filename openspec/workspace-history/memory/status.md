@@ -52,16 +52,21 @@ Updated: 2026-12-22
   `50931802655`), `fix-hull-ref-20-adoption-defects` at `501c5d2` (run
   `50938903551`), the open-items cleanup at `fabf8ca` (run `50940869457`),
   `clean-alignment-pending-and-privacy-clone` at `370a822` (run `50945911155`
-  failed at `Host unit tests`; job logs require authentication) and
+  failed at `Host unit tests`; job logs require authentication),
   `add-update-check-tool` at `361c266` (run `51013116450` passed `verify` in
   full on attempt 1 with `tests/test_alignment.py` and `tests/test_privacy.py`
-  unchanged). Earlier record pushes also passed hosted CI:
+  unchanged), `verify-archives-on-macos` and `add-relay-memory-denial-test`
+  at `d594ba7` (run `51076686265`) and `tune-session-engine-capacity` at
+  `ee0a304` (run `51095611095`). Earlier record pushes also passed hosted CI:
   `openspec-toolchain` `1f1ab4d` (run `50931873048`), `hull-opal` `168b5c2`
   (run `50940891859`) and `hull-quartz` `f221f0b` (run `50940902951`).
   Records: `hull-core` `docs/validation.md`, "Push of `main` at `eb49313`
   (2026-12-21)", "Change `fix-hull-ref-20-adoption-defects` (2026-12-22)",
-  "Change `clean-alignment-pending-and-privacy-clone` (2026-12-22)" and
-  "Change `add-update-check-tool` (2026-12-22)". Tagging
+  "Change `clean-alignment-pending-and-privacy-clone` (2026-12-22)",
+  "Change `add-update-check-tool` (2026-12-22)", "Change
+  `verify-archives-on-macos` (2026-12-22)", "Change
+  `add-relay-memory-denial-test` (2026-12-22)" and "Change
+  `tune-session-engine-capacity` (2026-12-22)". Tagging
   `hull-ref-21`/`kit-ref-7` and propagating to wrappers and kits wait for the
   user's request (see `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,

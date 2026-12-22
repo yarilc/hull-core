@@ -97,7 +97,7 @@ Follow-up after closure:
   release. Check exec exit status through `DOCKER_HOST` with a Docker-compatible
   client such as Testcontainers.
 - Include the shared launcher and engine configuration in the next reference
-  release and wrapper adoption. The local merge awaits push and CI.
+  release and wrapper adoption.
 
 Review fixes (`b0a293b`, 2026-12-22). A verification of the change against
 its artifacts found three gaps, fixed on the branch
@@ -155,6 +155,20 @@ not touch; a `git archive` export of `main` reported the same warning.
 `openspec validate --specs` passed all 42 specs, and no active change remains.
 
 The follow-up above is unchanged.
+
+### Hosted CI after the push (2026-12-22)
+
+The user pushed `hull-core` `main` at `ee0a304`
+(`ee0a30437de6cede10edd0df7123d14ec1c3be02`). Confirmed on 2026-12-22
+against the public ref (`git ls-remote`) and the GitHub Actions API
+(`actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs`): GitHub's `refs/heads/main` matches `ee0a304`, and
+`ci.yml` run [`51095611095`](https://github.com/yarilc/hull-core/actions/runs/51095611095)
+(`verify`, `push` event) passed on attempt 1, completing at
+2026-12-22T15:30:48Z (`Host unit tests` and `Release packaging dry-run`
+included). The merged local branches `tune-session-engine-capacity`,
+`refine-tune-session-engine-capacity` and
+`archive-tune-session-engine-capacity` were deleted.
 
 ## Change `add-relay-memory-denial-test` (2026-12-22)
 
@@ -250,6 +264,20 @@ change remains.
 
 The follow-up above is unchanged.
 
+### Hosted CI after the push (2026-12-22)
+
+The user pushed `hull-core` `main` at `d594ba7`
+(`d594ba733ad24f1fdf5fed8db4e0f40c1c90dbae`). Confirmed on 2026-12-22
+against the public ref (`git ls-remote`, now at `ee0a304`) and the GitHub
+Actions API (`actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs`): `ci.yml` run
+[`51076686265`](https://github.com/yarilc/hull-core/actions/runs/51076686265)
+(`verify`, `push` event) passed on attempt 1, completing at
+2026-12-22T14:05:49Z (`Host unit tests` and `Release packaging dry-run`
+included). The subsequent push `ee0a304` also passed `verify` in full (run
+`51095611095`). The merged local branches `add-relay-memory-denial-test` and
+`archive-add-relay-memory-denial-test` were deleted.
+
 ## Change `verify-archives-on-macos` (2026-12-22)
 
 The packager's extracted-archive self-check previously rejected the help
@@ -327,9 +355,21 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
 the change was validated at its active path. `openspec validate --specs`
 passed all 42 specs.
 
+### Hosted CI after the push (2026-12-22)
+
+The user pushed `hull-core` `main` at `d594ba7`
+(`d594ba733ad24f1fdf5fed8db4e0f40c1c90dbae`), carrying this change and
+`add-relay-memory-denial-test`. Confirmed on 2026-12-22 against the GitHub
+Actions API (`actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs`): `ci.yml` run
+[`51076686265`](https://github.com/yarilc/hull-core/actions/runs/51076686265)
+(`verify`, `push` event) passed on attempt 1, completing at
+2026-12-22T14:05:49Z (`Host unit tests` and `Release packaging dry-run`
+included). The merged local branches `verify-archives-on-macos` and
+`archive-verify-archives-on-macos` were deleted.
+
 ### Follow-up after closure
 
-- Check hosted CI on the exact commit after the user pushes `hull-core` `main`.
 - On a real Mac, run the candidate archive self-check and
   `tools/verify-published-release.py v1.2.0` for all seven products. This
   Linux session exercised the macOS entry through forced Darwin dispatch.

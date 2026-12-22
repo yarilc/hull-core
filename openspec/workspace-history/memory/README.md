@@ -33,7 +33,7 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 
 - [status.md](status.md): releases, adoptions, local merges, published refs,
   CI and operator hosts. Updated 2026-12-22.
-- [open-items.md](open-items.md): the next reference release, the host runs
+- [open-items.md](open-items.md): the push of `hull-ref-21`, the host runs
   of the next product release, real-account checks and candidate changes,
   with links to their records. Updated 2026-12-22.
 - [working-practices.md](working-practices.md): how the user wants work done,

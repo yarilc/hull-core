@@ -13,15 +13,18 @@ Updated: 2026-12-22
   `tools/update-check.py` and the inventory `tools/update-inputs.json` (41
   inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
-- **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
-  the guard compiler on Alpine 3.25.1, the proxy base and session engine
-  refresh, and the privacy gate to the wrappers. The user reported its push on
-  2026-12-19, before the proxy base's emergency recheck, which kept the pin
-  on 2026-12-20. Record: `hull-core`
-  `docs/validation.md`, "Release `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19, and their
-  `main` was pushed the same day. Each record is "Adoption of `hull-ref-20`" in the wrapper's
-  `docs/validation.md`. The `hull-opal` (`9753efc`, run `50938926093`) and
+- **Reference release:** `hull-ref-21` (annotated tag on the merge `ac7cbfe`,
+  2026-12-22), local and not pushed. It carries tunnel grants, the engine in
+  every session, the engine capacity tuning and the other changes merged after
+  `hull-ref-20`. Record: `hull-core` `docs/validation.md`, "Release
+  `hull-ref-21` (2026-12-22)". The previous tag, `hull-ref-20` (`1c28598`,
+  2026-12-19), is published; its record is "Release `hull-ref-20`".
+- **Wrappers:** all six adopted `hull-ref-21` on 2026-12-22 in their local
+  `main`, with the family parity sync; nothing is pushed. Each record is
+  "Adoption of `hull-ref-21`" in the wrapper's `docs/validation.md`. The
+  `hull-core` `main` (from `68a7308` on) and the tag wait for the same push.
+  Before, all six adopted `hull-ref-20` on 2026-12-19, and their `main` was
+  pushed the same day ("Adoption of `hull-ref-20`"). The `hull-opal` (`9753efc`, run `50938926093`) and
   `hull-quartz` (`3e094c3`, run `50938937982`) runtime test fixes were pushed
   on 2026-12-22 and passed hosted CI.
   [Adoption defect validation](../../../docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
@@ -66,11 +69,10 @@ Updated: 2026-12-22
   "Change `add-update-check-tool` (2026-12-22)", "Change
   `verify-archives-on-macos` (2026-12-22)", "Change
   `add-relay-memory-denial-test` (2026-12-22)" and "Change
-  `tune-session-engine-capacity` (2026-12-22)". Tagging `hull-ref-21` and
-  propagating to the wrappers wait for the user's request (see
-  `open-items.md`). The open items review and `kit-ref-7` were pushed at
-  `aa4dc72` (run `51156722551` passed). Record "Open items review
-  (2026-12-22)".
+  `tune-session-engine-capacity` (2026-12-22)". The open items review and
+  `kit-ref-7` were pushed at `aa4dc72` (run `51156722551` passed). Record
+  "Open items review (2026-12-22)". The later `hull-core` commits, from
+  `68a7308` with the `hull-ref-21` release, are local.
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`
@@ -86,7 +88,8 @@ Updated: 2026-12-22
   hosted CI passed at each published commit. No kit release ships it yet.
   Record: "Kit reference `kit-ref-7` (2026-12-22)".
 - **Published refs and CI:** GitHub's `kit-ref-7`, `hull-ref-20`, `kit-ref-6`,
-  `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's
+  `hull-ref-19` and `hull-ref-18` match their local tags. `hull-ref-21` is
+  local only. GitHub's
   `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
   published commits. The adoption pushes of 2026-12-19 failed at "Host unit
   tests" in five wrappers. On 2026-12-20 the push of the

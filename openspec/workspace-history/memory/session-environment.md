@@ -109,6 +109,15 @@ What an agent session inside a Hull wrapper looks like, and its traps.
       `build-inputs-hash` label. `--qualification` fits two containers with
       `-k QualificationContracts` and two runtime cases. Records: each
       wrapper's "Adoption of `hull-ref-20`".
+    - From `hull-ref-21` every session starts its container engine, which
+      the session engine cannot start (`newuidmap`). `--setup-runtime`
+      therefore fails at the smoke session in every product, and
+      `SessionEngineTests` stay unavailable. Test harnesses keep
+      `<P>_ENGINE=0` by default. Records: "Release `hull-ref-21`" and each
+      wrapper's "Adoption of `hull-ref-21`".
+- **Fixture path length:** the `AF_UNIX` sockets of the setup tests stop with
+  `AF_UNIX path too long` under a long `HULL_TEST_TMPDIR`.
+  - How to apply: use a short directory such as `.scratch/<topic>/u-<name>`.
 - **`/usr/local/bin`:** remove it from `PATH` for the full `hull-core` unit
   suite. Otherwise the npm fixture stalls on port 18081, which the session's
   relay holds, and

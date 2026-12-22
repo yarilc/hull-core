@@ -1,0 +1,710 @@
+{
+ "GET https://api.adoptium.net/v3/assets/feature_releases/21/ga?architecture=x64&image_type=jdk&os=linux&page_size=20&sort_order=DESC&vendor=eclipse": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "release_name": "jdk-21.0.6+7",
+    "timestamp": "2026-12-01T10:00:00Z",
+    "release_type": "ga"
+   },
+   {
+    "release_name": "jdk-21.0.5.1+2",
+    "timestamp": "2026-11-01T10:00:00Z",
+    "release_type": "ga"
+   }
+  ]
+ },
+ "GET https://api.github.com/repos/fixture-org/action/git/ref/tags/v1.0.0": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "ref": "refs/tags/v1.0.0",
+   "object": {
+    "type": "commit",
+    "sha": "ffffffffffffffffffffffffffffffffffffffff"
+   }
+  }
+ },
+ "GET https://api.github.com/repos/fixture-org/action/git/ref/tags/v1.1.0": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "ref": "refs/tags/v1.1.0",
+   "object": {
+    "type": "tag",
+    "sha": "7777777777777777777777777777777777777777",
+    "url": "https://api.github.com/repos/fixture-org/action/git/tags/7777777777777777777777777777777777777777"
+   }
+  }
+ },
+ "GET https://api.github.com/repos/fixture-org/action/git/tags/7777777777777777777777777777777777777777": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "tag": "v1.1.0",
+   "object": {
+    "type": "commit",
+    "sha": "8888888888888888888888888888888888888888"
+   }
+  }
+ },
+ "GET https://api.github.com/repos/fixture-org/action/releases?per_page=100&page=1": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "tag_name": "v1.1.0",
+    "published_at": "2026-12-10T00:00:00Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/fixture-org/action/releases/tag/v1.1.0"
+   },
+   {
+    "tag_name": "v1.0.0",
+    "published_at": "2026-11-01T00:00:00Z",
+    "prerelease": false,
+    "draft": false
+   }
+  ]
+ },
+ "GET https://api.github.com/repos/fixture-org/cli/releases?per_page=100&page=1": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "tag_name": "v3.1.1",
+    "published_at": "2026-12-22T02:00:00Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/fixture-org/cli/releases/tag/v3.1.1"
+   },
+   {
+    "tag_name": "v3.1.0",
+    "published_at": "2026-12-20T20:00:00Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/fixture-org/cli/releases/tag/v3.1.0"
+   },
+   {
+    "tag_name": "v3.0.0",
+    "published_at": "2026-12-01T00:00:00Z",
+    "prerelease": false,
+    "draft": false,
+    "html_url": "https://github.com/fixture-org/cli/releases/tag/v3.0.0"
+   }
+  ]
+ },
+ "GET https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=2": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "tag_name": "v1.0.0",
+    "published_at": "2026-10-01T00:00:00Z",
+    "prerelease": false,
+    "draft": false
+   },
+   {
+    "tag_name": "v0.9.0",
+    "published_at": "2026-09-01T00:00:00Z",
+    "prerelease": false,
+    "draft": false
+   }
+  ]
+ },
+ "GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=100&page=1": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "tag_name": "20261210",
+    "published_at": "2026-12-10T12:00:00Z",
+    "prerelease": false,
+    "draft": false
+   },
+   {
+    "tag_name": "20261201",
+    "published_at": "2026-12-01T12:00:00Z",
+    "prerelease": false,
+    "draft": false
+   }
+  ]
+ },
+ "GET https://blobs.fixture-cdn.test/d5d5d5d5d5d5": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "created": "2026-12-18T08:00:00.123Z"
+  },
+  "forbid_auth": true
+ },
+ "GET https://blobs.fixture-cdn.test/d6d6d6d6d6d6": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "created": "2026-12-18T08:01:00Z"
+  },
+  "forbid_auth": true
+ },
+ "GET https://cdn.amazonlinux.com/al2023/core/mirrors/latest/x86_64/mirror.list": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Sat, 19 Dec 2026 19:15:00 GMT"
+  },
+  "text": "https://cdn.amazonlinux.com/al2023/core/guids/e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2/x86_64/\n"
+ },
+ "GET https://go.dev/dl/?mode=json&include=all": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "version": "go1.28rc1",
+    "stable": false,
+    "files": [
+     {
+      "filename": "go1.28rc1.linux-amd64.tar.gz",
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "archive"
+     }
+    ]
+   },
+   {
+    "version": "go1.27.2",
+    "stable": true,
+    "files": [
+     {
+      "filename": "go1.27.2.src.tar.gz",
+      "os": "",
+      "arch": "",
+      "kind": "source"
+     },
+     {
+      "filename": "go1.27.2.linux-amd64.tar.gz",
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "archive"
+     }
+    ]
+   },
+   {
+    "version": "go1.27.1",
+    "stable": true,
+    "files": [
+     {
+      "filename": "go1.27.1.linux-amd64.tar.gz",
+      "os": "linux",
+      "arch": "amd64",
+      "kind": "archive"
+     }
+    ]
+   }
+  ]
+ },
+ "GET https://hub.docker.com/v2/repositories/library/fixture-lang/tags/2.5.1": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "2.5.1",
+   "digest": "sha256:b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+   "tag_last_pushed": "2026-11-20T00:00:00Z",
+   "images": [
+    {
+     "architecture": "amd64",
+     "digest": "sha256:b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+     "last_pushed": "2026-11-20T00:00:00Z"
+    },
+    {
+     "architecture": "arm64",
+     "digest": "sha256:b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4b4",
+     "last_pushed": "2026-11-20T00:00:00Z"
+    }
+   ]
+  }
+ },
+ "GET https://hub.docker.com/v2/repositories/library/fixture-lang/tags?page_size=100&name=2.5.": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "count": 3,
+   "next": null,
+   "results": [
+    {
+     "name": "2.5.2",
+     "digest": "sha256:b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+     "tag_last_pushed": "2026-12-19T00:00:00Z",
+     "images": []
+    },
+    {
+     "name": "2.5.2-slim",
+     "digest": "sha256:b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5b5",
+     "tag_last_pushed": "2026-12-19T00:00:00Z",
+     "images": []
+    },
+    {
+     "name": "2.5.1",
+     "digest": "sha256:b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+     "tag_last_pushed": "2026-11-20T00:00:00Z",
+     "images": []
+    }
+   ]
+  }
+ },
+ "GET https://hub.docker.com/v2/repositories/library/fixture/tags/1-slim": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "1-slim",
+   "digest": "sha256:a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+   "tag_last_pushed": "2026-12-19T08:00:00.000000Z",
+   "images": [
+    {
+     "architecture": "amd64",
+     "digest": "sha256:a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+     "last_pushed": "2026-12-19T07:59:00.123456789Z"
+    },
+    {
+     "architecture": "arm64",
+     "variant": "v8",
+     "digest": "sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
+     "last_pushed": "2026-12-19T07:59:30Z"
+    }
+   ]
+  }
+ },
+ "GET https://nodejs.org/dist/index.json": {
+  "status": 200,
+  "headers": {},
+  "json": [
+   {
+    "version": "v25.0.0",
+    "date": "2026-12-15",
+    "lts": false
+   },
+   {
+    "version": "v24.2.0",
+    "date": "2026-12-10",
+    "lts": "Fixture"
+   },
+   {
+    "version": "v24.1.0",
+    "date": "2026-11-01",
+    "lts": "Fixture"
+   },
+   {
+    "version": "v22.30.0",
+    "date": "2026-12-12",
+    "lts": "Older"
+   }
+  ]
+ },
+ "GET https://pypi.org/pypi/fixture-alpha/json": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "info": {
+    "name": "fixture-alpha"
+   },
+   "releases": {
+    "1.0.0": [
+     {
+      "upload_time_iso_8601": "2026-11-01T00:00:00.000000Z",
+      "yanked": false
+     }
+    ],
+    "1.1.0": [
+     {
+      "upload_time_iso_8601": "2026-12-10T00:00:00.000000Z",
+      "yanked": true
+     }
+    ]
+   }
+  }
+ },
+ "GET https://pypi.org/pypi/fixture-beta/json": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "info": {
+    "name": "fixture-beta"
+   },
+   "releases": {
+    "2.0.0": [
+     {
+      "upload_time_iso_8601": "2026-11-01T00:00:00.000000Z",
+      "yanked": false
+     }
+    ],
+    "2.1.0rc1": [
+     {
+      "upload_time_iso_8601": "2026-12-01T00:00:00.000000Z",
+      "yanked": false
+     }
+    ]
+   }
+  }
+ },
+ "GET https://pypi.org/pypi/fixture-gamma/json": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "info": {
+    "name": "fixture-gamma"
+   },
+   "releases": {
+    "3.0.0": [
+     {
+      "upload_time_iso_8601": "2026-11-01T00:00:00.000000Z",
+      "yanked": false
+     }
+    ],
+    "3.1.0": [
+     {
+      "upload_time_iso_8601": "2026-12-01T00:00:00.000000Z",
+      "yanked": false
+     },
+     {
+      "upload_time_iso_8601": "2026-12-01T00:05:00.000000Z",
+      "yanked": false
+     }
+    ]
+   }
+  }
+ },
+ "GET https://quay.io/api/v1/repository/fixture/engine/tag/?filter_tag_name=like:-immutable&onlyActiveTags=true&limit=100": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "has_additional": false,
+   "tags": [
+    {
+     "name": "v1.0.1-immutable",
+     "manifest_digest": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+     "last_modified": "Sun, 20 Dec 2026 03:00:00 -0000"
+    },
+    {
+     "name": "v1.0.0-immutable",
+     "manifest_digest": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+     "last_modified": "Mon, 30 Nov 2026 03:36:02 -0000"
+    },
+    {
+     "name": "v1-immutable",
+     "manifest_digest": "sha256:c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2",
+     "last_modified": "Sun, 20 Dec 2026 03:00:00 -0000"
+    },
+    {
+     "name": "v0.9.0-immutable",
+     "manifest_digest": "sha256:c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+     "last_modified": "Sun, 01 Nov 2026 03:00:00 -0000"
+    }
+   ]
+  }
+ },
+ "GET https://quay.io/api/v1/repository/fixture/engine/tag/?specificTag=v1.0.0-immutable&onlyActiveTags=true": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "tags": [
+    {
+     "name": "v1.0.0-immutable",
+     "manifest_digest": "sha256:c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+     "last_modified": "Mon, 30 Nov 2026 03:36:02 -0000"
+    }
+   ]
+  }
+ },
+ "GET https://raw.githubusercontent.com/fixture-org/action/8888888888888888888888888888888888888888/action.yml": {
+  "status": 200,
+  "headers": {},
+  "text": "name: Fixture\nruns:\n  using: node24\n  main: dist/index.js\n"
+ },
+ "GET https://raw.githubusercontent.com/fixture-org/action/ffffffffffffffffffffffffffffffffffffffff/action.yml": {
+  "status": 200,
+  "headers": {},
+  "text": "name: Fixture\nruns:\n  using: 'node20'\n  main: dist/index.js\n"
+ },
+ "GET https://registry.fixture.test/token?service=registry.fixture.test&scope=repository%3Afixture%2Fbase%3Apull": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "token": "registry-fixture-token"
+  }
+ },
+ "GET https://registry.fixture.test/v2/fixture/base/blobs/sha256:d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5": {
+  "status": 307,
+  "headers": {
+   "Location": "https://blobs.fixture-cdn.test/d5d5d5d5d5d5"
+  },
+  "auth": "Bearer realm=\"https://registry.fixture.test/token\",service=\"registry.fixture.test\",scope=\"repository:fixture/base:pull\""
+ },
+ "GET https://registry.fixture.test/v2/fixture/base/blobs/sha256:d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6": {
+  "status": 307,
+  "headers": {
+   "Location": "https://blobs.fixture-cdn.test/d6d6d6d6d6d6"
+  },
+  "auth": "Bearer realm=\"https://registry.fixture.test/token\",service=\"registry.fixture.test\",scope=\"repository:fixture/base:pull\""
+ },
+ "GET https://registry.fixture.test/v2/fixture/base/manifests/1.0": {
+  "status": 200,
+  "headers": {
+   "Docker-Content-Digest": "sha256:d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2"
+  },
+  "json": {
+   "schemaVersion": 2,
+   "mediaType": "application/vnd.oci.image.index.v1+json",
+   "manifests": [
+    {
+     "digest": "sha256:d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
+     "platform": {
+      "architecture": "amd64",
+      "os": "linux"
+     }
+    },
+    {
+     "digest": "sha256:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+     "platform": {
+      "architecture": "arm64",
+      "os": "linux",
+      "variant": "v8"
+     }
+    },
+    {
+     "digest": "sha256:d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
+     "platform": {
+      "architecture": "unknown",
+      "os": "unknown"
+     }
+    }
+   ]
+  },
+  "auth": "Bearer realm=\"https://registry.fixture.test/token\",service=\"registry.fixture.test\",scope=\"repository:fixture/base:pull\""
+ },
+ "GET https://registry.fixture.test/v2/fixture/base/manifests/sha256:d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "schemaVersion": 2,
+   "config": {
+    "digest": "sha256:d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5"
+   }
+  },
+  "auth": "Bearer realm=\"https://registry.fixture.test/token\",service=\"registry.fixture.test\",scope=\"repository:fixture/base:pull\""
+ },
+ "GET https://registry.fixture.test/v2/fixture/base/manifests/sha256:d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "schemaVersion": 2,
+   "config": {
+    "digest": "sha256:d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6"
+   }
+  },
+  "auth": "Bearer realm=\"https://registry.fixture.test/token\",service=\"registry.fixture.test\",scope=\"repository:fixture/base:pull\""
+ },
+ "GET https://registry.npmjs.org/@fixture%2Fagent": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "@fixture/agent",
+   "dist-tags": {
+    "latest": "1.3.0",
+    "stable": "1.2.3"
+   },
+   "versions": {
+    "1.1.0": {
+     "name": "@fixture/agent",
+     "version": "1.1.0"
+    },
+    "1.2.0": {
+     "name": "@fixture/agent",
+     "version": "1.2.0"
+    },
+    "1.2.1": {
+     "name": "@fixture/agent",
+     "version": "1.2.1"
+    },
+    "1.2.2": {
+     "name": "@fixture/agent",
+     "version": "1.2.2"
+    },
+    "1.2.3": {
+     "name": "@fixture/agent",
+     "version": "1.2.3"
+    },
+    "1.3.0-rc.1": {
+     "name": "@fixture/agent",
+     "version": "1.3.0-rc.1"
+    },
+    "1.3.0": {
+     "name": "@fixture/agent",
+     "version": "1.3.0"
+    }
+   },
+   "time": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-12-20T00:00:00.000Z",
+    "1.1.0": "2026-11-01T00:00:00.000Z",
+    "1.2.0": "2026-12-01T00:00:00.000Z",
+    "1.2.1": "2026-12-10T10:00:00.000Z",
+    "1.2.2": "2026-12-12T10:00:00.000Z",
+    "1.2.3": "2026-12-14T10:00:00.000Z",
+    "1.3.0-rc.1": "2026-12-15T10:00:00.000Z",
+    "1.3.0": "2026-12-16T10:00:00.000Z"
+   }
+  }
+ },
+ "GET https://registry.npmjs.org/@fixture%2Fburst": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "@fixture/burst",
+   "dist-tags": {
+    "latest": "5.0.3"
+   },
+   "versions": {
+    "5.0.0": {
+     "name": "@fixture/burst",
+     "version": "5.0.0"
+    },
+    "5.0.1": {
+     "name": "@fixture/burst",
+     "version": "5.0.1"
+    },
+    "5.0.2": {
+     "name": "@fixture/burst",
+     "version": "5.0.2"
+    },
+    "5.0.3": {
+     "name": "@fixture/burst",
+     "version": "5.0.3"
+    }
+   },
+   "time": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-12-20T00:00:00.000Z",
+    "5.0.0": "2026-12-01T00:00:00.000Z",
+    "5.0.1": "2026-12-18T00:00:00.000Z",
+    "5.0.2": "2026-12-18T10:00:00.000Z",
+    "5.0.3": "2026-12-18T20:00:00.000Z"
+   }
+  }
+ },
+ "GET https://registry.npmjs.org/@fixture%2Fold": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "@fixture/old",
+   "dist-tags": {
+    "latest": "2.0.0"
+   },
+   "versions": {
+    "2.0.0": {
+     "name": "@fixture/old",
+     "version": "2.0.0",
+     "deprecated": "Replaced by another fixture package"
+    }
+   },
+   "time": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-12-20T00:00:00.000Z",
+    "2.0.0": "2026-10-01T00:00:00.000Z"
+   }
+  }
+ },
+ "GET https://static.rust-lang.org/dist/channel-rust-stable.toml": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Thu, 10 Dec 2026 20:00:00 GMT"
+  },
+  "text": "manifest-version = \"2\"\ndate = \"2026-12-10\"\n\n[pkg.rust]\nversion = \"1.90.0 (abcdef123 2026-12-08)\"\n"
+ },
+ "GET https://updates.fixture-vendor.test/manifest.json": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "version": "3.1.0",
+   "url": "https://downloads.fixture-vendor.test/cli-3.1.0.tar.gz"
+  }
+ },
+ "GET https://www.powershellgallery.com/api/v2/FindPackagesById()?id='FixtureAnalyzer'": {
+  "status": 200,
+  "headers": {},
+  "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><feed xmlns=\"http://www.w3.org/2005/Atom\" xmlns:d=\"http://schemas.microsoft.com/ado/2007/08/dataservices\" xmlns:m=\"http://schemas.microsoft.com/ado/2007/08/dataservices/metadata\"><entry><m:properties><d:Id>FixtureAnalyzer</d:Id><d:Version>1.2.0</d:Version><d:IsPrerelease m:type=\"Edm.Boolean\">false</d:IsPrerelease><d:Published m:type=\"Edm.DateTime\">2026-01-01T00:00:00.000</d:Published></m:properties></entry><entry><m:properties><d:Id>FixtureAnalyzer</d:Id><d:Version>1.3.0-preview1</d:Version><d:IsPrerelease m:type=\"Edm.Boolean\">true</d:IsPrerelease><d:Published m:type=\"Edm.DateTime\">2026-12-01T00:00:00</d:Published></m:properties></entry><entry><m:properties><d:Id>FixtureAnalyzer</d:Id><d:Version>1.3.0</d:Version><d:IsPrerelease m:type=\"Edm.Boolean\">false</d:IsPrerelease><d:Published m:type=\"Edm.DateTime\">1900-01-01T00:00:00</d:Published></m:properties></entry></feed>"
+ },
+ "HEAD https://cdn.amazonlinux.com/al2023/core/guids/e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2/x86_64/repodata/repomd.xml": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Sat, 19 Dec 2026 06:09:55 GMT"
+  }
+ },
+ "HEAD https://dl.google.com/go/go1.27.2.linux-amd64.tar.gz": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Tue, 01 Dec 2026 18:00:00 GMT"
+  }
+ },
+ "HEAD https://downloads.fixture-vendor.test/cli-3.1.0.tar.gz": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Sun, 20 Dec 2026 19:00:00 GMT"
+  }
+ },
+ "HEAD https://downloads.fixture-vendor.test/cli/4.0.0-stable/cli.tar.gz": {
+  "status": 200,
+  "headers": {
+   "ETag": "\"fixture-a\"",
+   "Last-Modified": "Tue, 01 Dec 2026 00:00:00 GMT",
+   "Content-Length": "100"
+  }
+ },
+ "HEAD https://downloads.fixture-vendor.test/cli/latest/cli.tar.gz": {
+  "status": 200,
+  "headers": {
+   "ETag": "\"fixture-b\"",
+   "Last-Modified": "Fri, 18 Dec 2026 00:00:00 GMT",
+   "Content-Length": "120"
+  }
+ },
+ "HEAD https://nodejs.org/dist/v24.2.0/node-v24.2.0-linux-x64.tar.xz": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Thu, 10 Dec 2026 15:00:00 GMT"
+  }
+ },
+ "HEAD https://snapshot.ubuntu.com/ubuntu/20261219T000000Z/dists/noble-security/InRelease": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Fri, 18 Dec 2026 10:00:00 GMT"
+  }
+ },
+ "HEAD https://snapshot.ubuntu.com/ubuntu/20261220T000000Z/dists/noble-security/InRelease": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Fri, 18 Dec 2026 10:00:00 GMT"
+  }
+ },
+ "HEAD https://snapshot.ubuntu.com/ubuntu/20261221T000000Z/dists/noble-security/InRelease": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Sun, 20 Dec 2026 18:00:00 GMT"
+  }
+ },
+ "HEAD https://snapshot.ubuntu.com/ubuntu/20261222T000000Z/dists/noble-security/InRelease": {
+  "status": 200,
+  "headers": {
+   "Last-Modified": "Mon, 21 Dec 2026 18:00:00 GMT"
+  }
+ },
+ "POST https://api.osv.dev/v1/querybatch": {
+  "status": 200,
+  "headers": {
+   "Content-Type": "application/json"
+  },
+  "osv": {
+   "PyPI fixture-beta 2.0.0": [
+    "OSV-FIXTURE-1"
+   ]
+  }
+ }
+}

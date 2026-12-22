@@ -1,12 +1,19 @@
-"""Exercise the reference update checker with local Git workspaces."""
+"""Exercise the reference update checker with local Git workspaces and synthetic answers."""
+import contextlib
+import hashlib
+import importlib.util
+import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from sandbox_profile import test_setting  # noqa: E402
@@ -35,7 +42,7 @@ def item(input_id, group, locations, support=None):
         'name': input_id,
         'group': group,
         'table': 'Fixture inputs',
-        'sources': [{'kind': 'fixture'}],
+        'sources': [{'kind': 'npm', 'package': '@fixture/tool'}],
         'line': 'stable',
         'notes': ['https://fixture.test/releases'],
         'support': {'end': None, 'reason': 'No published support period'} if support is None else support,
@@ -52,7 +59,7 @@ class FixtureWorkspace(unittest.TestCase):
         self.inventory = {
             'schema': 1,
             'repositories': {'products': PRODUCTS, 'kits': [KIT]},
-            'sources': {'fixture': {'hosts': ['fixture.test']}},
+            'sources': {'npm': {'hosts': ['registry.npmjs.org']}},
             'scan': {
                 'patterns': [
                     {'name': 'image', 'regex': r'(?<=@)sha256:[0-9a-f]{64}'},
@@ -208,3 +215,530 @@ class InventoryTests(FixtureWorkspace):
     def test_missing_git_is_an_error(self):
         output = self.assert_status(self.run_inventory(env={**os.environ, 'PATH': str(self.workspace)}), 2)
         self.assertIn('Git', output)
+
+
+def load_tool():
+    spec = importlib.util.spec_from_file_location('hull_update_check', TOOL)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def digest(pair):
+    return 'sha256:' + pair * 32
+
+
+NOW = '2026-12-22T12:00Z'
+ANSWERS = ROOT / 'tests/fixtures/update-check/answers.json'
+GITHUB_TOKEN = 'fixture-github-token-value'
+HOSTS = {
+    'npm': ['registry.npmjs.org'],
+    'github-releases': ['api.github.com'],
+    'github-tag': ['api.github.com', 'raw.githubusercontent.com'],
+    'vendor-manifest': ['updates.fixture-vendor.test', 'downloads.fixture-vendor.test'],
+    'http-download': ['downloads.fixture-vendor.test'],
+    'docker-hub': ['hub.docker.com'],
+    'quay': ['quay.io'],
+    'oci': ['registry.fixture.test', '*.fixture-cdn.test'],
+    'nodejs-dist': ['nodejs.org'],
+    'go-dl': ['go.dev', 'dl.google.com'],
+    'rust-channel': ['static.rust-lang.org'],
+    'adoptium': ['api.adoptium.net'],
+    'powershell-gallery': ['www.powershellgallery.com'],
+    'al2023-mirror': ['cdn.amazonlinux.com'],
+    'ubuntu-snapshot': ['snapshot.ubuntu.com'],
+    'pypi': ['pypi.org'],
+    'osv': ['api.osv.dev'],
+}
+UNDATED = {'end': None, 'reason': 'Fixture line without a published end'}
+# id: group, table, sources, owner pins by form, extra entry fields
+CHECK_INPUTS = {
+    'agent': ('products', 'Agent CLIs', [{'kind': 'npm', 'package': '@fixture/agent', 'channel': 'stable'},
+                                         {'kind': 'osv'}], {'version': '1.2.0'}, {}),
+    'old': ('products', 'Agent CLIs', [{'kind': 'npm', 'package': '@fixture/old'}], {'version': '2.0.0'}, {}),
+    'burst': ('products', 'Agent CLIs', [{'kind': 'npm', 'package': '@fixture/burst'}], {'version': '5.0.0'}, {}),
+    'cli': ('products', 'Agent CLIs', [
+        {'kind': 'github-releases', 'repo': 'fixture-org/cli'},
+        {'kind': 'vendor-manifest', 'url': 'https://updates.fixture-vendor.test/manifest.json'}],
+        {'version': '3.0.0'}, {}),
+    'paged': ('products', 'Agent CLIs', [{'kind': 'github-releases', 'repo': 'fixture-org/paged'}],
+              {'version': '1.0.0'}, {}),
+    'download': ('products', 'Agent CLIs', [{
+        'kind': 'http-download',
+        'pinned_url': 'https://downloads.fixture-vendor.test/cli/{pin}/cli.tar.gz',
+        'latest_url': 'https://downloads.fixture-vendor.test/cli/latest/cli.tar.gz'}],
+        {'version': '4.0.0-stable'}, {'final_suffix': '-stable'}),
+    'image': ('products', 'Base and reference images', [
+        {'kind': 'docker-hub', 'repository': 'library/fixture', 'follow': '1-slim'}],
+        {'index': digest('a1')}, {}),
+    'engine': ('products', 'Base and reference images', [{
+        'kind': 'quay', 'repository': 'fixture/engine', 'follow': 'v{version}-immutable',
+        'line_query': '-immutable', 'line_tags': r'^v(?P<version>\d+\.\d+\.\d+)-immutable$'}],
+        {'version': '1.0.0', 'index': digest('c1')}, {}),
+    'analyzer': ('products', 'Base and reference images', [
+        {'kind': 'powershell-gallery', 'package': 'FixtureAnalyzer'}], {'version': '1.2.0'}, {}),
+    'action': ('products', 'GitHub Actions', [
+        {'kind': 'github-releases', 'repo': 'fixture-org/action'},
+        {'kind': 'github-tag', 'repo': 'fixture-org/action'}],
+        {'version': '1.0.0', 'commit': 'f' * 40}, {}),
+    'lang': ('kits', 'Kit components', [{
+        'kind': 'docker-hub', 'repository': 'library/fixture-lang', 'follow': '2.5.1',
+        'line_query': '2.5.', 'line_tags': r'^(?P<version>2\.5\.\d+)$'}],
+        {'version': '2.5.1', 'index': digest('b1')}, {}),
+    'base': ('kits', 'Kit components', [{
+        'kind': 'oci', 'registry': 'registry.fixture.test', 'repository': 'fixture/base', 'follow': '1.0'}],
+        {'index': digest('d1')}, {}),
+    'node': ('kits', 'Kit components', [{'kind': 'nodejs-dist', 'versions': r'^24\.'}], {'version': '24.1.0'},
+             {'support': {'end': '2027-04-21', 'page': 'https://fixture.test/node-schedule', 'read': '2026-12-22'}}),
+    'go': ('kits', 'Kit components', [{'kind': 'go-dl', 'versions': r'^1\.27\.'}], {'version': '1.27.1'},
+           {'support': {'end': '2026-12-01', 'page': 'https://fixture.test/go-policy', 'read': '2026-12-22'}}),
+    'rust': ('kits', 'Kit components', [{'kind': 'rust-channel'}], {'version': '1.89.0'},
+             {'support': {'end': '2028-01-01', 'page': 'https://fixture.test/rust', 'read': '2026-12-22'}}),
+    'temurin': ('kits', 'Kit components', [{'kind': 'adoptium', 'feature': 21}], {'version': '21.0.5.1'}, {}),
+    'mirror': ('kits', 'Kit components', [{'kind': 'al2023-mirror'}], {'guid': 'e1' * 32}, {}),
+    'snapshot': ('kits', 'Kit components', [{'kind': 'ubuntu-snapshot', 'suites': ['noble-security']}],
+                 {'snapshot': '20261219T000000Z'}, {}),
+    'standalone': ('kits', 'Kit components', [{
+        'kind': 'github-releases', 'repo': 'fixture-org/standalone', 'tag': r'^(?P<version>\d{8})$'}],
+        {'version': '3.13.1+20261201'}, {'scheme': 'date', 'pin_id': r'\+(?P<id>\d{8})$'}),
+}
+LOCK = ('fixture-alpha==1.0.0 \\\n    --hash=sha256:' + '1' * 64 + '\n    # via fixture\n'
+        'fixture-beta==2.0.0 \\\n    --hash=sha256:' + '2' * 64 + '\n'
+        'fixture-gamma==3.0.0 \\\n    --hash=sha256:' + '3' * 64 + '\n')
+
+
+class FakeTransport:
+    """Serve the synthetic answers, and fail the case on any request it does not know."""
+
+    def __init__(self, tool, answers, offline=False):
+        self.tool, self.answers, self.offline, self.requests = tool, answers, offline, []
+
+    def __call__(self, method, url, headers, body):
+        self.requests.append((method, url, dict(headers), body))
+        if self.offline:
+            raise self.tool.SourceError('network unreachable')
+        answer = self.answers.get(f'{method} {url}')
+        if answer is None:
+            raise AssertionError(f'unexpected request: {method} {url}')
+        has_auth = any(key.lower() == 'authorization' for key in headers)
+        if answer.get('forbid_auth') and has_auth:
+            raise AssertionError(f'authorization sent to {url}')
+        if answer.get('auth') and not has_auth:
+            return self.tool.Response(401, {'www-authenticate': answer['auth']}, b'', url)
+        if 'osv' in answer:
+            queries = json.loads(body)['queries']
+            data = json.dumps({'results': [
+                {'vulns': [{'id': vuln} for vuln in answer['osv'].get(
+                    f"{query['package']['ecosystem']} {query['package']['name']} {query['version']}", [])]}
+                for query in queries]}).encode()
+        elif 'json' in answer:
+            data = json.dumps(answer['json']).encode()
+        else:
+            data = answer.get('text', '').encode()
+        headers = {key.lower(): value for key, value in answer.get('headers', {}).items()}
+        return self.tool.Response(answer['status'], headers, data if method != 'HEAD' else b'', url)
+
+
+class CheckTests(FixtureWorkspace):
+    def setUp(self):
+        super().setUp()
+        self.tool = load_tool()
+        self.answers = json.loads(ANSWERS.read_text(encoding='utf-8'))
+        self.answers['GET https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=1'] = {
+            'status': 200, 'headers': {}, 'json': [
+                {'tag_name': f'v1.0.{n}', 'published_at': f'2026-11-{n // 24 + 2:02d}T{n % 24:02d}:00:00Z',
+                 'prerelease': False, 'draft': False} for n in range(100, 0, -1)]}
+        self.inventory['sources'] = {kind: {'hosts': hosts} for kind, hosts in HOSTS.items()}
+        self.inventory['scan']['patterns'] = [
+            {'name': 'pin-line', 'regex': r'^PIN_\w+=(?P<pin>\S+)$'},
+            {'name': 'image', 'regex': r'@(?P<pin>sha256:[0-9a-f]{64})'},
+        ]
+        for input_id, (group, table, sources, pins, extra) in CHECK_INPUTS.items():
+            repo = CORE if group == 'products' else KIT
+            name = input_id.upper()
+            self.write(repo, f'pins/{input_id}.env',
+                       ''.join(f'PIN_{name}_{form.upper()}={pin}\n' for form, pin in pins.items()))
+            entry = item(input_id, group, [
+                location(repo, f'pins/{input_id}.env', form, rf'^PIN_{name}_{form.upper()}=(?P<pin>\S+)$')
+                for form in pins])
+            entry.update(table=table, sources=sources, notes=[f'https://fixture.test/{input_id}/notes'], **extra)
+            self.inventory['inputs'].append(entry)
+        self.write(KIT, 'image/requirements.lock', LOCK)
+        lock = item('lock', 'kits', [dict(repo=KIT, path='image/requirements.lock', form='lock',
+                                          parser='requirements-lock', owner=True)])
+        lock.update(table='Locked packages', sources=[{'kind': 'pypi'}, {'kind': 'osv'}])
+        self.inventory['inputs'].append(lock)
+
+    def snapshot(self):
+        return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
+                for path in sorted(self.workspace.rglob('*')) if path.is_file()}
+
+    def run_check(self, *args, answers=None, environ=None, offline=False):
+        self.save_inventory()
+        before = self.snapshot()
+        transport = FakeTransport(self.tool, self.answers if answers is None else answers, offline)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.tool.main(['check', '--workspace', str(self.workspace), '--inventory',
+                                   str(self.inventory_path), '--now', NOW, *args],
+                                  transport=transport, environ=environ or {})
+        self.assertEqual(before, self.snapshot(), 'the check changed a file of the workspace')
+        return code, out.getvalue(), err.getvalue(), transport
+
+    def run_json(self, *args, **kwargs):
+        code, out, err, transport = self.run_check('--json', *args, **kwargs)
+        data = json.loads(out)
+        return code, {entry['id']: entry for entry in data['inputs']}, data, transport
+
+    def releases(self, entry):
+        return {release['id']: release for release in entry['releases']}
+
+    def test_every_source_kind_answers(self):
+        code, inputs, data, transport = self.run_json()
+        self.assertEqual(code, 0, json.dumps(data, indent=1))
+        expected = {
+            'agent': 'review: candidate 1.2.3',
+            'old': 'keep: nothing newer',
+            'burst': 'review: candidate 5.0.3',
+            'cli': 'review: candidate 3.1.0',
+            'paged': 'review: candidate 1.0.100',
+            'download': 'review: candidate newer build',
+            'image': f'review: candidate {digest("a2")}',
+            'engine': 'review: candidate 1.0.1',
+            'analyzer': 'keep: no candidate yet',
+            'action': 'review: candidate 1.1.0',
+            'lang': 'review: candidate 2.5.2',
+            'base': f'review: candidate {digest("d2")}',
+            'node': 'review: candidate 24.2.0',
+            'go': 'review: candidate 1.27.2',
+            'rust': 'review: candidate 1.90.0',
+            'temurin': 'review: candidate 21.0.6+7',
+            'mirror': f'review: candidate {"e2" * 32}',
+            'snapshot': 'review: candidate 20261221T000000Z',
+            'standalone': 'review: candidate 20261210',
+        }
+        for input_id, decision in expected.items():
+            with self.subTest(input=input_id):
+                self.assertEqual(inputs[input_id]['status'], 'answered', inputs[input_id].get('reason'))
+                self.assertEqual(inputs[input_id]['decision'], decision)
+        kinds = {source['kind'] for entry in self.inventory['inputs'] for source in entry['sources']}
+        self.assertEqual(kinds, set(HOSTS))
+        for method, url, headers, _ in transport.requests:
+            self.assertEqual(headers.get('User-Agent'), 'hull-update-check/1', url)
+
+    def test_npm_versions_channel_and_prerelease(self):
+        _, inputs, _, _ = self.run_json()
+        releases = self.releases(inputs['agent'])
+        self.assertEqual(list(releases), ['1.2.1', '1.2.2', '1.2.3', '1.3.0-rc.1', '1.3.0'])
+        self.assertEqual(releases['1.2.1']['times'], [{'time': '2026-12-10T10:00Z', 'source': 'npm'}])
+        self.assertEqual(releases['1.3.0-rc.1']['condition'], 'not general availability')
+        self.assertIn('outside the stability channel', releases['1.3.0']['condition'])
+        self.assertIn('1.2.3', releases['1.3.0']['condition'])
+        self.assertEqual(releases['1.2.3']['status'], 'candidate')
+        self.assertEqual(releases['1.2.1']['status'], 'superseded')
+
+    def test_image_tag_moved_lists_the_new_digest_with_push_time(self):
+        _, inputs, _, _ = self.run_json()
+        release = self.releases(inputs['image'])[digest('a2')]
+        self.assertEqual(release['time'], '2026-12-19T08:00Z')
+        self.assertEqual(release['times'][0]['source'], 'Docker Hub')
+        self.assertEqual(release['digests']['arm64'], digest('a4'))
+
+    def test_later_time_counts_and_both_are_kept(self):
+        _, inputs, _, _ = self.run_json()
+        release = self.releases(inputs['cli'])['3.1.0']
+        self.assertEqual(release['time'], '2026-12-20T20:00Z')
+        self.assertEqual({item['source'] for item in release['times']}, {'GitHub', 'artifact Last-Modified'})
+        self.assertIn('2026-12-20T19:00Z', [item['time'] for item in release['times']])
+        base = self.releases(inputs['base'])[digest('d2')]
+        self.assertEqual(base['time'], '2026-12-18T08:01Z')
+        self.assertEqual(len(base['times']), 2)
+
+    def test_young_release_is_pending_and_marked_after_the_candidate(self):
+        _, inputs, data, _ = self.run_json()
+        cli = inputs['cli']
+        young = self.releases(cli)['3.1.1']
+        self.assertEqual(young['status'], 'pending')
+        self.assertEqual(young['pending_until'], '2026-12-23T14:00Z')
+        self.assertIn({'id': '3.1.1', 'at': '2026-12-23T14:00Z'}, cli['pending'])
+        self.assertTrue(any('after the candidate' in signal for signal in young['signals']))
+        self.assertTrue(any('rollback' in signal for signal in cli['signals']))
+        self.assertTrue(any('2026-12-23T14:00Z' in item and 'cli' in item for item in data['follow_up']))
+        snapshot = self.releases(inputs['snapshot'])
+        self.assertEqual(snapshot['20261221T000000Z']['status'], 'candidate')
+        self.assertEqual(snapshot['20261222T000000Z']['status'], 'pending')
+        self.assertNotIn('20261220T000000Z', snapshot)
+
+    def test_withdrawn_releases_and_pins(self):
+        _, inputs, data, _ = self.run_json()
+        analyzer = self.releases(inputs['analyzer'])
+        self.assertEqual(analyzer['1.3.0-preview1']['condition'], 'not general availability')
+        self.assertIn('withdrawn', analyzer['1.3.0']['condition'])
+        packages = {package['id']: package for package in inputs['lock']['packages']}
+        alpha = self.releases(packages['fixture-alpha'])
+        self.assertIn('withdrawn', alpha['1.1.0']['condition'])
+        self.assertIn('yanked', alpha['1.1.0']['condition'])
+        self.assertTrue(any(item['input'] == 'old' and 'deprecated' in item['text'] for item in data['emergencies']))
+
+    def test_signals_burst_advisory_and_runs_using(self):
+        _, inputs, data, _ = self.run_json()
+        self.assertTrue(any('burst' in signal and '5.0.1' in signal for signal in inputs['burst']['signals']))
+        self.assertFalse(any('burst' in signal for signal in inputs['agent']['signals']))
+        self.assertTrue(any(item['input'] == 'lock' and 'OSV-FIXTURE-1' in item['text']
+                            for item in data['emergencies']))
+        self.assertTrue(any('node24' in signal and 'node20' in signal for signal in inputs['action']['signals']))
+        candidate = self.releases(inputs['action'])['1.1.0']
+        self.assertIn('8' * 40, candidate['commit'])
+
+    def test_lock_input_has_package_rows(self):
+        code, out, _, _ = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn('`fixture-gamma`', out)
+        self.assertIn('review: candidate 3.1.0', out)
+        self.assertIn('`fixture-beta`', out)
+        _, inputs, _, _ = self.run_json()
+        packages = {package['id']: package for package in inputs['lock']['packages']}
+        self.assertEqual(packages['fixture-beta']['decision'], 'keep: no candidate yet')
+        self.assertEqual(packages['fixture-alpha']['decision'], 'keep: no candidate yet')
+
+    def test_version_lines_of_image_tags(self):
+        _, inputs, _, _ = self.run_json()
+        self.assertEqual(list(self.releases(inputs['lang'])), ['2.5.2'])
+        self.assertEqual(list(self.releases(inputs['engine'])), ['1.0.1'])
+        self.assertEqual(self.releases(inputs['engine'])['1.0.1']['time'], '2026-12-20T03:00Z')
+
+    def test_http_download_reports_a_newer_build(self):
+        _, inputs, _, _ = self.run_json()
+        release = self.releases(inputs['download'])['newer build']
+        self.assertEqual(release['time'], '2026-12-18T00:00Z')
+        self.assertTrue(any('vendor' in signal for signal in inputs['download']['signals']))
+
+    def test_github_releases_are_paged_until_the_pin(self):
+        _, inputs, _, transport = self.run_json()
+        self.assertEqual(len(inputs['paged']['releases']), 100)
+        pages = [url for _, url, _, _ in transport.requests if 'fixture-org/paged' in url]
+        self.assertEqual(pages, [
+            'https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=1',
+            'https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=2',
+        ])
+
+    def test_draft_follows_the_record_format(self):
+        code, out, _, _ = self.run_check()
+        self.assertEqual(code, 0, out)
+        self.assertIn('- **Check time:** 2026-12-22T12:00Z', out)
+        self.assertIn('2026-12-21T00:00Z', out)
+        header = ('| Input | Current pin | Releases after the pin (publication time, source) | '
+                  'Excluded (condition, source read) | Decision | Pending (candidate at) |')
+        for heading in ('### Agent CLIs', '### Base and reference images', '### GitHub Actions',
+                        '### Kit components', '### Locked packages', '### Inventory gaps',
+                        '### Copies that differ', '### Support windows past or within 180 days',
+                        '### Emergencies to review', '### Notes to read', '### Follow-up'):
+            self.assertIn(heading, out)
+        self.assertEqual(out.count(header), 5)
+        self.assertIn(digest('a2'), out)
+        self.assertNotIn(digest('a1'), out)
+        self.assertIn(digest('a1')[7:19], out)
+        self.assertIn('1.0.1 to 1.0.99', out)
+        self.assertIn(hashlib.sha256(self.inventory_path.read_bytes()).hexdigest(), out)
+        for text in ('review: candidate', 'keep: nothing newer', 'keep: no candidate yet'):
+            self.assertIn(text, out)
+        self.assertNotIn('admit', out.lower())
+
+    def test_support_windows_are_reported(self):
+        _, _, data, _ = self.run_json()
+        ending = {item['input']: item for item in data['support']['ending']}
+        self.assertEqual(set(ending), {'node', 'go'})
+        self.assertEqual(ending['node']['end'], '2027-04-21')
+        self.assertEqual(ending['node']['page'], 'https://fixture.test/node-schedule')
+        self.assertTrue(ending['go']['past'])
+        undated = [item['input'] for item in data['support']['undated']]
+        self.assertEqual(len(undated), len(set(undated)))
+        self.assertIn('agent', undated)
+
+    def test_now_sets_every_age(self):
+        _, inputs, data, _ = self.run_json('--input', 'cli', '--now', '2026-12-24T00:00Z')
+        self.assertEqual(data['check_time'], '2026-12-24T00:00Z')
+        self.assertEqual(data['boundary'], '2026-12-22T12:00Z')
+        self.assertEqual(inputs['cli']['decision'], 'review: candidate 3.1.1')
+
+    def test_rate_limited_query_is_unavailable(self):
+        answers = dict(self.answers)
+        answers['GET https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=1'] = {
+            'status': 403, 'headers': {'X-RateLimit-Remaining': '0'}, 'text': '{"message": "limit"}'}
+        code, out, _, _ = self.run_check(answers=answers)
+        self.assertEqual(code, 1)
+        self.assertIn('unavailable: HTTP 403 from api.github.com (rate limit)', out)
+        self.assertIn('review: candidate 1.2.3', out)
+        self.assertIn('Recheck', out)
+
+    def test_offline_session_makes_every_input_unavailable(self):
+        code, inputs, _, _ = self.run_json(offline=True)
+        self.assertEqual(code, 1)
+        for entry in inputs.values():
+            self.assertEqual(entry['status'], 'unavailable')
+            self.assertTrue(entry['decision'].startswith('unavailable: '))
+            self.assertEqual(entry['releases'], [])
+
+    def test_token_goes_only_to_the_github_api(self):
+        code, out, err, transport = self.run_check(environ={'GITHUB_TOKEN': GITHUB_TOKEN})
+        self.assertEqual(code, 0)
+        code, json_out, json_err, _ = self.run_check('--json', environ={'GITHUB_TOKEN': GITHUB_TOKEN})
+        for text in (out, err, json_out, json_err):
+            self.assertNotIn(GITHUB_TOKEN, text)
+        sent = [urlsplit(url).hostname for _, url, headers, _ in transport.requests
+                if GITHUB_TOKEN in json.dumps(headers)]
+        self.assertTrue(sent)
+        self.assertEqual(set(sent), {'api.github.com'})
+
+    def test_redirects_are_checked_and_drop_the_token(self):
+        answers = dict(self.answers)
+        answers['GET https://updates.fixture-vendor.test/manifest.json'] = {
+            'status': 302, 'headers': {'Location': 'https://elsewhere.test/manifest.json'}}
+        page = 'GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=100&page=1'
+        answers['GET https://api.github.com/repositories/1/releases?per_page=100&page=1'] = answers[page]
+        answers[page] = {'status': 301, 'headers': {
+            'Location': 'https://api.github.com/repositories/1/releases?per_page=100&page=1'}}
+        code, inputs, _, transport = self.run_json(answers=answers, environ={'GITHUB_TOKEN': GITHUB_TOKEN})
+        self.assertEqual(code, 1)
+        self.assertEqual(inputs['cli']['status'], 'unavailable')
+        self.assertIn('elsewhere.test', inputs['cli']['reason'])
+        self.assertEqual(inputs['standalone']['status'], 'answered')
+        moved = [headers for _, url, headers, _ in transport.requests if '/repositories/1/' in url]
+        self.assertEqual(len(moved), 1)
+        self.assertNotIn(GITHUB_TOKEN, json.dumps(moved))
+        self.assertFalse(any('elsewhere.test' in url for _, url, _, _ in transport.requests))
+
+    def test_gap_found_by_a_check(self):
+        self.write(KIT, 'recipes/extra.json', '{\n  "image": "example@' + digest('99') + '"\n}\n')
+        code, inputs, data, _ = self.run_json()
+        self.assertEqual(code, 1)
+        self.assertTrue(any(f'{KIT}/recipes/extra.json:2' in gap for gap in data['gaps']))
+        self.assertEqual(inputs['agent']['decision'], 'review: candidate 1.2.3')
+
+    def test_copy_that_differs_is_listed(self):
+        self.write(PRODUCTS[2], 'pins/agent.env', 'PIN_AGENT_VERSION=1.1.0\n')
+        self.inventory['inputs'][0]['locations'].append(
+            location(PRODUCTS[2], 'pins/agent.env', 'version', r'^PIN_AGENT_VERSION=(?P<pin>\S+)$', owner=False))
+        code, inputs, _, _ = self.run_json()
+        self.assertEqual(code, 0)
+        self.assertEqual(inputs['agent']['copies'][0]['pin'], '1.1.0')
+        self.assertEqual(inputs['agent']['copies'][0]['owner_pin'], '1.2.0')
+
+    def test_scope_queries_only_the_selected_input(self):
+        code, inputs, _, transport = self.run_json('--input', 'burst')
+        self.assertEqual(code, 0)
+        self.assertEqual(list(inputs), ['burst'])
+        self.assertEqual({url for _, url, _, _ in transport.requests},
+                         {'https://registry.npmjs.org/@fixture%2Fburst'})
+
+    def test_unknown_repository_exits_before_any_query(self):
+        code, _, err, transport = self.run_check('--repo', 'hull-unknown')
+        self.assertEqual(code, 2)
+        self.assertIn('hull-unknown', err)
+        self.assertEqual(transport.requests, [])
+
+
+class VersionTests(unittest.TestCase):
+    def setUp(self):
+        self.tool = load_tool()
+
+    def test_semver_order_and_prereleases(self):
+        key = self.tool.version_key
+        self.assertLess(key('1.2.9'), key('1.2.10'))
+        self.assertLess(key('1.3.0-rc.1'), key('1.3.0'))
+        self.assertLess(key('v6.2.1'), key('6.2.2'))
+        self.assertEqual(key('21.0.5.1+2'), key('21.0.5.1'))
+        self.assertTrue(self.tool.is_prerelease('1.3.0-rc.1'))
+        self.assertTrue(self.tool.is_prerelease('2.1.0rc1'))
+        self.assertTrue(self.tool.is_prerelease('go1.28rc1'))
+        self.assertFalse(self.tool.is_prerelease('1.0.post1'))
+        self.assertLess(key('1.0'), key('1.0.post1'))
+        self.assertFalse(self.tool.is_prerelease('2023.12.20261219.0'))
+
+    def test_date_scheme(self):
+        key = self.tool.version_key
+        self.assertLess(key('20261201', 'date'), key('20261215', 'date'))
+        self.assertIsNone(key('3.13.1', 'date'))
+
+    def test_final_suffix(self):
+        self.assertFalse(self.tool.is_prerelease('1.3.43-stable', final_suffix='-stable'))
+        self.assertTrue(self.tool.is_prerelease('1.3.44-beta', final_suffix='-stable'))
+        self.assertLess(self.tool.version_key('1.3.43-stable', final_suffix='-stable'),
+                        self.tool.version_key('1.3.44-stable', final_suffix='-stable'))
+
+
+class TransportTests(unittest.TestCase):
+    def setUp(self):
+        self.tool = load_tool()
+
+    def stub(self, read=None, error=None):
+        calls = []
+
+        class Answer:
+            status = 200
+            headers = {'Content-Type': 'application/json'}
+
+            def read(self, size=-1):
+                return read(size)
+
+            def close(self):
+                pass
+
+        class Opener:
+            def open(self, request, timeout=None):
+                calls.append((request, timeout))
+                if error is not None:
+                    raise error
+                return Answer()
+
+        return Opener(), calls
+
+    def test_timeout_and_redirects(self):
+        opener, calls = self.stub(read=lambda size: b'{}')
+        response = self.tool.UrllibTransport(opener)('GET', 'https://registry.npmjs.org/x', {'User-Agent': 'u'}, None)
+        self.assertEqual(response.status, 200)
+        self.assertEqual(calls[0][1], 30)
+        self.assertIsNone(self.tool.NoRedirect().redirect_request(None, None, 302, 'Found', {}, 'https://x.test/'))
+
+    def test_answer_over_the_limit_is_refused(self):
+        opener, _ = self.stub(read=lambda size: b'0' * size)
+        with self.assertRaisesRegex(self.tool.SourceError, '128 MiB'):
+            self.tool.UrllibTransport(opener)('GET', 'https://registry.npmjs.org/x', {}, None)
+
+    def test_timeout_is_a_source_error(self):
+        opener, _ = self.stub(error=socket.timeout('timed out'))
+        with self.assertRaisesRegex(self.tool.SourceError, 'timeout'):
+            self.tool.UrllibTransport(opener)('GET', 'https://registry.npmjs.org/x', {}, None)
+
+
+class InventoryGuardTests(unittest.TestCase):
+    """Guard the real inventory, and the coverage of this checkout."""
+
+    def setUp(self):
+        self.tool = load_tool()
+        self.data, _ = self.tool.load_inventory(ROOT / 'tools/update-inputs.json')
+
+    def test_repository_lists_match_the_family(self):
+        products = json.loads((ROOT / 'setup/family-paths.json').read_text(encoding='utf-8'))['products']
+        spec = importlib.util.spec_from_file_location('hull_parity_for_update_check', ROOT / 'tools/parity.py')
+        parity = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(parity)
+        self.assertEqual(self.data['repositories']['products'], list(products))
+        self.assertEqual(self.data['repositories']['kits'], list(parity.KITS))
+
+    def test_every_pattern_reads_a_pin(self):
+        for rule in self.data['scan']['patterns']:
+            self.assertIn('pin', re.compile(rule['regex'], re.M).groupindex, rule['name'])
+        for entry in self.data['inputs']:
+            for loc in entry['locations']:
+                if loc['form'] != 'lock':
+                    self.assertIn('pin', re.compile(loc['pattern'], re.M).groupindex, entry['id'])
+
+    def test_this_checkout_is_covered(self):
+        tmp = tempfile.TemporaryDirectory(prefix='update-guard-', dir=test_setting('TEST_TMPDIR'))
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / CORE).symlink_to(ROOT, target_is_directory=True)
+        result = subprocess.run(
+            [sys.executable, '-I', str(TOOL), 'inventory', '--repo', CORE, '--workspace', tmp.name],
+            capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

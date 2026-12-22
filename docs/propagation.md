@@ -4,7 +4,7 @@
 are written here and copied unchanged to Claude, Codex, OpenCode, Pi,
 Antigravity and Rovo Dev. `hull-core` is the only repository that edits them; it took
 over this role from `hull-amber`, and the tags `hull-ref-1` to
-`hull-ref-21` keep their commits here, so adoptions continue from them.
+`hull-ref-22` keep their commits here, so adoptions continue from them.
 Each wrapper pins the copy with `tests/test_reference_copy.py`, which names a
 reference tag `hull-ref-N`, its commit and the SHA-256 of every copied file.
 The durable contract is

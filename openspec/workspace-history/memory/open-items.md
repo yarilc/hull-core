@@ -268,17 +268,13 @@ modes on the macOS Podman Machine".
   containers of the removed image. Sources: that change's proposal (out of
   scope) and design (Risks).
 
+## Git clone on macOS workspace mounts (candidate investigation)
+
+- Check how the `virtiofs` clone defect affects Hull sessions on macOS.
+  The clone's `.git/config` can become invisible by path until its `.git`
+  directory is listed. [Validation record](../../../docs/validation.md#change-clean-alignment-pending-and-privacy-clone-2026-12-22)
+
 ## Small cleanups
 
-- `hull-core` `test_privacy`
-  `test_documented_hook_commands_share_installation_with_linked_worktree`
-  fails when run alone in a session whose host name has no domain: the
-  linked worktree's commit stops with "Author identity unknown". It passes
-  within the module and on GitHub. Record: "Privacy test: runner variables
-  (2026-12-21)".
-- `hull-core` `tests/test_alignment.py` `ADOPTION_PENDING` still holds the
-  `hull-amber` OpenSpec entry (`hull-ref-12`) and ten `hull-ref-17` entries.
-  Their products have moved on, so the entries no longer apply, and the stale
-  check skips them silently.
 - `hull-cobalt`: the `gemini-api` profile with a real key is pending in its
   `docs/validation.md`.

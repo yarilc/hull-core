@@ -181,6 +181,35 @@ map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
 
 All selected checks were available in the session.
 
+### Merge (2026-12-22)
+
+The branch was merged into `main` with `--no-ff` as `e23daa5`. On `main`,
+`python3 -B tools/parallel_tests.py test_update_check test_areas` passed 81
+tests with 1 skipped (the same `hull-ref-52` and `hull-ref-53` case), in a
+Claude Haiku subagent whose report matched its log.
+`python3 -I .github/scripts/privacy.py check --ref refs/heads/main` passed,
+and the working tree was clean. The scratch directory was checked and
+removed, no native scratch directory was created, and `git worktree list`
+showed only the main checkout.
+
+### Archive (2026-12-22)
+
+Synced the new capability `upstream-update-check` from the change's only
+delta. Its 16 ADDED requirements and 35 scenarios form the new main spec
+`openspec/specs/upstream-update-check/spec.md`, under the title
+`upstream-update-check Specification` and the delta's Purpose, copied
+verbatim. The change was validated with
+`openspec validate add-update-check-tool --strict` before the move, and is
+archived in
+[`2026-12-22-add-update-check-tool`](../openspec/changes/archive/2026-12-22-add-update-check-tool/proposal.md).
+
+The selector (`map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate add-update-check-tool --strict` and
+`openspec validate upstream-update-check --strict --type spec`. All four
+passed, the third before the move. `openspec validate --specs` passed all 42
+specs, with the existing length warnings.
+
 ### Follow-up after closure
 
 - Pending: the user pushes `hull-core` `main`. Then check hosted CI on the

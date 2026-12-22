@@ -8,9 +8,9 @@ Updated: 2026-12-22
   passed at every published commit. Family parity is aligned.
   [Validation record](../../../docs/validation.md#change-define-two-cycle-process-2026-12-20).
 - **Update check tool:** `add-update-check-tool` was merged into `hull-core`
-  `main` on 2026-12-22 and awaits the push. `tools/update-check.py` and the
-  inventory `tools/update-inputs.json` (41 inputs of the 17 repositories) add
-  the `upstream-update-check` spec.
+  `main` on 2026-12-22 and archived locally; it awaits the push. Its spec is
+  `upstream-update-check`: `tools/update-check.py` and the inventory
+  `tools/update-inputs.json` (41 inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine

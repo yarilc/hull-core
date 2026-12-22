@@ -503,6 +503,13 @@
      }
     },
     {
+     "digest": "sha256:d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8",
+     "platform": {
+      "architecture": "amd64",
+      "os": "windows"
+     }
+    },
+    {
      "digest": "sha256:d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
      "platform": {
       "architecture": "unknown",

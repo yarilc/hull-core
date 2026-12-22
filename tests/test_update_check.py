@@ -504,6 +504,7 @@ class CheckTests(FixtureWorkspace):
         base = self.releases(inputs['base'])[digest('d2')]
         self.assertEqual(base['time'], '2026-12-18T08:01Z')
         self.assertEqual(len(base['times']), 2)
+        self.assertEqual(base['digests'], {'amd64': digest('d3'), 'arm64': digest('d4')})
 
     def test_young_release_is_pending_and_marked_after_the_candidate(self):
         _, inputs, data, _ = self.run_json()

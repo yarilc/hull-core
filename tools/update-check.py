@@ -1076,9 +1076,9 @@ def from_oci(client, target, source):
     manifest = response.json()
     children = {}
     for item in manifest.get('manifests') or []:
-        arch = (item.get('platform') or {}).get('architecture')
-        if arch in ('amd64', 'arm64'):
-            children[arch] = (item['digest'], None)
+        platform = item.get('platform') or {}
+        if platform.get('architecture') in ('amd64', 'arm64') and platform.get('os', 'linux') == 'linux':
+            children[platform['architecture']] = (item['digest'], None)
     found = Found()
     release = moved_image(found, target, follow, digest, children, registry)
     if release is not None:

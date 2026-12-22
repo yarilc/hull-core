@@ -112,5 +112,7 @@ Updated: 2026-12-22
     Machine;
   - a Windows host with a Podman machine, to which the user moves code with Git
     bundles;
-  - WSL and a native Linux host for the release and adoption runs;
-  - a Rocky Linux 9 lab host with Python 3.9.
+  - WSL for the release and adoption runs, with the macOS Podman Machine
+    once the host change in `open-items.md` lands;
+  - a native Linux host and a Rocky Linux 9 lab host with Python 3.9, which
+    serve no priority use case.

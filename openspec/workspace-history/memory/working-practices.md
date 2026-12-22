@@ -1,9 +1,24 @@
 # Working practices
 
-Updated: 2026-12-20
+Updated: 2026-12-22
 
 How the user wants work done, beyond the "Family workspace" block of
 `AGENTS.md`.
+
+## Scope
+
+- **Platforms:** the family's use cases run mostly on Windows and macOS.
+  - Why: the user decided it at the open items review of 2026-12-22, and does
+    not want checks or features that serve no real use case.
+  - How to apply: weigh a follow-up, check or candidate change by what it
+    proves for Windows or macOS users. Propose dropping those that serve only
+    another environment or add no information.
+- **Workspaces:** Hull sessions work on workspaces prepared on the host. They
+  hold no keys to clone or push, so `git clone` and `git push` in a session are
+  out of scope.
+  - How to apply: do not open items for clone or push defects inside a
+    session. Test traps for agent sessions that clone stay in
+    `session-environment.md`.
 
 ## Limits
 

@@ -1,5 +1,61 @@
 # Validation record
 
+## Open items review (2026-12-22)
+
+The user reviewed the open follow-ups of the shared memory one by one. The
+family's use cases run mostly on Windows and macOS, so follow-ups that serve
+only another environment, or that no longer add information, were dropped.
+`openspec/workspace-history/memory/open-items.md` holds the result.
+
+Decisions:
+- **Host runs move from the native Linux host to the macOS Podman Machine.**
+  The full runner modes after a product release run on WSL and on the macOS
+  Podman Machine. A planned change to the `release-cycles` requirement "Host
+  runs follow the release tags", and to the guides that repeat it, makes this
+  effective. The same change fixes the macOS runtime harness defects listed in
+  "Runtime modes on the macOS Podman Machine". Until it lands, the requirement
+  text holds.
+- **Runs at `hull-ref-19` and `hull-ref-20` are not run at those tags.** The
+  `hull-ref-20` release runs on WSL and on the native Linux host, and
+  `tools/adoption-run.sh` from `hull-ref-15` to `hull-ref-20` for each wrapper,
+  resolve to the host runs of the next product release. Its adoption runs
+  start from `hull-ref-15`. The pending host follow-ups of "Release
+  `hull-ref-19`", "Release `hull-ref-20`", "Product release v1.2.0
+  (2026-12-21)" and the changes that point to them resolve there.
+- **Real-account checks stay for all six agent CLIs**, including the
+  `gemini-api` profile of `hull-cobalt` and the `hull-opal` netlog and plugin
+  cache checks on Windows.
+- **Nested task limit:** a planned change finds why the configured nested
+  `pids_limit = 512` did not apply (spike S4 of "Change
+  `tune-session-engine-capacity`") and fixes it. If the engine cannot apply
+  it, the change aligns the requirement with the engine's own task budget.
+- **`kit-ref-7`:** the privacy placeholder fix goes to the ten kits now.
+
+Dropped follow-ups:
+- "Change `tune-session-engine-capacity`": the before-and-after exec run, the
+  macOS canary benchmark at one, two and four targets, and the sustained run
+  of six or more `al2023-systemd` targets. The exec status check through
+  `DOCKER_HOST` with a Docker-compatible client stays, with the next product
+  release. Spikes S1 through S4 already measured the motivation.
+- "PowerShell lint image base refresh (2026-12-21)": the dedicated amd64 build
+  on an `x86_64` host. The lint image is a development tool that no product
+  ships, and it builds on the first `tools/powershell.sh` run on WSL.
+- The RPM mirror fixture run natively on amd64
+  (`test_mirror_repository_refresh_in_nested_systemd_and_builds` with
+  `HULL_TEST_MIRROR_RPM_RUNTIME=1`). The kits' optional mirror smoke tests
+  cover the mirrors on `x86_64` and `aarch64`.
+- "Change `verify-archives-on-macos`": the candidate self-check and the
+  published-release verifier on a real Mac for `v1.2.0`. They run on the Mac
+  during the next product release instead.
+- "Change `clean-alignment-pending-and-privacy-clone`": the investigation of
+  the `virtiofs` clone defect in Hull sessions on macOS. Hull sessions work on
+  workspaces prepared on the host and hold no keys to clone or push, so
+  `git clone` is out of their scope. The test-storage workaround for agent
+  sessions stays.
+- The finer image removal rule set aside by `always-start-session-engine`:
+  removing a toolchain is rare, and the current rule is safe.
+- `--hull-setup` on the native Linux host.
+
 ## Change `tune-session-engine-capacity` (2026-12-22)
 
 The private engine now cleans up finished API exec sessions after 15 seconds.

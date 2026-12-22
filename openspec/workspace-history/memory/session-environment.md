@@ -159,8 +159,10 @@ What an agent session inside a Hull wrapper looks like, and its traps.
 - **`hull-core` `--guard`:** on both session hosts,
   `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its
   unguarded positive control. The session engine refuses `AF_VSOCK` sockets
-  with `EPERM`, even without the guard. The native Linux host passes it. On
-  `aarch64`, `test_production_filter_and_landlock_on_real_rootless_kernel`
-  also fails, because its fixture is x86_64-only (see `open-items.md`).
+  with `EPERM`, even without the guard. The native Linux host passes it.
+  Since `host-runs-on-wsl-and-macos`, the fixture of
+  `test_production_filter_and_landlock_on_real_rootless_kernel` follows the
+  host's syscall numbers on `aarch64`. Its first full run there is the next
+  Mac release run (see `open-items.md`).
 - **`docgen-toolchain`:** it tracks six `.claude/skills` symlinks into the
   workspace root's `.agents/`. They dangle in CI, which is harmless.

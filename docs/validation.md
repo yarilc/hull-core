@@ -168,6 +168,41 @@ map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
   range start. Run the selector's Windows PowerShell 5.1 and Apple Silicon
   manual checks as host follow-up.
 
+### Archive (2026-12-22)
+
+The verification before the archive found no critical issue and no warning.
+The [Mac host run procedure fixes](#mac-host-run-procedure-fixes-2026-12-22)
+applied two of its three suggestions: the image pull step and the comment
+placement in Quartz and Slate. The third, asserting `compat_abi` and `arch`
+in `tests/test_guard.py`, was not applied.
+
+The archive synced three specs. `change-validation` took its two MODIFIED
+blocks. `reference-propagation` renamed "Native hosts verify a tag after it
+is created" to "Release hosts verify a tag after it is created" and took four
+MODIFIED blocks, that one included. `release-cycles` took the MODIFIED "Host
+runs follow the release tags", and "Host runs on the macOS Podman Machine"
+and "Test harness runs on both release hosts" were added after its last
+requirement. A block-by-block comparison found every block identical to the
+delta, each MODIFIED block with the scenarios of its earlier version, the
+other requirements and the Purpose sections unchanged, and no delta headers
+left. The change is archived in
+[`2026-12-22-host-runs-on-wsl-and-macos`](../openspec/changes/archive/2026-12-22-host-runs-on-wsl-and-macos/proposal.md).
+
+The selector (`map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate host-runs-on-wsl-and-macos --strict` and the strict
+validation of the three specs for the archive paths. All passed. The change
+was validated in a `git archive` export of the commit before the move.
+`openspec validate --specs` passed all 42 specs, and no active change
+remains. With `--strict`, the same 12 other specs fail before and after the
+sync, on requirement text longer than 500 characters.
+
+The shared test changes of this change merged without a `hull-ref` tag, as
+the design's risks section foresaw, although "Each shared change is tagged
+when it merges" in `reference-propagation` asks for one in the session. The
+next tag carries them, and the shared memory lists it as open. The follow-up
+above is otherwise unchanged.
+
 ## Release `hull-ref-21` (2026-12-22)
 
 **Candidate.** The branch `release-hull-ref-21` starts from `main`

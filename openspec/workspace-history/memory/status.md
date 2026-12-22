@@ -37,6 +37,13 @@ Updated: 2026-12-22
   Their push passed hosted CI the same day. Antigravity 1.6.1 followed in
   `hull-cobalt`. `hull-slate` moved to OpenCode 2.6.5 on 2026-12-21, after
   `v1.2.0` (see `open-items.md`).
+- **Host runs on WSL and macOS:** `host-runs-on-wsl-and-macos` was merged
+  locally into `hull-core` and the six wrappers on 2026-12-22, then archived.
+  The Mac procedure fixes from its verification followed in `hull-core`,
+  `hull-quartz` and `hull-slate`. The seven `main` branches await the user's
+  push, and the shared test changes await a `hull-ref` tag (see
+  `open-items.md`). [Change record](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22),
+  [procedure fixes](../../../docs/validation.md#mac-host-run-procedure-fixes-2026-12-22).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The published assets are verified, with their

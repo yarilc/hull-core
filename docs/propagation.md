@@ -300,9 +300,10 @@ The self-check verifies `SHA256SUMS` and refuses links, absolute paths and
 `..` members. It then extracts both formats with their file modes and requires
 identical trees. From the extracted tree it requires every path of
 `setup/common.py --manifest`, and checks that `bash ./<name>.sh --hull-version`
-prints `<name> X.Y.Z` and that `--hull-help` prints `help/main.txt`. It needs
-no network, Podman or installation. Run it on Linux: on macOS `--hull-help`
-prints a macOS paragraph first, and the packager's self-check refuses it.
+prints `<name> X.Y.Z`. On macOS, `--hull-help` must print a paragraph that
+starts with `<name> on macOS `, a blank line, then exactly `help/main.txt`.
+On other hosts, `--hull-help` must print exactly `help/main.txt`. The
+self-check needs no network, Podman or installation.
 
 On one `x86_64` host (native Linux, WSL or Windows) and one `aarch64` host
 (Apple Silicon macOS), copy the archives and run three checks:
@@ -415,9 +416,8 @@ For each repository the tool:
   `.github/workflows/release.yml` (`gh attestation verify --signer-workflow`).
 
 Only then does it run, for a product, the same `--verify-archives` self-check
-on the downloaded archives. On macOS it allows the paragraph that `--hull-help`
-prints before `help/main.txt`, so the tool runs on a Mac too. With `--kit` it
-compares the two formats and runs nothing.
+on the downloaded archives. With `--kit` it compares the two formats and
+runs nothing.
 
 The owner defaults to the owner of this checkout's `origin` remote, and
 `--owner` overrides it. The downloads stay under `--dest`, by default a new

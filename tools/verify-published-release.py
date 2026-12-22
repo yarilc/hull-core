@@ -12,8 +12,7 @@ For each repository it:
   .github/workflows/release.yml;
 - then, for a product, runs this checkout's extracted-archive self-check
   (package_release.py --verify-archives), which starts the extracted product
-  offline. With --kit it compares the two formats and runs nothing. On macOS
-  the self-check allows the macOS paragraph that --hull-help prints first.
+  offline. With --kit it compares the two formats and runs nothing.
 Nothing from an archive runs before its checksum and attestation pass.
 
 It needs `gh` with network access (and a login for attestations). The owner
@@ -44,33 +43,11 @@ class VerifyError(Exception):
     """A check failed; the message names it."""
 
 
-def load_packager(platform=sys.platform):
+def load_packager():
     spec = importlib.util.spec_from_file_location('hull_package_release', PACKAGER)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    if platform == 'darwin':
-        allow_macos_help(module)
     return module
-
-
-def allow_macos_help(packager):
-    """Drop the macOS paragraph of --hull-help before the self-check compares it with help/main.txt.
-
-    On a Mac the entry (launcher/macos/entry.py) prints "<name> on macOS ..." and a
-    blank line first. The packager is a shared file, and the workflows run it on
-    Linux only, so the allowance stays in this reference-only tool.
-    """
-    run = packager.run_extracted
-
-    def run_extracted(tree, home, command):
-        result = run(tree, home, command)
-        if command[-1] == '--hull-help':
-            paragraph, blank, common = result.stdout.partition(b'\n\n')
-            if blank and paragraph.startswith(f'{Path(command[1]).stem} on macOS '.encode()):
-                result.stdout = common
-        return result
-
-    packager.run_extracted = run_extracted
 
 
 def default_owner(checkout):

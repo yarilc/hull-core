@@ -173,44 +173,6 @@ class VerifyPublishedReleaseTests(unittest.TestCase):
         self.assertIn('--hull-help did not print help/main.txt', run.stdout)
         self.assertTrue(self.marker.exists())
 
-    def self_check(self, label, platform, entry):
-        """Run the tool's self-check, loaded for a platform, on a product with this entry script."""
-        directory = self.case / label
-        write_archive_pair(directory, f'{self.product}-v1.0.0',
-                           {**self.files, PROFILE.wrapper: (0o755, entry)})
-        return load_tool().load_packager(platform).verify_archives(directory)
-
-    def test_macos_help_paragraph_passes_on_macos_only(self):
-        # The product's own entry, with its Darwin dispatch always taken: it runs launcher/macos/entry.py.
-        entry = self.files[PROFILE.wrapper][1]
-        dispatch = b'[[ $(/usr/bin/uname -s) == Darwin ]]'
-        self.assertEqual(entry.count(dispatch), 1)
-        entry = entry.replace(dispatch, b'true')
-        self.assertEqual(self.self_check('mac', 'darwin', entry)['stem'], f'{self.product}-v1.0.0')
-        with self.assertRaisesRegex(Exception, '--hull-help did not print help/main.txt'):
-            self.self_check('mac-on-linux', 'linux', entry)
-
-    def test_macos_self_check_still_compares_the_common_help(self):
-        mac = f'{self.product} on macOS uses a machine.\\nMore.\\n\\n'
-
-        def entry(body):
-            return (f'#!/bin/bash\nif [ "$1" = --hull-version ]; then echo "{self.product} 1.0.0"; exit; fi\n'
-                    f'{body}\n').encode()
-
-        # Positive control: the paragraph followed by exactly help/main.txt passes.
-        self.self_check('control', 'darwin', entry(f"printf '{mac}'; cat help/main.txt"))
-        cases = {
-            'other-help': f"printf '{mac}Other help\\n'",
-            'no-common-help': f"printf '{mac}'",
-            'other-paragraph': "printf 'Something else.\\n\\n'; cat help/main.txt",
-            'extra-output': f"printf '{mac}'; cat help/main.txt; echo extra",
-            'failed': f"printf '{mac}'; cat help/main.txt; exit 1",
-        }
-        for label, body in cases.items():
-            with self.subTest(label=label):
-                with self.assertRaisesRegex(Exception, '--hull-help did not print help/main.txt'):
-                    self.self_check(label, 'darwin', entry(body))
-
     def test_missing_gh(self):
         empty = self.case / 'empty-bin'
         empty.mkdir()

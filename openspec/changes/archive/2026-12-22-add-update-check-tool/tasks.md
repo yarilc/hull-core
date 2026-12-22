@@ -93,11 +93,11 @@ log. No file of the 16 sibling checkouts changes: the tool only reads them.
   - the follow-up below, as pending.
 
   Update the shared memory: in `open-items.md`, the "Two-cycle process follow-up" names the tool as merged and awaiting the push. Add a `status.md` line, and update both `Updated:` lines and the README index. Verify that `git diff --check`, `python3 -I tools/legacy-names.py .`, `python3 -I .github/scripts/privacy.py staged` and `openspec validate add-update-check-tool --strict` pass.
-- [ ] 5.4 Commit the records, then merge the branch into `main` with `--no-ff`, using `Merge add-update-check-tool`. Verify:
+- [x] 5.4 Commit the records, then merge the branch into `main` with `--no-ff`, using `Merge add-update-check-tool`. Verify:
   - `python3 -B tools/parallel_tests.py test_update_check test_areas` passes on `main`;
   - `python3 -I .github/scripts/privacy.py check --ref refs/heads/main` passes;
   - the working tree is clean.
-- [ ] 5.5 Check the contents of `.scratch/add-update-check-tool/` and of `/hull-scratch/add-update-check-tool/`, then remove both. Verify that neither directory exists, and that `git worktree list` in `hull-core` shows only the main checkout.
+- [x] 5.5 Check the contents of `.scratch/add-update-check-tool/` and of `/hull-scratch/add-update-check-tool/`, then remove both. Verify that neither directory exists, and that `git worktree list` in `hull-core` shows only the main checkout.
 
 ## Workflow follow-up
 

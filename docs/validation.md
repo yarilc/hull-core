@@ -114,6 +114,21 @@ was pulled before the reruns of `--qualification` and `--network`.
 | Default mode, 18 `RuntimeTests` cases | All passed, with at most 2 containers. |
 | Unavailable in the session | `--network-feasibility` (a detached proxy beside the agent and the runner), the other 24 `NetworkRuntime` cases, the other `--setup-runtime` case, four `RuntimeTests` cases (`test_process_rlimit_counts_per_container`, `test_toolchain_library_sources_environment_and_read_only_mount`, `test_exit_code_and_concurrent_sessions`, `test_bounded_signal_shutdown_preserves_other_session`) and the ten `SessionEngineTests`, and the three multiplex guard cases. They need at least three containers at once, and the session runs at most two; the session engine also cannot start here (`newuidmap`). The two manual steps need a Mac and a Windows host. |
 
+**Tag.** `release-hull-ref-21` was merged into `main` with `--no-ff` as
+`ac7cbfe45377ed8ba2e18351204abb052e6a5100`, and the local annotated tag
+`hull-ref-21` points to that merge. `git diff --name-only 68a7308 ac7cbfe`
+lists only `docs/network-contract.md`, `docs/propagation.md` and
+`docs/validation.md`, none of them among the files of the wrappers'
+manifest. The tag's shared inventory is therefore the one the checks above
+used. Against the tag, the six dry runs `hull-ref-20 hull-ref-21` exited 0
+with the plan above. `hull-ref-20` still peels to `1c28598`, `hull-ref-12`
+peels to `48fa126e…` on `origin` and locally, and `privacy.py check --ref`
+passed for the tag and for `main`.
+
+| Check | Result |
+| --- | --- |
+| Core packaging dry-run at the tag | In a clean worktree of `ac7cbfe`: `SOURCE_DATE_EPOCH=1797971604`, `--source-repository yarilc/hull-core` and `--source-revision ac7cbfe45377ed8ba2e18351204abb052e6a5100`. `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output and the worktree were removed. |
+
 Follow-up after closure: the host runs of the next product release, listed in
 the shared memory's `open-items.md` ("Open items review (2026-12-22)").
 

@@ -183,6 +183,10 @@
     "reason": "The release smoke record names the images it tested."
    },
    {
+    "glob": "tests/fixtures/update-check/*",
+    "reason": "The answers of the update check tests are synthetic."
+   },
+   {
     "glob": "recipes/rocky9-systemd.*.json",
     "pattern": "recipe-version",
     "reason": "The recipe version of rocky9-systemd is the kit's own version, not an upstream pin."

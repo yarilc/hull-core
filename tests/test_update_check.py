@@ -21,6 +21,9 @@ from sandbox_profile import test_setting  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / 'tools/update-check.py'
 CORE = 'hull-core'
+# Test helpers that hold pins of the inventory. The selector runs the test modules that name a
+# helper, so naming each one here runs the coverage guard when it changes.
+PINNED_HELPERS = ('tests/systemd-sample.Containerfile', 'tests/mirror_rpm_runtime.py')
 PRODUCTS = [CORE, *(f'hull-fixture-{n}' for n in range(1, 7))]
 KIT = 'fixture-toolchain'
 DIGEST = 'sha256:' + 'a' * 64
@@ -734,6 +737,7 @@ class InventoryGuardTests(unittest.TestCase):
                 if loc['form'] != 'lock':
                     self.assertIn('pin', re.compile(loc['pattern'], re.M).groupindex, entry['id'])
 
+    @unittest.skipUnless(shutil.which('git') and (ROOT / '.git').exists(), 'needs this checkout and git')
     def test_this_checkout_is_covered(self):
         tmp = tempfile.TemporaryDirectory(prefix='update-guard-', dir=test_setting('TEST_TMPDIR'))
         self.addCleanup(tmp.cleanup)
@@ -742,3 +746,19 @@ class InventoryGuardTests(unittest.TestCase):
             [sys.executable, '-I', str(TOOL), 'inventory', '--repo', CORE, '--workspace', tmp.name],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    @unittest.skipUnless(shutil.which('git') and (ROOT / '.git').exists(), 'needs this checkout and git')
+    def test_every_location_here_selects_the_guard(self):
+        spec = importlib.util.spec_from_file_location('hull_areas_for_update_check', ROOT / 'tools/areas.py')
+        areas = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(areas)
+        amap = areas.load(ROOT / 'tools/test-areas.json')
+        listed = subprocess.run(['git', '-C', str(ROOT), 'ls-files'], capture_output=True, text=True, check=True)
+        files = [line for line in listed.stdout.splitlines() if line and not line.startswith('openspec/')]
+        paths = sorted({loc['path'] for entry in self.data['inputs'] for loc in entry['locations']
+                        if loc['repo'] == CORE})
+        for helper in PINNED_HELPERS:
+            self.assertIn(helper, paths, 'PINNED_HELPERS names a file that holds no pin')
+        missing = [path for path in paths if 'test_update_check' not in areas.select(amap, ROOT, files, [path])['unit']]
+        self.assertEqual(missing, [], 'add test_update_check to the area of each path in tools/test-areas.json, '
+                                      'or list a test helper in PINNED_HELPERS')

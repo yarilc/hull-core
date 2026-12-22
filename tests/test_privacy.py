@@ -366,25 +366,23 @@ class PrivacyTests(unittest.TestCase):
         self.assertFalse((hooks / "pre-commit").exists())
 
     def test_documented_hook_commands_share_installation_with_linked_worktree(self):
-        clone = self.root / "clone"
         worktree = self.root / "linked"
-        self.git("clone", "-q", str(self.repo), str(clone), cwd=self.root)
-        self.git("config", "--local", "user.name", "Sample Reviewer", cwd=clone)
-        self.git("config", "--local", "user.email", SAFE, cwd=clone)
-        self.git("tag", "-am", "release", "v1.2.3", cwd=clone)
-        self.git("worktree", "add", "-qb", "linked", str(worktree), cwd=clone)
-        config = (clone / ".git/config").read_bytes()
-        self.result(self.call("identity", cwd=clone), 0)
-        self.result(self.call("hooks", "install", cwd=clone), 0)
-        self.result(self.call("hooks", "status", cwd=worktree), 0)
+        self.git("tag", "-am", "release", "v1.2.3")
+        self.git("worktree", "add", "-qb", "linked", str(worktree))
+        config = self.repo / ".git/config"
+        original_config = config.read_bytes()
+        self.result(self.call("identity"), 0)
+        self.result(self.call("hooks", "install"), 0)
+        status = self.call("hooks", "status", cwd=worktree)
         self.result(self.call("check", "--ref", "refs/heads/main", cwd=worktree), 0)
         self.result(self.call("check", "--ref", "refs/tags/v1.2.3", cwd=worktree), 0)
         proc = self.git_result("commit", "--allow-empty", "-qm", "linked", cwd=worktree,
                                GIT_COMMITTER_EMAIL=PRIVATE)
         self.result(proc, 1, ("Disallowed committer",))
+        self.result(status, 0)
         self.result(self.call("hooks", "remove", cwd=worktree), 0)
-        self.result(self.call("hooks", "status", cwd=clone), 1, ("missing",))
-        self.assertEqual((clone / ".git/config").read_bytes(), config)
+        self.result(self.call("hooks", "status"), 1, ("missing",))
+        self.assertEqual(config.read_bytes(), original_config)
 
     def test_ci_pull_request_checks_history_and_the_tested_tree(self):
         flagged = self.commit("unsafe proposed ancestor", GIT_AUTHOR_EMAIL=PRIVATE)

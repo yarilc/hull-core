@@ -1,6 +1,6 @@
 # Session environment
 
-Updated: 2026-12-21
+Updated: 2026-12-22
 
 What an agent session inside a Hull wrapper looks like, and its traps.
 
@@ -14,7 +14,8 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   - How to apply: check `uname -m` and `findmnt -T <workspace>` before you rely
     on a host-specific entry.
 - `$HOME`, `/tmp` and `/var/tmp` are `noexec`, and `/tmp` is a 128 MiB `tmpfs`.
-  `/hull-scratch` is native `ext4` storage that allows execution.
+  `/hull-scratch` is native storage (`ext4` or `xfs`) that allows
+  execution.
   - How to apply: point `HULL_TEST_TMPDIR` at a new `0700` directory under
     `.scratch/<topic>/`. Do the same with `OPENSPEC_TOOLCHAIN_TEST_TMPDIR` in
     `openspec-toolchain` and `DOCGEN_TEST_TMPDIR` in `docgen-toolchain`
@@ -63,6 +64,13 @@ What an agent session inside a Hull wrapper looks like, and its traps.
     for a TCP engine.
   - On the `x86_64` host they bind, and `tests.test_wrapper` passed on the
     session host, `ProviderTests` included.
+- **Git clone on `virtiofs`.** On the macOS session workspace, a clone's
+  `.git/config` can become invisible by path in less than a second. Git may
+  then report a missing identity or configuration read error, or omit the
+  configured remote. [Validation record](../../../docs/validation.md#change-clean-alignment-pending-and-privacy-clone-2026-12-22)
+  - How to apply. Set `HULL_TEST_TMPDIR` to a new private directory under
+    `/hull-scratch/<topic>/` for tests that clone. Listing `<clone>/.git`
+    also makes the config visible again.
 - **Runner modes:** without network access the wrapper runtime images are
   absent, so the modes exit 125 (image pull refused) or 1 ("Build the image
   first"), and are recorded as unavailable. Wrappers also refuse the TCP

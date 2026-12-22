@@ -1,5 +1,86 @@
 # Validation record
 
+## Change `clean-alignment-pending-and-privacy-clone` (2026-12-22)
+
+The branch started from `fabf8cafe0796988b20d0a42bfaf44bfd3f50527`. All six
+wrappers were clean on `main` and pinned `hull-ref-20`. The reference removed
+these 11 entries from `ADOPTION_PENDING`:
+
+| Product | Reference pin | Removed entries |
+| --- | --- | --- |
+| `hull-amber` | `hull-ref-12` | `.config/openspec` (`shared_dirs`) |
+| `hull-opal` | `hull-ref-17` | `.local/share/acli` (`shared_dirs`, `cache_dirs`) and `.agents` (`agent_mounts`) |
+| `hull-quartz` | `hull-ref-17` | `.agents` (`shared_dirs`), `.npm` and `.gitconfig` (`agent_mounts`) |
+| `hull-slate` | `hull-ref-17` | `.cache/opencode` (`shared_dirs`, `cache_dirs`), `.local/share/opencode/log` (`scratch_dirs`) and `.agents` (`agent_mounts`) |
+
+The product-neutral fixture checks both path kinds against a matching pin,
+a different pin, and a missing manifest. The test and maintainer guide
+changes are in `f00d978`. In `b6f5f62`, the privacy case uses the repository
+created by `setUp` and a linked worktree. It checks installation, status,
+both ref checks, committer rejection, removal, and the original Git config.
+
+### Cause of the linked worktree failure
+
+The spikes in the change design ran in a macOS Podman Machine session
+(Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Git 2.39.5, Python
+3.11.2). The old case failed on the `virtiofs` workspace in 11 isolated
+runs and two full module runs. It passed in five isolated runs and a full
+module run on native `xfs` under `/hull-scratch`. The host name had no domain
+in either location. This corrects the linked worktree diagnosis in
+[Privacy test: runner variables (2026-12-21)](#privacy-test-runner-variables-2026-12-21).
+
+A plain Git spike found that the clone's `.git/config` became invisible
+by path after 0.81 to 0.91 seconds with both local and non-local clones.
+Listing `.git` made it visible again. An initialized repository kept its
+configuration visible, and the linked worktree case built on it passed all
+six spike runs on the workspace.
+
+### Working-session checks
+
+The unit checks ran in Luna subagents from prepared scripts with separate
+logs, checked against each report. Haiku was unavailable in this session.
+The selector's modules ran in parallel with two workers each. The Rocky
+compile was the only container check.
+
+| Check | Result |
+| --- | --- |
+| `FamilyTableAlignment` with the 11 entries present | 6 tests passed. The in-memory mutation passing an empty map to the first assertion failed on both fixture differences as expected. |
+| `test_alignment` with the empty map | 30 tests passed. The pending-line and obsolete-name scans returned zero matches. |
+| `test_propagate` | 52 tests passed. |
+| Linked worktree case and `test_privacy` on `virtiofs` | 5 isolated runs passed, and all 34 module tests passed. |
+| Linked worktree case and `test_privacy` on native `xfs` | 1 isolated run passed, and all 34 module tests passed. |
+| Linked worktree mutation | With the install call omitted in memory, the synthetic commit succeeded and the case failed on the expected rejection status. |
+| Selected unit tests on the branch | 30 alignment and 34 privacy tests passed. |
+| Python 3.9 compile in Rocky 9 (`459155a169a0`, `--network=none`) | Both files compiled under Python 3.9.25. |
+| Diff, rendered docs, legacy names, strict OpenSpec validation | Passed, including `git diff --check main` and the explicit legacy scan of `.`. |
+| `privacy.py check --ref refs/heads/clean-alignment-pending-and-privacy-clone` | Passed. |
+
+Output of `python3 -I tools/select-tests.py main`
+
+```text
+8 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_privacy
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_alignment.py tests/test_privacy.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate clean-alignment-pending-and-privacy-clone --strict
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+All selected checks were available in the session.
+
+### Follow-up after closure
+
+- Check hosted CI after the user pushes the exact `hull-core` `main` commit.
+- The next reference tag carries the shared alignment test to all six
+  wrappers. Each adoption checklist verifies it with the empty map.
+- The shared memory records a candidate investigation of how the
+  `virtiofs` clone defect affects Hull sessions on macOS.
+
 ## Change `fix-hull-ref-20-adoption-defects` (2026-12-22)
 
 Advanced setup joined the characters of the string `'no other'` when a
@@ -853,6 +934,8 @@ commit in the linked worktree stops with "Author identity unknown", because
 Git cannot derive an address from the session's host name. It passed in the
 module runs above and in GitHub's runs. It is not changed here; see the
 shared memory's open items.
+[The 2026-12-22 change record](#change-clean-alignment-pending-and-privacy-clone-2026-12-22)
+corrects the diagnosis of the linked worktree failure.
 
 Follow-up: product release `v1.2.0` takes a new `hull-core` candidate with
 this fix, a new operator smoke on `x86_64` and `aarch64`, and its `v1.2.0`

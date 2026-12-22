@@ -1,5 +1,127 @@
 # Validation record
 
+## Change `host-runs-on-wsl-and-macos` (2026-12-22)
+
+Following the [open items review](#open-items-review-2026-12-22), the two
+product release runs move to WSL (`x86_64`) and the macOS Podman Machine
+(`aarch64`, SELinux enforcing). Each wrapper runs its adoption checklist on
+either of those hosts. The [Mac procedure](propagation.md#macos-podman-machine)
+uses shared clones on the Mac and copies the runner's archive back before
+recording the result. Pending native Linux entries in the earlier release
+and adoption records resolve to the next product release's WSL and macOS
+Podman Machine results.
+
+**Spike S1.** On the Mac-backed `aarch64` session with kernel
+`7.2.11-300.fc45.aarch64` and the OCI filter alone, syscall 198 opened IPv4
+and Unix sockets. Number 41 returned `EFAULT`, and the variant with bit
+`0x40000000` set on 198 returned `ENOSYS`. The existing generic syscall
+numbers 425 and 438 returned `ENOSYS` and `EBADF` respectively. The fixture
+now chooses the host's syscall number and reports the compatibility step
+as not applicable on `aarch64`. A fresh unguarded check in the session's
+Rocky container stopped at the expected positive-control assertion
+`(198, 0)`.
+
+### Session verification
+
+The session ran Linux `aarch64` on `virtiofs`, Python 3.11.2, and the private
+rootless Podman service over loopback TCP with SELinux disabled. Independent
+unit batches used separate private scratch and logs, with
+`test_launcher` alone. The engine's cached ARM64 Rocky Linux image supplied
+Python 3.9.25, and Docgen supplied the YAML parser.
+
+| Check | Baseline | Applied branch |
+| --- | --- | --- |
+| `test_setup` and `test_session` | 171 tests, 6 failures, 9 errors, 18 skipped. Eleven failure or error results came from x86-only fixtures. | The focused rerun had 171 tests, 1 failure, 3 errors and 18 skipped. All eleven architecture results passed, including the native security fixture. Explicit image-platform overrides still work. |
+| Other baseline modules (`test_image_pins`, `test_update_check`, `test_propagate`, `test_release_run`, `test_adoption_run`, `test_guard`, `test_mirror_validate`, `test_areas`) | 193 tests, 26 skipped, all others passed. | Full selector coverage across 1,308 tests had 1,125 passes, 150 skips, 15 failures and 18 errors. The 748-test batch outside the launcher and runtime/setup group passed with four skips. |
+| Environment-limited unit cases | The baseline setup failures were two file replacements with `EBADF`, one denied `AF_UNIX` socket and an unavailable SELinux label call. Earlier full runs record the same launcher and qualification restrictions. | The four setup results persisted. The launcher (175 tests) reported 14 failures in SELinux label, `AF_UNIX`, private directory mode and `pids` delegation checks. The runtime/setup group (385 tests) also reported 15 qualification Unix socket errors. These checks remain unavailable in full in this session. |
+| Pin inventories | Rocky `amd64` and the existing Alpine locations agreed. | Rocky has six locations across `amd64` and `arm64` using the already admitted samples. The Alpine inventory adds 15 wrapper locations. Both inventories have no gaps or differing copies. |
+| Runner and report probes | See the known Mac harness defects in the design. | Six combinations per checkout showed that `label=disable` applies only to the engine-socket runner when SELinux is enabled. Sample overrides propagate when set and nonempty. Synthetic report probes passed for drift in measurement time and cgroup and rejected changes to identity, file permissions and reusable bytes. |
+| Static and packaging checks | Both runner main specs passed strict validation. | Both specs and the change passed strict validation. The propagation dry run printed the new host line and left the wrapper clean. Bash syntax, guide command blocks, Python 3.9 compilation, YAML parsing, PowerShell lint and shims (78 cases), legacy-name, rendering, diff and privacy checks passed. The smoke report ran and flagged the existing out-of-date product-candidate smoke evidence. |
+| Workspace parity | The six wrapper sections awaited the final synchronization. | The synchronized scratch copy passed the selector's parity check. |
+
+The ARM64 sample comes from [the Rocky Linux pin admission](#change-refresh-rocky-test-sample-2026-12-19).
+The Alpine samples come from [the Alpine pin admission](#change-migrate-guard-compiler-alpine-2026-12-19).
+The pin mutation tests cover both Rocky recipes and differences other than
+their base digest.
+
+**Unavailable.** The product images, guard toolchain, session-engine base,
+Alpine sample, ShellCheck and Actionlint images were absent. Podman pulls
+by digest could not resolve the registry. The offline engine build stopped
+at its missing base. The ten selected runtime modes, including the targeted
+production guard case and the real setup-runtime checks, require those
+images. The Windows and macOS manual entries belong to host follow-up.
+No test image was built.
+
+### Selector output
+
+```text
+33 changed paths since main (working tree), tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/guard_runtime_fixture.py tests/mirror_rpm_runtime.py tests/test_image_pins.py tests/test_propagate.py tests/test_runtime.py tests/test_session.py tests/test_setup.py tests/test_setup_runtime.py tests/test_update_check.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  python3 -I -B .github/scripts/package_release.py --report-smoke
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate host-runs-on-wsl-and-macos --strict
+  openspec validate adoption-runner --strict --type spec
+  openspec validate release-runner --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+Selects everything: tests/run-runtime.sh (listed in "full")
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+### Wrapper records
+
+- [hull-amber validation record](https://github.com/yarilc/hull-amber/blob/3fc9832469714560ee02073c7f5ac2f92c5903a7/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `3fc9832469714560ee02073c7f5ac2f92c5903a7`).
+- [hull-cobalt validation record](https://github.com/yarilc/hull-cobalt/blob/3d061755e48ad35d30ea3f8e5a22f6239209edc2/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `3d061755e48ad35d30ea3f8e5a22f6239209edc2`).
+- [hull-jade validation record](https://github.com/yarilc/hull-jade/blob/2fe062d2a9c2f31f52f379a8025bd628e384d3c1/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `2fe062d2a9c2f31f52f379a8025bd628e384d3c1`).
+- [hull-opal validation record](https://github.com/yarilc/hull-opal/blob/100fbf18210cef0dcd5c449576caef92b52c40d7/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `100fbf18210cef0dcd5c449576caef92b52c40d7`).
+- [hull-quartz validation record](https://github.com/yarilc/hull-quartz/blob/c437b1d1a0e9c9fc2fbbe11cdf1112626a5e5c75/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `c437b1d1a0e9c9fc2fbbe11cdf1112626a5e5c75`).
+- [hull-slate validation record](https://github.com/yarilc/hull-slate/blob/037b7f44fff52137901cc9f0bb52feea1d4cd95d/docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22) (merge `037b7f44fff52137901cc9f0bb52feea1d4cd95d`).
+
+### Follow-up after closure
+
+- Check hosted CI for the exact commits after the operator pushes the seven
+  `main` branches.
+- Carry `tests/guard_runtime_fixture.py`, `tests/test_setup.py` and
+  `tests/test_session.py` in the next `hull-ref` tag. In its wrapper adoption,
+  remove Quartz's fake-engine architecture substitution and verify the Cobalt
+  setup case where Unix sockets are available.
+- At the next product release, run `bash tools/release-run.sh <reference tag>`
+  in full on WSL and on the macOS Podman Machine. The Mac run also confirms
+  Git, Python 3.11 or later and GNU tar, unit execution from a shared clone,
+  the ARM64 production guard fixture, the runner socket under SELinux and
+  setup reports that must be remeasured.
+- Run `bash tools/adoption-run.sh` for each wrapper on WSL or on the macOS
+  Podman Machine, using the previous product release's reference tag as the
+  range start. Run the selector's Windows PowerShell 5.1 and Apple Silicon
+  manual checks as host follow-up.
+
 ## Release `hull-ref-21` (2026-12-22)
 
 **Candidate.** The branch `release-hull-ref-21` starts from `main`

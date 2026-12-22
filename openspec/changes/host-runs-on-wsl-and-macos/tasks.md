@@ -165,7 +165,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `test_update_check` passes.
 
   Commit with the co-author trailer.
-- [ ] 7.2 In `docs/validation.md`, add "Change `host-runs-on-wsl-and-macos` (<date>)":
+- [x] 7.2 In `docs/validation.md`, add "Change `host-runs-on-wsl-and-macos` (<date>)":
   - the decision and spike S1;
   - the selector output with its `map sha256`;
   - the 1.1 and 5.1 results, side by side;
@@ -176,7 +176,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - the pending follow-up.
 
   Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
-- [ ] 7.3 Update the shared memory on the branch:
+- [x] 7.3 Update the shared memory on the branch:
   - `open-items.md`: remove the candidate "Host runs on WSL and macOS". In the host-run item, drop the native Linux host, name the new procedure and the Rocky recipe rename, and point the `hull-cobalt` item to the next adoption;
   - `status.md`: the operator hosts line;
   - `README.md`: the `Updated:` lines of the index.

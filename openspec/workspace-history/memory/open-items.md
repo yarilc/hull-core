@@ -14,20 +14,22 @@ They resolve every pending host follow-up from `hull-ref-19` to the new
 reference ("Open items review (2026-12-22)"). Record them in the new release
 record.
 - `tools/release-run.sh <new reference>` on WSL and on the macOS Podman
-  Machine, all modes in full (the native Linux host until the host change
-  below lands). They cover the whole `--guard` mode
+  Machine, all modes in full. Follow the [host run procedure](../../../docs/propagation.md#releases).
+  They cover the whole `--guard` mode
   (`fix-non-dumpable-guard-tests`, `add-relay-memory-denial-test`), the mirror
   CONNECT gate and mirror runtime case (`add-acl-tunnel-grants`) and the
   engine cases (`always-start-session-engine`,
   `tune-session-engine-capacity`).
   - On the macOS Podman Machine (SELinux), check that the guard tests'
     privileged observer works. If an engine refuses it, a new change decides.
-  - On WSL, prepare `docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d2051…`
-    (the base of `tests/systemd-sample.Containerfile`) in the engine first.
-    Without it, `test_systemd_runs_in_nested_containers` skips and the run
-    exits 1.
+  - Prepare the pinned Rocky Linux base in the engine before the run.
+    WSL uses `tests/systemd-sample.x86_64.Containerfile` and the Mac uses
+    `tests/systemd-sample.aarch64.Containerfile`. Without it,
+    `test_systemd_runs_in_nested_containers` skips and the run exits 1.
+  - [Host and harness validation](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22).
 - `tools/adoption-run.sh` for each wrapper from `hull-ref-15` to the new
-  reference, which covers the `hull-ref-21` adoptions' unavailable cases:
+  reference, on WSL or the macOS Podman Machine. It covers the
+  `hull-ref-21` adoptions' unavailable cases:
   `SessionEngineTests`, the full `--setup-runtime`, `--qualification` and
   `--network`, and the `RuntimeTests` cases that need three containers. They cover the `hull-opal` qualification and network modes
   against its current Rovo Dev policy and the `hull-cobalt` cases of
@@ -65,25 +67,6 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 
 ## Candidate changes
 
-- **Host runs on WSL and macOS** (decided 2026-12-22, not started). Replace
-  the native Linux host with the macOS Podman Machine in the `release-cycles`
-  requirement "Host runs follow the release tags" and in the texts that repeat
-  it (`AGENTS.md` "After closure", `docs/release-cycles.md`,
-  `docs/propagation.md`). Native Linux keeps its documentation and loses only
-  its per-release run. The change also fixes the macOS runtime harness, so
-  that every mode runs there in full. Defects found on `aarch64`, mostly in the
-  SELinux Podman Machine (`hull-core` `docs/validation.md`, "Runtime modes on
-  the macOS Podman Machine"):
-  - the Rocky runner default and the Molecule target are still `linux/amd64`;
-    `refresh-rocky-test-sample` documents an `arm64` digest in `docs/setup.md`;
-  - `test_production_filter_and_landlock_on_real_rootless_kernel` runs an
-    x86_64-only fixture (`tests/guard_runtime_fixture.py`) and fails with
-    `(41, 14)` with either guard ("Release `hull-ref-20`");
-  - `tests/run-runtime.sh` needs `label=false` for its runner container to
-    reach the socket, and does not forward the `HULL_TEST_*_SAMPLE` overrides;
-  - `test_setup_runtime` expects an unchanged report, but `reusable` is false
-    under SELinux;
-  - `--setup` hits the known `amd64` fixture errors.
 - **Nested task limit** (decided 2026-12-22, not started). Spike S4 of
   "Change `tune-session-engine-capacity`" found that the nested
   `pids_limit = 512` default did not apply, against "Nested engine defaults
@@ -103,9 +86,10 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 - **`hull-cobalt` fake engine architecture** (found 2026-12-22). The fake
   engine of its `tests/test_setup_wrapper.py` reports `amd64`, so
   `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
-  fails on `aarch64` (the Mac), before and after the adoption. `hull-quartz`
-  reports the host's architecture instead. Record: "Adoption of
-  `hull-ref-21`" in `hull-cobalt`.
+  fails on `aarch64` (the Mac). The next adoption carries the shared fix
+  and removes the architecture substitution from `hull-quartz`. Verify
+  the Cobalt case in that adoption. See the [host and harness validation](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22)
+  and "Adoption of `hull-ref-21`" in `hull-cobalt`.
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.

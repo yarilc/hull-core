@@ -151,7 +151,9 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 
 Published on 2026-12-21 for the seven products. Record: `hull-core`
 `docs/validation.md`, "Product release v1.2.0 (2026-12-21)".
-- **Packager on macOS:** include the archive help fix and its shared test in
+- **Packager on macOS:** `verify-archives-on-macos` was merged into
+  `hull-core` `main` and archived on 2026-12-22, syncing `github-releases`;
+  it awaits the push. Include the archive help fix and its shared test in
   the next `hull-ref-*` adoption for all six wrappers. On a real Mac, run the
   candidate self-check and the published-release verifier on `v1.2.0` for all
   seven products. [Validation record](../../../docs/validation.md#change-verify-archives-on-macos-2026-12-22)

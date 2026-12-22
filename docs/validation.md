@@ -59,6 +59,24 @@ Both `hull-core-v1.2.0` archives passed `sha256sum -c SHA256SUMS`.
 `package_release.py --verify-archives` confirmed identical 89-file trees,
 complete manifests and successful version and help checks.
 
+### Archive (2026-12-22)
+
+Synced `github-releases` from the change's only delta. The MODIFIED
+requirement "Extracted release archives are verified" now says the
+self-check runs on Linux and macOS hosts. Its scenarios "Valid archives pass
+the self-check" and "Extracted product does not start" name the expected
+help for the host. The new scenarios "Valid archives pass the self-check on
+a macOS host" and "Help output on a macOS host differs" state the macOS
+rule. The other scenarios are unchanged. The change is archived in
+[`2026-12-22-verify-archives-on-macos`](../openspec/changes/archive/2026-12-22-verify-archives-on-macos/proposal.md).
+
+The selector (`map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate verify-archives-on-macos --strict` and
+`openspec validate github-releases --strict --type spec`. All four passed;
+the change was validated at its active path. `openspec validate --specs`
+passed all 42 specs.
+
 ### Follow-up after closure
 
 - Check hosted CI on the exact commit after the user pushes `hull-core` `main`.

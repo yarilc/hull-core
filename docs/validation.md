@@ -1,5 +1,73 @@
 # Validation record
 
+## Change `verify-archives-on-macos` (2026-12-22)
+
+The packager's extracted-archive self-check previously rejected the help
+printed by the macOS entry. On macOS, `--hull-help` must exit successfully
+and print a paragraph starting with `<name> on macOS `, a blank line, then
+exactly `help/main.txt`. On other hosts it must print exactly `help/main.txt`.
+The published-release tool now uses this rule through the packager.
+The macOS cases moved to `ArchiveSelfCheckTests`, where a fixture forces the
+real Darwin dispatch and synthetic entries cover invalid help.
+
+### Working-session checks
+
+Claude Haiku was unavailable in this Codex session. GPT-6 Luna subagents
+ran the unit groups in parallel from separate scripts and logs. Every report
+was checked against its log. The Linux session was `aarch64`, with the
+workspace on `virtiofs`. Rocky 9 compilation and the Docgen retries used
+the same rootless engine, one container at a time with networking disabled.
+
+Output of `python3 -I tools/select-tests.py main` before the record commits:
+
+```text
+10 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_release_packaging test_setup test_update_check test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/package_release.py tests/test_release_packaging.py tests/test_verify_published_release.py tools/verify-published-release.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate verify-archives-on-macos --strict
+map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
+```
+
+| Check | Result |
+| --- | --- |
+| Packager regression tests | All 28 existing tests passed before the fix. Both new cases errored because the old API lacked `platform`. All 30 passed after the fix. |
+| Mutation checks | The real entry on Linux caught accepting the paragraph on every platform. The `other-paragraph` case caught accepting any first paragraph. The `no-paragraph` case caught making the paragraph optional on macOS. Each isolated mutation caused exactly its expected failure and was reverted. |
+| CLI help and published-release verifier | Each tool's `--help` matched `main` byte for byte. All 8 verifier tests passed, including `test_failed_self_check`. |
+| `test_release_packaging`, `test_update_check`, `test_verify_published_release` | All 87 tests passed in the selected run. |
+| `test_alignment`, `test_macos_launcher` | All 70 tests passed. |
+| `test_launcher` | The session host ran 175 tests with 10 failing assertions and 1 skip. In Docgen 1.1.0, both workspace-path tests and the process-limit test passed. The full retry had 2 failing subcases of `test_selinux_launch_labels_only_the_directories_it_creates`, where the fixture library lacked a container label. The WSL drive-root test skipped because `/mnt` has no single-letter drive root. |
+| `test_setup` | The session host ran 135 tests with 1 failure and 8 errors. In Docgen 1.1.0, native fixture storage resolved both `EBADF` command rewrite errors. The full retry had 1 failure in the SELinux smoke labeling assertion and 6 errors from amd64 fixtures on `aarch64`. |
+| Python 3.9 compile | All four files compiled in cached Rocky 9 (`459155a169a0`, Python 3.9.25). |
+| Static and privacy checks | The Git diff, unchanged `CHANGELOG.md`, rendered docs, legacy names, strict OpenSpec validation and `privacy.py check --ref refs/heads/verify-archives-on-macos` passed. |
+
+The remaining setup and launcher failures reproduced in targeted checks on
+the pre-change `main` (`cf001c5`). A complete passing run of those cases
+requires a compatible environment.
+
+### Packaging dry run
+
+At branch commit `1f80f7ea7d8db38d10c0c6c99455504dcb7f2a85` the CI-equivalent
+run set `SOURCE_DATE_EPOCH` to the commit timestamp (`1797937475`) and passed
+`--source-repository yarilc/hull-core` and `--source-revision` with that commit.
+Both `hull-core-v1.2.0` archives passed `sha256sum -c SHA256SUMS`.
+`package_release.py --verify-archives` confirmed identical 89-file trees,
+complete manifests and successful version and help checks.
+
+### Follow-up after closure
+
+- Check hosted CI on the exact commit after the user pushes `hull-core` `main`.
+- On a real Mac, run the candidate archive self-check and
+  `tools/verify-published-release.py v1.2.0` for all seven products. This
+  Linux session exercised the macOS entry through forced Darwin dispatch.
+- The six wrappers retain their current packager until they adopt the next
+  `hull-ref-*` carrying this fix. Each adoption runs `test_release_packaging`.
+
 ## Change `add-update-check-tool` (2026-12-22)
 
 The branch `add-update-check-tool` started from `main` at
@@ -1104,7 +1172,8 @@ change.
   that the workflows run on Linux only. Its own `--verify-archives` still
   refuses the macOS help, and `docs/propagation.md` now says to run it on
   Linux. The change needs no reference tag and no adoption. Tools and tests
-  need no changelog entry.
+  need no changelog entry. The later packager fix is recorded in
+  [Change `verify-archives-on-macos`](#change-verify-archives-on-macos-2026-12-22).
 
 `python3 -I tools/select-tests.py` (3 changed paths, tier default):
 

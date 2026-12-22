@@ -151,10 +151,10 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
 
 Published on 2026-12-21 for the seven products. Record: `hull-core`
 `docs/validation.md`, "Product release v1.2.0 (2026-12-21)".
-- **Packager on macOS:** `package_release.py --verify-archives` still refuses
-  the macOS help. It is a shared file, so a fix belongs to the next work that
-  takes a reference tag; then remove `allow_macos_help` from
-  `tools/verify-published-release.py`.
+- **Packager on macOS:** include the archive help fix and its shared test in
+  the next `hull-ref-*` adoption for all six wrappers. On a real Mac, run the
+  candidate self-check and the published-release verifier on `v1.2.0` for all
+  seven products. [Validation record](../../../docs/validation.md#change-verify-archives-on-macos-2026-12-22)
 - **Host runs, deferred:** on 2026-12-21 the user had no time for them and left
   them as follow-up. They block nothing. Record a result when the user brings
   it. They are `tools/release-run.sh hull-ref-20`

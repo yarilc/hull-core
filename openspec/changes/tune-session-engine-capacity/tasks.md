@@ -68,7 +68,7 @@ Session scratch goes under `.scratch/tune-session-engine-capacity/` in the works
   Run the runtime modes as the "Release `hull-ref-20`" record describes for this `aarch64` host: a scratch copy of `tests/run-runtime.sh` with `--user 1000:1000`, as `-k` selections that fit two containers. That means `-k SessionEngineTests`, the engine budget cases and `-k test_offline_session_engine_has_no_external_path` in `--network`. Record the full modes that need three containers as unavailable.
 
   Verify that every check passes, or is kept for the record as unavailable in the session with its reason, and that `python3 -I .github/scripts/privacy.py check --ref refs/heads/tune-session-engine-capacity` passes.
-- [ ] 3.2 In `docs/validation.md`, add "Change `tune-session-engine-capacity` (<date>)":
+- [x] 3.2 In `docs/validation.md`, add "Change `tune-session-engine-capacity` (<date>)":
   - the spike results of the design, S1 to S4;
   - the two decisions;
   - the selector output with its `map sha256`, the results, and the failing and passing runs of 1.3;

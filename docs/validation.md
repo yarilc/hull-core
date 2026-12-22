@@ -1,5 +1,51 @@
 # Validation record
 
+## Mac host run procedure fixes (2026-12-22)
+
+Verification of the [host-runs-on-wsl-and-macos](#change-host-runs-on-wsl-and-macos-2026-12-22)
+change found two defects. The [macOS Podman Machine procedure](propagation.md#macos-podman-machine)
+piped its image pull script to `podman machine ssh` on standard input, which
+no run had exercised, and repeated the Alpine and Rocky sample digests by
+hand. The procedure now writes the script to `~/hull-releases`, beside the
+clones and outside the `hull-core` clone, so the release runner's clean-clone
+gate still passes. The machine runs it from the shared path. The script reads
+the bases from the six recipes and the ARM64 Alpine sample from
+`tests/test_runtime.py`. In Quartz and Slate, the temporary storage comment
+in `tests/run-runtime.sh` returns to the `podman run` it explains. Neither
+fix changes behavior, so no changelog entry or tag is needed.
+
+| Check | Result |
+| --- | --- |
+| `bash -n` on the four Bash blocks of the Mac section | Passed. |
+| Pull script against this checkout with stubbed Podman | Passed. It pulled seven images: the five product and lint bases, the ARM64 Rocky systemd sample and the ARM64 Alpine sample. The two sample digests match the ones the old block named. The `hull-core` clone stayed clean. |
+| Pull script failure paths | An empty `tests/test_runtime.py` stopped with `no aarch64 engine sample`, and a missing recipe stopped in `awk`. Neither pulled an image. |
+| Selector checks (`git diff --check`, `render_docs.py --check`, `legacy-names.py`) | Passed. |
+| Quartz and Slate: non-comment lines of `tests/run-runtime.sh` compared with `main`, `bash -n`, diff and legacy-name checks | Identical, and passed. |
+| `privacy.py staged` and `privacy.py check` on the three branches and `main` branches | Passed. |
+| ShellCheck and a real Mac run | Unavailable. The pinned ShellCheck image was absent, and the session engine could not resolve the image registry. ShellCheck does not cover the guide's code blocks anyway. The session has no macOS Podman Machine. |
+
+### Selector output
+
+```text
+1 changed path since main to HEAD, tier default
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+### Wrapper records
+
+- [hull-quartz validation record](https://github.com/yarilc/hull-quartz/blob/edd25ef904505fdb7c0790177b763f330a43e573/docs/validation.md#runtime-runner-comment-placement-2026-12-22) (merge `edd25ef904505fdb7c0790177b763f330a43e573`).
+- [hull-slate validation record](https://github.com/yarilc/hull-slate/blob/7361ba43ecc9262f782fa9fa41b72595811bba5d/docs/validation.md#runtime-runner-comment-placement-2026-12-22) (merge `7361ba43ecc9262f782fa9fa41b72595811bba5d`).
+
+### Follow-up after closure
+
+- At the next product release's Mac run, follow the image pull step as
+  written and record the images it pulled.
+- Check hosted CI after the operator pushes the three `main` branches.
+
 ## Change `host-runs-on-wsl-and-macos` (2026-12-22)
 
 Following the [open items review](#open-items-review-2026-12-22), the two

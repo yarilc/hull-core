@@ -45,23 +45,11 @@ reported the push on 2026-12-19. The proxy base's emergency recheck at
 - Reference and wrapper host runs: those of "Product release v1.2.0
   follow-up" below. They cover the pending kernel and engine checks of the
   guard, proxy base and session engine.
-
-## `hull-ref-20` adoption defects
-
-Found by the runner modes of the adoptions; each also fails before the
-adoption. Records: the adoption records named below, and the "Adoption"
-paragraph of "Release `hull-ref-20`".
-- `hull-opal` ("Adoption of `hull-ref-20`"): `--version` asks for ACLI
-  authentication; the image's `HULL_OPAL_CONFIG_DIR` reaches `test_runtime.py`
-  through the runner; `test_owned_cleanup_leaves_no_session` counts the
-  runner's container. A `hull-opal` change fixes them, then reruns
-  `--setup-runtime` and the default mode.
-- `hull-quartz` ("Adoption of `hull-ref-20`"): `test_setup_runtime.py` answers
-  `n` to a `yes`/`no` prompt, and
-  `test_build_context_excludes_sensitive_and_unknown_inputs` fails under the
-  image's `pipefail` shell. A `hull-quartz` change fixes them.
-- `hull-core`: `setup/setup.py` prints the characters of `'no other'` when a
-  profile has no `shared_dirs`. A change after the release fixes it.
+- Include the corrected advanced setup explanation and its shared regression
+  test in the next `hull-ref-*`. The adoption checklist verifies the corrected
+  output in the four wrappers with empty `shared_dirs`. The full host runs
+  also cover the updated `hull-opal` provider setup case.
+  [Change `fix-hull-ref-20-adoption-defects`](../../../docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 
 ## Changes of 2026-12-19 follow-up
 

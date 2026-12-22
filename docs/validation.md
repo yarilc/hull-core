@@ -1,5 +1,77 @@
 # Validation record
 
+## Change `fix-hull-ref-20-adoption-defects` (2026-12-22)
+
+Advanced setup joined the characters of the string `'no other'` when a
+profile declared no shared directories. The one-element tuple
+`('no other',)` keeps the wording and prints the directory names in profile
+order when present. The regression case
+`test_state_explanation_names_shared_directories` checks the complete
+explanation immediately before the state prompt. At `1eb7b33`, the new
+test failed for the empty tuple with `n, o,  , o, t, h, e, r` in the
+output. Both subcases passed with the correction in `f1aab8c`.
+
+Until they adopt the next reference tag, `hull-amber`, `hull-cobalt`,
+`hull-jade` and `hull-quartz` still print the old explanation. Their
+profiles, like the reference profile, declare no shared directories.
+
+### Test selection
+
+`python3 -I tools/select-tests.py` selected the following in the working
+tree before the implementation commit:
+
+```text
+8 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_release_packaging test_setup test_setup_runtime test_setup_wrapper test_verify_published_release test_wrapper
+Lint:
+  compile with Python 3.9 (Rocky 9 image): setup/setup.py tests/test_setup.py
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate fix-hull-ref-20-adoption-defects --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --wrapper
+map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608
+```
+
+| Check | Result |
+| --- | --- |
+| Host units, `tools/parallel_tests.py` | Python 3.11.2, two groups of two workers. `test_launcher` ran 175 cases with 10 failure reports and 1 skip. The other eight modules ran 264 cases with 1 failure, 8 errors and 2 skips. All 11 failing or erroring case IDs reproduced at `1eb7b33`, with the same 11 failures and 8 errors. The affected cases involve undelegated process limits, offline qualification ownership, SELinux labeling, executable scratch, amd64 fixtures on arm64 and filesystem `EBADF`. The WSL drive-root and real-engine cases skipped in the host unit runs. |
+| Python 3.9 compilation | Python 3.9.25 in Rocky Linux 9 compiled `setup/setup.py` and `tests/test_setup.py`. |
+| Static and privacy checks | `git diff --check`, `legacy-names.py`, strict OpenSpec change validation and the branch privacy check passed. |
+| Runner `--setup` | 135 cases with 1 failure and 6 errors, all in the host unit failure inventory. The new state explanation case passed. |
+| Runner `--wrapper` | 182 cases with 2 failure reports from the same SELinux labeling case and 1 WSL drive-root skip. |
+| Runner `--setup-runtime` | Unavailable. The setup smoke starts the session's engine and the session beside the runner, exceeding the session's two-container limit. |
+
+The runner used Podman server 6.2.1 (client 4.3.1), rootless cgroupfs, and
+`localhost/hull-core:latest` image
+`dab12287cacbe9bb44433a130fdbedaf6d40a87a2e7309b6df123faebefe5c9c`
+(`linux/arm64`), built in Docker format with the launcher's
+`build-inputs-hash` label. The scratch runner used engine UID and GID
+1000. The host checks ran with separate temporary directories and logs.
+Independent checks used Codex Luna subagents. The runner modes ran serially.
+
+### Wrapper records
+
+- `hull-opal` merged locally at `9753efc331feb32b4b95d91eacf8176d990ae2d8`. The eight default cases, two network cases and unrestricted setup case passed. [Wrapper validation record](https://github.com/yarilc/hull-opal/blob/9753efc331feb32b4b95d91eacf8176d990ae2d8/docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
+- `hull-quartz` merged locally at `3e094c3ff4c73e6b7e026a9eb0315fb81183cfb2`. The two setup cases and the context build case passed. The context test failed as expected with the relay excluded. [Wrapper validation record](https://github.com/yarilc/hull-quartz/blob/3e094c3ff4c73e6b7e026a9eb0315fb81183cfb2/docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
+
+### Follow-up after closure
+
+- The three local merges await the user's push and hosted CI at each pushed
+  revision.
+- The next `hull-ref-*` carries the shared fix and the regression test to
+  the six wrappers.
+- The pending v1.2.0 host runs on WSL and native Linux cover the runtime
+  cases unavailable here, including the `hull-opal` provider setup case.
+
+
+
 ## Push of `main` at `eb49313` (2026-12-21)
 
 The user pushed `main` at `eb49313` (`eb49313777dc45bddec08515d453b34d7c741088`).
@@ -1798,8 +1870,9 @@ adoption, in wrapper files only:
 No shared file causes them, so design D7 of `release-hull-ref-20` does not
 apply and the tag stays at `1c28598`. The setup output also showed a defect in shared code,
 there since `dd5b2e5`: when a profile has no `shared_dirs`, `setup/setup.py`
-joins the characters of `'no other'` ("n, o,  , o, t, h, e, r"). It changes
-printed text only and fails no test, so a change after the release fixes it.
+joins the characters of `'no other'` ("n, o,  , o, t, h, e, r"). The
+correction and regression test are recorded in
+[Change `fix-hull-ref-20-adoption-defects`](#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 
 Follow-up after closure:
 

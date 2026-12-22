@@ -1,5 +1,122 @@
 # Validation record
 
+## Release `hull-ref-21` (2026-12-22)
+
+**Candidate.** The branch `release-hull-ref-21` starts from `main`
+`68a7308640d155e5becc81fe8ed66e1b468c9de4`, which the user pushed (run
+`51156722551` covers its parent `aa4dc72`; `68a7308` adds only records). The
+release covers `hull-ref-21` since `hull-ref-20` (`1c28598`), with no tags
+between them. The user asked for it on 2026-12-22. It contains:
+- **the changes to the shared inventory,** the 46 files the wrappers copy:
+  - `add-acl-tunnel-grants`, `always-start-session-engine` and the maintenance
+    update "Privacy check: placeholder example address" (merge `766ea8a`);
+  - `separate-acl-and-tunnel-grant-limits` (merge `28ffe0a`);
+  - `fix-hull-ref-20-adoption-defects` (merge `42dbc99`): the corrected
+    advanced setup explanation and its shared regression test;
+  - `clean-alignment-pending-and-privacy-clone` (merge `21376a5`);
+  - `verify-archives-on-macos` (merge `5fb5264`): the archive help fix and
+    its shared test;
+  - `add-relay-memory-denial-test` (merge `ecd08f9`);
+  - `tune-session-engine-capacity` (merges `4c7c2b4` and `248c805`);
+- **reference-only changes:** `fix-wrapper-image-pin-tests`,
+  `define-two-cycle-process`, `migrate-hull-runtime-node24` (the wrappers
+  took the Node.js 24 runtime base in their own commits for `v1.2.0`) and
+  `add-update-check-tool`, with the records of `v1.2.0`, kit release
+  `v1.1.0`, `kit-ref-7` and the open items review;
+- **the preparation on this branch:** this record, the shared memory, the tag
+  list of `docs/propagation.md` and the reference cell of
+  `docs/network-contract.md`.
+
+`python3 -I tools/propagate.py ../<wrapper> hull-ref-20 HEAD` exited 0 for all
+six wrappers, with the same plan: 46 modified shared files, none added or
+removed, nothing outside the adopted scope, no `review:` or `migration:` line.
+It lists 13 reference changes. The wrappers hold main specs for the deltas of
+`add-acl-tunnel-grants` (`network-egress`), `always-start-session-engine`
+(`session-container-engine`, `toolchain-library`),
+`fix-hull-ref-20-adoption-defects` (`container-setup`) and
+`tune-session-engine-capacity` (`session-container-engine`). The other
+capabilities are not in the wrappers.
+
+**Environment.**
+- Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, with the workspace on
+  `virtiofs`. Host Python 3.11.2, without `/usr/local/bin` in `PATH`, and Git
+  2.39.5. `/tmp` is `noexec`.
+- A shared rootless TCP Podman service: client 4.3.1, server 6.2.1, `crun`,
+  the `cgroupfs` manager. The session had network access, so the pinned bases
+  were pulled.
+- Checks ran in disposable worktrees under the session scratch: the candidate,
+  and `hull-ref-20` as the baseline, each beside links to the sibling
+  checkouts. `parity.py` ran from the `hull-core` checkout at `68a7308`.
+
+**How the checks ran.**
+- Claude Haiku subagents ran prepared unit scripts, each group on the
+  candidate and then on the baseline, with its own log and private temporary
+  directories. Every report was checked against its log. Groups `g1`
+  (`test_launcher`, `test_wrapper`) and `g3` (34 modules) used a native
+  `TMPDIR` and a workspace `HULL_TEST_TMPDIR`; `g2` (seven modules that copy
+  from the workspace) used both on the workspace; `g4` (`test_privacy`, which
+  clones) used both on native storage. A first `g3` run with a native
+  `HULL_TEST_TMPDIR` stopped at the fixture root, which cannot copy extended
+  attributes from `virtiofs` there, on the candidate and the baseline alike.
+  A first `g2` candidate run broke because its script was edited while it
+  ran; it ran again unchanged.
+- The main session ran the static checks, the builds, the linters and the
+  runner modes. The runner modes ran a scratch copy of `tests/run-runtime.sh`,
+  changed only to use `--user 1000:1000` and the candidate's path, because
+  the session UID 501 cannot write the engine-owned test volume. A sampler
+  counted the running containers every second.
+- **Container limit.** The full `--qualification` rerun reached five
+  containers: three for 36 seconds, four for 3 seconds and five for 2 seconds,
+  beyond the session limit of two. Every other run stayed within two.
+
+**Selector.** `python3 -I tools/select-tests.py --tag hull-ref-20` reported
+182 changed paths, tier `tag`, and
+`map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`.
+It printed the runtime image, the guard toolchain and the engine build; the
+full unit suite; ShellCheck, PSScriptAnalyzer and the Python 3.9 compilation
+of 44 files; `git diff --check`, `parity.py check block section`,
+`render_docs.py --check`, `legacy-names.py`, `package_release.py
+--report-smoke` and `actionlint` on the kit template workflows; strict
+validation of `migrate-hull-runtime-node24` and 13 capabilities; all ten
+runner modes; and two manual steps, the macOS checklist and
+`tools/windows-validate.ps1` on Windows PowerShell 5.1. Nine fixture help
+files and `network/agent_profile.py` select everything.
+
+**Images.** Built from the candidate:
+
+| Image | ID | Inputs |
+| --- | --- | --- |
+| `localhost/hull-core:latest` | `d2935a17d1c5985d323f34ffb9103f66900ba01a18ffb2de79085a69b8047c84` | `podman build --pull=never --format docker` with the `build-ca` secret and the `build-inputs-hash` label `f584715399388308749fd4f4a22513f086d3a741b538322b177f66647356d5e5`, because `--hull-build` refuses the TCP engine |
+| `localhost/hull-core-guard-toolchain:development` | `0af81efbad8d0c3dd46ca63c960248424aa313e32712e5d94db861ae7fbaa05d` | `network/guard-build.Containerfile`, Alpine 3.25.1 |
+| `localhost/hull-core-engine:latest` | `7721eb39db932ce7a4326272579d8abdae8225607414264e20beb960d53cf177` | Podman `v6.2.1-immutable`, `linux/arm64` |
+
+The pinned proxy base `python@sha256:239247b4474b…` (image `1360d2b6b9cd`)
+was pulled before the reruns of `--qualification` and `--network`.
+
+| Check | Result |
+| --- | --- |
+| Full unit suite, host Python 3.11.2 | Candidate: 1296 tests, 19 failing entries and 99 skipped. `hull-ref-20` baseline: 1174 tests, 19 failing entries and 94 skipped. 18 entries are the same 13 test IDs in both: 2 in `test_launcher` (4 entries), 7 in `test_setup` (9 entries) and 4 in `test_session` (5 entries). Session reasons: an undelegated `pids` controller, SELinux labels refused on the workspace mount, `amd64` fixtures and the restricted-platform rules on `aarch64`, and bad file descriptors on the session file system. The candidate's extra entry, `test_late_socket_is_published_only_after_listen_and_cleans_up_on_error`, scanned the shared temporary directory while a parallel worker removed its files (`FileNotFoundError`); `test_qualification` alone passed (62 tests, 8 runtime skips). The baseline's extra entry is the import of `test_update_check`, which `hull-ref-20` lacks. `test_privacy` passed (34 tests) on both. |
+| Python 3.9.25 (Rocky Linux 9 image `459155a169a0`) | All 44 selected files compiled from a read-only mount. |
+| ShellCheck v0.12.0 | Exited 0. The pinned image is `linux/amd64` and ran under emulation. |
+| `tools/powershell.sh` (`localhost/powershell:1.1.0`) | PSScriptAnalyzer reported no findings, and the 78 shim cases passed. |
+| `actionlint` 1.7.7 (`arm64`) | Exited 0 on `toolchain-kit/.github/workflows/ci.yml` and `release.yml`. |
+| Static checks | `git diff --check` and `git diff --check hull-ref-20 HEAD`, `render_docs.py --check`, `legacy-names.py`, and `bash -n` on `launcher/core.sh` and `network/hull-fetch` exited 0. `parity.py check block section` printed `block: aligned`, `section: aligned` and `claude: aligned`. `package_release.py --report-smoke` exited 0, noting that `release-smoke.json` does not confirm `v1.2.0` at the candidate, as expected after the release. |
+| Strict OpenSpec (OpenSpec 2.4.1) | `migrate-hull-runtime-node24` was archived on 2026-12-20, so `openspec validate` reports it unknown; its capability `shared-runtime-base` is valid. Nine of the 13 capabilities are valid. `container-setup`, `network-egress`, `session-container-engine` and `toolchain-library` exit 1 with requirement-length warnings only: the same 12 requirements as at `hull-ref-20`. |
+| Core packaging dry-run | `SOURCE_DATE_EPOCH=1797970285` from `68a7308`, `--source-repository yarilc/hull-core` and `--source-revision 68a7308640d155e5becc81fe8ed66e1b468c9de4`. `hull-core-v1.2.0.tar.gz` and `.zip` were packaged, `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output was removed. |
+| `--mux` | 27 tests passed. |
+| `--network-policy` | 17 tests passed. |
+| `--setup` | 135 tests, 1 failure and 6 errors, all among the unit suite's `test_setup` IDs. |
+| `--wrapper` | 182 tests, 2 failures and 1 skip. The failures are the two entries of `test_selinux_launch_labels_only_the_directories_it_creates`, among the unit suite's IDs. |
+| `--guard`, without the three `test_guarded_multiplex_*` cases that need a third container | 24 tests: 21 passed, 2 failed and 1 skipped (`test_guarded_multiplex_idle_resume`, which runs only under `--guard-idle`). The production guard has SHA-256 `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`, as at `hull-ref-20`. `test_relay_is_non_dumpable_and_not_a_child_of_the_application` and `test_waiting_guard_is_confined_and_keeps_only_standard_error` passed. The failures are those of "Release `hull-ref-20`": `test_existing_late_sockets_and_aliases_across_bind_roots` (the session engine refuses `AF_VSOCK` with `EPERM`) and `test_production_filter_and_landlock_on_real_rootless_kernel` (`tests/guard_runtime_fixture.py` is x86_64-only, `(41, 14)`). |
+| `--qualification` | The first run stopped in `QualificationRuntime.setUpClass`, because the pinned proxy base was not in the engine; the 54 other cases passed. After the pull, the full mode ran 62 tests: 58 passed, including the 54 `QualificationContracts` cases, `test_ordinary_report_check_interruption_preserves_shutdown_budget` and `test_record_publication_is_atomic_and_refuses_unsafe_paths`. Four installed-qualification cases failed with `the qualification container engine did not answer as a rootless engine`: the session cannot start an engine container (`newuidmap`, "Change `upgrade-session-engine-podman`"). This run exceeded the container limit (above). |
+| `--network`, four cases | Both `NetworkRuntimeInstallation` inventories, `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` and `test_tampered_bootstrap_fails_before_application` passed after the proxy base was pulled. The first run failed the unsafe-policy case only, at the absent base. |
+| `--setup-runtime`, `test_unrestricted_fresh_setup_and_shell` | Failed at the smoke launch: the engine exited before its budget inspection (`no such container`), as on `main` in "Change `tune-session-engine-capacity`". |
+| Default mode, 18 `RuntimeTests` cases | All passed, with at most 2 containers. |
+| Unavailable in the session | `--network-feasibility` (a detached proxy beside the agent and the runner), the other 24 `NetworkRuntime` cases, the other `--setup-runtime` case, four `RuntimeTests` cases (`test_process_rlimit_counts_per_container`, `test_toolchain_library_sources_environment_and_read_only_mount`, `test_exit_code_and_concurrent_sessions`, `test_bounded_signal_shutdown_preserves_other_session`) and the ten `SessionEngineTests`, and the three multiplex guard cases. They need at least three containers at once, and the session runs at most two; the session engine also cannot start here (`newuidmap`). The two manual steps need a Mac and a Windows host. |
+
+Follow-up after closure: the host runs of the next product release, listed in
+the shared memory's `open-items.md` ("Open items review (2026-12-22)").
+
 ## Kit reference `kit-ref-7` (2026-12-22)
 
 Annotated tag `kit-ref-7` points to `acf00e14ba06` (`Record the open items

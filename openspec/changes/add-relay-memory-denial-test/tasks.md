@@ -113,7 +113,7 @@ its scripts are not kept.
   changes: a test of the relay's `/proc/<pid>/mem` denial" with this change's
   follow-up, and update the file's `Updated:` line and its index line in the
   memory `README.md`. Commit, and verify that `git status --short` is empty.
-- [ ] 3.3 Remove `.scratch/add-relay-memory-denial-test/` after checking its
+- [x] 3.3 Remove `.scratch/add-relay-memory-denial-test/` after checking its
   contents. Verify that the directory no longer exists.
 
 ## Workflow follow-up

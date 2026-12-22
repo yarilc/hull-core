@@ -27,7 +27,7 @@ Session scratch goes under `.scratch/tune-session-engine-capacity/` in the works
 
   Session result: both images stopped in fixture setup at `newuidmap`. The
   before-and-after `conmon` measurements remain pending on a host with a
-  working nested engine. See the [validation record](../../../docs/validation.md#change-tune-session-engine-capacity-2026-12-22).
+  working nested engine. See the change record in `docs/validation.md`.
 - [x] 1.4 Document the delay:
   - in `docs/templates/toolchains.md.tmpl`, the "Exec sessions" bullet of design D4: the 15 s cleanup, the two engine tasks each exec holds until then, and about 30 × N tasks for N execs per second;
   - render it with `python3 -I tools/render_docs.py`;
@@ -59,7 +59,7 @@ Session scratch goes under `.scratch/tune-session-engine-capacity/` in the works
 
 ## 3. Verification and records
 
-- [ ] 3.1 Run `python3 -I tools/select-tests.py main HEAD` and run everything it prints. Keep the output and its `map sha256`. Expected from the areas map:
+- [x] 3.1 Run `python3 -I tools/select-tests.py main HEAD` and run everything it prints. Keep the output and its `map sha256`. Expected from the areas map:
   - **unit:** `test_alignment`, `test_engine`, `test_image_pins`, `test_launcher`, `test_macos_launcher`, `test_release_packaging`, `test_render_docs`, `test_setup`, `test_update_check`, `test_verify_published_release` and `test_wrapper`, through `tools/parallel_tests.py` in Haiku subagents;
   - **compile:** the Python 3.9 compile in the Rocky 9 image of the changed Python files;
   - **checks:** `git diff --check`, `render_docs.py --check`, `legacy-names.py` and `openspec validate tune-session-engine-capacity --strict`;

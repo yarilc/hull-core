@@ -1,5 +1,104 @@
 # Validation record
 
+## Change `tune-session-engine-capacity` (2026-12-22)
+
+The private engine now cleans up finished API exec sessions after 15 seconds.
+Each exec keeps two `conmon` processes until cleanup. The engine's CPU limit
+now equals the effective session CPU limit, giving it 4 CPUs by default on a
+host that delegates the CPU controller. The default engine memory and task
+limits remain 4 GiB and 921 tasks.
+
+Design spikes S1 through S4 measured Podman 6.2.1 on the macOS Podman
+Machine before the change.
+
+- S1 measured 41 tasks in the idle engine, including the observer. The
+  services and their threads accounted for 39 tasks.
+- S2 measured six tasks in an idle `al2023-systemd` target and 52 tasks in
+  the engine as a whole after it started.
+- S3 found 90 sleeping `conmon` processes after the exec burst. All were
+  still present at 259 seconds. At 340 seconds, 28 `conmon` processes
+  remained, including the target monitor. The measured 300-second delay
+  implies about 1.4 sustained execs per second under the existing task
+  budget. The 15-second delay is expected to raise that rate to about 28.
+- S4 found `pids.max` set to `max` and `PidsLimit` reported as 0 with the
+  configured nested default of 512. An explicit `--pids-limit=512` applied.
+  The nested default remains a candidate for a separate change.
+
+Validation ran on Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, with
+Python 3.11.2, OpenSpec 2.4.1 and a `virtiofs` checkout. Podman client 4.3.1
+used the rootless Podman 6.2.1 service over loopback TCP. The service uses
+`cgroupfs`, which leaves CPU and memory cgroup budgets unenforced, and the
+launcher uses the process rlimit fallback. Independent tests ran in GPT-6
+Luna subagents with separate scripts and logs. The same service ran the
+builds, ShellCheck, Python 3.9 compilation and runtime selections serially.
+The scratch runner used UID and GID 1000 and checked the two-container
+limit before starting a container.
+
+`python3 -I tools/select-tests.py main HEAD` at `f4fd63e` printed:
+
+```text
+14 changed paths since main to HEAD, tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_engine test_image_pins test_launcher test_macos_launcher test_propagate test_release_packaging test_render_docs test_runtime test_setup test_update_check test_verify_published_release test_wrapper
+Lint:
+  bash tools/shellcheck.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/test_engine.py tests/test_launcher.py tests/test_runtime.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate tune-session-engine-capacity --strict
+Runner modes:
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network
+map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
+```
+
+| Check | Result |
+| --- | --- |
+| Config regression | The recipe check failed against the original configuration. The missing, wrong-value and wrong-table subcases recognized the violation. After the edit, all 89 tests in `test_engine`, `test_image_pins` and `test_update_check` passed. |
+| Engine images | The pinned build with `--pull=never` passed for `main` (`f083ab60d653`) and the candidate (`6167eb6dd077`). `grep -A4` showed `exit_command_delay = 15` in the candidate's `[engine]` table. |
+| CPU regression | The updated CPU tests reproduced seven failures against the old launcher. With the new rule, all 18 tests selected by `-k Engine test_launcher` passed. |
+| Host `test_launcher` | The full run reported 175 tests, 13 failed subcases and one skip. A scratch export of `main` reproduced 10 failed subcases across four test methods. The failures involved the `noexec` scratch warning, SELinux labels on the toolchain library and the process rlimit fixture. Three subcases in the parallel candidate run hit `ENOSPC` on the 128 MiB `/tmp`. Rerunning the six affected methods serially with `TMPDIR` on native storage passed four, including both methods affected by `ENOSPC`. The two remaining methods reproduced the SELinux label and process rlimit fixture failures. |
+| Other selected unit tests | 253 tests across ten modules ran with 221 passes and 32 opt-in runtime skips. Another 184 tests covered `test_update_check` (49 passes) and `test_setup` (126 passes, one failure and eight errors). The seven affected setup methods reproduced the same results on `main`: `amd64` fixtures on `aarch64`, disposable SELinux labeling and bad file descriptors on the session filesystem. |
+| Static checks | `git diff --check`, `bash -n launcher/core.sh`, ShellCheck 0.12.0 under emulation, `render_docs.py --check`, `legacy-names.py`, strict OpenSpec validation and the branch privacy check passed. Rocky Linux 9 Python 3.9.25 compiled `tests/test_engine.py`, `tests/test_launcher.py` and `tests/test_runtime.py`. |
+| Prepared runtime and guard toolchain | The runtime was rebuilt with the launcher's `build-inputs-hash` label (`fa3b8a720f10`) after the cached image failed its freshness check. The prepared guard toolchain was `325230d0c645`. The qualification rerun used the pulled pinned proxy base. |
+| Default runner | The 18 unrestricted `RuntimeTests` that fit two containers passed, including the real agent budget case. All ten `SessionEngineTests` stopped during sample image import at `newuidmap`. |
+| New exec regression on `main` and on the candidate | The focused scratch-runner case exited 1 with each engine image, in 0.579 s and 0.545 s respectively. Both reached sample image import and failed to set up the user namespace through `newuidmap`. The direct attempts also reported `newuidmap: write to uid_map failed: Operation not permitted`. Both stopped before the exec assertions. A shell fixture checked the polling, status assertion and cleanup with simulated process counts. |
+| `--network` engine selection | `test_offline_session_engine_has_no_external_path` stopped at the same sample import step. |
+| `--qualification` | All 56 cases passed after the pinned proxy base was available, covering `QualificationContracts`, interruption during a report check and atomic record publication. |
+| `--setup-runtime` | Unrestricted setup built the engine image and reached its smoke launch. On the candidate and on `main`, the nested engine exited before the budget inspection, which reported `no such container`. |
+| `--wrapper` | 182 tests ran with two failed subcases and one skip. The two failures were the isolated and shared variants of the SELinux toolchain library test, reproduced on `main`. |
+
+The exec-status and `conmon` timing comparison remains unavailable in this
+session because nested user namespace creation fails at `newuidmap`. The
+full default, `--network`, `--qualification` and `--setup-runtime` modes
+include cases that require at least three simultaneous containers.
+
+Follow-up after closure:
+
+- Run the new exec case against the baseline and candidate engines where
+  nested user namespaces work. Confirm exit status 3, monitor retention on
+  the baseline and a return to the initial monitor count within 30 seconds
+  on the candidate.
+- Repeat the macOS canary benchmark at one, two and four targets and measure
+  the CPU-bound write step. Run six or more parallel `al2023-systemd` targets
+  under sustained exec load and record the engine's peak task count and API
+  responsiveness.
+- Run all selected modes on WSL and native Linux with the next product
+  release. Check exec exit status through `DOCKER_HOST` with a Docker-compatible
+  client such as Testcontainers.
+- Include the shared launcher and engine configuration in the next reference
+  release and wrapper adoption. The local merge awaits push and CI.
+
 ## Change `add-relay-memory-denial-test` (2026-12-22)
 
 The provider-mode test starts the shipped relay under the production guard

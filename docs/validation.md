@@ -1,5 +1,60 @@
 # Validation record
 
+## Kit reference `kit-ref-7` (2026-12-22)
+
+Annotated tag `kit-ref-7` points to `acf00e14ba06` (`Record the open items
+review of 2026-12-22`). It carries the maintenance update "Privacy check:
+placeholder example address" (`e38bec4`) in
+`toolchain-kit/.github/scripts/privacy.py`: the checker treats the local
+part `user` as synthetic. The user asked for it at the open items review of
+2026-12-22. It was propagated to all ten toolchain kits with
+`python3 -I tools/propagate_kit.py --apply <kit> kit-ref-7`, after a dry run.
+
+- Pre-tag unit checks on `acf00e1`: `test_kit_packaging` (31 tests) and
+  `test_privacy` (34 tests) passed through `tools/parallel_tests.py`.
+- `kit-ref-7` tag privacy check
+  (`python3 -I .github/scripts/privacy.py check --ref refs/tags/kit-ref-7`):
+  passed.
+- Each kit adopted `kit-ref-7` on branch `adopt-kit-ref-7` with one commit
+  that updates only `.github/scripts/privacy.py` and
+  `tests/test_reference_copy.py`, then merged it into `main` with `--no-ff`
+  (local only, not pushed). The dry run also removed an ignored
+  `.github/scripts/__pycache__` file in `go-toolchain`.
+
+Haiku subagents ran prepared scripts with separate logs and temporary
+directories under `.scratch/kit-ref-7/` (removed after recording), on Linux
+`aarch64` with Python 3.11.2 and a `virtiofs` workspace. Every log was
+inspected directly. The scripts follow the kit `verify` job: reference copy
+test, privacy check of the branch, `git diff --check` against the empty tree,
+CRLF scan, `package_kit.py --check-version`, `--check-tag v$(cat VERSION)` and
+`--report-smoke`, `tools/legacy-names.py`, the host unit tests from
+`package_kit.py --unit-tests`, and two packaging dry runs with equal
+`SHA256SUMS`. The first run of the CRLF, unit test and packaging steps passed
+shell functions to `timeout`, which cannot run them (exit 127). A corrected
+script ran those three steps again. ShellCheck and PSScriptAnalyzer were not
+run: no shell or PowerShell file changed.
+
+| Kit | `main` merge | Reference copy, privacy, diff, CRLF, metadata, legacy names, reproducible packaging | Host unit tests |
+| --- | --- | --- | --- |
+| `go-toolchain` | `eca2137` | Passed | 29/29 passed |
+| `node-toolchain` | `dc0290b` | Passed | 28/28 passed |
+| `python-toolchain` | `6b38d19` | Passed | 29/29 passed |
+| `rust-toolchain` | `2c31ff6` | Passed | 28/28 passed |
+| `jvm-toolchain` | `fe8c944` | Passed | 28/28 passed |
+| `openspec-toolchain` | `0e73d1b` | Passed | 79/79 passed |
+| `powershell-toolchain` | `7418625` | Passed | 37/37 passed. With `TMPDIR` on native `/hull-scratch`, two `test_build_sh` cases stopped with `EACCES` copying extended attributes from the workspace (a session trap). With `TMPDIR` under `.scratch/`, `test_build_sh` passed 13/13. |
+| `docgen-toolchain` | `656b874` | Passed | 37 passed, 5 skipped (`HULL_REFERENCE_CHECKOUT` unset) |
+| `al2023-systemd-toolchain` | `afb94cf` | Passed | `test_machine_lease` 20/20, `test_reference_copy` 2/2, `test_release` 2/2 passed; `test_build_sh` 26 passed, 7 known `aarch64` host-dependent cases (4 failures, 3 errors expecting `x86_64` mirror filenames) |
+| `rocky9-systemd-toolchain` | `9219fc3` | Passed | `test_reference_copy` 2/2, `test_release` 2/2 passed; `test_build_sh` 25 passed, 2 known `aarch64` host-dependent failures expecting the `x86_64` Rocky digest |
+
+After each `--no-ff` merge, `main` has the same tree as `adopt-kit-ref-7` and
+`privacy.py check --ref refs/heads/main` passed in all ten kits.
+
+Follow-up after closure:
+- Push `hull-core` `main`, the tag `kit-ref-7` and the ten kits' `main`
+  branches when the user asks, and confirm each kit's hosted CI `verify` job
+  on `ubuntu-24.04` (`x86_64`).
+
 ## Open items review (2026-12-22)
 
 The user reviewed the open follow-ups of the shared memory one by one. The

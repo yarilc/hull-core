@@ -71,6 +71,18 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   - How to apply. Set `HULL_TEST_TMPDIR` to a new private directory under
     `/hull-scratch/<topic>/` for tests that clone. Listing `<clone>/.git`
     also makes the config visible again.
+- **Test storage on the macOS `virtiofs` workspace.** The guest cache refuses
+  a `TMPDIR` on `virtiofs`, so `test_launcher` and `test_wrapper` cases fail
+  there. On native `/hull-scratch`, `shutil.copy2` and `copytree` stop with
+  `EACCES` when they copy extended attributes from the workspace: the
+  fixture root (`HULL_TEST_TMPDIR`) and `test_render_docs` fail there.
+  [Validation record](../../../docs/validation.md#change-tune-session-engine-capacity-2026-12-22)
+  - How to apply. For modules that import the fixture root, such as
+    `test_launcher`, `test_wrapper` and `test_render_docs`, keep
+    `HULL_TEST_TMPDIR` under `.scratch/<topic>/` (the clone tests above use
+    `/hull-scratch` instead). Run `test_launcher` and `test_wrapper` with
+    `TMPDIR` under `/hull-scratch/<topic>/`, and `test_render_docs` with
+    `TMPDIR` under `.scratch/<topic>/`.
 - **Runner modes:** without network access the wrapper runtime images are
   absent, so the modes exit 125 (image pull refused) or 1 ("Build the image
   first"), and are recorded as unavailable. Wrappers also refuse the TCP

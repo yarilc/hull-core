@@ -172,7 +172,7 @@ The later time counts, and every time is kept for the draft.
 | Kind | Endpoint | Yields |
 | --- | --- | --- |
 | `npm` | `registry.npmjs.org/<package>` | versions, `time`, `dist-tags` (the input's `channel`), `deprecated` |
-| `github-releases` | `api.github.com/repos/<o>/<r>/releases?per_page=100`, paged until the pin's tag | tag (by the input's `tag` pattern), `published_at`, `prerelease`, `draft`, `html_url` |
+| `github-releases` | `api.github.com/repos/<o>/<r>/releases?per_page=100` (or the source's `per_page`), paged until the pin's tag | tag (by the input's `tag` pattern), `published_at`, `prerelease`, `draft`, `html_url` |
 | `github-tag` | `api.github.com/repos/<o>/<r>/git/ref/tags/<tag>`, peeled | the commit of an Action's tag; `raw.githubusercontent.com/<o>/<r>/<commit>/action.yml` for `runs.using` |
 | `pypi` | `pypi.org/pypi/<package>/json` | releases, `upload_time_iso_8601`, `yanked` when every file is yanked |
 | `docker-hub` | `hub.docker.com/v2/repositories/<ns>/<repo>/tags/<tag>`, and `tags?name=` for a version line | the tag's digest, `tag_last_pushed`, per-architecture digests and `last_pushed` |
@@ -194,7 +194,12 @@ Notes on some sources:
   (`line_tags`, a regular expression over tag names, such as
   `^3\.25\.\d+$`). A tag that points at a digest other than every pinned
   form is a release after the pin. A newer tag on the line is a release
-  too.
+  too. A tag that holds some pinned forms but not others is a signal that
+  names the digests the tag holds: the registry rebuilt the index without
+  changing a pinned child, as Temurin's `21-jdk` did.
+- A repository whose releases carry hundreds of assets sets a smaller
+  `per_page`: a page of 100 `python-build-standalone` releases times out
+  with HTTP 504, while 10 take 17.8 MB.
 - An `http-download` source cannot read a version from headers. When
   `latest` differs from the pinned artifact, the draft says that a newer
   build exists and names the vendor page to read. This is how ACLI was
@@ -218,7 +223,11 @@ ACLI. A digest is ordered by time. The check then marks each release:
    the input's `final_suffix` fails. So does a registry pre-release flag,
    or a word of the policy's list (nightly, canary, alpha, beta, rc,
    preview, insiders, next, dev, test, snapshot, experimental) in the
-   version, tag or channel.
+   version, tag or channel. A release outside the input's declared line
+   fails too. For a package of an npm lock, the line is the set of ranges
+   that its dependents declare in the lock, resolved as npm resolves
+   `node_modules`. The lock root's own dependencies are pins of the family,
+   so they declare no line.
 2. **Outside the stability channel.** With a `channel`, a release newer
    than the channel's designation is outside it.
 3. **Withdrawn.** This covers `deprecated`, `yanked` and `draft`. For a
@@ -230,7 +239,8 @@ ACLI. A digest is ordered by time. The check then marks each release:
 The newest release left is the candidate. The draft also marks these
 signals for the review (spec "Signals for the review are marked"):
 - every release after the candidate;
-- each burst, meaning three or more releases within 36 hours;
+- each burst, meaning three or more general-availability releases within
+  36 hours: a pre-release is no hotfix of a candidate;
 - each OSV advisory against the current pin;
 - a withdrawn current pin;
 - a manifest rollback;

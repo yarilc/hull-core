@@ -205,6 +205,10 @@ def validate_source(source, entry, sources, label):
     for field in SOURCE_REGEXES:
         if field in source:
             compile_pattern(source[field], f'{label} {kind} {field}', named='version' if field != 'versions' else None)
+    if 'per_page' in source:
+        # A repository whose releases carry hundreds of assets needs smaller pages than the default.
+        require(kind == 'github-releases' and type(source['per_page']) is int and 1 <= source['per_page'] <= 100,
+                f'{label} {kind}: per_page must be an integer from 1 to 100 on github-releases')
 
 
 def validate_inventory(data):
@@ -932,9 +936,10 @@ def from_github_releases(client, target, source):
     tag = re.compile(source.get('tag', r'^v?(?P<version>\d[\w.+-]*)$'))
     found = Found()
     seen_pin = False
+    per_page = source.get('per_page', GITHUB_PER_PAGE)
     for page in range(1, GITHUB_PAGES + 1):
         items = client.request('github-releases',
-                               f'https://api.github.com/repos/{repo}/releases?per_page={GITHUB_PER_PAGE}&page={page}',
+                               f'https://api.github.com/repos/{repo}/releases?per_page={per_page}&page={page}',
                                headers={'Accept': 'application/vnd.github+json'}).json()
         if not isinstance(items, list):
             raise SourceError('unparsable answer from api.github.com')
@@ -955,7 +960,7 @@ def from_github_releases(client, target, source):
             release['prerelease'] = release['prerelease'] or bool(item.get('prerelease'))
             if item.get('html_url'):
                 release['notes'].append(item['html_url'])
-        if seen_pin or len(items) < GITHUB_PER_PAGE:
+        if seen_pin or len(items) < per_page:
             break
     if not seen_pin:
         found.signals.append(f'the release of the pin {target.version_pin} is not listed on GitHub {repo}')

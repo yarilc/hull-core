@@ -113,7 +113,7 @@
    }
   ]
  },
- "GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=100&page=1": {
+ "GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=1&page=1": {
   "status": 200,
   "headers": {},
   "json": [
@@ -122,7 +122,13 @@
     "published_at": "2026-12-10T12:00:00Z",
     "prerelease": false,
     "draft": false
-   },
+   }
+  ]
+ },
+ "GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=1&page=2": {
+  "status": 200,
+  "headers": {},
+  "json": [
    {
     "tag_name": "20261201",
     "published_at": "2026-12-01T12:00:00Z",

@@ -85,7 +85,7 @@ When a copy holds another pin than its owner, `inventory` and `check` SHALL repo
 - **THEN** the check counts the GitHub time and shows both
 
 ### Requirement: Mechanical conditions are applied
-The check SHALL exclude, and name the condition for, each release that is not general availability or lies outside the stability channel of the input. The same SHALL hold for each release that its vendor withdrew. A release public for less than 36 hours at the check SHALL be pending. The check SHALL state when it reaches 36 hours. The newest remaining release SHALL be the candidate.
+The check SHALL exclude, and name the condition for, each release that is not general availability, or lies outside the release line or the stability channel of the input. The same SHALL hold for each release that its vendor withdrew. A release public for less than 36 hours at the check SHALL be pending. The check SHALL state when it reaches 36 hours. The newest remaining release SHALL be the candidate.
 
 #### Scenario: Pre-release and faster channel
 - **WHEN** a version carries `-rc.1`, and the `stable` dist-tag designates an older version than `latest`
@@ -99,12 +99,23 @@ The check SHALL exclude, and name the condition for, each release that is not ge
 - **WHEN** a release was published 20 hours before the check time
 - **THEN** it is pending, and the draft states the time at which it reaches 36 hours
 
+### Requirement: Locked npm packages follow their dependents' ranges
+For a package of an npm lock, the release line SHALL be the ranges that its dependents in the lock declare. The dependencies of the lock root SHALL declare no line, because they are pins of the family.
+
+#### Scenario: Locked package outside its dependents' ranges
+- **WHEN** a package of an npm lock is pinned at 2.1.0, its only dependent requires `^2.1.0`, and the registry lists 2.2.0 and 3.0.0
+- **THEN** 3.0.0 is excluded as outside the release line, naming the range and the dependent, and 2.2.0 is the candidate
+
 ### Requirement: Signals for the review are marked
-The check SHALL mark for the review each release after the candidate, and each burst of releases within 36 hours. It SHALL mark each advisory that its sources hold against the current pin, and a current pin that its vendor withdrew. It SHALL list the release notes to read, from the pin up to the newest release.
+The check SHALL mark for the review each release after the candidate, and each burst of general-availability releases within 36 hours. It SHALL mark each advisory that its sources hold against the current pin, and a current pin that its vendor withdrew. It SHALL list the release notes to read, from the pin up to the newest release.
 
 #### Scenario: Younger release after a candidate
 - **WHEN** release X.Y.0 is 40 hours old and X.Y.1 is 10 hours old
 - **THEN** the draft names X.Y.0 as the candidate and marks X.Y.1 as a possible hotfix to read
+
+#### Scenario: Pre-release builds form no burst
+- **WHEN** a package publishes three alpha builds within two hours, after three final releases within one day
+- **THEN** the draft marks one burst, of the three final releases
 
 #### Scenario: Advisory against the pin
 - **WHEN** OSV reports an advisory for the pinned version of a locked package

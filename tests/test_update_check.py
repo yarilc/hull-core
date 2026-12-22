@@ -305,7 +305,8 @@ CHECK_INPUTS = {
     'snapshot': ('kits', 'Kit components', [{'kind': 'ubuntu-snapshot', 'suites': ['noble-security']}],
                  {'snapshot': '20261219T000000Z'}, {}),
     'standalone': ('kits', 'Kit components', [{
-        'kind': 'github-releases', 'repo': 'fixture-org/standalone', 'tag': r'^(?P<version>\d{8})$'}],
+        'kind': 'github-releases', 'repo': 'fixture-org/standalone', 'tag': r'^(?P<version>\d{8})$',
+        'per_page': 1}],
         {'version': '3.13.1+20261201'}, {'scheme': 'date', 'pin_id': r'\+(?P<id>\d{8})$'}),
 }
 # The root's exact dependency is a pin of the family; fixture-leaf's line is the range its dependent declares.
@@ -574,6 +575,12 @@ class CheckTests(FixtureWorkspace):
             'https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=1',
             'https://api.github.com/repos/fixture-org/paged/releases?per_page=100&page=2',
         ])
+        # A source can ask for smaller pages, for releases that carry hundreds of assets.
+        pages = [url for _, url, _, _ in transport.requests if 'fixture-org/standalone' in url]
+        self.assertEqual(pages, [
+            'https://api.github.com/repos/fixture-org/standalone/releases?per_page=1&page=1',
+            'https://api.github.com/repos/fixture-org/standalone/releases?per_page=1&page=2',
+        ])
 
     def test_draft_follows_the_record_format(self):
         code, out, _, _ = self.run_check()
@@ -647,10 +654,10 @@ class CheckTests(FixtureWorkspace):
         answers = dict(self.answers)
         answers['GET https://updates.fixture-vendor.test/manifest.json'] = {
             'status': 302, 'headers': {'Location': 'https://elsewhere.test/manifest.json'}}
-        page = 'GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=100&page=1'
-        answers['GET https://api.github.com/repositories/1/releases?per_page=100&page=1'] = answers[page]
+        page = 'GET https://api.github.com/repos/fixture-org/standalone/releases?per_page=1&page=1'
+        answers['GET https://api.github.com/repositories/1/releases?per_page=1&page=1'] = answers[page]
         answers[page] = {'status': 301, 'headers': {
-            'Location': 'https://api.github.com/repositories/1/releases?per_page=100&page=1'}}
+            'Location': 'https://api.github.com/repositories/1/releases?per_page=1&page=1'}}
         code, inputs, _, transport = self.run_json(answers=answers, environ={'GITHUB_TOKEN': GITHUB_TOKEN})
         self.assertEqual(code, 1)
         self.assertEqual(inputs['cli']['status'], 'unavailable')
@@ -683,6 +690,18 @@ class CheckTests(FixtureWorkspace):
         self.assertEqual(list(inputs), ['burst'])
         self.assertEqual({url for _, url, _, _ in transport.requests},
                          {'https://registry.npmjs.org/@fixture%2Fburst'})
+
+    def test_page_size_is_checked_before_any_query(self):
+        entry = next(entry for entry in self.inventory['inputs'] if entry['id'] == 'standalone')
+        for value, kind in ((0, 'github-releases'), (101, 'github-releases'), ('10', 'github-releases'),
+                            (10, 'npm')):
+            with self.subTest(value=value, kind=kind):
+                entry['sources'] = [dict(kind=kind, repo='fixture-org/standalone', package='fixture',
+                                         per_page=value)]
+                code, _, err, transport = self.run_check()
+                self.assertEqual(code, 2)
+                self.assertIn('per_page', err)
+                self.assertEqual(transport.requests, [])
 
     def test_unknown_repository_exits_before_any_query(self):
         code, _, err, transport = self.run_check('--repo', 'hull-unknown')

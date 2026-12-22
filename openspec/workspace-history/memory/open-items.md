@@ -248,6 +248,9 @@ line in each kit's `docs/validation.md`).
 
 ## `tune-session-engine-capacity` follow-up
 
+- Merged into `hull-core` `main` and archived on 2026-12-22 as
+  `openspec/changes/archive/2026-12-22-tune-session-engine-capacity`,
+  syncing `session-container-engine`; it awaits the push.
 - The [validation record](../../../docs/validation.md#change-tune-session-engine-capacity-2026-12-22)
   tracks the before-and-after exec test, the macOS canary and sustained exec
   runs, Docker-compatible exec status, the WSL and native Linux release runs,

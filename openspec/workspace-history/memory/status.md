@@ -8,9 +8,10 @@ Updated: 2026-12-22
   passed at every published commit. Family parity is aligned.
   [Validation record](../../../docs/validation.md#change-define-two-cycle-process-2026-12-20).
 - **Update check tool:** `add-update-check-tool` was merged into `hull-core`
-  `main` on 2026-12-22 and archived locally; it awaits the push. Its spec is
-  `upstream-update-check`: `tools/update-check.py` and the inventory
-  `tools/update-inputs.json` (41 inputs of the 17 repositories).
+  `main` on 2026-12-22, archived and pushed at `361c266`; hosted CI passed
+  (run `51013116450`). Its spec is `upstream-update-check`:
+  `tools/update-check.py` and the inventory `tools/update-inputs.json` (41
+  inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-20` (`1c28598`, 2026-12-19). It carries
   the guard compiler on Alpine 3.25.1, the proxy base and session engine
@@ -48,18 +49,21 @@ Updated: 2026-12-22
   the privacy placeholder fix and `always-start-session-engine`) and
   `separate-acl-and-tunnel-grant-limits`, pushed at `eb49313` (run
   `50926413015`), followed by the record update at `1eb7b33` (run
-  `50931802655`) and `fix-hull-ref-20-adoption-defects`, pushed and archived
-  at `501c5d2` (run `50938903551`); all passed hosted CI (`openspec-toolchain`
-  `1f1ab4d` also passed at run `50931873048`). Records: `hull-core`
-  `docs/validation.md`, "Push of `main` at `eb49313` (2026-12-21)" and
-  "Change `fix-hull-ref-20-adoption-defects` (2026-12-22)". Tagging
+  `50931802655`), `fix-hull-ref-20-adoption-defects` at `501c5d2` (run
+  `50938903551`), the open-items cleanup at `fabf8ca` (run `50940869457`),
+  `clean-alignment-pending-and-privacy-clone` at `370a822` (run `50945911155`
+  failed at `Host unit tests`; job logs require authentication) and
+  `add-update-check-tool` at `361c266` (run `51013116450` passed `verify` in
+  full on attempt 1 with `tests/test_alignment.py` and `tests/test_privacy.py`
+  unchanged). Earlier record pushes also passed hosted CI:
+  `openspec-toolchain` `1f1ab4d` (run `50931873048`), `hull-opal` `168b5c2`
+  (run `50940891859`) and `hull-quartz` `f221f0b` (run `50940902951`).
+  Records: `hull-core` `docs/validation.md`, "Push of `main` at `eb49313`
+  (2026-12-21)", "Change `fix-hull-ref-20-adoption-defects` (2026-12-22)",
+  "Change `clean-alignment-pending-and-privacy-clone` (2026-12-22)" and
+  "Change `add-update-check-tool` (2026-12-22)". Tagging
   `hull-ref-21`/`kit-ref-7` and propagating to wrappers and kits wait for the
   user's request (see `open-items.md`).
-- **Local, not pushed:** `hull-core` `main` holds
-  `clean-alignment-pending-and-privacy-clone`, merged and archived on
-  2026-12-22. Record: `hull-core` `docs/validation.md`, "Change
-  `clean-alignment-pending-and-privacy-clone` (2026-12-22)". Its hosted CI
-  waits for the user's push.
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

@@ -191,8 +191,8 @@ record holds the pending host runs. See the
 
 Its next step, the family update check tool (`add-update-check-tool`), was
 merged into `hull-core` `main` on 2026-12-22, archived with its new spec
-`upstream-update-check`, and awaits the push. Then check hosted CI on the
-exact commit. Start the next family update check, for a
+`upstream-update-check`, and pushed at `361c266` (hosted CI passed, run
+`51013116450`). Start the next family update check, for a
 product release or for the kits, from `python3 -I tools/update-check.py check`
 ("Running a check" in `docs/propagation.md`). The trial in
 [its record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22)

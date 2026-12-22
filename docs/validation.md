@@ -210,10 +210,27 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
 passed, the third before the move. `openspec validate --specs` passed all 42
 specs, with the existing length warnings.
 
+### Hosted CI after the push (2026-12-22)
+
+The user pushed `hull-core` `main` at `361c266`
+(`361c266cf734126d505046f442c6a93515fa96d0`). Confirmed on 2026-12-22
+against the public ref (`git ls-remote`) and the GitHub Actions API
+(`actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs`): GitHub's `refs/heads/main` matches `361c266`, and
+`ci.yml` run [`51013116450`](https://github.com/yarilc/hull-core/actions/runs/51013116450)
+(`verify`, `push` event) passed on attempt 1, completing at
+2026-12-22T08:43:47Z (`Host unit tests` and `Release packaging dry-run`
+included). The merged local branches `add-update-check-tool` and
+`archive-add-update-check-tool` were deleted.
+
+The earlier record-only pushes on `main` also passed `ci.yml` (`verify`,
+attempt 1): `hull-core` `fabf8ca` (run `50940869457`, completed
+2026-12-22T01:07:00Z), `hull-opal` `168b5c2` (run `50940891859`, completed
+2026-12-22T01:09:15Z) and `hull-quartz` `f221f0b` (run `50940902951`,
+completed 2026-12-22T01:08:34Z).
+
 ### Follow-up after closure
 
-- Pending: the user pushes `hull-core` `main`. Then check hosted CI on the
-  exact commit, `test_update_check` and `test_areas` included.
 - Pending: the first real use is the next family update check, for a product
   release or for the kits, when the user asks. Its record starts from the
   tool's draft, and its review decides the candidates that the trial saw.
@@ -309,9 +326,21 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
 The change was validated before the move. `openspec validate --specs`
 passed all 41 specs, with the existing length warnings.
 
+### Hosted CI after the push (2026-12-22)
+
+At `370a822` (`370a8220b4f009c50e7253fa6ec760cf6275128e`), `ci.yml` run
+[`50945911155`](https://github.com/yarilc/hull-core/actions/runs/50945911155)
+(`verify`, `push` event, attempt 1, completed 2026-12-22T01:38:17Z) failed
+at `Host unit tests` (all prior steps passed; `Release packaging dry-run`
+skipped; job logs require authentication and were not readable in this
+session). On the subsequent `main` push `361c266` (`add-update-check-tool`,
+which left `tests/test_alignment.py` and `tests/test_privacy.py` unchanged),
+`ci.yml` run [`51013116450`](https://github.com/yarilc/hull-core/actions/runs/51013116450)
+passed `verify` in full (`Host unit tests` included) on attempt 1
+(2026-12-22T08:43:47Z).
+
 ### Follow-up after closure
 
-- Check hosted CI after the user pushes the exact `hull-core` `main` commit.
 - The next reference tag carries the shared alignment test to all six
   wrappers. Each adoption checklist verifies it with the empty map.
 - The shared memory records a candidate investigation of how the

@@ -653,8 +653,7 @@ the wrapper's own files on the same branch:
   `agent/launcher.sh`. Otherwise the OpenSpec toolchain's state conflicts
   with amber's shared directory, and amber sessions stop with a toolchain
   state conflict. After this adoption, the reference removes the matching
-  `ADOPTION_PENDING` entry in `tests/test_alignment.py`, whose family table
-  test fails in the reference until then.
+  `ADOPTION_PENDING` entry in `tests/test_alignment.py`.
 - Rebuild the wrapper's image under maintenance and run the image tests.
 
 Until every wrapper has adopted the release, a wrapper on an older tag shares
@@ -679,12 +678,10 @@ shared directories and its optional `.agents` mount. Once listed, a schema 3
 recipe from any wrapper that declares one of those paths is refused as a
 conflict naming Rovo Dev as the owner.
 
-Amber's `.config/openspec` entry in `ADOPTION_PENDING` is eligible only while
-its manifest still pins the release that bundled OpenSpec. When Amber adopts
-the release that moves OpenSpec to the toolchain and removes the path from its
-profile and launcher, the exception stops applying. The reference's stale-entry
-test then allows it to be dropped in that release, while a reintroduced path
-becomes a real table difference.
+An entry in `ADOPTION_PENDING` ties one table difference to the product's
+exact reference tag. The stale-entry check fails if a present product still
+pins that tag and no longer needs the entry. Once the product adopts a later
+tag, the entry stops applying, and the reference removes it.
 
 ### First adoption after `protect-shared-setup-images`
 

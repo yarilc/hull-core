@@ -14,7 +14,7 @@ log. No file of the 16 sibling checkouts changes: the tool only reads them.
 
 ## 1. Inventory command
 
-- [ ] 1.1 Create the branch `add-update-check-tool` from `hull-core` `main` (`370a822` when planned; record the actual commit). Its only uncommitted files must be this change's planning artifacts, and its first commit adds them. Write the inventory cases of `tests/test_update_check.py` (design D10). Each case builds a fixture workspace of Git repositories under `test_setting('TEST_TMPDIR')`, with a synthetic inventory. It runs `python3 -I tools/update-check.py inventory --workspace <fixture> --inventory <file>` as a subprocess. Cover each scenario of these requirements of the `upstream-update-check` spec:
+- [x] 1.1 Create the branch `add-update-check-tool` from `hull-core` `main` (`370a822` when planned; record the actual commit). Its only uncommitted files must be this change's planning artifacts, and its first commit adds them. Write the inventory cases of `tests/test_update_check.py` (design D10). Each case builds a fixture workspace of Git repositories under `test_setting('TEST_TMPDIR')`, with a synthetic inventory. It runs `python3 -I tools/update-check.py inventory --workspace <fixture> --inventory <file>` as a subprocess. Cover each scenario of these requirements of the `upstream-update-check` spec:
   - "One inventory of pinned inputs": seven locations with one owner; the index, `amd64` and `arm64` forms of one input; a kit copy of a `toolchain-kit` workflow;
   - "Support windows are declared": a dated entry with a page, and an undated entry with a reason; an entry with neither is refused with exit 2;
   - "Current pins are read offline": the printed inputs, groups, pins and locations; `--group products` with the kit checkouts absent;
@@ -24,7 +24,7 @@ log. No file of the 16 sibling checkouts changes: the tool only reads them.
   - the exits with code 2 of design D8: an unreadable inventory, a missing checkout that the scope needs, a pattern that matches twice, and Git missing from `PATH`.
 
   Verify that the module fails before the tool exists. Run it with `HULL_TEST_TMPDIR` set to a new `0700` directory under the scratch directory.
-- [ ] 1.2 Write `tools/update-check.py`, with the inventory part only, following design D1, D2, D6 and D8:
+- [x] 1.2 Write `tools/update-check.py`, with the inventory part only, following design D1, D2, D6 and D8:
   - Python 3.9-compatible, standard library only;
   - a docstring with the usage, the scopes and the exit codes;
   - the inventory schema checked before any checkout is read;

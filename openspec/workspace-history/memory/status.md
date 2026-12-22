@@ -68,8 +68,9 @@ Updated: 2026-12-22
   `add-relay-memory-denial-test` (2026-12-22)" and "Change
   `tune-session-engine-capacity` (2026-12-22)". Tagging `hull-ref-21` and
   propagating to the wrappers wait for the user's request (see
-  `open-items.md`). The open items review and `kit-ref-7` are committed on
-  `main` (record "Open items review (2026-12-22)"), awaiting the push.
+  `open-items.md`). The open items review and `kit-ref-7` were pushed at
+  `aa4dc72` (run `51156722551` passed). Record "Open items review
+  (2026-12-22)".
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`
@@ -81,10 +82,10 @@ Updated: 2026-12-22
   `docs/validation.md`, and
   [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
   On 2026-12-22 the ten kits adopted `kit-ref-7` (`acf00e1`, the privacy
-  placeholder fix) and merged it into `main`, locally. The push of `hull-core`
-  `main`, the tag and the ten kits waits for the user; then confirm each kit's
-  hosted CI. Record: "Kit reference `kit-ref-7` (2026-12-22)".
-- **Published refs and CI:** GitHub's `hull-ref-20`, `kit-ref-6`,
+  placeholder fix). The user pushed the tag and the ten `main` branches, and
+  hosted CI passed at each published commit. No kit release ships it yet.
+  Record: "Kit reference `kit-ref-7` (2026-12-22)".
+- **Published refs and CI:** GitHub's `kit-ref-7`, `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags. GitHub's
   `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
   published commits. The adoption pushes of 2026-12-19 failed at "Host unit

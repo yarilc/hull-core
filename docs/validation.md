@@ -50,10 +50,25 @@ run: no shell or PowerShell file changed.
 After each `--no-ff` merge, `main` has the same tree as `adopt-kit-ref-7` and
 `privacy.py check --ref refs/heads/main` passed in all ten kits.
 
-Follow-up after closure:
-- Push `hull-core` `main`, the tag `kit-ref-7` and the ten kits' `main`
-  branches when the user asks, and confirm each kit's hosted CI `verify` job
-  on `ubuntu-24.04` (`x86_64`).
+Push (2026-12-22). The user pushed `hull-core` `main`, the tag `kit-ref-7`
+and the ten kits' `main` branches. `git ls-remote` over HTTPS showed every
+published `main` equal to the local one, and `kit-ref-7` as `f1424510427a`
+peeling to `acf00e14ba06`. The public GitHub Actions API reported the `CI`
+workflow `completed`/`success` on attempt 1 for each exact commit:
+
+| Repository | Commit | CI run |
+| --- | --- | --- |
+| `hull-core` | `aa4dc728f8e3` | `51156722551` |
+| `go-toolchain` | `eca21375a345` | `51156677056` |
+| `node-toolchain` | `dc0290bd1519` | `51156807537` |
+| `python-toolchain` | `6b38d1981abd` | `51156855073` |
+| `rust-toolchain` | `2c31ff699f03` | `51156889572` |
+| `jvm-toolchain` | `fe8c9443485c` | `51156789986` |
+| `openspec-toolchain` | `0e73d1b72b33` | `51156822513` |
+| `powershell-toolchain` | `7418625f6242` | `51156836277` |
+| `docgen-toolchain` | `656b874e8578` | `51156661471` |
+| `al2023-systemd-toolchain` | `afb94cf15e75` | `51156649316` |
+| `rocky9-systemd-toolchain` | `9219fc346bed` | `51156871094` |
 
 ## Open items review (2026-12-22)
 

@@ -26,6 +26,9 @@ record.
     WSL uses `tests/systemd-sample.x86_64.Containerfile` and the Mac uses
     `tests/systemd-sample.aarch64.Containerfile`. Without it,
     `test_systemd_runs_in_nested_containers` skips and the run exits 1.
+    On the Mac, the procedure's pull script prepares it. Its first real run
+    records the images it pulled ("Mac host run procedure fixes
+    (2026-12-22)").
   - [Host and harness validation](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22).
 - `tools/adoption-run.sh` for each wrapper from `hull-ref-15` to the new
   reference, on WSL or the macOS Podman Machine. It covers the
@@ -64,6 +67,15 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 - OpenCode (`hull-slate`): `main` has 2.6.5, which no release ships yet
   (`v1.2.0` ships 2.4.4). Its check needs the rebuild and setup named in its
   record, and applies to 2.6.6 if the next update check admits it.
+
+## Next reference tag
+
+- `hull-core` `main` carries shared test changes of
+  `host-runs-on-wsl-and-macos` (`tests/guard_runtime_fixture.py`,
+  `tests/test_setup.py`, `tests/test_session.py`) without a `hull-ref` tag.
+  The next tag carries them, after the reference's runs before tagging, and
+  its adoptions verify the `hull-cobalt` case below. Record: "Change
+  `host-runs-on-wsl-and-macos` (2026-12-22)", "Archive".
 
 ## Candidate changes
 

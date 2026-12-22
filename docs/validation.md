@@ -99,6 +99,35 @@ Follow-up after closure:
 - Include the shared launcher and engine configuration in the next reference
   release and wrapper adoption. The local merge awaits push and CI.
 
+Review fixes (`b0a293b`, 2026-12-22). A verification of the change against
+its artifacts found three gaps, fixed on the branch
+`refine-tune-session-engine-capacity`:
+- `test_engine_budgets_scale_with_the_sandbox_and_warn_when_adjusted` now
+  asserts that neither the agent nor the engine container gets
+  `--cpu-shares` or `--cpu-weight`, the second clause of the scenario "Engine
+  CPU budget equals the agent's";
+- the change's `tasks.md` lists the before-and-after exec run under
+  "Follow-up after closure", as this record does;
+- the Budgets and Exec sessions bullets of `docs/toolchains.md` use the
+  section's label style, and say that the equal CPU weights matter when both
+  containers are busy.
+
+`python3 -I tools/select-tests.py main HEAD` at `b0a293b` (map sha256
+`8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`) printed
+the unit modules `test_launcher`, `test_propagate`, `test_render_docs` and
+`test_wrapper`, the Python 3.9 compile of `tests/test_launcher.py`, the four
+checks and `bash tests/run-runtime.sh --wrapper`. Claude Haiku subagents ran
+the unit jobs from prepared scripts, each report checked against its log.
+`HULL_TEST_TMPDIR` stayed on the workspace mount.
+
+| Check | Result |
+| --- | --- |
+| Static checks | `git diff --check`, `render_docs.py --check`, `legacy-names.py`, `openspec validate tune-session-engine-capacity --strict` and the branch privacy check passed. Rocky Linux 9 Python 3.9.25 compiled `tests/test_launcher.py`. |
+| `test_launcher`, `TMPDIR` on native XFS | 175 tests with 4 failed subcases and one skip, on the branch and on a `git archive` export of `main` (`8a14892`) alike: `test_process_rlimit_step_wraps_the_entry_program` (`pids` not delegated) and `test_selinux_launch_labels_only_the_directories_it_creates` (unlabeled library), each in both layouts. The changed case passed. |
+| Mutation | An export with `--cpu-shares=512` added to the engine's `podman run` failed the changed case in all five subcases, with `['--cpu-shares=512'] != []`. |
+| `test_propagate`, `test_render_docs`, `test_wrapper` | 73 tests, run twice. With `TMPDIR` on the workspace, only six `test_wrapper` subcases failed: the guest cache refuses `virtiofs`. With `TMPDIR` on native XFS, `test_wrapper` passed and only five `test_render_docs` cases errored: `shutil.copy2` cannot copy extended attributes into `/hull-scratch`. Each module passed in one of the two runs. |
+| `--wrapper` | Unavailable in the session: `localhost/hull-core:latest` is absent from the session engine, and its base image is not there for a `--pull=never` build. |
+
 ## Change `add-relay-memory-denial-test` (2026-12-22)
 
 The provider-mode test starts the shipped relay under the production guard

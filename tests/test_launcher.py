@@ -3136,6 +3136,9 @@ class LauncherEngineTests(LauncherCase):
                 self.assertIn(f'--cpus={cpu}', create)
                 self.assertIn(f'--pids-limit={pids}', create)
                 self.assertIn(f'--cpus={engine_cpu}', run)
+                # Equal default CPU weights: neither container sets one (design D2).
+                self.assertEqual([arg for arg in run + create if arg.startswith(('--cpu-shares', '--cpu-weight'))],
+                                 [])
                 self.assertIn(f'--memory={engine_memory}', run)
                 self.assertIn(f'--pids-limit={engine_pids}', run)
                 self.assertNotIn('CPU budget adjusted', result.stderr)

@@ -91,6 +91,7 @@ Session scratch goes under `.scratch/tune-session-engine-capacity/` in the works
 
 ## Follow-up after closure
 
+- On a host where nested user namespaces work, `test_exec_sessions_release_their_engine_tasks` against the engine images of `main` before the change and of the change. Both must forward exit status 3. With the `main` image the `conmon` count must stay above its first value; with the change's image it must return to that value within 30 s. In the session, both runs stopped at `newuidmap` (see the change record in `docs/validation.md`).
 - On the macOS host, the canary benchmark of "macOS upgrade with hull-core as the canary", with one, two and four targets, on a session with the new engine. The write step at four targets should stay near its two-target time, instead of doubling.
 - On the macOS host, a run of six or more parallel `al2023-systemd` targets with a sustained exec load, such as a Molecule scenario. The engine API must keep answering, and the engine's task count must stay below its budget.
 - The runner modes on WSL and on the native Linux host, with the next product release.

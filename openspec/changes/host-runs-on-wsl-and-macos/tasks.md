@@ -121,11 +121,11 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - passes;
   - fails with the same IDs and session reasons as in 1.1;
   - is kept for the record as unavailable, with its reason.
-- [ ] 5.2 Commit the `hull-core` edits with the co-author trailer. Verify that `python3 -I .github/scripts/privacy.py check --ref refs/heads/host-runs-on-wsl-and-macos` passes, and that the working tree is clean.
+- [x] 5.2 Commit the `hull-core` edits with the co-author trailer. Verify that `python3 -I .github/scripts/privacy.py check --ref refs/heads/host-runs-on-wsl-and-macos` passes, and that the working tree is clean.
 
 ## 6. Wrapper harnesses (D5, D6, D7, D9)
 
-- [ ] 6.1 In `hull-amber` and `hull-opal`, which have the `hull-core` form of the runner, create a branch `host-runs-on-wsl-and-macos` from `main`, then apply:
+- [x] 6.1 In `hull-amber` and `hull-opal`, which have the `hull-core` form of the runner, create a branch `host-runs-on-wsl-and-macos` from `main`, then apply:
   - D5 to `tests/run-runtime.sh`, and D6 for `HULL_TEST_ENGINE_SAMPLE` in `hull-amber` only;
   - D7 to `tests/test_setup_runtime.py`;
   - D9 to `hull-amber`'s `tests/test_runtime.py`.
@@ -134,13 +134,13 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `bash -n tests/run-runtime.sh`, and `py_compile` of the changed modules;
   - the 3.4 stub check, adapted to its runner: the `label` option only under SELinux, and the overrides of the D6 table only when set;
   - `grep -n c64c687c tests/` finds nothing.
-- [ ] 6.2 Apply the same in `hull-jade` and `hull-slate`, whose runners resolve the socket through `podman --remote`. The SELinux query goes through the same remote client. D6 covers `HULL_TEST_ENGINE_SAMPLE` in `hull-jade` and both overrides in `hull-slate`. Verify as in 6.1.
-- [ ] 6.3 Apply the same in `hull-cobalt` and `hull-quartz`, whose runners use their own runner image:
+- [x] 6.2 Apply the same in `hull-jade` and `hull-slate`, whose runners resolve the socket through `podman --remote`. The SELinux query goes through the same remote client. D6 covers `HULL_TEST_ENGINE_SAMPLE` in `hull-jade` and both overrides in `hull-slate`. Verify as in 6.1.
+- [x] 6.3 Apply the same in `hull-cobalt` and `hull-quartz`, whose runners use their own runner image:
   - D6 covers `HULL_TEST_ENGINE_SAMPLE` in `hull-cobalt`. `hull-quartz` already passes both overrides on, so it keeps them;
   - `hull-quartz`'s replacement of the fake engine's architecture stays until its next adoption (D8).
 
   Verify as in 6.1.
-- [ ] 6.4 Run the branch checks of each wrapper in subagents on a cheaper, faster model, and commit with the co-author trailer:
+- [x] 6.4 Run the branch checks of each wrapper in subagents on a cheaper, faster model, and commit with the co-author trailer:
   - the checklist's unit command, `python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile tests.test_image_pins tests.test_setup_wrapper`, with `HULL_TEST_TMPDIR` on a private directory;
   - `bash ../hull-core/tools/shellcheck.sh .`, when 1.2 allows it;
   - `python3 -I ../hull-core/tools/legacy-names.py .` and `git diff --check`;
@@ -149,7 +149,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `--setup-runtime` and the default mode, when 1.2 shows the wrapper's images.
 
   Verify that every check passes, or fails exactly as on `main` for a recorded session reason, or is kept as unavailable. The known `hull-cobalt` setup case on `aarch64` is such a failure.
-- [ ] 6.5 In each wrapper's `docs/validation.md`, add "Change: host-runs-on-wsl-and-macos (<date>)":
+- [x] 6.5 In each wrapper's `docs/validation.md`, add "Change: host-runs-on-wsl-and-macos (<date>)":
   - the edits;
   - the D9 sample and its admission record;
   - each check with its result;
@@ -160,7 +160,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 
 ## 7. Integration in `hull-core`
 
-- [ ] 7.1 Add the Alpine sample lines of the five wrappers to the `guard-alpine` input of `tools/update-inputs.json`: three `owner: false` locations per wrapper, in the `amd64` and `arm64` forms. Verify that:
+- [x] 7.1 Add the Alpine sample lines of the five wrappers to the `guard-alpine` input of `tools/update-inputs.json`: three `owner: false` locations per wrapper, in the `amd64` and `arm64` forms. Verify that:
   - `update-check.py inventory --input guard-alpine` lists them with the `hull-core` pins, no gap and no differing copy;
   - `test_update_check` passes.
 

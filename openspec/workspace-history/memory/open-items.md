@@ -21,7 +21,11 @@ Record: `hull-core` `docs/validation.md`, "Change `add-acl-tunnel-grants`".
 - Host follow-up: the `--qualification` and `--network` runner modes first
   (mirror CONNECT gate checks and the new mirror runtime case), then the
   other modes, on WSL and the native Linux host; `tools/windows-validate.ps1`
-  on Windows PowerShell 5.1 and the Apple Silicon checklist.
+  on Windows PowerShell 5.1 and the Apple Silicon checklist. The release run
+  of the next product release covers these runner modes and those of
+  `always-start-session-engine`. A single `tools/windows-validate.ps1` run from
+  `main` also covers the Node.js 24.24.0 recipe of "Changes of 2026-12-19
+  follow-up".
 
 ## `always-start-session-engine` follow-up
 
@@ -55,14 +59,21 @@ reported the push on 2026-12-19. The proxy base's emergency recheck at
 
 Records: the "Change" sections of 2026-12-19 in `hull-core`
 `docs/validation.md`.
-- **Host checks:** the amd64 build of the PowerShell lint image on an x86_64
+- **PowerShell lint image:** the amd64 build on an x86_64
   host (QEMU cannot run .NET 10; `tools/powershell.Containerfile` moved to
   `77715ec065db` on 2026-12-21, pushed at `57322312d942`, CI `50851909969`,
   record "PowerShell lint image base refresh (2026-12-21)", after
-  `powershell-toolchain` passed CI on `4fa2fe25a397`);
-  `tools/windows-validate.ps1` on Windows PowerShell 5.1 with the Node.js
-  24.24.0 recipe; the Rocky fixtures natively on amd64. The release runs
-  cover the guard, proxy and engine checks.
+  `powershell-toolchain` passed CI on `4fa2fe25a397`). Hosted CI does not
+  build this image, and the `hull-ref-20` release runs build the older base.
+- `tools/windows-validate.ps1` on Windows PowerShell 5.1 with the Node.js
+  24.24.0 recipe. The same run covers `add-acl-tunnel-grants`.
+- The RPM mirror fixture run natively on amd64:
+  `test_mirror_repository_refresh_in_nested_systemd_and_builds` in
+  `--network`. It runs only with `HULL_TEST_MIRROR_RPM_RUNTIME=1` and
+  registered RPM targets, so the release runs skip it.
+- The `hull-ref-20` release runs on WSL and on the native Linux host, both
+  `x86_64`, cover the guard, proxy and engine checks and the systemd fixture
+  natively on amd64 (see "Product release v1.2.0 follow-up").
 
 ## `fix-non-dumpable-guard-tests` follow-up
 
@@ -70,10 +81,12 @@ Record: `hull-core` `docs/validation.md`, "Change
 `fix-non-dumpable-guard-tests`". The two guard tests that failed the
 `hull-ref-19` release run now read the non-dumpable guard's descriptors
 through a `podman exec --privileged --user 0` observer.
-- Run `bash tests/run-runtime.sh --guard`, the whole mode, on WSL, on the
-  native Linux host and in the macOS and Windows Podman machines. The two
-  rewritten tests must pass. In the SELinux-enabled macOS machine, check
-  that the observer works; if an engine refuses it, a new change decides.
+- Run `bash tests/run-runtime.sh --guard`, the whole mode, in the macOS and
+  Windows Podman machines. The two rewritten tests must pass. In the
+  SELinux-enabled macOS machine, check that the observer works; if an engine
+  refuses it, a new change decides. On WSL and on the native Linux host, the
+  `hull-ref-20` release runs of "Product release v1.2.0 follow-up" run the
+  whole mode, and `hull-ref-20` carries the fix.
   On 2026-12-19 both rewritten tests passed in an `aarch64` session engine,
   and failed there at `hull-ref-19` (record "Release `hull-ref-20`").
 - The six wrappers took `tests/test_guard.py`, `network/README.md` and the
@@ -127,8 +140,12 @@ CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   ACLI in favor of the Teamwork Graph CLI (`twg`). A later change evaluates
   the move.
 - Host follow-up: a provider session with a real account for each updated CLI.
-  For OpenCode 2.6.5, which `v1.2.0` does not ship, also the rebuild and setup
-  that its record names. The setup of `v1.2.0` is in the next section.
+  For ACLI, this is also the authenticated Rovo Dev use pending in
+  `allow-opal-acli-plugin-download`. OpenCode 2.6.5 is not in `v1.2.0`. It
+  also needs the rebuild and setup named in its record. Its runner modes wait
+  for the product release that ships it. If the next update check admits
+  2.6.6, these checks apply to 2.6.6. The setup of `v1.2.0` is in the next
+  section.
 
 ## Product release v1.2.0 follow-up
 
@@ -146,6 +163,16 @@ Published on 2026-12-21 for the seven products. Record: `hull-core`
   cover the older pending release and adoption runs. A defect they find is
   fixed in the continuous cycle and ships in a patch release when the user
   asks.
+  - The release runs also cover the whole `--guard` mode of
+    `fix-non-dumpable-guard-tests` on these two hosts, and the systemd
+    fixture natively on amd64. Before the native run, prepare
+    `docker.io/rockylinux/rockylinux:9-ubi-init@sha256:0e02ee0d2051…` (the
+    base of `tests/systemd-sample.Containerfile`) in the engine. Without it,
+    `test_systemd_runs_in_nested_containers` skips and the run exits 1.
+  - The adoption checklists include `--qualification` and `--network`. They
+    cover the `hull-opal` modes against `rovodev-2026-12-18-v4`, which
+    `v1.2.0` ships. They also cover the `hull-cobalt` cases that the
+    "Antigravity CLI update (2026-12-20)" record leaves to an adoption run.
 - **Setup:** the user reran `--hull-setup` for the installed wrappers on macOS
   and on Windows with WSL, and it passed (2026-12-21). The native Linux host is
   pending, if a wrapper is installed there.
@@ -173,10 +200,11 @@ line in each kit's `docs/validation.md`).
 - On the Windows host, the operator smoke test passed. Still pending:
   `hull-opal --hull-netlog` showing `acli.atlassian.com:443` allowed, and a
   second session that reuses the plugin cache without a download.
-- On WSL and on the native Linux host: the `hull-opal` runner qualification
-  and network modes against the new policy identity.
-- With separate operator authorization: authenticated Rovo Dev use in provider
-  mode.
+- The `hull-opal` adoption run resolves the runner qualification and network
+  modes on WSL and the native Linux host ("Product release v1.2.0
+  follow-up"). The ACLI provider session in "Agent CLI update of 2026-12-20"
+  covers the authenticated Rovo Dev use, which needs separate operator
+  authorization.
 - Record: `hull-opal` `docs/validation.md`, "Change:
   allow-opal-acli-plugin-download (2026-12-18)".
 
@@ -188,8 +216,10 @@ line in each kit's `docs/validation.md`).
   "Native Linux release run of `hull-ref-19`".
   - `fix-non-dumpable-guard-tests` fixed the two guard tests in `hull-core`;
     its follow-up is above.
-  - On that host, prepare the Rocky Linux 9 UBI Init sample in the engine
-    and run `test_systemd_runs_in_nested_containers`.
+  - `test_systemd_runs_in_nested_containers` was unavailable there, because
+    its sample `99cbe0f1…` was not prepared. `refresh-rocky-test-sample`, in
+    `hull-ref-20`, replaced that sample, so the case resolves to the native
+    release run of `hull-ref-20` ("Product release v1.2.0 follow-up").
 - The WSL release run and the adoption runs of `hull-ref-19` resolve to the host
   runs of "Product release v1.2.0 follow-up". Do not run them at this tag.
 - `--hull-setup` was rerun on macOS and on Windows with WSL at `v1.2.0`. On the

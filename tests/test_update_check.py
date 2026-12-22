@@ -475,6 +475,8 @@ class CheckTests(FixtureWorkspace):
     def test_withdrawn_releases_and_pins(self):
         _, inputs, data, _ = self.run_json()
         analyzer = self.releases(inputs['analyzer'])
+        # The feed's other Version-prefixed fields, such as VersionDownloadCount, are not versions.
+        self.assertEqual(sorted(analyzer), ['1.3.0', '1.3.0-preview1'])
         self.assertEqual(analyzer['1.3.0-preview1']['condition'], 'not general availability')
         self.assertIn('withdrawn', analyzer['1.3.0']['condition'])
         packages = {package['id']: package for package in inputs['lock']['packages']}
@@ -486,6 +488,10 @@ class CheckTests(FixtureWorkspace):
     def test_signals_burst_advisory_and_runs_using(self):
         _, inputs, data, _ = self.run_json()
         self.assertTrue(any('burst' in signal and '5.0.1' in signal for signal in inputs['burst']['signals']))
+        # Pre-releases are no hotfixes of a candidate, so they form no burst.
+        self.assertEqual([signal for signal in inputs['burst']['signals'] if 'burst' in signal],
+                         ['burst: 3 releases from 2026-12-18T00:00Z to 2026-12-18T20:00Z (5.0.1 to 5.0.3), '
+                          'at least 3 within 36 hours'])
         self.assertFalse(any('burst' in signal for signal in inputs['agent']['signals']))
         self.assertTrue(any(item['input'] == 'lock' and 'OSV-FIXTURE-1' in item['text']
                             for item in data['emergencies']))

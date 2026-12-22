@@ -1072,7 +1072,7 @@ def from_powershell_gallery(client, target, source):
     for _ in range(GALLERY_PAGES):
         text = client.request('powershell-gallery', url).text()
         for entry in re.findall(r'<entry>(.*?)</entry>', text, re.S):
-            fields = dict(re.findall(r'<d:(Version|Published|IsPrerelease)[^>]*>([^<]*)</d:', entry))
+            fields = dict(re.findall(r'<d:(Version|Published|IsPrerelease)(?:\s[^>]*)?>([^<]*)</d:\1>', entry))
             version = fields.get('Version')
             if not version or not in_line(source, version):
                 continue
@@ -1264,7 +1264,9 @@ def evaluate(target, releases, now):
             target.signals.append(f'after the candidate {short(target.candidate["id"])}: '
                                   f'{", ".join(short(release["id"]) for release in later)} (possible hotfixes to read)')
     target.releases = ordered
-    target.signals.extend(bursts(ordered))
+    # A pre-release is no hotfix of a candidate: only general-availability releases form a burst.
+    target.signals.extend(bursts([release for release in ordered
+                                  if release['condition'] != 'not general availability']))
 
 
 def bursts(releases):

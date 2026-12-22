@@ -136,11 +136,11 @@ schema in `network/agent_profile.py` here first. Then tag the result when its
 change closes in the working session, and propagate the shared files to the
 sibling wrappers with `tools/propagate.py` (dry run first, then `--apply`),
 following `docs/propagation.md`; never edit a shared file in a sibling. After
-a release tag, every runner mode runs in full on WSL and on the native Linux
-host as follow-up. Each adoption is validated in its working session with the
-checklist, which covers the wrapper's own image, profile and tests; after it
-closes, `tools/adoption-run.sh` runs the checklist that
-`tools/propagate.py --checklist` prints on WSL or the native Linux host, as
+the product release tags, every runner mode runs in full on WSL and on the
+macOS Podman Machine as follow-up. Each adoption is validated in its working
+session with the checklist, which covers the wrapper's own image, profile and
+tests. After it closes, `tools/adoption-run.sh` runs the checklist that
+`tools/propagate.py --checklist` prints on WSL or the macOS Podman Machine, as
 follow-up.
 `tests/test_alignment.py` enforces the literal scan and wrapper/profile
 consistency, and `tests/test_propagate.py` and `tests/test_adoption_run.py`
@@ -271,7 +271,7 @@ installation or with the operator belong to the follow-up after closure.
   mount, and remove it afterwards, or tests with stubs fail for the
   session's reasons.
 - **After closure:** runs on other environments are follow-up verification:
-  runner modes on WSL and on the native Linux host, `tools/adoption-run.sh`,
+  runner modes on WSL and on the macOS Podman Machine, `tools/adoption-run.sh`,
   `tools/windows-validate.ps1` on Windows PowerShell 5.1, sessions opened on
   another host, and operator checks with real accounts. `tasks.md` lists
   them as plain bullets under "Follow-up after closure", never as

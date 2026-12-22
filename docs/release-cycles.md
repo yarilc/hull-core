@@ -117,11 +117,11 @@ with their blockers. Products that pass the gate can proceed.
 ### Host runs and patch releases
 
 After the `vX.Y.Z` tags, run `tools/release-run.sh` once at the release's
-reference tag on WSL and once on the native Linux host, with all modes
+reference tag on WSL and once on the macOS Podman Machine, with all modes
 in full. Run `tools/adoption-run.sh` once per wrapper from the previous
-product release's reference to this one, on the host where the wrapper
-runs. List every run as pending in the release record, then add its
-result by host. The record names the reference tags covered since the
+product release's reference to this one, on WSL or the macOS Podman Machine
+where the wrapper runs. List every run as pending in the release record, then
+add its result by host. The record names the reference tags covered since the
 previous release and resolves their pending host follow-ups. See
 [reference host runs](propagation.md#releases) and
 [wrapper host runs](propagation.md#5-follow-up-after-closure).

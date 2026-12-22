@@ -789,7 +789,7 @@ def report(result, applied):
     if images:
         out.append('Images needed: ' + ', '.join(images))
     # Other environments run after the adoption closes; these bullets also go into the change's tasks.md.
-    follow_up = [f"on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh "
+    follow_up = [f"on WSL or the macOS Podman Machine, from hull-core: bash tools/adoption-run.sh "
                  f"{result['target']} {result['old']} {result['new']}"]
     follow_up += [entry.command for entry in entries if entry.kind == 'manual']
     out += ['Follow-up after closure:'] + ['- ' + item for item in follow_up]

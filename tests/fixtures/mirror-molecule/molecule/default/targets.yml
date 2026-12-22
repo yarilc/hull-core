@@ -4,9 +4,12 @@ label: "org.sandbox.mirror-test={{ owner }}"
 package: "{{ lookup('ansible.builtin.env', 'MIRROR_TEST_PACKAGE') }}"
 unit: "{{ lookup('ansible.builtin.env', 'MIRROR_TEST_UNIT') }}"
 fixture_key: "{{ lookup('ansible.builtin.env', 'MIRROR_TEST_GPG_KEY') }}"
+rocky_images:
+  x86_64: "docker.io/rockylinux/rockylinux@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d"
+  aarch64: "docker.io/rockylinux/rockylinux@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25"
 targets:
   - name: "mirror-rocky9-{{ owner }}"
-    image: "docker.io/rockylinux/rockylinux@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d"
+    image: "{{ rocky_images[lookup('ansible.builtin.pipe', 'uname -m')] }}"
     url: "{{ lookup('ansible.builtin.env', 'MIRROR_TEST_ROCKY_URL') }}"
   - name: "mirror-al2023-{{ owner }}"
     image: "localhost/al2023-systemd:1.0.0"

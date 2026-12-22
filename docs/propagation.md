@@ -129,6 +129,8 @@ file, limited to the wrapper modes the target's runner offers:
 
 The report ends with `checklist map: tools/test-areas.json sha256 <digest>`,
 the map the checklist came from; the adoption's record keeps it.
+Run the adoption checklist on WSL or the macOS Podman Machine as follow-up
+after closure (step 5).
 
 The reference uses the same map for its own changes:
 
@@ -196,19 +198,20 @@ at, and keep it.
 Host verification runs once per product release `vX.Y.Z`, after its tags.
 The release's reference is the latest `hull-ref` tag pinned by every
 wrapper at its candidate. At that reference tag, `tools/release-run.sh` runs
-every entry of `python3 -I tools/select-tests.py --full` on WSL and on the
-native Linux host, with modes in full and without `-k`. Record the release
-under ``## Product release `vX.Y.Z` (date)`` in `hull-core`
+every entry of `python3 -I tools/select-tests.py --full` on WSL (`x86_64`)
+and on the macOS Podman Machine (`aarch64`, SELinux enforcing), with all
+modes in full. Record the release under
+``## Product release `vX.Y.Z` (date)`` in `hull-core`
 `docs/validation.md`. Name the reference tags it covers since the previous
 product release and list a pending entry per host:
 
 ```text
 - `bash tools/release-run.sh hull-ref-N` on WSL: pending.
-- `bash tools/release-run.sh hull-ref-N` on the native Linux host: pending.
+- `bash tools/release-run.sh hull-ref-N` on the macOS Podman Machine: pending.
 ```
 
-After the user pushes `main` and the product release tags, run these lines on
-each host in that host's `hull-core` clone:
+After the user pushes `main` and the product release tags, run these lines
+in the WSL `hull-core` clone. On the Mac, use the machine procedure below.
 
 ```bash
 git fetch origin --tags
@@ -267,6 +270,64 @@ pass. Wrappers validate adoptions in their own working session (step 3) and
 cite the pending follow-up in their records. Fix a shared failure in a
 planned change or maintenance update under a new reference tag, which the
 wrappers adopt. The fix ships in a patch release when the user asks.
+
+#### macOS Podman Machine
+
+Keep the `hull-core` and wrapper clones together on the Mac under the home
+directory, in a directory shared at the same path by the rootless `hull`
+machine. The commands below use `~/hull-releases`. The machine's default user
+needs Bash, Git, Python 3.11 or later, GNU tar, coreutils and its rootless
+Podman service. Fetch and check out the reference tag from the Mac.
+
+```bash
+reference="$HOME/hull-releases/hull-core"
+tag=hull-ref-N
+git -C "$reference" fetch origin --tags
+git -C "$reference" switch --detach "$tag"
+```
+
+In the machine, pull the digest-pinned bases from the checked-out recipes
+and the ARM64 samples that the tests use. The recipes cover the runtime,
+guard toolchain, session engine, proxy and PowerShell lint image.
+
+```bash
+podman machine ssh hull "cd '$reference' && bash -se" <<'GUEST'
+awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
+    Containerfile network/guard-build.Containerfile launcher/engine/Containerfile \
+    network/Containerfile tools/powershell.Containerfile |
+while IFS= read -r image; do
+    podman pull "$image" || exit
+done
+podman pull docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a
+podman pull docker.io/rockylinux/rockylinux:9-ubi-init@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25
+GUEST
+```
+
+Start the release runner inside the machine as a user service. It continues
+if the SSH connection drops. Follow its output with the user journal.
+
+```bash
+unit="hull-release-$tag-$(date +%Y%m%d%H%M%S)"
+podman machine ssh hull "cd '$reference' && systemd-run --user --same-dir --collect --unit='$unit' bash tools/release-run.sh '$tag'"
+podman machine ssh hull "journalctl --user -f -u '$unit'"
+```
+
+For an adoption run, update the wrapper clone to its product release from
+the Mac and prepare the images named by its checklist in the machine. From
+the same reference checkout, start `tools/adoption-run.sh` (step 5) with
+`systemd-run --user --same-dir --collect`, giving the job its own unit name.
+
+Copy each completed archive from the machine's home directory to the Mac.
+Use the archive name reported by the runner. The release record cites the
+Mac copy, which survives machine recreation.
+
+```bash
+archive=sbx-logs-hull-core-hull-ref-N-machine-time.tar.gz
+archives="$HOME/hull-releases/archives"
+mkdir -p "$archives"
+podman machine ssh hull "cp -- \"\$HOME/$archive\" '$archives/'"
+test -s "$archives/$archive"
+```
 
 ### Publication checks on GitHub
 
@@ -471,7 +532,7 @@ The dry run prints:
 - `migration:` lines while the wrapper's own runner still does what the
   narrow perimeter dropped (below);
 - `Follow-up after closure:`, plain bullets with the runner line for WSL or
-  the native Linux host and each manual step. Use the runner line with the
+  the macOS Podman Machine and each manual step. Use the runner line with the
   product release's reference range (step 5);
 - a validation-record template, whose table holds the session commands and whose
   follow-up list marks each entry as pending (step 3), and a commit message.
@@ -852,7 +913,7 @@ that runs them, or its cases that exercise the change (`-k`), and record which.
 Fill in the validation-record template in the wrapper's `docs/validation.md`.
 Its table holds one row per session command. Under `Follow-up after closure:`,
 list the manual steps and the pending `tools/adoption-run.sh` run for the next
-product release on WSL or the native Linux host (step 5). List the shared
+product release on WSL or the macOS Podman Machine (step 5). List the shared
 checks covered by the reference's record and cite that record. For a planned
 adoption, also list the follow-up in `tasks.md` as plain bullets.
 
@@ -893,13 +954,22 @@ that `sync` wrote. The user pushes the main branches and the reference tag.
 ## 5. Follow-up after closure
 
 After the product release tags, run the adoption checklist once per wrapper
-on WSL or the native Linux host where it is used. Use the previous product
+on WSL or the macOS Podman Machine where it is used. Use the previous product
 release's reference as `hull-ref-M` and the current product release's
 reference as `hull-ref-N`. Update the host's wrapper clone to the product
 release and run this from its sibling `hull-core` checkout:
 
 ```bash
 bash tools/adoption-run.sh ../hull-jade hull-ref-M hull-ref-N
+```
+
+On the Mac, use the [machine procedure](#macos-podman-machine) to start the
+adoption inside the machine and copy the archive back to the Mac.
+
+```bash
+unit="hull-adopt-jade-$(date +%Y%m%d%H%M%S)"
+podman machine ssh hull "cd '$reference' && systemd-run --user --same-dir --collect --unit='$unit' bash tools/adoption-run.sh ../hull-jade hull-ref-M hull-ref-N"
+podman machine ssh hull "journalctl --user -f -u '$unit'"
 ```
 
 The runner takes the commands from `tools/propagate.py --checklist`, which

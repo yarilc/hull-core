@@ -4,14 +4,14 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 
 ## 1. Baseline in `hull-core`
 
-- [ ] 1.1 On the branch `host-runs-on-wsl-and-macos`, before any code edit, run `python3 -B tools/parallel_tests.py test_setup test_session test_image_pins test_update_check test_propagate test_release_run test_adoption_run test_guard test_mirror_validate test_areas` in subagents on a cheaper, faster model. Also run `python3 -I tools/update-check.py inventory --input rocky-sample` and `--input guard-alpine`.
+- [x] 1.1 On the branch `host-runs-on-wsl-and-macos`, before any code edit, run `python3 -B tools/parallel_tests.py test_setup test_session test_image_pins test_update_check test_propagate test_release_run test_adoption_run test_guard test_mirror_validate test_areas` in subagents on a cheaper, faster model. Also run `python3 -I tools/update-check.py inventory --input rocky-sample` and `--input guard-alpine`.
 
   Verify that the scratch notes list:
   - each failing test ID with its reason;
   - the IDs that fail because of the `amd64` fixtures on this `aarch64` session, which the records describe;
   - the IDs that fail for other session reasons, such as SELinux labels, undelegated `pids` or `EBADF`;
   - the inventory output, which reports no gap and no differing copy.
-- [ ] 1.2 Probe what the session can run:
+- [x] 1.2 Probe what the session can run:
   - `podman info`: the architecture, the SELinux state, rootless mode and the socket;
   - whether `localhost/hull-core:latest`, the guard toolchain, the engine base, the `arm64` Alpine sample `b5ac4df5…` and the `arm64` Rocky Linux sample `583f3198…` are present;
   - whether a pull by digest works.
@@ -20,7 +20,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 
 ## 2. Shared tests in `hull-core` (D4, D8)
 
-- [ ] 2.1 Apply D8:
+- [x] 2.1 Apply D8:
   - in `tests/test_setup.py`, the fake engine of `FAKE_PODMAN_TEMPLATE` reports the host's architecture, and the default image platform follows it;
   - in `tests/test_session.py`, the platform record takes the host's architecture, and the expected filter comes from `GUARD_FILTERS`.
 
@@ -28,7 +28,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - every 1.1 ID that failed because of the `amd64` fixtures now passes;
   - the other 1.1 IDs fail as they did, for the same reasons;
   - cases that set `SETUP_TEST_IMAGE_PLATFORM` keep their values.
-- [ ] 2.2 Apply D4 to `tests/guard_runtime_fixture.py`:
+- [x] 2.2 Apply D4 to `tests/guard_runtime_fixture.py`:
   - a table of native `socket` numbers, used for every former literal 41;
   - the `int 0x80` step only on `x86_64`;
   - `arch` and `compat_abi` in the printed JSON.
@@ -42,7 +42,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 
 ## 3. Harness of `hull-core` (D3, D5, D6, D7)
 
-- [ ] 3.1 Apply the recipe part of D3:
+- [x] 3.1 Apply the recipe part of D3:
   - with `git mv`, rename `tests/systemd-sample.Containerfile` to `tests/systemd-sample.x86_64.Containerfile`, and add `tests/systemd-sample.aarch64.Containerfile` from `583f3198…`;
   - choose the recipe by architecture in `systemd_sample()` of `tests/test_runtime.py`;
   - in `tests/test_image_pins.py`, check both recipes, add a case that fails when the recipes differ in anything other than the digest, and add its mutations.
@@ -51,7 +51,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `test_image_pins` passes, including the new mutation cases;
   - `test_runtime` imports and skips as before;
   - `test_areas` passes, and `tools/select-tests.py` maps both recipes.
-- [ ] 3.2 Apply the RPM runner and Molecule part of D3:
+- [x] 3.2 Apply the RPM runner and Molecule part of D3:
   - `ROCKY_IMAGES` in `tests/mirror_rpm_runtime.py`;
   - the `rocky_images` map and the `uname -m` lookup in `targets.yml`.
 
@@ -59,7 +59,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `tests/mirror_rpm_runtime.py` compiles, and passes the Python 3.9 check when 1.2 allows it;
   - `targets.yml` parses as YAML, with a Python YAML parser from the session or from an image that 1.2 found. Without a parser, it is kept for the record as unavailable;
   - `test_mirror_validate` passes.
-- [ ] 3.3 Apply the inventory and guide part of D3:
+- [x] 3.3 Apply the inventory and guide part of D3:
   - the `rocky-sample` locations in `tools/update-inputs.json`: the three `amd64` ones with their new paths and patterns, and three `arm64` ones;
   - `PINNED_HELPERS` in `tests/test_update_check.py`;
   - in `docs/setup.md`, the ARM64 nested systemd check and the RPM runner and Molecule text;
@@ -69,7 +69,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `update-check.py inventory --input rocky-sample` lists six locations, with `amd64` `0e02ee0d…` and `arm64` `583f3198…`, no gap and no differing copy;
   - `test_update_check` passes;
   - the guide's command block names the `arm64` digest and no override.
-- [ ] 3.4 Apply D5 and D6 to `tests/run-runtime.sh`. Verify that:
+- [x] 3.4 Apply D5 and D6 to `tests/run-runtime.sh`. Verify that:
   - `bash -n tests/run-runtime.sh` passes;
   - `bash tools/shellcheck.sh .` passes, or is kept for the record as unavailable when 1.2 shows no ShellCheck image;
   - a scratch run with a stub `podman` on `PATH`, which logs every `podman run` argument list, shows:
@@ -77,7 +77,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
     - with `false`: no `label` option;
     - with both `HULL_TEST_*_SAMPLE` variables set: one `--env` for each;
     - with them unset: none.
-- [ ] 3.5 Apply D7 to `tests/test_setup_runtime.py`, with the helper used by every byte comparison of a qualification report. Verify that:
+- [x] 3.5 Apply D7 to `tests/test_setup_runtime.py`, with the helper used by every byte comparison of a qualification report. Verify that:
   - the module compiles;
   - a scratch check of the helper, with synthetic reports, gives these results:
     - a reusable report with different bytes fails;
@@ -87,7 +87,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 
 ## 4. Texts of `hull-core` (D1, D2)
 
-- [ ] 4.1 Change the host rule in:
+- [x] 4.1 Change the host rule in:
   - `AGENTS.md`: "Shared and agent-specific files" and the "After closure" bullet of "Change workflow and validation environments";
   - `docs/release-cycles.md`, "Host runs and patch releases";
   - the header of `tools/release-run.sh`.
@@ -96,7 +96,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - `grep -n "native Linux host"` finds nothing in these files or in `tools/propagate.py`;
   - `bash -n tools/release-run.sh` passes;
   - `test_release_run` passes.
-- [ ] 4.2 In `docs/propagation.md`:
+- [x] 4.2 In `docs/propagation.md`:
   - in "Releases", name WSL and the macOS Podman Machine, with one pending line for each;
   - add the D2 steps for the macOS Podman Machine: clone location, the `podman machine ssh hull` and `systemd-run --user` command, the images to pull by digest (the bases of the built images and the `arm64` samples), and the copy of the archive to the Mac;
   - name the new hosts in the checklist description and in steps 3 and 5.
@@ -105,14 +105,14 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
   - every command block of the new steps passes `bash -n` from a scratch copy;
   - the steps match D2;
   - the smoke host list and the dependency mirror validators, which name native Linux for their own reasons, are unchanged.
-- [ ] 4.3 Change the follow-up line of `tools/propagate.py` to `on WSL or the macOS Podman Machine, from hull-core: …`, and the two expectations in `tests/test_propagate.py`. Verify that:
+- [x] 4.3 Change the follow-up line of `tools/propagate.py` to `on WSL or the macOS Podman Machine, from hull-core: …`, and the two expectations in `tests/test_propagate.py`. Verify that:
   - `test_propagate` passes;
   - a dry run of `python3 -I tools/propagate.py ../hull-jade hull-ref-21 hull-ref-21` (the tag that `hull-jade` has adopted, at both ends) prints the new line under "Follow-up after closure:", and `git -C ../hull-jade status --short` stays empty.
-- [ ] 4.4 Change the Purpose lines of `openspec/specs/release-runner/spec.md` and `openspec/specs/adoption-runner/spec.md` to name WSL and the macOS Podman Machine (D1). Verify that `openspec validate release-runner --strict` and `openspec validate adoption-runner --strict` give the same results as on `main`.
+- [x] 4.4 Change the Purpose lines of `openspec/specs/release-runner/spec.md` and `openspec/specs/adoption-runner/spec.md` to name WSL and the macOS Podman Machine (D1). Verify that `openspec validate release-runner --strict` and `openspec validate adoption-runner --strict` give the same results as on `main`.
 
 ## 5. `hull-core` checks and commit
 
-- [ ] 5.1 Run `python3 -I tools/select-tests.py` for the branch's changes, and keep its output and `map sha256` for the record. Run everything it prints:
+- [x] 5.1 Run `python3 -I tools/select-tests.py` for the branch's changes, and keep its output and `map sha256` for the record. Run everything it prints:
   - unit modules through `tools/parallel_tests.py`, in subagents on a cheaper, faster model, with `test_launcher` alone;
   - lint, and the checks: `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, and `openspec validate host-runs-on-wsl-and-macos --strict`;
   - runner modes one at a time, as 1.2 allows.

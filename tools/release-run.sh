@@ -3,7 +3,7 @@
 #
 # Usage: bash tools/release-run.sh [--only <name>[,<name>...]] <tag>
 #
-# Reference-only: run it on WSL or on the native Linux host, from a clean
+# Reference-only: run it on WSL or on the macOS Podman Machine, from a clean
 # hull-core checkout whose HEAD is the commit of the annotated release tag
 # hull-ref-N (git switch --detach hull-ref-N when main is ahead). It refuses,
 # with exit status 2 and before anything is written, a tag name that is not

@@ -357,7 +357,8 @@ linked RPM prefix, then update the profile file and test DNF and signatures with
 that release. The runtime reads the pinned prefixes from the installed profile.
 
 Run `python3 -B -I tests/mirror_rpm_runtime.py` from the working session with
-the Rocky Linux 9 init and AL2023 systemd toolchains registered. It starts a
+the Rocky Linux 9 init and AL2023 systemd toolchains registered. The runner
+selects the Rocky Linux image for the host's architecture. It starts a
 temporary local HTTPS fixture and checks DNF through the mirror in both target
 containers and build steps. To also exercise package signatures and a service,
 pass `--repo /path/to/signed-repository --package NAME --unit NAME.service`.
@@ -371,7 +372,8 @@ with an Ansible-native controller in the mirror-enabled session. Set
 loopback repository URLs. Supply the signed fixture's package and service
 as `MIRROR_TEST_PACKAGE` and `MIRROR_TEST_UNIT`, and the absolute public
 key path as `MIRROR_TEST_GPG_KEY`. The scenario uses the session Podman
-client, the registered images, and the fixture marker above.
+client, selects the Rocky Linux image for the controller's architecture,
+and uses the fixture marker above.
 
 The standalone language toolchain repositories (`jvm-toolchain`,
 `python-toolchain`, `node-toolchain`, `rust-toolchain`) also ship opt-in
@@ -840,13 +842,14 @@ cgroup manager for this check.
 sample=docker.io/rockylinux/rockylinux:9-ubi-init@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25
 podman pull "$sample"
 podman image inspect --format '{{.Os}}/{{.Architecture}}' "$sample"
-HULL_RUNTIME_TESTS=1 HULL_TEST_SYSTEMD_SAMPLE="$sample" \
+HULL_RUNTIME_TESTS=1 \
   python3 -m unittest discover -s tests -p test_runtime.py -k test_systemd_runs_in_nested_containers
 ```
 
 Run the check from the reference checkout inside the guest with the runtime
-and session-engine images prepared. It imports the exact local image, starts a
-nested systemd container, and checks a unit and its journal. The platform and
+and session-engine images prepared. It builds the ARM64 sample offline from
+the local Rocky Linux image, starts a nested systemd container, and checks a
+unit and its journal. The platform and
 manifest digest are published in the [Rocky Linux ARM64 manifest](https://hub.docker.com/layers/rockylinux/rockylinux/9-ubi-init/images/sha256-583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25).
 
 ## Readiness and authentication

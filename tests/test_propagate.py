@@ -742,7 +742,7 @@ class Propagation(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         line = next(l for l in result.stdout.splitlines() if l.startswith('Run in the session: '))
         self.assertEqual(line, 'Run in the session: HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile; python3 -I ../hull-core/tools/legacy-names.py .')
-        self.assertIn('Follow-up after closure:\n- on WSL or the native Linux host, from hull-core: '
+        self.assertIn('Follow-up after closure:\n- on WSL or the macOS Podman Machine, from hull-core: '
                       f'bash tools/adoption-run.sh {self.target.resolve()} hull-ref-1 hull-ref-2\n', result.stdout)
         self.assertIn('| `HULL_TEST_TMPDIR=<private directory> python3 -m unittest tests.test_reference_copy tests.test_alignment tests.test_agent_profile` | <fill in> |', result.stdout)
 
@@ -760,7 +760,7 @@ class Propagation(unittest.TestCase):
         result = self.run_tool(new='hull-ref-3')
         self.assertEqual(result.returncode, 0, result.stderr)
         lines = result.stdout.splitlines()
-        runner = ('on WSL or the native Linux host, from hull-core: bash tools/adoption-run.sh '
+        runner = ('on WSL or the macOS Podman Machine, from hull-core: bash tools/adoption-run.sh '
                   f'{self.target.resolve()} hull-ref-1 hull-ref-3')
         start = lines.index('Follow-up after closure:')
         self.assertEqual(lines[start + 1:start + 3], ['- ' + runner, '- ' + WINDOWS_STEP])

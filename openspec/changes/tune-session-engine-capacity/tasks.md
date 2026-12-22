@@ -76,12 +76,12 @@ Session scratch goes under `.scratch/tune-session-engine-capacity/` in the works
   - the pending follow-up.
 
   Commit. Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
-- [ ] 3.3 Update the shared memory on the same branch:
+- [x] 3.3 Update the shared memory on the same branch:
   - `open-items.md`: replace "Session engine performance" with the change's follow-up, pointing to the new record. Keep the S4 finding as a candidate change: the engine's nested `pids_limit = 512` does not apply, against the requirement "Nested engine defaults and PID-namespace-safe reconciliation";
   - `README.md`: the `Updated:` lines of the file and the index.
 
   Commit, then merge the branch into `main` with `--no-ff`. Verify that the entries name their record, and that `privacy.py check --ref refs/heads/main` passes.
-- [ ] 3.4 Check the contents of `.scratch/tune-session-engine-capacity/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
+- [x] 3.4 Check the contents of `.scratch/tune-session-engine-capacity/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
 
 ## Workflow follow-up
 

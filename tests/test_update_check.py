@@ -423,7 +423,7 @@ class CheckTests(FixtureWorkspace):
             'paged': 'review: candidate 1.0.100',
             'download': 'review: candidate newer build',
             'image': f'review: candidate {digest("a2")}',
-            'partial': 'keep: nothing newer',
+            'partial': f'review: candidate {digest("f2")}',
             'engine': 'review: candidate 1.0.1',
             'analyzer': 'keep: no candidate yet',
             'action': 'review: candidate 1.1.0',
@@ -479,11 +479,11 @@ class CheckTests(FixtureWorkspace):
         self.assertEqual(releases['1.2.3']['status'], 'candidate')
         self.assertEqual(releases['1.2.1']['status'], 'superseded')
 
-    def test_tag_holding_only_some_pinned_forms_is_a_signal(self):
+    def test_tag_holding_only_some_pinned_forms_is_a_release_and_a_signal(self):
         _, inputs, _, _ = self.run_json()
-        self.assertEqual(inputs['partial']['releases'], [])
-        self.assertIn('Docker Hub tag 1 holds a pinned form, but not the pinned index: it holds index '
-                      f'{digest("f2")[7:19]}, amd64 {digest("f4")[7:19]}, arm64 {digest("f3")[7:19]}',
+        release = self.releases(inputs['partial'])[digest('f2')]
+        self.assertEqual(release['digests'], {'amd64': digest('f4'), 'arm64': digest('f3')})
+        self.assertIn('Docker Hub tag 1 still holds the pinned arm64, but not the pinned index',
                       inputs['partial']['signals'])
 
     def test_image_tag_moved_lists_the_new_digest_with_push_time(self):
@@ -492,6 +492,8 @@ class CheckTests(FixtureWorkspace):
         self.assertEqual(release['time'], '2026-12-19T08:00Z')
         self.assertEqual(release['times'][0]['source'], 'Docker Hub')
         self.assertEqual(release['digests']['arm64'], digest('a4'))
+        # A Windows image of the same architecture is not the amd64 child.
+        self.assertEqual(release['digests']['amd64'], digest('a3'))
 
     def test_later_time_counts_and_both_are_kept(self):
         _, inputs, _, _ = self.run_json()

@@ -194,9 +194,13 @@ Notes on some sources:
   (`line_tags`, a regular expression over tag names, such as
   `^3\.25\.\d+$`). A tag that points at a digest other than every pinned
   form is a release after the pin. A newer tag on the line is a release
-  too. A tag that holds some pinned forms but not others is a signal that
-  names the digests the tag holds: the registry rebuilt the index without
-  changing a pinned child, as Temurin's `21-jdk` did.
+  too, even when it still holds some pinned forms. One recipe may pin the
+  index and another a child, and Docker Hub does not show the children of
+  an older index. A signal then names the forms that the tag still holds,
+  and the review decides. Temurin's `21-jdk` index changed when Windows
+  images joined it, while both Linux children stayed. The children are the
+  Linux images: Docker Hub lists Windows images under the same
+  architecture.
 - A repository whose releases carry hundreds of assets sets a smaller
   `per_page`: a page of 100 `python-build-standalone` releases times out
   with HTTP 504, while 10 take 17.8 MB.

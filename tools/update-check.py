@@ -968,31 +968,30 @@ def from_github_releases(client, target, source):
 
 
 def hub_children(images):
+    """The Linux amd64 and arm64 images of a tag; Windows images of the same architecture are not children."""
     children = {}
     for image in images or []:
         arch = image.get('architecture')
-        if arch in ('amd64', 'arm64') and image.get('digest'):
+        if arch in ('amd64', 'arm64') and image.get('digest') and image.get('os', 'linux') == 'linux':
             children[arch] = (image['digest'], image.get('last_pushed'))
     return children
 
 
 def moved_image(found, target, follow, digest, children, label):
-    """Record the followed tag's digest as a release unless it holds a pinned form."""
+    """Record the followed tag's digest as a release unless it still holds every pinned form."""
     pinned = target.digest_pins()
     current = {digest} | {value for value, _ in children.values()}
     matched = {form for form, pin in pinned.items() if pin in current}
-    if pinned and not matched:
-        release = found.add(digest, 'digest')
-        release['labels'].append(f'tag {follow}')
-        release['digests'] = {arch: value for arch, (value, _) in children.items()}
-        return release
-    if matched != set(pinned):
-        missing = ', '.join(sorted(set(pinned) - matched))
-        holds = ', '.join([f'index {short(digest)}'] + [f'{arch} {short(value)}'
-                                                         for arch, (value, _) in sorted(children.items())])
-        found.signals.append(f'{label} tag {follow} holds a pinned form, but not the pinned {missing}: '
-                             f'it holds {holds}')
-    return None
+    if not pinned or matched == set(pinned):
+        return None
+    release = found.add(digest, 'digest')
+    release['labels'].append(f'tag {follow}')
+    release['digests'] = {arch: value for arch, (value, _) in children.items()}
+    if matched:
+        # One recipe may pin the index and another a child: the image of the other forms may have changed.
+        found.signals.append(f'{label} tag {follow} still holds the pinned {", ".join(sorted(matched))}, but not '
+                             f'the pinned {", ".join(sorted(set(pinned) - matched))}')
+    return release
 
 
 def line_releases(found, target, source, tags, source_name):

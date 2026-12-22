@@ -296,6 +296,12 @@
      "variant": "v8",
      "digest": "sha256:a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4a4",
      "last_pushed": "2026-12-19T07:59:30Z"
+    },
+    {
+     "architecture": "amd64",
+     "os": "windows",
+     "digest": "sha256:a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5",
+     "last_pushed": "2026-12-19T07:59:40Z"
     }
    ]
   }

@@ -8,13 +8,6 @@ The user reviewed every item on 2026-12-22 and dropped those that serve no
 Windows or macOS use or add no information: record "Open items review
 (2026-12-22)" in `hull-core` `docs/validation.md`.
 
-## Push of `hull-ref-21` and its adoptions
-
-When the user asks, push the `hull-core` tag `hull-ref-21` and `main`, and the
-six wrappers' `main`, then confirm hosted CI at each published commit. Record
-the result in "Release `hull-ref-21` (2026-12-22)". The adoptions closed on
-2026-12-22; their records are "Adoption of `hull-ref-21`" in each wrapper.
-
 ## Host runs of the next product release
 
 They resolve every pending host follow-up from `hull-ref-19` to the new

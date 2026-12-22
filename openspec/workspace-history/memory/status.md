@@ -14,15 +14,16 @@ Updated: 2026-12-22
   inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-21` (annotated tag on the merge `ac7cbfe`,
-  2026-12-22), local and not pushed. It carries tunnel grants, the engine in
+  2026-12-22), pushed by the user the same day. It carries tunnel grants, the engine in
   every session, the engine capacity tuning and the other changes merged after
   `hull-ref-20`. Record: `hull-core` `docs/validation.md`, "Release
   `hull-ref-21` (2026-12-22)". The previous tag, `hull-ref-20` (`1c28598`,
   2026-12-19), is published; its record is "Release `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-21` on 2026-12-22 in their local
-  `main`, with the family parity sync; nothing is pushed. Each record is
-  "Adoption of `hull-ref-21`" in the wrapper's `docs/validation.md`. The
-  `hull-core` `main` (from `68a7308` on) and the tag wait for the same push.
+- **Wrappers:** all six adopted `hull-ref-21` on 2026-12-22, with the family
+  parity sync. Each record is "Adoption of `hull-ref-21`" in the wrapper's
+  `docs/validation.md`. The user pushed the tag, `hull-core` `main`
+  (`7c2867b`) and the six wrappers' `main` the same day, and hosted CI passed
+  at each published commit: "Release `hull-ref-21` (2026-12-22)", "Push".
   Before, all six adopted `hull-ref-20` on 2026-12-19, and their `main` was
   pushed the same day ("Adoption of `hull-ref-20`"). The `hull-opal` (`9753efc`, run `50938926093`) and
   `hull-quartz` (`3e094c3`, run `50938937982`) runtime test fixes were pushed
@@ -71,8 +72,8 @@ Updated: 2026-12-22
   `add-relay-memory-denial-test` (2026-12-22)" and "Change
   `tune-session-engine-capacity` (2026-12-22)". The open items review and
   `kit-ref-7` were pushed at `aa4dc72` (run `51156722551` passed). Record
-  "Open items review (2026-12-22)". The later `hull-core` commits, from
-  `68a7308` with the `hull-ref-21` release, are local.
+  "Open items review (2026-12-22)". The `hull-ref-21` release and adoptions
+  followed, pushed at `7c2867b` (run `51173149808` passed).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`
@@ -88,8 +89,9 @@ Updated: 2026-12-22
   hosted CI passed at each published commit. No kit release ships it yet.
   Record: "Kit reference `kit-ref-7` (2026-12-22)".
 - **Published refs and CI:** GitHub's `kit-ref-7`, `hull-ref-20`, `kit-ref-6`,
-  `hull-ref-19` and `hull-ref-18` match their local tags. `hull-ref-21` is
-  local only. GitHub's
+  `hull-ref-19` and `hull-ref-18` match their local tags, and so does
+  `hull-ref-21` (`cfa98a2`, peeling to `ac7cbfe`). Every repository publishes
+  only `main`; the merged local branches were deleted on 2026-12-22. GitHub's
   `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
   published commits. The adoption pushes of 2026-12-19 failed at "Host unit
   tests" in five wrappers. On 2026-12-20 the push of the
@@ -102,7 +104,9 @@ Updated: 2026-12-22
   reads public refs over HTTPS. The public GitHub Actions API endpoint
   `repos/<owner>/<repo>/actions/workflows/ci.yml/runs?head_sha=<full-commit>`
   reads the result for a commit. Its `actions/runs/<id>/jobs` endpoint lists
-  step outcomes. Job log downloads require authentication. Record:
+  step outcomes. Job log downloads require authentication. The anonymous API
+  allows 60 requests an hour; past it, `https://github.com/<owner>/<repo>/commit/<full-commit>/status-details`
+  links the commit's run, and the run page shows its result. Record:
   [Change `fix-wrapper-image-pin-tests`](../../../docs/validation.md#change-fix-wrapper-image-pin-tests-2026-12-19).
 - **Update admission policy:** `define-update-admission-policy` was merged
   into `main` in the 17 repositories on 2026-12-18 and archived in `hull-core`.

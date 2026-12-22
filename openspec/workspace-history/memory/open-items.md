@@ -91,8 +91,11 @@ through a `podman exec --privileged --user 0` observer.
   and failed there at `hull-ref-19` (record "Release `hull-ref-20`").
 - The six wrappers took `tests/test_guard.py`, `network/README.md` and the
   `network-egress` delta with their adoption of `hull-ref-20` on 2026-12-19.
-- Separate changes: a test of the relay's `/proc/<pid>/mem` denial, which no
-  test covers.
+- `add-relay-memory-denial-test` covers the relay's `/proc/<pid>/mem` denial
+  under the production guard. The complete `--guard` mode remains pending on
+  WSL, native Linux and the macOS and Windows Podman machines. The next
+  reference release carries the test and documentation to the wrappers.
+  See its [validation record](../../../docs/validation.md#change-add-relay-memory-denial-test-2026-12-22).
 
 ## `define-update-admission-policy` follow-up
 

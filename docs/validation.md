@@ -1,5 +1,70 @@
 # Validation record
 
+## Change `add-relay-memory-denial-test` (2026-12-22)
+
+The provider-mode test starts the shipped relay under the production guard
+with a handshake-only peer. The application sees `EBADF` on descriptor 3,
+finds exactly one relay worker with the same UID and the guard as its parent,
+and sees `EACCES` on the worker's `/proc/<pid>/fd` and `/proc/<pid>/mem`.
+While the application waits, the observer sees only standard error in the
+guard and a socket on the relay worker's descriptor 3.
+
+The session ran Linux `aarch64` with Python 3.11.2 and OpenSpec 2.4.1.
+The rootless Podman 6.2.1 engine ran kernel `7.2.11-300.fc45.aarch64` with
+crun and SELinux disabled. Podman client 4.3.1 reached it over loopback TCP.
+GPT-6 Luna subagents used separate scripts and logs for the independent
+checks. Haiku was unavailable in the session. The builds, guard runs,
+baseline and Python 3.9 compilation used the same engine, in sequence,
+with at most two containers at a time. The scratch copy of the runner used
+UID and GID 1000 to write its disposable engine volume.
+
+The selector ran at `99316d9`. The JSON output of the same selection supplies
+the map hash.
+
+```text
+$ python3 -I tools/select-tests.py main HEAD --checklist
+image	runtime	localhost/hull-core:latest
+image	toolchain	localhost/hull-core-guard-toolchain:development
+unit	unit	python3 -B tools/parallel_tests.py test_guard
+manual	py39	compile with Python 3.9 (Rocky 9 image): tests/test_guard.py
+check	diff	git diff --check
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-add-relay-memory-denial-test	openspec validate add-relay-memory-denial-test --strict
+mode	guard	bash tests/run-runtime.sh --guard
+map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
+```
+
+| Check | Result |
+| --- | --- |
+| `python3 -B tools/parallel_tests.py test_guard` | Both source checks passed after the refactor and after adding the relay case. The host run skipped 24 runtime cases before the addition and 25 after it. |
+| Python 3.9 compilation | Passed with Python 3.9.25 in Rocky Linux 9 (`459155a169a0`). |
+| `git diff --check`, rendered docs and legacy names | Passed. |
+| `openspec validate add-relay-memory-denial-test --strict` | Passed. The change declares `skip_specs: true`. |
+| `python3 -B tools/parallel_tests.py test_alignment` | All 30 cases passed. |
+| Guard toolchain and runtime images | Built from the pinned inputs with the optional `build-ca` secret. The toolchain was `325230d0c645` and the runtime image was `6298814826e8`. The compiled guard measured `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`. |
+| `--guard`, relay and the two guard observer cases | All three passed under the production guard. |
+| `--guard`, remaining cases that fit two containers | 18 passed: 16 runtime cases and the two source checks. Two runtime cases reproduced known session limitations on `main` at `e7e104d`. |
+| Relay test sensitivity | In a disposable clone with the relay worker's `PR_SET_DUMPABLE` call removed, the new case failed at the expected `/proc/<pid>/fd` assertion. The clone was removed. The design's "Spike" section records the earlier stand-in run and its control. |
+
+Unavailable in the session:
+
+- `test_existing_late_sockets_and_aliases_across_bind_roots` failed in its
+  unguarded positive control on `AF_VSOCK` with `EPERM`.
+- `test_production_filter_and_landlock_on_real_rootless_kernel` uses an
+  x86_64 syscall fixture. On this `aarch64` engine it failed with `(41, 14)`.
+- The three regular `test_guarded_multiplex_*` cases require a proxy as a
+  third container. The fourth multiplex case is the opt-in `--guard-idle`
+  test.
+
+Follow-up after closure:
+
+- Run the full `--guard` mode on WSL, on native Linux and in the macOS and
+  Windows Podman machines. Verify the observer on the SELinux-enabled macOS
+  machine together with the remaining `fix-non-dumpable-guard-tests` checks.
+- The next reference release carries the test and documentation to the six
+  wrappers through its adoption change.
+
 ## Change `verify-archives-on-macos` (2026-12-22)
 
 The packager's extracted-archive self-check previously rejected the help
@@ -3582,6 +3647,8 @@ Follow-up after closure:
   `network/README.md` and the `network-egress` delta to the six wrappers,
   through its adoption change. Until then, the wrappers' `--guard` fails with
   the same two tests (pending).
+- The relay worker's `/proc/<pid>/mem` denial is covered by the
+  [`add-relay-memory-denial-test` change](#change-add-relay-memory-denial-test-2026-12-22).
 
 ### OpenSpec archive (2026-12-18)
 
@@ -3681,8 +3748,10 @@ both tests list the descriptors of the waiting guard, PID 1.
   regress. The two tests stop before their other assertions, so the descriptor
   contract has no host evidence at `hull-ref-19`: the guard keeps only standard
   error, and descriptor 3 carries the approved proxy channel.
-- No test checks the relay's `/proc/<pid>/mem` denial, the other half of that
-  change's follow-up. This run gives no evidence for it.
+- The relay's `/proc/<pid>/mem` denial remained a follow-up after this
+  release run. The later
+  [`add-relay-memory-denial-test` change](#change-add-relay-memory-denial-test-2026-12-22)
+  covers it.
 
 Follow-up:
 

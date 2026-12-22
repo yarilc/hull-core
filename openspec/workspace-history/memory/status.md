@@ -15,8 +15,9 @@ Updated: 2026-12-22
   `docs/validation.md`, "Release `hull-ref-20`".
 - **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19, and their
   `main` was pushed the same day. Each record is "Adoption of `hull-ref-20`" in the wrapper's
-  `docs/validation.md`. The `hull-opal` and `hull-quartz` runtime test fixes
-  are merged locally and await the user's push and hosted CI.
+  `docs/validation.md`. The `hull-opal` (`9753efc`, run `50938926093`) and
+  `hull-quartz` (`3e094c3`, run `50938937982`) runtime test fixes were pushed
+  on 2026-12-22 and passed hosted CI.
   [Adoption defect validation](../../../docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
   On 2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
   Record: "Change: allow-opal-acli-plugin-download (2026-12-18)" in its
@@ -40,11 +41,15 @@ Updated: 2026-12-22
   `50906907255`, and `16d4846f300c` run `50913783237`) passed hosted CI on
   2026-12-21. `hull-core` `main` then took `develop` (`add-acl-tunnel-grants`,
   the privacy placeholder fix and `always-start-session-engine`) and
-  `separate-acl-and-tunnel-grant-limits`, which resolves the shared store
-  defect before propagation. The user pushed them at `eb49313`, which passed
-  hosted CI. Record: `hull-core` `docs/validation.md`, "Push of `main` at
-  `eb49313` (2026-12-21)". Tagging `hull-ref-21`/`kit-ref-7` and propagating
-  to wrappers and kits wait for the user's request (see `open-items.md`).
+  `separate-acl-and-tunnel-grant-limits`, pushed at `eb49313` (run
+  `50926413015`), followed by the record update at `1eb7b33` (run
+  `50931802655`) and `fix-hull-ref-20-adoption-defects`, pushed and archived
+  at `501c5d2` (run `50938903551`); all passed hosted CI (`openspec-toolchain`
+  `1f1ab4d` also passed at run `50931873048`). Records: `hull-core`
+  `docs/validation.md`, "Push of `main` at `eb49313` (2026-12-21)" and
+  "Change `fix-hull-ref-20-adoption-defects` (2026-12-22)". Tagging
+  `hull-ref-21`/`kit-ref-7` and propagating to wrappers and kits wait for the
+  user's request (see `open-items.md`).
 - **Toolchain kits:** all ten kits are published at `v1.1.0` on 2026-12-21,
   pinning `kit-ref-6` (`cff7736`, Node.js 24 GitHub Actions), with all
   required offline and optional mirror smoke tests confirmed on `x86_64`

@@ -80,16 +80,32 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
 - `openspec validate --specs` passed all 41 specs, with the existing length
   warnings.
 
+### Hosted CI after the push (2026-12-22)
+
+The user pushed `main` in the three repositories on 2026-12-22 and deleted
+the merged `fix-hull-ref-20-adoption-defects` branches. Confirmed on
+2026-12-22 against the public refs (`git ls-remote`) and the GitHub Actions
+API (`actions/workflows/ci.yml/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs`): each published `refs/heads/main` matches the
+local commit, and its `verify` job (`push` event) passed on attempt 1.
+
+| Repository | Published `main` | Hosted CI (`ci.yml`) | Completed |
+| --- | --- | --- | --- |
+| `hull-core` | `501c5d2` (`501c5d273b2645ff87edadea041ccb8d2e16715a`) | [50938903551](https://github.com/yarilc/hull-core/actions/runs/50938903551), `success` (attempt 1) | 2026-12-22T00:55:05Z |
+| `hull-opal` | `9753efc` (`9753efc331feb32b4b95d91eacf8176d990ae2d8`) | [50938926093](https://github.com/yarilc/hull-opal/actions/runs/50938926093), `success` (attempt 1) | 2026-12-22T00:56:35Z |
+| `hull-quartz` | `3e094c3` (`3e094c3ff4c73e6b7e026a9eb0315fb81183cfb2`) | [50938937982](https://github.com/yarilc/hull-quartz/actions/runs/50938937982), `success` (attempt 1) | 2026-12-22T00:56:11Z |
+
+The earlier record-only pushes on `main` also passed `ci.yml` (`verify`,
+attempt 1): `hull-core` `1eb7b33` (run `50931802655`, completed
+2026-12-22T00:11:02Z) and `openspec-toolchain` `1f1ab4d` (run
+`50931873048`, completed 2026-12-22T00:08:33Z).
+
 ### Follow-up after closure
 
-- The three local merges await the user's push and hosted CI at each pushed
-  revision.
 - The next `hull-ref-*` carries the shared fix and the regression test to
   the six wrappers.
 - The pending v1.2.0 host runs on WSL and native Linux cover the runtime
   cases unavailable here, including the `hull-opal` provider setup case.
-
-
 
 ## Push of `main` at `eb49313` (2026-12-21)
 

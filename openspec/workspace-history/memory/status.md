@@ -13,12 +13,17 @@ Updated: 2026-12-22
   `tools/update-check.py` and the inventory `tools/update-inputs.json` (41
   inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
-- **Reference release:** `hull-ref-21` (annotated tag on the merge `ac7cbfe`,
-  2026-12-22), pushed by the user the same day. It carries tunnel grants, the engine in
-  every session, the engine capacity tuning and the other changes merged after
-  `hull-ref-20`. Record: `hull-core` `docs/validation.md`, "Release
-  `hull-ref-21` (2026-12-22)". The previous tag, `hull-ref-20` (`1c28598`,
-  2026-12-19), is published; its record is "Release `hull-ref-20`".
+- **Reference release:** `hull-ref-22` (annotated tag on the merge `439f740`,
+  2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
+  It is local only, and no wrapper has adopted it yet (see `open-items.md`).
+  Record: "Change `host-runs-on-wsl-and-macos` (2026-12-22)", "Tag
+  `hull-ref-22`". Before it, `hull-ref-21` (annotated tag on the merge
+  `ac7cbfe`, 2026-12-22) was pushed by the user the same day. It carries
+  tunnel grants, the engine in every session, the engine capacity tuning and
+  the other changes merged after `hull-ref-20`. Record: `hull-core`
+  `docs/validation.md`, "Release `hull-ref-21` (2026-12-22)". `hull-ref-20`
+  (`1c28598`, 2026-12-19) is published; its record is "Release
+  `hull-ref-20`".
 - **Wrappers:** all six adopted `hull-ref-21` on 2026-12-22, with the family
   parity sync. Each record is "Adoption of `hull-ref-21`" in the wrapper's
   `docs/validation.md`. The user pushed the tag, `hull-core` `main`
@@ -40,9 +45,9 @@ Updated: 2026-12-22
 - **Host runs on WSL and macOS:** `host-runs-on-wsl-and-macos` was merged
   locally into `hull-core` and the six wrappers on 2026-12-22, then archived.
   The Mac procedure fixes from its verification followed in `hull-core`,
-  `hull-quartz` and `hull-slate`. The seven `main` branches await the user's
-  push, and the shared test changes await a `hull-ref` tag (see
-  `open-items.md`). [Change record](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22),
+  `hull-quartz` and `hull-slate`. Its shared test changes are tagged
+  `hull-ref-22`. The seven `main` branches and the tag await the user's
+  push. [Change record](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22),
   [procedure fixes](../../../docs/validation.md#mac-host-run-procedure-fixes-2026-12-22).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0

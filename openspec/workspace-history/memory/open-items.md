@@ -68,14 +68,14 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
   (`v1.2.0` ships 2.4.4). Its check needs the rebuild and setup named in its
   record, and applies to 2.6.6 if the next update check admits it.
 
-## Next reference tag
+## Adoption of `hull-ref-22`
 
-- `hull-core` `main` carries shared test changes of
-  `host-runs-on-wsl-and-macos` (`tests/guard_runtime_fixture.py`,
-  `tests/test_setup.py`, `tests/test_session.py`) without a `hull-ref` tag.
-  The next tag carries them, after the reference's runs before tagging, and
-  its adoptions verify the `hull-cobalt` case below. Record: "Change
-  `host-runs-on-wsl-and-macos` (2026-12-22)", "Archive".
+- The six wrappers adopt `hull-ref-22` (local, not pushed) in the continuous
+  cycle. It modifies `tests/guard_runtime_fixture.py`, `tests/test_session.py`
+  and `tests/test_setup.py`. In that adoption `hull-quartz` removes its
+  fake-engine architecture substitution, and the `hull-cobalt` case below is
+  verified. Record: "Change `host-runs-on-wsl-and-macos` (2026-12-22)", "Tag
+  `hull-ref-22`".
 
 ## Candidate changes
 

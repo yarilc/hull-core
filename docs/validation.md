@@ -283,6 +283,17 @@ map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
 No check that ran failed because of the change. The tag goes on the merge of
 this branch into `main`.
 
+**Tag.** `release-hull-ref-22` was merged into `main` with `--no-ff` as
+`439f7409ac242912037f36332bb44010534fdf12`, and the local annotated tag
+`hull-ref-22` points to that merge. `git diff --name-only 42ac0cb 439f740`
+lists only `docs/network-contract.md`, `docs/propagation.md` and
+`docs/validation.md`, none of them a file the wrappers copy, so the tag's
+shared inventory is the one the checks above used. Against the tag, the six
+dry runs `hull-ref-21 hull-ref-22` exited 0 with the plan above, moved the
+manifest to `439f740` and left every wrapper clean. `hull-ref-21` still
+peels to `ac7cbfe`, and `hull-ref-12` to `48fa126e…`. `privacy.py check
+--ref` passed for the tag and for `main`. The tag is not pushed.
+
 Follow-up after closure:
 - The six wrappers adopt `hull-ref-22` in the continuous cycle. In that
   adoption, `hull-quartz` removes its fake-engine architecture substitution,

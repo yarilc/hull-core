@@ -3104,27 +3104,25 @@ class LauncherEngineTests(LauncherCase):
                 hosts = Path(str(self.log) + '.hosts').read_text()
                 self.assertIn('127.0.0.1\tlocalhost\n', hosts)
                 self.assertIn('127.0.0.1\t' + 'a' * 12 + ' my-project-', hosts)
-                self.assertIn('selected budgets are 2 CPUs, 4294967296 bytes of memory and 921 tasks',
+                self.assertIn('selected budgets are 4 CPUs, 4294967296 bytes of memory and 921 tasks',
                               result.stderr)
                 budgets = ('--memory=', '--cpus=', '--pids-limit=')
                 self.assertEqual([arg for arg in create if arg.startswith(budgets)],
                                  ['--memory=6442450944', '--cpus=4', '--pids-limit=1024'])
                 self.assertEqual([arg for arg in run if arg.startswith(budgets)],
-                                 ['--memory=4294967296', '--cpus=2', '--pids-limit=921'])
+                                 ['--memory=4294967296', '--cpus=4', '--pids-limit=921'])
 
     def test_engine_budgets_scale_with_the_sandbox_and_warn_when_adjusted(self):
         image_env = self.image_library()
         cases = (
-            ('8', '12g', '2048', '6', 10 << 30, 1843, ()),
-            ('3.25', '2561m', '144', '1.250', 513 << 20, 129, ()),
-            ('3', '2560m', '143', '1', 512 << 20, 128, ()),
-            ('2.5', '2g', '100', '1', 512 << 20, 128,
-             ('CPU budget adjusted (sandbox 2.5, calculated 0.500, selected 1)',
-              'memory budget adjusted (sandbox 2147483648 bytes, calculated 0 bytes, selected 536870912 bytes)',
+            ('8', '12g', '2048', '8', 10 << 30, 1843, ()),
+            ('3.25', '2561m', '144', '3.250', 513 << 20, 129, ()),
+            ('3', '2560m', '143', '3', 512 << 20, 128, ()),
+            ('2.5', '2g', '100', '2.500', 512 << 20, 128,
+             ('memory budget adjusted (sandbox 2147483648 bytes, calculated 0 bytes, selected 536870912 bytes)',
               'PID budget adjusted (sandbox 100, calculated 90, selected 128)')),
             ('0.5', '256m', '128', '0.500', 256 << 20, 128,
-             ('CPU budget adjusted (sandbox 0.5, calculated -1.500, selected 0.500)',
-              'memory budget adjusted (sandbox 268435456 bytes, calculated -1879048192 bytes, selected 268435456 bytes)',
+             ('memory budget adjusted (sandbox 268435456 bytes, calculated -1879048192 bytes, selected 268435456 bytes)',
               'PID budget adjusted (sandbox 128, calculated 115, selected 128)')),
         )
         for cpu, memory, pids, engine_cpu, engine_memory, engine_pids, warnings in cases:
@@ -3140,6 +3138,7 @@ class LauncherEngineTests(LauncherCase):
                 self.assertIn(f'--cpus={engine_cpu}', run)
                 self.assertIn(f'--memory={engine_memory}', run)
                 self.assertIn(f'--pids-limit={engine_pids}', run)
+                self.assertNotIn('CPU budget adjusted', result.stderr)
                 prefix = 'WARNING: container engine '
                 self.assertEqual([line.split(prefix, 1)[1] for line in result.stderr.splitlines() if prefix in line],
                                  list(warnings))
@@ -3326,7 +3325,7 @@ class LauncherEngineTests(LauncherCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 run, create = self.engine_run(), self.create()
                 delegated = controllers[1:-1].split() if manager == 'systemd' else []
-                for resource, option in (('memory', '--memory=4294967296'), ('cpu', '--cpus=2')):
+                for resource, option in (('memory', '--memory=4294967296'), ('cpu', '--cpus=4')):
                     self.assertEqual(option in run, resource in delegated)
                     notice = 'memory' if resource == 'memory' else 'CPU'
                     self.assertEqual(f'container engine {notice} budget not enforced:' in result.stderr,

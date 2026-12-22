@@ -2547,9 +2547,9 @@ engine_opt_out() {
 core_engine_start() {
     local seccomp="$script_dir/launcher/engine/seccomp.json" default_profile index ready='' attempt owner started
     local engine_limit engine_soft engine_hard engine_cgroup network_args=() engine_args=() engine_command=()
-    local derived_cpu=$((cpu_nano - 2000000000)) derived_memory=$((memory_bytes - (2 << 30)))
+    local derived_memory=$((memory_bytes - (2 << 30)))
     local derived_pids=$((pids_limit * 9 / 10)) engine_budget_args=()
-    local engine_cpu=$derived_cpu engine_memory=$derived_memory engine_pids=$derived_pids
+    local engine_cpu=$cpu_nano engine_memory=$derived_memory engine_pids=$derived_pids
     engine_reconcile
     if [[ ! -f "$seccomp" ]]; then
         # A checkout has no prepared profile: derive one from the engine host's default.
@@ -2574,10 +2574,6 @@ core_engine_start() {
         --label "hull-engine.owner=$owner" >"$session_dir/engine.args" || engine_die 'invalid container engine options'
     mapfile -d '' -t engine_args <"$session_dir/engine.args"
     ((${#engine_args[@]})) || engine_die 'invalid container engine options'
-    if ((engine_cpu < 1000000000)); then
-        engine_cpu=$((cpu_nano < 1000000000 ? cpu_nano : 1000000000))
-        warn_engine_budget CPU "$cpu_text" "$(format_cpu_budget "$derived_cpu")" "$(format_cpu_budget "$engine_cpu")"
-    fi
     if ((engine_memory < (512 << 20))); then
         engine_memory=$((memory_bytes < (512 << 20) ? memory_bytes : (512 << 20)))
         warn_engine_budget memory "$memory_bytes bytes" "$derived_memory bytes" "$engine_memory bytes"

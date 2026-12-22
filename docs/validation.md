@@ -162,6 +162,30 @@ This adoption resolves the follow-ups of the included changes that wait for
 the next reference tag and the wrapper adoptions. The Real enforcement cells
 of `docs/network-contract.md` link each adoption record.
 
+Push (2026-12-22). The user pushed `hull-core` `main`, the tag `hull-ref-21`
+and the six wrappers' `main` branches. `git ls-remote` over HTTPS showed every
+published `main` equal to the local one, and `hull-ref-21` as `cfa98a22e414`
+peeling to `ac7cbfe45377`. The `CI` workflow completed with success on
+attempt 1 for each exact commit. The public GitHub Actions API reported six
+runs; its rate limit then refused the `hull-cobalt` query, and the public run
+page of `hull-cobalt` showed its run for `1bf2a78edcce` "completed
+successfully". No workflow runs on a `hull-ref-*` tag.
+
+| Repository | Commit | CI run |
+| --- | --- | --- |
+| `hull-core` | `7c2867b63e8f` | `51173149808` |
+| `hull-amber` | `d9ee7abace4f` | `51173117378` |
+| `hull-jade` | `8a1bb09495d1` | `51173169973` |
+| `hull-opal` | `cd7df3023dac` | `51173189521` |
+| `hull-quartz` | `8bd85ed204bf` | `51173208587` |
+| `hull-slate` | `0f03d147db27` | `51173222243` |
+| `hull-cobalt` | `1bf2a78edcce` | `51173131795` |
+
+After the push, the merged local branches were deleted (`release-hull-ref-21`,
+the six `adopt-hull-ref-21` and the ten kits' `adopt-kit-ref-7`); GitHub holds
+only `main` in each repository. The images, test containers and volumes the
+release and adoption checks left in the session engine were removed.
+
 Follow-up after closure: the host runs of the next product release, listed in
 the shared memory's `open-items.md` ("Open items review (2026-12-22)").
 

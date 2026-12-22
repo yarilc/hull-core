@@ -61,6 +61,25 @@ Independent checks used Codex Luna subagents. The runner modes ran serially.
 - `hull-opal` merged locally at `9753efc331feb32b4b95d91eacf8176d990ae2d8`. The eight default cases, two network cases and unrestricted setup case passed. [Wrapper validation record](https://github.com/yarilc/hull-opal/blob/9753efc331feb32b4b95d91eacf8176d990ae2d8/docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 - `hull-quartz` merged locally at `3e094c3ff4c73e6b7e026a9eb0315fb81183cfb2`. The two setup cases and the context build case passed. The context test failed as expected with the relay excluded. [Wrapper validation record](https://github.com/yarilc/hull-quartz/blob/3e094c3ff4c73e6b7e026a9eb0315fb81183cfb2/docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
 
+### Archive (2026-12-22)
+
+Synced the added requirement "State mode explanation names the shared
+directories" and its two scenarios into `container-setup`, at the end of its
+requirements. The spec's title, purpose and other requirements are
+unchanged. The change is archived in
+[`2026-12-22-fix-hull-ref-20-adoption-defects`](../openspec/changes/archive/2026-12-22-fix-hull-ref-20-adoption-defects/proposal.md).
+
+The selector (`map sha256 8e60056d2c74cb7972deb8b04dd2b4ca11e539e7bdb2d389dc411dea8ac7c608`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate fix-hull-ref-20-adoption-defects --strict` and
+`openspec validate container-setup --strict --type spec`.
+- The first three passed. The change was validated before the move.
+- The strict spec validation fails with the same four warnings as on `main`
+  `a4be3b1`. Each is for an existing requirement longer than 500 characters.
+  The added requirement has 401 characters and no warning.
+- `openspec validate --specs` passed all 41 specs, with the existing length
+  warnings.
+
 ### Follow-up after closure
 
 - The three local merges await the user's push and hosted CI at each pushed

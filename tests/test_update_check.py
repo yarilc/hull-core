@@ -274,6 +274,9 @@ CHECK_INPUTS = {
     'image': ('products', 'Base and reference images', [
         {'kind': 'docker-hub', 'repository': 'library/fixture', 'follow': '1-slim'}],
         {'index': digest('a1')}, {}),
+    'partial': ('products', 'Base and reference images', [
+        {'kind': 'docker-hub', 'repository': 'library/fixture-partial', 'follow': '1'}],
+        {'index': digest('f1'), 'arm64': digest('f3')}, {}),
     'engine': ('products', 'Base and reference images', [{
         'kind': 'quay', 'repository': 'fixture/engine', 'follow': 'v{version}-immutable',
         'line_query': '-immutable', 'line_tags': r'^v(?P<version>\d+\.\d+\.\d+)-immutable$'}],
@@ -305,6 +308,12 @@ CHECK_INPUTS = {
         'kind': 'github-releases', 'repo': 'fixture-org/standalone', 'tag': r'^(?P<version>\d{8})$'}],
         {'version': '3.13.1+20261201'}, {'scheme': 'date', 'pin_id': r'\+(?P<id>\d{8})$'}),
 }
+# The root's exact dependency is a pin of the family; fixture-leaf's line is the range its dependent declares.
+NPM_LOCK = {'name': 'fixture-bundle', 'lockfileVersion': 3, 'requires': True, 'packages': {
+    '': {'name': 'fixture-bundle', 'dependencies': {'@fixture/bundle-dep': '1.0.0'}},
+    'node_modules/@fixture/bundle-dep': {'version': '1.0.0', 'dependencies': {'fixture-leaf': '^2.1.0'}},
+    'node_modules/fixture-leaf': {'version': '2.1.0'},
+}}
 LOCK = ('fixture-alpha==1.0.0 \\\n    --hash=sha256:' + '1' * 64 + '\n    # via fixture\n'
         'fixture-beta==2.0.0 \\\n    --hash=sha256:' + '2' * 64 + '\n'
         'fixture-gamma==3.0.0 \\\n    --hash=sha256:' + '3' * 64 + '\n')
@@ -371,6 +380,11 @@ class CheckTests(FixtureWorkspace):
                                           parser='requirements-lock', owner=True)])
         lock.update(table='Locked packages', sources=[{'kind': 'pypi'}, {'kind': 'osv'}])
         self.inventory['inputs'].append(lock)
+        self.write(KIT, 'bundle/package-lock.json', json.dumps(NPM_LOCK, indent=2) + '\n')
+        bundle = item('bundle', 'kits', [dict(repo=KIT, path='bundle/package-lock.json', form='lock',
+                                              parser='npm-lock', owner=True)])
+        bundle.update(table='Locked packages', sources=[{'kind': 'npm'}, {'kind': 'osv'}])
+        self.inventory['inputs'].append(bundle)
 
     def snapshot(self):
         return {str(path): hashlib.sha256(path.read_bytes()).hexdigest()
@@ -407,6 +421,7 @@ class CheckTests(FixtureWorkspace):
             'paged': 'review: candidate 1.0.100',
             'download': 'review: candidate newer build',
             'image': f'review: candidate {digest("a2")}',
+            'partial': 'keep: nothing newer',
             'engine': 'review: candidate 1.0.1',
             'analyzer': 'keep: no candidate yet',
             'action': 'review: candidate 1.1.0',
@@ -429,6 +444,28 @@ class CheckTests(FixtureWorkspace):
         for method, url, headers, _ in transport.requests:
             self.assertEqual(headers.get('User-Agent'), 'hull-update-check/1', url)
 
+    def test_npm_lock_packages_follow_their_dependents_ranges(self):
+        _, inputs, _, _ = self.run_json()
+        packages = {package['id']: package for package in inputs['bundle']['packages']}
+        self.assertEqual(sorted(packages), ['@fixture/bundle-dep', 'fixture-leaf'])
+        self.assertEqual(packages['@fixture/bundle-dep']['decision'], 'keep: nothing newer')
+        leaf = self.releases(packages['fixture-leaf'])
+        self.assertEqual(leaf['3.0.0']['condition'],
+                         'outside the release line (`^2.1.0` required by `@fixture/bundle-dep`)')
+        self.assertEqual(leaf['2.2.0']['status'], 'candidate')
+        self.assertEqual(packages['fixture-leaf']['decision'], 'review: candidate 2.2.0')
+
+    def test_npm_ranges(self):
+        cases = [('2.2.0', '^2.1.2', True), ('3.0.0', '^2.1.2', False), ('0.3.0', '^0.2.3', False),
+                 ('0.0.4', '^0.0.3', False), ('1.2.9', '~1.2.3', True), ('1.3.0', '~1.2.3', False),
+                 ('7.1.3', '7.1.2', False), ('2.0.0', '1.x', False), ('17.9.9', '>=18', False),
+                 ('1.2.9', '>1.2', False), ('1.3.0', '<=1.2', False), ('2.3.9', '1.2.3 - 2.3', True),
+                 ('3.0.0', '^1.0.0 || ^3.0.0', True), ('2.0.0', '>= 1.2.0 < 2.0.0', False),
+                 ('5.0.0', '*', True), ('1.0.0', 'npm:other@^1', None), ('1.0.0-rc.1', '^1.0.0', None)]
+        for version, spec, expected in cases:
+            with self.subTest(version=version, spec=spec):
+                self.assertIs(self.tool.npm_satisfies(version, spec), expected)
+
     def test_npm_versions_channel_and_prerelease(self):
         _, inputs, _, _ = self.run_json()
         releases = self.releases(inputs['agent'])
@@ -439,6 +476,13 @@ class CheckTests(FixtureWorkspace):
         self.assertIn('1.2.3', releases['1.3.0']['condition'])
         self.assertEqual(releases['1.2.3']['status'], 'candidate')
         self.assertEqual(releases['1.2.1']['status'], 'superseded')
+
+    def test_tag_holding_only_some_pinned_forms_is_a_signal(self):
+        _, inputs, _, _ = self.run_json()
+        self.assertEqual(inputs['partial']['releases'], [])
+        self.assertIn('Docker Hub tag 1 holds a pinned form, but not the pinned index: it holds index '
+                      f'{digest("f2")[7:19]}, amd64 {digest("f4")[7:19]}, arm64 {digest("f3")[7:19]}',
+                      inputs['partial']['signals'])
 
     def test_image_tag_moved_lists_the_new_digest_with_push_time(self):
         _, inputs, _, _ = self.run_json()

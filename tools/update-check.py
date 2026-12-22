@@ -346,8 +346,26 @@ def lock_pins(text, parser):
             pins[key] = {'name': name, 'version': version}
         return pins
     packages = json.loads(text)['packages']
-    return {path: {'name': value.get('name') or path.rsplit('node_modules/', 1)[-1],
-                   'version': value['version']} for path, value in packages.items() if path}
+    pins = {path: {'name': value.get('name') or path.rsplit('node_modules/', 1)[-1],
+                   'version': value['version'], 'ranges': []} for path, value in packages.items() if path}
+    # A locked package's release line is what its dependents accept: each declared range goes to the copy
+    # that npm resolves it to, the nearest node_modules/<name> from the dependent upwards. The root's own
+    # dependencies are pins of the family, not a line.
+    for path, value in packages.items():
+        if not path:
+            continue
+        dependent = value.get('name') or path.rsplit('node_modules/', 1)[-1]
+        for field in ('dependencies', 'optionalDependencies', 'peerDependencies', 'devDependencies'):
+            for name, spec in sorted((value.get(field) or {}).items()):
+                base = path
+                while True:
+                    resolved = f'{base}/node_modules/{name}' if base else f'node_modules/{name}'
+                    if resolved in pins or not base:
+                        break
+                    base = base.rpartition('/node_modules/')[0] if '/node_modules/' in base else ''
+                if resolved in pins and isinstance(spec, str):
+                    pins[resolved]['ranges'].append([spec, dependent])
+    return pins
 
 
 def find_location(text, loc, label, *, required):
@@ -529,6 +547,79 @@ def version_key(text, scheme='semver', final_suffix=None):
     return (numbers, 0, parts)
 
 
+NPM_PARTIAL = re.compile(r'[v=]*(\d+|[xX*])(?:\.(\d+|[xX*]))?(?:\.(\d+|[xX*]))?(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?')
+NPM_COMPARATOR = re.compile(r'(\^|~>?|>=|<=|>|<|=)?(.*)')
+
+
+def npm_partial(text):
+    """[major, minor, patch] of an npm version or x-range, None for each missing or wildcard part."""
+    match = NPM_PARTIAL.fullmatch(text)
+    if match is None:
+        raise ValueError(text)
+    parts = [None if part in (None, 'x', 'X', '*') else int(part) for part in match.groups()]
+    for index in range(1, 3):
+        if parts[index - 1] is None:
+            parts[index] = None
+    return parts
+
+
+def npm_bounds(op, parts):
+    """The (operator, version) bounds of one npm comparator, as node-semver desugars it."""
+    major, minor, patch = parts
+    low = (major or 0, minor or 0, patch or 0)
+    if major is None:
+        return [('<', (0, 0, 0))] if op in ('<', '>') else []
+    if op in ('', '='):
+        if patch is not None:
+            return [('>=', low), ('<=', low)]
+        return [('>=', low), ('<', (major, minor + 1, 0) if minor is not None else (major + 1, 0, 0))]
+    if op == '^':
+        if major > 0 or minor is None:
+            high = (major + 1, 0, 0)
+        elif minor > 0 or patch is None:
+            high = (0, minor + 1, 0)
+        else:
+            high = (0, 0, patch + 1)
+        return [('>=', low), ('<', high)]
+    if op in ('~', '~>'):
+        return [('>=', low), ('<', (major, minor + 1, 0) if minor is not None else (major + 1, 0, 0))]
+    if op == '>':
+        if patch is not None:
+            return [('>', low)]
+        return [('>=', (major, minor + 1, 0) if minor is not None else (major + 1, 0, 0))]
+    if op == '<=':
+        if patch is not None:
+            return [('<=', low)]
+        return [('<', (major, minor + 1, 0) if minor is not None else (major + 1, 0, 0))]
+    return [(op, low)]
+
+
+def npm_satisfies(version, spec):
+    """Whether a final version meets an npm range; None for a range or version this check does not read."""
+    match = re.fullmatch(r'v?(\d+)\.(\d+)\.(\d+)(?:\+[0-9A-Za-z.-]+)?', version)
+    if match is None:
+        return None
+    value = tuple(int(part) for part in match.groups())
+    compare = {'<': lambda a, b: a < b, '<=': lambda a, b: a <= b,
+               '>': lambda a, b: a > b, '>=': lambda a, b: a >= b}
+    try:
+        for alternative in spec.split('||'):
+            alternative = re.sub(r'(\^|~>?|>=|<=|>|<|=)\s+', r'\1', alternative.strip())
+            hyphen = re.fullmatch(r'(\S+)\s+-\s+(\S+)', alternative)
+            if hyphen:
+                bounds = npm_bounds('>=', npm_partial(hyphen.group(1))) + npm_bounds('<=', npm_partial(hyphen.group(2)))
+            else:
+                bounds = []
+                for token in alternative.split():
+                    op, rest = NPM_COMPARATOR.fullmatch(token).groups()
+                    bounds += npm_bounds(op or '', npm_partial(rest))
+            if all(compare[op](value, bound) for op, bound in bounds):
+                return True
+    except ValueError:
+        return None
+    return False
+
+
 def is_prerelease(text, scheme='semver', final_suffix=None):
     """True for a release that is not general availability by its version text."""
     if GA_WORDS.search(text.lower()):
@@ -708,11 +799,12 @@ def counted(release):
 class Target:
     """One input, or one package of a lock input, as the check evaluates it."""
 
-    def __init__(self, entry, pins, sources, *, package=None, label=None):
+    def __init__(self, entry, pins, sources, *, package=None, label=None, ranges=()):
         self.entry = entry
         self.pins = pins
         self.sources = sources
         self.package = package
+        self.ranges = list(ranges)
         self.label = label or entry['id']
         self.scheme = entry.get('scheme', 'semver') if package is None else 'semver'
         self.final_suffix = entry.get('final_suffix') if package is None else None
@@ -891,7 +983,10 @@ def moved_image(found, target, follow, digest, children, label):
         return release
     if matched != set(pinned):
         missing = ', '.join(sorted(set(pinned) - matched))
-        found.signals.append(f'{label} tag {follow} holds a pinned form, but not the pinned {missing}')
+        holds = ', '.join([f'index {short(digest)}'] + [f'{arch} {short(value)}'
+                                                         for arch, (value, _) in sorted(children.items())])
+        found.signals.append(f'{label} tag {follow} holds a pinned form, but not the pinned {missing}: '
+                             f'it holds {holds}')
     return None
 
 
@@ -1238,8 +1333,12 @@ def evaluate(target, releases, now):
         moment = counted(release)
         release['status'], release['condition'], release['pending_until'] = 'eligible', None, None
         version = release['kind'] == 'version'
+        outside = next((pair for pair in target.ranges if npm_satisfies(release['id'], pair[0]) is False), None)
         if release['prerelease'] or (version and is_prerelease(release['id'], target.scheme, target.final_suffix)):
             release['status'], release['condition'] = 'excluded', 'not general availability'
+        elif version and outside:
+            release['status'] = 'excluded'
+            release['condition'] = f'outside the release line (`{outside[0]}` required by `{outside[1]}`)'
         elif (designated and version and target.key(release['id']) is not None
               and target.key(designated[1]) is not None and target.key(release['id']) > target.key(designated[1])):
             release['status'] = 'excluded'
@@ -1391,7 +1490,11 @@ def build_targets(row):
             continue
         seen.add((item['name'], item['version']))
         label = item['name'] if names.count(item['name']) == 1 else f'{item["name"]}@{item["version"]}'
-        packages.append(Target(entry, {'version': item['version']}, sources, package=item['name'], label=label))
+        ranges = sorted({tuple(pair) for other in row['pins']['lock'].values()
+                         if (other['name'], other['version']) == (item['name'], item['version'])
+                         for pair in other.get('ranges', [])})
+        packages.append(Target(entry, {'version': item['version']}, sources, package=item['name'], label=label,
+                               ranges=ranges))
     return parent, packages
 
 

@@ -251,6 +251,27 @@
    ]
   }
  },
+ "GET https://hub.docker.com/v2/repositories/library/fixture-partial/tags/1": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "1",
+   "digest": "sha256:f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2f2",
+   "tag_last_pushed": "2026-12-18T00:00:00Z",
+   "images": [
+    {
+     "architecture": "amd64",
+     "digest": "sha256:f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4f4",
+     "last_pushed": "2026-12-18T00:00:00Z"
+    },
+    {
+     "architecture": "arm64",
+     "digest": "sha256:f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3f3",
+     "last_pushed": "2026-11-01T00:00:00Z"
+    }
+   ]
+  }
+ },
  "GET https://hub.docker.com/v2/repositories/library/fixture/tags/1-slim": {
   "status": 200,
   "headers": {},
@@ -554,6 +575,27 @@
    }
   }
  },
+ "GET https://registry.npmjs.org/@fixture%2Fbundle-dep": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "@fixture/bundle-dep",
+   "dist-tags": {
+    "latest": "1.0.0"
+   },
+   "versions": {
+    "1.0.0": {
+     "name": "@fixture/bundle-dep",
+     "version": "1.0.0"
+    }
+   },
+   "time": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-12-20T00:00:00.000Z",
+    "1.0.0": "2026-10-01T00:00:00.000Z"
+   }
+  }
+ },
  "GET https://registry.npmjs.org/@fixture%2Fburst": {
   "status": 200,
   "headers": {},
@@ -625,6 +667,37 @@
     "created": "2026-01-01T00:00:00.000Z",
     "modified": "2026-12-20T00:00:00.000Z",
     "2.0.0": "2026-10-01T00:00:00.000Z"
+   }
+  }
+ },
+ "GET https://registry.npmjs.org/fixture-leaf": {
+  "status": 200,
+  "headers": {},
+  "json": {
+   "name": "fixture-leaf",
+   "dist-tags": {
+    "latest": "3.0.0"
+   },
+   "versions": {
+    "2.1.0": {
+     "name": "fixture-leaf",
+     "version": "2.1.0"
+    },
+    "2.2.0": {
+     "name": "fixture-leaf",
+     "version": "2.2.0"
+    },
+    "3.0.0": {
+     "name": "fixture-leaf",
+     "version": "3.0.0"
+    }
+   },
+   "time": {
+    "created": "2026-01-01T00:00:00.000Z",
+    "modified": "2026-12-20T00:00:00.000Z",
+    "2.1.0": "2026-11-01T00:00:00.000Z",
+    "2.2.0": "2026-12-01T00:00:00.000Z",
+    "3.0.0": "2026-12-10T00:00:00.000Z"
    }
   }
  },

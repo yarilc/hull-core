@@ -3,8 +3,8 @@
 ## Release `hull-ref-21` (2026-12-22)
 
 **Candidate.** The branch `release-hull-ref-21` starts from `main`
-`68a7308640d155e5becc81fe8ed66e1b468c9de4`, which the user pushed (run
-`51156722551` covers its parent `aa4dc72`; `68a7308` adds only records). The
+`68a7308640d155e5becc81fe8ed66e1b468c9de4`, a local commit that adds only
+records to the pushed `aa4dc72` (hosted CI run `51156722551` passed there). The
 release covers `hull-ref-21` since `hull-ref-20` (`1c28598`), with no tags
 between them. The user asked for it on 2026-12-22. It contains:
 - **the changes to the shared inventory,** the 46 files the wrappers copy:
@@ -128,6 +128,39 @@ passed for the tag and for `main`.
 | Check | Result |
 | --- | --- |
 | Core packaging dry-run at the tag | In a clean worktree of `ac7cbfe`: `SOURCE_DATE_EPOCH=1797971604`, `--source-repository yarilc/hull-core` and `--source-revision ac7cbfe45377ed8ba2e18351204abb052e6a5100`. `sha256sum -c SHA256SUMS` passed, and `--verify-archives` verified 89 files in identical trees, with a complete manifest and passing `--hull-version` and `--hull-help`. The output and the worktree were removed. |
+
+**Adoption.** The six wrappers adopted `hull-ref-21` on 2026-12-22, in their
+local `main`. Each record, "Adoption of `hull-ref-21`" in the wrapper's
+`docs/validation.md`, cites this section. Every plan copied the same 46
+files, with no `review:` or `migration:` line, and the applied runs left the
+13 commit-pinned record links of `docs/network-contract.md` unchanged. The
+reference deltas of `add-acl-tunnel-grants`, `always-start-session-engine`,
+`tune-session-engine-capacity` and `fix-hull-ref-20-adoption-defects` were
+applied directly to the wrappers' main specs, by rule D4 of
+`define-two-cycle-process`. Each wrapper's harnesses now set `<P>_ENGINE=0`
+by default (design D8 of `always-start-session-engine`), and
+`hull-jade`, `hull-quartz` and `hull-cobalt` updated mirror assertions that
+expected the retired `--mirror-only` relay switch. The packaging dry-run and
+`privacy.py check` passed at each adoption commit. The runner modes ran in the
+session where their cases fit two containers, by the method above:
+`--wrapper`, the selected `--qualification` and `--network` cases and the
+default mode passed, apart from `bwrap` cases that need a new `proc` mount.
+`--setup-runtime` failed in all six for the reason above: setup's smoke
+session now starts the session engine, which cannot start here. No failure
+came from a shared file, so the tag stays at `ac7cbfe`. The adoptions also
+found two defects outside the shared inventory, recorded in `open-items.md`:
+- `AGENTS.md` in the reference and in every wrapper except `hull-opal`, and
+  `docs/setup.md` in the reference and in every wrapper except `hull-cobalt`,
+  still say that the session engine starts only when the toolchain library
+  holds image toolchains;
+- the fake engine of `hull-cobalt`'s `tests/test_setup_wrapper.py` reports
+  `amd64`, so
+  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+  fails on `aarch64` hosts, before and after the adoption.
+
+This adoption resolves the follow-ups of the included changes that wait for
+the next reference tag and the wrapper adoptions. The Real enforcement cells
+of `docs/network-contract.md` link each adoption record.
 
 Follow-up after closure: the host runs of the next product release, listed in
 the shared memory's `open-items.md` ("Open items review (2026-12-22)").

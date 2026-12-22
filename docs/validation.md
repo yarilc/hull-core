@@ -199,9 +199,97 @@ sync, on requirement text longer than 500 characters.
 
 The shared test changes of this change merged without a `hull-ref` tag, as
 the design's risks section foresaw, although "Each shared change is tagged
-when it merges" in `reference-propagation` asks for one in the session. The
-next tag carries them, and the shared memory lists it as open. The follow-up
+when it merges" in `reference-propagation` asks for one in the session.
+[`hull-ref-22`](#tag-hull-ref-22-2026-12-22) carries them. The follow-up
 above is otherwise unchanged.
+
+### Tag `hull-ref-22` (2026-12-22)
+
+At the user's request, `hull-ref-22` tags the shared test changes of this
+change. The branch `release-hull-ref-22` starts from `main` `42ac0cb`. Since
+`hull-ref-21` (`ac7cbfe`), `main` holds this change, its archive and the
+[Mac host run procedure fixes](#mac-host-run-procedure-fixes-2026-12-22).
+Only this change touches the shared inventory: `tests/guard_runtime_fixture.py`,
+`tests/test_session.py` and `tests/test_setup.py`. The branch adds this
+record and names the tag in the tag list of `docs/propagation.md` and in the
+reference cell of `docs/network-contract.md`.
+
+`python3 -I tools/propagate.py ../<wrapper> hull-ref-21 HEAD` exited 0 for
+all six wrappers with the same plan. It modifies those three files, adds or
+removes none and finds nothing outside the adopted scope. Its one reference
+change, `host-runs-on-wsl-and-macos`, has no spec in the wrappers. Every
+wrapper stayed clean. `hull-ref-12` peels to `48fa126e…` on `origin`, read
+over HTTPS, and locally.
+
+The session is the one of "Session verification" above, with no registry
+access. Three subagents on a cheaper, faster model ran six prepared unit
+groups, each with its own storage and log, two groups in turn per subagent
+and two workers per group. Every report was checked against its log. The
+main session ran the static checks and the containers, one at a time.
+
+```text
+42 changed paths since hull-ref-21 (working tree), tier tag
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/shellcheck.sh .
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/guard_runtime_fixture.py tests/mirror_rpm_runtime.py tests/test_image_pins.py tests/test_propagate.py tests/test_runtime.py tests/test_session.py tests/test_setup.py tests/test_setup_runtime.py tests/test_update_check.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  python3 -I -B .github/scripts/package_release.py --report-smoke
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+  openspec validate adoption-runner --strict --type spec
+  openspec validate change-validation --strict --type spec
+  openspec validate reference-propagation --strict --type spec
+  openspec validate release-cycles --strict --type spec
+  openspec validate release-runner --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --setup
+  bash tests/run-runtime.sh --setup-runtime
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network-feasibility
+  bash tests/run-runtime.sh --network-policy
+  bash tests/run-runtime.sh --mux
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  copy the Darwin dispatch from the reference Bash entry into the wrapper Bash entry, then verify setup and launch on Apple Silicon with rootless libkrun using the docs/macos.md checklist
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+Selects everything: tests/run-runtime.sh (listed in "full")
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+| Check | Result |
+| --- | --- |
+| Full unit suite, host Python 3.11.2 | 1,308 tests: 1,125 passed, 150 skipped, 15 failures and 18 errors, the counts of the applied branch in "Session verification" above. `test_launcher` (175 tests) had 14 failures: denied `AF_UNIX` sockets, a `virtiofs` directory that reads `755`, absent SELinux labels and the process rlimit path. Its code under test is unchanged since `hull-ref-21`. `test_qualification` had 15 `QualificationContracts` errors, all denied `AF_UNIX` sockets. `test_setup` had two `EBADF` file replacements, one denied `AF_UNIX` socket and the SELinux label call that never ran. Every other module passed. |
+| Rerun after the tag edits (`test_legacy_names`, `test_parity`, `test_propagate`, `test_release_packaging`) | 100 tests passed. |
+| Python 3.9.25 (Rocky Linux 9 image `459155a169a0`) | The ten selected files compiled from a read-only mount. |
+| `tools/powershell.sh` (`localhost/powershell:1.1.0`) | PSScriptAnalyzer reported no findings, and the 78 shim cases passed. |
+| Static checks | `git diff --check` and `git diff --check hull-ref-21 HEAD`, `render_docs.py --check`, `legacy-names.py` and `bash -n` on `tests/run-runtime.sh` and `tools/release-run.sh` exited 0. `parity.py check block section` printed `block`, `section` and `claude` aligned. The full `parity.py check` reports the reference row of the six wrapper tables, which differs only in the tag until each adoption moves it. `package_release.py --report-smoke` exited 0, noting that `release-smoke.json` does not confirm `v1.2.0` at the candidate, as expected after the release. |
+| Strict OpenSpec (OpenSpec 2.4.1) | The five selected capabilities are valid. |
+| ShellCheck, actionlint and the ten runner modes | Unavailable. `localhost/hull-core:latest`, the guard toolchain and the ShellCheck and actionlint images are absent. The session engine cannot resolve the image registry, so neither they nor their pinned bases can be pulled or built. `bash tests/run-runtime.sh --setup` exited 125 at the absent runtime image. |
+
+No check that ran failed because of the change. The tag goes on the merge of
+this branch into `main`.
+
+Follow-up after closure:
+- The six wrappers adopt `hull-ref-22` in the continuous cycle. In that
+  adoption, `hull-quartz` removes its fake-engine architecture substitution,
+  and `hull-cobalt`'s setup case is verified where Unix sockets are available.
+- The runner modes and the two manual steps run with the host runs of the
+  next product release, on WSL and on the macOS Podman Machine.
+- Check hosted CI after the operator pushes `main` and the tag.
 
 ## Release `hull-ref-21` (2026-12-22)
 

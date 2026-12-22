@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Session engine exec cleanup.** The private engine releases the two tasks
+  held by a finished API exec session after 15 seconds instead of 300.
 - **Container engine in every session.** Every session starts its private
   container engine, in every network mode and whether or not the toolchain
   library holds images, so the first image toolchain added during a session is

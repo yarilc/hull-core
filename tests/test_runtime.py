@@ -883,6 +883,47 @@ echo ENGINE_SESSION_OK
         self.assertEqual((self.project / 'nested-file').stat().st_uid, os.getuid())
         self.assertEqual(self.engines(), [])
 
+    def test_exec_sessions_release_their_engine_tasks(self):
+        # session-container-engine: Prompt cleanup of finished exec sessions.
+        result = self.shell(r"""
+sample=localhost/hull-test-sample:1
+podman run --detach --name exec-target --network=none "$sample" sleep 300 >/dev/null
+trap 'podman rm --force --time 0 exec-target >/dev/null' EXIT
+
+count_conmon() {
+    # Each probe includes its own monitor. The target stays up across the counts.
+    podman run --rm --network=none --pid=host "$sample" sh -c \
+        'grep -l -x conmon /proc/[0-9]*/comm 2>/dev/null | wc -l'
+}
+before=$(count_conmon)
+test "$before" -ge 2
+echo "CONMON_BASELINE $before"
+
+status=0
+podman exec exec-target sh -c 'exit 3' || status=$?
+echo "EXEC_STATUS $status"
+test "$status" -eq 3
+for ((i = 0; i < 40; i++)); do
+    podman exec exec-target true
+done
+
+deadline=$((SECONDS + 30))
+while ((SECONDS < deadline)); do
+    after=$(count_conmon)
+    if ((after <= before)); then
+        echo "CONMON_RELEASED $after"
+        exit 0
+    fi
+    sleep 1
+done
+echo "conmon count stayed at $after (baseline $before)" >&2
+exit 1
+""")
+        self.assert_success(result)
+        self.assertIn('EXEC_STATUS 3\n', result.stdout)
+        self.assertIn('CONMON_RELEASED ', result.stdout)
+        self.assertEqual(self.engines(), [])
+
     def test_engine_process_rlimit_counts_per_container(self):
         # set-process-limits-inside-containers, design D4: on the rlimit fallback, an engine
         # session starts and runs a nested container beside a container holding more

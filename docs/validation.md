@@ -65,6 +65,35 @@ Follow-up after closure:
 - The next reference release carries the test and documentation to the six
   wrappers through its adoption change.
 
+### Archive (2026-12-22)
+
+The verification before the archive found no critical issue and no warning.
+Its three suggestions were applied in `3891890`:
+- `network/README.md` and `docs/network-contract.md` now say that the relay
+  worker is non-dumpable and a child of the guard, not of the application;
+- the `--guard` row above gives the composition of its count. It follows from
+  the 18 remaining runtime cases of `GuardTests`, two of which failed, because
+  the run's logs had already been removed;
+- the record uses straight quotes.
+
+For those three paths the selector chose `git diff --check`,
+`python3 -I tools/render_docs.py --check` and
+`python3 -I tools/legacy-names.py`. All three passed, and so did
+`python3 -B tools/parallel_tests.py test_alignment` (30 cases).
+
+The branch was merged into `main` at `ecd08f9`. The change declares
+`skip_specs: true`, so no main spec changed. It is archived in
+[`2026-12-22-add-relay-memory-denial-test`](../openspec/changes/archive/2026-12-22-add-relay-memory-denial-test/proposal.md).
+
+The selector (`map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py` and
+`openspec validate add-relay-memory-denial-test --strict` for the archive
+paths. All three passed; the change was validated at its active path, before
+the move. `openspec validate --specs` passed all 42 specs, and no active
+change remains.
+
+The follow-up above is unchanged.
+
 ## Change `verify-archives-on-macos` (2026-12-22)
 
 The packager's extracted-archive self-check previously rejected the help

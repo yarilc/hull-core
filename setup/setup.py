@@ -260,7 +260,7 @@ def questionnaire(*, advanced=True):
         print('; '.join(method + ' ' + item['description'] for method, item in PROFILE.auth.items())
               + '. No secret is requested here.')
         value['auth'] = ask('Authentication method', previous['auth'] if previous['auth'] != 'none' else default_auth, tuple(PROFILE.auth))
-    print('shared exposes your selected host ' + NAME + ' credentials and shared ' + ', '.join(PROFILE.shared_dirs or ('no other'))
+    print('shared exposes your selected host ' + NAME + ' credentials and shared ' + ', '.join(PROFILE.shared_dirs or ('no other',))
           + ' configuration. isolated starts a fresh private home; nothing is copied.')
     state = ask('State mode', 'isolated' if value['state_dir'] else 'shared', ('shared', 'isolated'))
     value['state_dir'] = value['config_dir'] = ''

@@ -53,6 +53,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   mismatched server names. Mirror installations requalify on their next
   launch.
 
+### Fixed
+
+- Advanced setup correctly explains shared state for profiles without shared
+  directories.
+
 ## [1.2.0]
 
 ### Added

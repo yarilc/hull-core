@@ -510,6 +510,21 @@ class SetupTests(unittest.TestCase):
         self.assertEqual(value['network'], 'unrestricted')
         self.assertNotIn('Residual exfiltration', output)
 
+    def test_state_explanation_names_shared_directories(self):
+        for directories, expected in (
+            ((), 'no other'),
+            (('.local/share/fixture', '.local/state/fixture'), '.local/share/fixture, .local/state/fixture'),
+        ):
+            with self.subTest(directories=directories), patch.object(setup.PROFILE, 'shared_dirs', directories):
+                _, output = self.questionnaire_output([
+                    str(self.base / 'installed'), 'unrestricted', '', 'shared', '', 'no', 'no', '', '', '', '', 'no',
+                    str(self.bin / COMMAND), ''])
+                lines = output.splitlines()
+                prompt = next(index for index, line in enumerate(lines) if line.startswith('State mode ['))
+                self.assertEqual(lines[prompt - 1],
+                                 f'shared exposes your selected host {setup.NAME} credentials and shared {expected} '
+                                 'configuration. isolated starts a fresh private home; nothing is copied.')
+
     def test_launch_service_checks_endpoints_then_the_user_manager(self):
         runtime = str(self.base / 'runtime')
         default = 'unix://' + runtime + '/podman/podman.sock'

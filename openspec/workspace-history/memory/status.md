@@ -15,9 +15,10 @@ Updated: 2026-12-22
   `docs/validation.md`, "Release `hull-ref-20`".
 - **Wrappers:** all six adopted `hull-ref-20` on 2026-12-19, and their
   `main` was pushed the same day. Each record is "Adoption of `hull-ref-20`" in the wrapper's
-  `docs/validation.md`; the `hull-opal` and `hull-quartz` records name runtime
-  test defects that also fail before the adoption (see `open-items.md`). On
-  2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
+  `docs/validation.md`. The `hull-opal` and `hull-quartz` runtime test fixes
+  are merged locally and await the user's push and hosted CI.
+  [Adoption defect validation](../../../docs/validation.md#change-fix-hull-ref-20-adoption-defects-2026-12-22).
+  On 2026-12-18 `hull-opal` moved to the Rovo Dev policy `rovodev-2026-12-18-v4`.
   Record: "Change: allow-opal-acli-plugin-download (2026-12-18)" in its
   `docs/validation.md`. On 2026-12-20 four wrappers moved their agent CLI pins
   (Claude Code 2.1.352, Codex 0.179.0, ACLI 1.3.43-stable, Pi 1.10.0); record

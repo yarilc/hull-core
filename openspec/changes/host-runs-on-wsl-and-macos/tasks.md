@@ -185,7 +185,7 @@ Session scratch goes under `.scratch/host-runs-on-wsl-and-macos/` in the workspa
 - [x] 7.4 Merge the branch into `main` with `--no-ff`. Then run `python3 -I tools/parity.py sync` and `python3 -I tools/parity.py check`, and commit "Synchronize family parity" on `main` in each wrapper that `sync` wrote. Verify that:
   - `check` prints `table: aligned`, `block: aligned` and `section: aligned`;
   - `privacy.py check --ref refs/heads/main` passes in the seven repositories.
-- [ ] 7.5 Check the contents of `.scratch/host-runs-on-wsl-and-macos/` and `/hull-scratch/host-runs-on-wsl-and-macos/`, then remove them. Remove the test images that this change built, unless the record says why they stay. Verify that:
+- [x] 7.5 Check the contents of `.scratch/host-runs-on-wsl-and-macos/` and `/hull-scratch/host-runs-on-wsl-and-macos/`, then remove them. Remove the test images that this change built, unless the record says why they stay. Verify that:
   - both directories are gone;
   - `git worktree list` shows only the main checkout in the seven repositories;
   - `git status` is clean in each of them.

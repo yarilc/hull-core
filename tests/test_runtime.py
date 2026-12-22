@@ -36,7 +36,6 @@ SAMPLE = os.environ.get('HULL_TEST_ENGINE_SAMPLE',
 # The systemd cases' image (support-nested-systemd-containers, design D6): an image that starts
 # /sbin/init, else the fixture built from its recipe on the pinned Rocky Linux 9 init image.
 SYSTEMD_SAMPLE = os.environ.get('HULL_TEST_SYSTEMD_SAMPLE', '')
-SYSTEMD_RECIPE = ROOT / 'tests/systemd-sample.Containerfile'
 # The launch notice of an ineligible engine.
 INELIGIBLE = 'systemd containers and explicit limits for nested containers are unavailable'
 # Write each limit file of the cgroup namespace root back with its own value (never cgroup.kill
@@ -56,18 +55,23 @@ def systemd_sample(test):
         if not exists(SYSTEMD_SAMPLE):
             test.skipTest('prepare ' + SYSTEMD_SAMPLE + ' in the engine first')
         return SYSTEMD_SAMPLE
-    recipe = SYSTEMD_RECIPE.read_bytes()
+    arch = platform.machine()
+    recipe_arch = {'x86_64': 'x86_64', 'aarch64': 'aarch64', 'arm64': 'aarch64'}.get(arch)
+    if recipe_arch is None:
+        test.skipTest('no systemd sample recipe for ' + arch)
+    recipe_path = ROOT / 'tests' / f'systemd-sample.{recipe_arch}.Containerfile'
+    recipe = recipe_path.read_bytes()
     tag = 'localhost/hull-test-systemd-sample:' + hashlib.sha256(recipe).hexdigest()[:16]
     if exists(tag):
         return tag
     base = next(line.split()[1] for line in recipe.decode().splitlines() if line.startswith('FROM '))
     if '@sha256:' not in base:
-        test.skipTest('pin the base of ' + SYSTEMD_RECIPE.name + ' by digest (maintenance procedure in docs/validation.md)')
+        test.skipTest('pin the base of ' + recipe_path.name + ' by digest (maintenance procedure in docs/validation.md)')
     if not exists(base):
         test.skipTest('prepare ' + base + ' in the engine first (maintenance procedure in docs/validation.md)')
     # No build step: an empty context and no network.
     with tempfile.TemporaryDirectory(dir=os.environ.get('HULL_TEST_STATE_ROOT')) as context:
-        subprocess.run(['podman', 'build', '--pull=never', '--network=none', '--quiet', '--file', str(SYSTEMD_RECIPE),
+        subprocess.run(['podman', 'build', '--pull=never', '--network=none', '--quiet', '--file', str(recipe_path),
                         '--tag', tag, context], check=True, capture_output=True, text=True, timeout=300)
     return tag
 

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import socket
 import ssl
 import shutil
@@ -21,7 +22,10 @@ from mirror import Client  # noqa: E402
 from proxy import Proxy, Traffic  # noqa: E402
 import relay  # noqa: E402
 
-ROCKY = 'docker.io/rockylinux/rockylinux@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d'
+ROCKY_IMAGES = {
+    'x86_64': 'docker.io/rockylinux/rockylinux@sha256:0e02ee0d20517b17de815092208d45182effb57465f5bb918e1b2c3a39bd208d',
+    'aarch64': 'docker.io/rockylinux/rockylinux@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25',
+}
 AMAZON = 'localhost/al2023-systemd:1.0.0'
 BASE_URL = 'http://127.0.0.1:18081/mirror/fixture/rpm/'
 REPO = 'hull-mirror-test'
@@ -177,7 +181,14 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if any((args.repo, args.package, args.unit)) and not all((args.repo, args.package, args.unit)):
         parser.error('signed fixtures require --repo, --package and --unit together')
+    images = args.images
+    if not images:
+        arch = platform.machine()
+        rocky = ROCKY_IMAGES.get('aarch64' if arch == 'arm64' else arch)
+        if rocky is None:
+            parser.error(f'no default Rocky Linux image for {arch}; pass the target images explicitly')
+        images = (rocky, AMAZON)
     try:
-        asyncio.run(run(args.images or (ROCKY, AMAZON), args if args.repo else None))
+        asyncio.run(run(images, args if args.repo else None))
     except subprocess.CalledProcessError as error:
         sys.exit(error.stdout + error.stderr)

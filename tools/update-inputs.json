@@ -755,6 +755,111 @@
      "owner": false
     },
     {
+     "repo": "hull-amber",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
      "repo": "hull-core",
      "path": "tests/test_network_runtime.py",
      "form": "amd64",
@@ -1116,7 +1221,7 @@
    "locations": [
     {
      "repo": "hull-core",
-     "path": "tests/systemd-sample.Containerfile",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
      "form": "amd64",
      "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
      "owner": true
@@ -1125,14 +1230,35 @@
      "repo": "hull-core",
      "path": "tests/mirror_rpm_runtime.py",
      "form": "amd64",
-     "pattern": "^ROCKY = 'docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})'$",
+     "pattern": "^    'x86_64': 'docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-core",
      "path": "tests/fixtures/mirror-molecule/molecule/default/targets.yml",
      "form": "amd64",
-     "pattern": "image: \"docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "pattern": "^  x86_64: \"docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})\"$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/mirror_rpm_runtime.py",
+     "form": "arm64",
+     "pattern": "^    'aarch64': 'docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/fixtures/mirror-molecule/molecule/default/targets.yml",
+     "form": "arm64",
+     "pattern": "^  aarch64: \"docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})\"$",
      "owner": false
     }
    ]

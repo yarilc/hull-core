@@ -23,7 +23,8 @@ TOOL = ROOT / 'tools/update-check.py'
 CORE = 'hull-core'
 # Test helpers that hold pins of the inventory. The selector runs the test modules that name a
 # helper, so naming each one here runs the coverage guard when it changes.
-PINNED_HELPERS = ('tests/systemd-sample.Containerfile', 'tests/mirror_rpm_runtime.py')
+PINNED_HELPERS = ('tests/systemd-sample.x86_64.Containerfile', 'tests/systemd-sample.aarch64.Containerfile',
+                  'tests/mirror_rpm_runtime.py')
 PRODUCTS = [CORE, *(f'hull-fixture-{n}' for n in range(1, 7))]
 KIT = 'fixture-toolchain'
 DIGEST = 'sha256:' + 'a' * 64

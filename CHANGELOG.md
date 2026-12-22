@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **ARM64 nested systemd check.** The setup guide uses the runtime test's
+  ARM64 Rocky Linux fixture by default.
 - **Session engine CPU budget.** The private engine gets the same CPU limit
   as the agent, with a default of 4 CPUs.
 - **Session engine exec cleanup.** The private engine releases the two tasks

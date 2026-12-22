@@ -224,7 +224,7 @@ class ToolchainRecipeTests(unittest.TestCase):
         self.assertIn('!podman-build-secret*', ignore)
 
 
-SYSTEMD_SAMPLE = 'tests/systemd-sample.Containerfile'
+SYSTEMD_SAMPLES = ('tests/systemd-sample.x86_64.Containerfile', 'tests/systemd-sample.aarch64.Containerfile')
 
 
 def systemd_sample_violations(recipe):
@@ -244,20 +244,35 @@ def systemd_sample_violations(recipe):
 class SystemdSampleRecipeTests(unittest.TestCase):
     # support-nested-systemd-containers, design D6: the fixture of the systemd cases.
     def test_systemd_sample_is_pinned_and_has_no_build_step(self):
-        recipe = (ROOT / SYSTEMD_SAMPLE).read_text()
-        self.assertEqual(systemd_sample_violations(recipe), [])
-        base = re.search(r'(?m)^FROM (\S+)$', recipe).group(1)
-        cases = {
-            'tag only': recipe.replace(base, base.split('@')[0]),
-            'other base': recipe.replace('rockylinux:9-ubi-init@', 'rockylinux:9-minimal@'),
-            'package install': recipe + 'RUN dnf -y install systemd\n',
-            'copied file': recipe + 'COPY unit.service /etc/systemd/system/\n',
-            'second base': recipe + 'FROM docker.io/library/alpine@sha256:' + 'a' * 64 + '\n',
-        }
-        for name, mutated in cases.items():
-            with self.subTest(name=name):
-                self.assertNotEqual(mutated, recipe)
-                self.assertTrue(systemd_sample_violations(mutated))
+        for path in SYSTEMD_SAMPLES:
+            with self.subTest(path=path):
+                recipe = (ROOT / path).read_text()
+                self.assertEqual(systemd_sample_violations(recipe), [])
+                base = re.search(r'(?m)^FROM (\S+)$', recipe).group(1)
+                cases = {
+                    'tag only': recipe.replace(base, base.split('@')[0]),
+                    'other base': recipe.replace('rockylinux:9-ubi-init@', 'rockylinux:9-minimal@'),
+                    'package install': recipe + 'RUN dnf -y install systemd\n',
+                    'copied file': recipe + 'COPY unit.service /etc/systemd/system/\n',
+                    'second base': recipe + 'FROM docker.io/library/alpine@sha256:' + 'a' * 64 + '\n',
+                }
+                for name, mutated in cases.items():
+                    with self.subTest(name=name):
+                        self.assertNotEqual(mutated, recipe)
+                        self.assertTrue(systemd_sample_violations(mutated))
+
+    def test_systemd_sample_recipes_differ_only_in_the_base_digest(self):
+        x86, arm = ((ROOT / path).read_text() for path in SYSTEMD_SAMPLES)
+
+        def without_digest(recipe):
+            return re.sub(r'(?m)(^FROM \S+@sha256:)[a-f0-9]{64}$', r'\1<digest>', recipe)
+
+        self.assertNotEqual(x86, arm)
+        self.assertEqual(without_digest(x86), without_digest(arm))
+        for line in ('STOPSIGNAL SIGRTMIN+3', 'CMD ["/sbin/init"]'):
+            with self.subTest(line=line):
+                self.assertIn(line, arm)
+                self.assertNotEqual(without_digest(x86), without_digest(arm.replace(line, '', 1)))
 
 
 def copied_sources(recipe):

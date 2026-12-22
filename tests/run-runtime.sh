@@ -15,6 +15,14 @@ else
     socket=${socket#unix://}
 fi
 [[ "$socket" == /* ]] || { printf 'Start the rootless Unix Podman service first.\n' >&2; exit 1; }
+# The runner needs the engine socket. Containers it starts keep their labels.
+selinux=$(podman info --format '{{.Host.Security.SELinuxEnabled}}')
+runner_security=()
+[[ "$selinux" != true ]] || runner_security+=(--security-opt label=disable)
+sample_environment=()
+for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
+    [[ -z "${!name:-}" ]] || sample_environment+=(--env "$name=${!name}")
+done
 pattern=test_runtime.py
 guard_environment=()
 if [[ "${1:-}" == --wrapper ]]; then
@@ -75,6 +83,7 @@ if (( 8#$(stat -c %a -- "$project_root") & 8#022 )); then
             --volume "$checkout:$checkout:rw" --entrypoint tar "$image" -C "$checkout" -xf -
 fi
 podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
+    "${runner_security[@]}" \
     --volume "$checkout:$checkout:rw" \
     --volume "$native_state:$native_state:rw" \
     --volume "$socket:/run/podman/podman.sock:rw" \
@@ -85,6 +94,6 @@ podman run --rm --interactive --userns=keep-id --user "$(id -u):$(id -g)" \
     --env HULL_RUNTIME_TESTS=1 \
     --env "HULL_CORE_IMAGE=$image" \
     --env "HULL_TEST_STATE_ROOT=$native_state" \
-    "${guard_environment[@]}" \
+    "${guard_environment[@]}" "${sample_environment[@]}" \
     --entrypoint python3 "$image" \
     -m unittest discover -s tests -p "$pattern" -v "$@"

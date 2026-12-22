@@ -42,6 +42,12 @@ How the user wants work done, beyond the "Family workspace" block of
 
 - In Claude Code, use Haiku as the faster model for independent checks
   (`define-two-cycle-process`, D8).
+- **Artifacts name no model:** proposals, designs, tasks and records say "a
+  cheaper, faster model", never a model name.
+  - Why: another agent may apply the change; the goal is to spend fewer
+    tokens.
+  - How to apply: name a model only in a harness-specific note of the shared
+    memory, such as the Claude Code entry above.
 - Give each subagent a prepared script, outside the repositories, that:
   - sets the working directory, a `PATH` without `/usr/local/bin` and
     `HULL_TEST_TMPDIR`;

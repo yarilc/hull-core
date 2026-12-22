@@ -32,9 +32,9 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 ## Index
 
 - [status.md](status.md): releases, adoptions, local merges, published refs,
-  CI and operator hosts. Updated 2026-12-22.
-- [open-items.md](open-items.md): the host runs of the next product
-  release, real-account checks and candidate changes,
+  CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-22.
+- [open-items.md](open-items.md): the next WSL and macOS Podman Machine
+  host runs, real-account checks and candidate changes,
   with links to their records. Updated 2026-12-22.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: scope, limits, subagent runs, OpenSpec,

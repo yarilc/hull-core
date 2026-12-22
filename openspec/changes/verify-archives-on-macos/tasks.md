@@ -44,12 +44,12 @@ Session scratch goes under `.scratch/verify-archives-on-macos/` in the workspace
   - the pending follow-up.
 
   In "Published-release check on macOS (2026-12-21)", point the "Packager unchanged" bullet to the new record. Commit. Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
-- [ ] 3.3 Update the shared memory on the same branch:
+- [x] 3.3 Update the shared memory on the same branch:
   - `open-items.md`: replace the "Packager on macOS" bullet of "Product release v1.2.0 follow-up" with the pending inclusion in the next `hull-ref-*` and the Mac run, pointing to the new record;
   - `README.md`: the `Updated:` lines of the file and the index.
 
   Commit, then merge the branch into `main` with `--no-ff`. Verify that the entry names its record, and that `privacy.py check --ref refs/heads/main` passes.
-- [ ] 3.4 Check the contents of `.scratch/verify-archives-on-macos/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
+- [x] 3.4 Check the contents of `.scratch/verify-archives-on-macos/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
 
 ## Workflow follow-up
 

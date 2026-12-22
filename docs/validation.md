@@ -128,6 +128,34 @@ the unit jobs from prepared scripts, each report checked against its log.
 | `test_propagate`, `test_render_docs`, `test_wrapper` | 73 tests, run twice. With `TMPDIR` on the workspace, only six `test_wrapper` subcases failed: the guest cache refuses `virtiofs`. With `TMPDIR` on native XFS, `test_wrapper` passed and only five `test_render_docs` cases errored: `shutil.copy2` cannot copy extended attributes into `/hull-scratch`. Each module passed in one of the two runs. |
 | `--wrapper` | Unavailable in the session: `localhost/hull-core:latest` is absent from the session engine, and its base image is not there for a `--pull=never` build. |
 
+### Archive (2026-12-22)
+
+The verification before the archive found no critical issue and one warning:
+the exec-status and `conmon` scenarios have a runtime case that has not yet
+run to its assertions, which the follow-up above keeps. Its three
+suggestions were applied in `b0a293b`, as the review fixes above describe,
+and merged into `main` at `248c805`.
+
+The archive synced `session-container-engine`: "Engine budgets" was replaced
+by the change's MODIFIED block, with its nine scenarios, and "Prompt cleanup
+of finished exec sessions" was added after the last requirement. A
+block-by-block comparison found both blocks identical to the delta, the other
+24 requirements, their order and the Purpose unchanged, and no delta headers
+left. The change is archived in
+[`2026-12-22-tune-session-engine-capacity`](../openspec/changes/archive/2026-12-22-tune-session-engine-capacity/proposal.md).
+
+The selector (`map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate tune-session-engine-capacity --strict` and
+`openspec validate session-container-engine --strict --type spec` for the
+archive paths. The first three passed; the change was validated at its active
+path, before the move. The strict spec validation reported one warning, for
+the 603-character "Fixed engine hardening exceptions", which this change does
+not touch; a `git archive` export of `main` reported the same warning.
+`openspec validate --specs` passed all 42 specs, and no active change remains.
+
+The follow-up above is unchanged.
+
 ## Change `add-relay-memory-denial-test` (2026-12-22)
 
 The provider-mode test starts the shipped relay under the production guard

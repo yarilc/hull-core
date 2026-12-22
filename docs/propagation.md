@@ -288,19 +288,31 @@ git -C "$reference" switch --detach "$tag"
 
 In the machine, pull the digest-pinned bases from the checked-out recipes
 and the ARM64 samples that the tests use. The recipes cover the runtime,
-guard toolchain, session engine, proxy and PowerShell lint image.
+guard toolchain, session engine, proxy, PowerShell lint image and ARM64
+systemd sample. The Alpine sample comes from `tests/test_runtime.py`. Write
+the pull script beside the clones, outside the `hull-core` clone, because
+the release runner refuses a clone with untracked files. The machine then
+runs it from the shared path, with no SSH standard input.
 
 ```bash
-podman machine ssh hull "cd '$reference' && bash -se" <<'GUEST'
-awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
+cat > "$HOME/hull-releases/pull-release-images.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+# Pull the pinned bases and ARM64 test samples of a hull-core checkout.
+set -Eeuo pipefail
+cd -- "$1"
+bases=$(awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
     Containerfile network/guard-build.Containerfile launcher/engine/Containerfile \
-    network/Containerfile tools/powershell.Containerfile |
-while IFS= read -r image; do
-    podman pull "$image" || exit
+    network/Containerfile tools/powershell.Containerfile \
+    tests/systemd-sample.aarch64.Containerfile)
+mapfile -t images <<< "$bases"
+alpine=$(sed -n "s/^ *'aarch64': '\([^']*\)',\$/\1/p" tests/test_runtime.py)
+[[ -n "$alpine" ]] || { printf 'no aarch64 engine sample in tests/test_runtime.py\n' >&2; exit 1; }
+images+=("$alpine")
+for image in "${images[@]}"; do
+    podman pull "$image"
 done
-podman pull docker.io/library/alpine@sha256:b5ac4df5e99669dffdfe70f57cf3002dc86c84de66424814811c8c035428ed4a
-podman pull docker.io/rockylinux/rockylinux:9-ubi-init@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25
-GUEST
+SCRIPT
+podman machine ssh hull "bash '$HOME/hull-releases/pull-release-images.sh' '$reference'"
 ```
 
 Start the release runner inside the machine as a user service. It continues

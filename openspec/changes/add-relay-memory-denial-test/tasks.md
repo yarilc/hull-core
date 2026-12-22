@@ -85,7 +85,7 @@ its scripts are not kept.
 
 ## 3. Validation and records
 
-- [ ] 3.1 Commit the work on the branch. Run
+- [x] 3.1 Commit the work on the branch. Run
   `python3 -I tools/select-tests.py main HEAD --checklist`, and keep its
   output and `map sha256` for the record.
   - Write one script per independent check under the scratch directory, each
@@ -101,7 +101,7 @@ its scripts are not kept.
   Verify that every selected check passes or is recorded as unavailable.
   Verify also that `openspec validate add-relay-memory-denial-test --strict`
   passes.
-- [ ] 3.2 Add the change's record to `docs/validation.md`:
+- [x] 3.2 Add the change's record to `docs/validation.md`:
   - the selection and its `map sha256`;
   - each check with its result, naming the checks that shared an engine;
   - the mutation run of 2.3 and the spike, by reference to the design;

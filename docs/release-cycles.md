@@ -53,12 +53,14 @@ fix it in new continuous-cycle work and record the failure and fix.
 
 ### Pin batches
 
-One update check can evaluate many inputs. Apply its admitted pins on one
-branch per repository with one record and one changelog entry per input.
-Keep held pins and record their pending candidates and recheck times. When
-a requirement names a pinned or measured version and the update preserves
-its behavior, update that version in the main spec in place and identify
-each edited line in the record. See the
+One update check can evaluate many inputs. Start it from the draft of
+`tools/update-check.py check`, as
+[Running a check](propagation.md#running-a-check) describes. Apply its
+admitted pins on one branch per repository with one record and one
+changelog entry per input. Keep held pins and record their pending
+candidates and recheck times. When a requirement names a pinned or measured
+version and the update preserves its behavior, update that version in the
+main spec in place and identify each edited line in the record. See the
 [update admission policy](propagation.md#updating-pinned-upstream-inputs).
 
 Wrapper tests read the expected CLI version from its `Containerfile` build
@@ -82,9 +84,11 @@ shared memory need no changelog entry.
 The user requests the release and chooses the same `X.Y.Z` for all seven
 products. A product release needs no OpenSpec change.
 
-1. Run a family update check. Land the admitted pins through the continuous
-   cycle before choosing candidates. Release with the current pins for held
-   inputs and name them in the release record.
+1. Run a family update check for both groups, starting from the draft of
+   `tools/update-check.py check` (see
+   [Running a check](propagation.md#running-a-check)). Land the admitted pins
+   through the continuous cycle before choosing candidates. Release with the
+   current pins for held inputs and name them in the release record.
 2. Bring every wrapper to the latest `hull-ref` tag and check parity
    alignment. This tag is the release's reference.
 3. Set `VERSION` to `X.Y.Z` in each product. Move the contents of

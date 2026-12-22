@@ -1063,6 +1063,18 @@ or a kit selects such software:
 - locked packages, such as `docgen-toolchain/image/requirements.lock`;
 - the GitHub Actions pinned by commit in every workflow.
 
+`tools/update-inputs.json` in `hull-core` declares each of these inputs for
+the 17 repositories. An entry gives the input's group (`products` or
+`kits`), its sources, its release line or channel and its support window. It
+also lists the locations that hold its pin: one owner and its copies. A change
+that adds a pin, moves one to another file or adds a copy updates the
+inventory in the same change. `python3 -I tools/update-check.py inventory`
+reads every location offline and lists the copies that differ from their
+owner. It also scans the tracked files of the checkouts for pin-shaped text
+that no location reads, and exits 1 on such a gap or on a location whose
+pattern no longer matches. `test_update_check` runs that scan on `hull-core`
+whenever a file that holds a pin changes.
+
 A pin changes only to a release that the update admission policy admits at an
 update check (the `upstream-update-admission` spec). Stability and security
 come before novelty. Keeping the current pin is always allowed, except when
@@ -1249,12 +1261,23 @@ supported line through its own change, under this policy.
 ### Recording a check
 
 Record each check in the `docs/validation.md` of the repository whose pins it
-evaluates. A family-wide check goes in `hull-core`'s. Each record holds the
-check time in UTC and one table per input group:
+evaluates. A family-wide check goes in `hull-core`'s. Start the record from
+the draft that `tools/update-check.py check` prints (see "Running a check").
+Each record holds the check time in UTC, the SHA-256 of
+`tools/update-inputs.json` and the `hull-core` commit that the draft names,
+and one table per input group:
 
 | Input | Current pin | Releases after the pin (publication time, source) | Excluded (condition, source read) | Decision | Pending (candidate at) |
 | --- | --- | --- | --- | --- | --- |
 | `<input>` | `<version or digest>` | `<version> (<UTC time>, <source>)`, ... | `<version>`: `<condition>`, `<notes read>` | admit `<version>`, or hold | `<version>` at `<UTC time>` |
+
+The draft fills the pins, the releases with their times and sources, the
+exclusions by conditions 1 to 4 and the pending times. Its "Decision" cell
+holds the tool's reading: `review: candidate <id>`, `keep: nothing newer`,
+`keep: no candidate yet` or `unavailable: <reason>`. After the review, the
+agent completes "Excluded" with the notes read and the younger fixes found,
+and replaces each "Decision" cell with its decision: admit, or hold with the
+reason. The record keeps the agent's decisions, never the draft's readings.
 
 Below the tables, the record lists:
 
@@ -1299,14 +1322,42 @@ A wrapper or a kit applies a pin through its own procedure: its
 
 ### Running a check
 
+Start every check from the tool's draft. Run it from `hull-core`, with the
+sibling checkouts beside it, and keep its output under `.scratch/<topic>/` in
+the workspace root:
+
+```bash
+python3 -I tools/update-check.py check --group products > ../.scratch/<topic>/products.md
+python3 -I tools/update-check.py check --group kits > ../.scratch/<topic>/kits.md
+```
+
+`--repo`, `--group` and `--input` narrow a run, and `--json` prints the same
+results as JSON. The tool first scans the checkouts in scope, as `inventory`
+does. Then it queries the sources of each input and applies conditions 1 to
+4 in order. It also marks the signals for the review: the releases after the
+candidate, bursts of general-availability releases, OSV advisories against
+the current pins, a withdrawn pin, a manifest rollback, and the candidate's
+`runs.using` for an Action. The "no younger fix" condition and the review stay
+with the agent, and the tool admits nothing. It exits 0 when every input in
+scope is answered and covered, and 1 on an inventory gap, a stale location or
+an unavailable input, each named in the draft. It exits 2 on an invalid
+inventory or scope, a missing checkout or a missing Git.
+
+The tool sends a generic user agent and reaches only the hosts that the
+inventory declares for each source kind. It sends `GITHUB_TOKEN`, when set,
+only to `api.github.com`. A query that fails makes its input unavailable,
+with the reason, and the draft lists it under "Follow-up": the tool never
+guesses an answer. Make that query by hand, with a script under
+`.scratch/<topic>/`, and say so in the record. Distribution security feeds
+(Debian, Alpine, Rocky Linux, Amazon Linux, Ubuntu) are read by the agent.
+
 A check needs direct HTTPS access to the registries and the vendors' sites.
 In an offline or mirror session it is unavailable. The dependency mirror
 also refuses npm metadata larger than its 4 MiB index limit, such as that of
 `@openai/codex` and `opencode-ai`. The unauthenticated GitHub API allows 60
-requests an hour: batch the queries, read raw files where possible, and retry
-a refused query later instead of guessing its answer. Keep the query scripts
-under `.scratch/<topic>/` in the workspace root, and remove them once the
-check is recorded.
+requests an hour, and one run of each group takes about a dozen. Retry a
+refused query later instead of guessing its answer. Remove the scratch
+directory once the check is recorded.
 
 ## Family alignment
 

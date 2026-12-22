@@ -1,0 +1,2981 @@
+{
+ "schema": 1,
+ "repositories": {
+  "products": [
+   "hull-core",
+   "hull-amber",
+   "hull-cobalt",
+   "hull-jade",
+   "hull-opal",
+   "hull-quartz",
+   "hull-slate"
+  ],
+  "kits": [
+   "go-toolchain",
+   "node-toolchain",
+   "python-toolchain",
+   "rust-toolchain",
+   "jvm-toolchain",
+   "openspec-toolchain",
+   "powershell-toolchain",
+   "al2023-systemd-toolchain",
+   "rocky9-systemd-toolchain",
+   "docgen-toolchain"
+  ]
+ },
+ "sources": {
+  "npm": {
+   "hosts": [
+    "registry.npmjs.org"
+   ]
+  },
+  "pypi": {
+   "hosts": [
+    "pypi.org"
+   ]
+  },
+  "github-releases": {
+   "hosts": [
+    "api.github.com"
+   ]
+  },
+  "github-tag": {
+   "hosts": [
+    "api.github.com",
+    "raw.githubusercontent.com"
+   ]
+  },
+  "docker-hub": {
+   "hosts": [
+    "hub.docker.com"
+   ]
+  },
+  "quay": {
+   "hosts": [
+    "quay.io"
+   ]
+  },
+  "oci": {
+   "hosts": [
+    "mcr.microsoft.com",
+    "*.data.mcr.microsoft.com",
+    "public.ecr.aws",
+    "d2glxqk2uabbnd.cloudfront.net",
+    "ghcr.io",
+    "pkg-containers.githubusercontent.com"
+   ]
+  },
+  "nodejs-dist": {
+   "hosts": [
+    "nodejs.org"
+   ]
+  },
+  "go-dl": {
+   "hosts": [
+    "go.dev",
+    "dl.google.com"
+   ]
+  },
+  "rust-channel": {
+   "hosts": [
+    "static.rust-lang.org"
+   ]
+  },
+  "adoptium": {
+   "hosts": [
+    "api.adoptium.net"
+   ]
+  },
+  "powershell-gallery": {
+   "hosts": [
+    "www.powershellgallery.com"
+   ]
+  },
+  "vendor-manifest": {
+   "hosts": [
+    "antigravity-cli-auto-updater-974169037036.us-central1.run.app",
+    "storage.googleapis.com"
+   ]
+  },
+  "http-download": {
+   "hosts": [
+    "acli.atlassian.com"
+   ]
+  },
+  "al2023-mirror": {
+   "hosts": [
+    "cdn.amazonlinux.com"
+   ]
+  },
+  "ubuntu-snapshot": {
+   "hosts": [
+    "snapshot.ubuntu.com"
+   ]
+  },
+  "osv": {
+   "hosts": [
+    "api.osv.dev"
+   ]
+  }
+ },
+ "scan": {
+  "patterns": [
+   {
+    "name": "image-digest",
+    "regex": "(?:@|DIGEST=['\"]?)(?P<pin>sha256:[0-9a-f]{64})"
+   },
+   {
+    "name": "action-commit",
+    "regex": "uses:\\s*[\\w.-]+/[\\w./-]+@(?P<pin>[0-9a-f]{40})"
+   },
+   {
+    "name": "build-arg-version",
+    "regex": "^ARG (?!KIT_)[A-Z0-9_]*VERSION=(?P<pin>\\S+)"
+   },
+   {
+    "name": "shell-version",
+    "regex": "^\\s*(?:export\\s+|local\\s+)?[a-z][a-z0-9_]*_version=['\"]?(?P<pin>\\d+\\.\\d+[\\w.+-]*)"
+   },
+   {
+    "name": "shell-version-upper",
+    "regex": "^\\s*(?:export\\s+)?(?!KIT_)[A-Z][A-Z0-9_]*_VERSION=['\"]?(?P<pin>\\d+\\.\\d+[\\w.+-]*)"
+   },
+   {
+    "name": "recipe-version",
+    "glob": "recipes/*.json",
+    "regex": "\"version\"\\s*:\\s*\"(?P<pin>[^\"]+)\""
+   },
+   {
+    "name": "recipe-source",
+    "glob": "recipes/*.json",
+    "regex": "\"(?:url|image)\"\\s*:\\s*\"(?P<pin>[^\"]+)\""
+   },
+   {
+    "name": "mirror-guid",
+    "regex": "/guids/(?P<pin>[0-9a-f]{64})/"
+   },
+   {
+    "name": "version-file",
+    "glob": ".version",
+    "regex": "^(?P<pin>\\S+)$"
+   },
+   {
+    "name": "snapshot",
+    "regex": "^ARG SNAPSHOT=(?P<pin>\\S+)"
+   },
+   {
+    "name": "package-dependency",
+    "glob": "*package.json",
+    "regex": "\"@?[\\w.-]+(?:/[\\w.-]+)?\"\\s*:\\s*\"(?P<pin>\\d+\\.\\d+\\.\\d+[^\"]*)\""
+   }
+  ],
+  "skip": [
+   {
+    "glob": "*.md",
+    "reason": "Records and guides quote old and current pins; a guide that names a pin follows the apply procedure of its repository."
+   },
+   {
+    "glob": "openspec/*",
+    "reason": "OpenSpec changes, archives and specs record pins of their time."
+   },
+   {
+    "glob": "release-smoke.json",
+    "reason": "The release smoke record names the images it tested."
+   },
+   {
+    "glob": "tests/fixtures/update-check/*",
+    "reason": "The answers of the update check tests are synthetic."
+   },
+   {
+    "glob": "recipes/rocky9-systemd.*.json",
+    "pattern": "recipe-version",
+    "reason": "The recipe version of rocky9-systemd is the kit's own version, not an upstream pin."
+   }
+  ]
+ },
+ "inputs": [
+  {
+   "id": "claude-code",
+   "name": "Claude Code",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "npm `stable` dist-tag",
+   "sources": [
+    {
+     "kind": "npm",
+     "package": "@anthropic-ai/claude-code",
+     "channel": "stable"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md"
+   ],
+   "support": {
+    "end": null,
+    "reason": "The vendor publishes no support window: fixes ship only in new releases, so the line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "hull-amber",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG CLAUDE_CODE_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "codex",
+   "name": "Codex CLI",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "npm `latest` dist-tag",
+   "sources": [
+    {
+     "kind": "npm",
+     "package": "@openai/codex",
+     "channel": "latest"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://github.com/openai/codex/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "The vendor publishes no support window: fixes ship only in new releases, so the line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "hull-jade",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG CODEX_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-jade",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "antigravity-cli",
+   "name": "Antigravity CLI",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "GitHub releases and the Linux update manifest",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "google-antigravity/antigravity-cli"
+    },
+    {
+     "kind": "vendor-manifest",
+     "url": "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
+    }
+   ],
+   "notes": [
+    "https://github.com/google-antigravity/antigravity-cli/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "The vendor publishes no support window: fixes ship only in new releases, so the line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "hull-cobalt",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG AGY_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG AGY_URL_AMD64=https://storage\\.googleapis\\.com/antigravity-public/antigravity-cli/(?P<pin>[0-9.]+)-\\d+/\\S+$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "acli",
+   "name": "ACLI (Rovo Dev)",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "`-stable` builds; `latest` download",
+   "sources": [
+    {
+     "kind": "http-download",
+     "pinned_url": "https://acli.atlassian.com/linux/{pin}/acli_{pin}_linux_amd64.tar.gz",
+     "latest_url": "https://acli.atlassian.com/linux/latest/acli_linux_amd64.tar.gz"
+    }
+   ],
+   "notes": [
+    "https://developer.atlassian.com/cloud/acli/changelog/"
+   ],
+   "support": {
+    "end": null,
+    "reason": "Atlassian publishes no support window for ACLI builds, and announced its deprecation without a date in favor of the Teamwork Graph CLI."
+   },
+   "final_suffix": "-stable",
+   "locations": [
+    {
+     "repo": "hull-opal",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG ACLI_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-opal",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "\"sources\": \\[\"https://acli\\.atlassian\\.com/linux/(?P<pin>[^/\"]+)/\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "pi",
+   "name": "Pi coding agent",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "npm `latest` dist-tag",
+   "sources": [
+    {
+     "kind": "npm",
+     "package": "@earendil-works/pi-coding-agent",
+     "channel": "latest"
+    },
+    {
+     "kind": "github-releases",
+     "repo": "earendil-works/pi",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://github.com/earendil-works/pi/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "The vendor publishes no support window: fixes ship only in new releases, so the line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "hull-quartz",
+     "path": ".version",
+     "form": "version",
+     "pattern": "^(?P<pin>\\d+\\.\\d+\\.\\d+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "group": "products",
+   "table": "Agent CLIs",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "anomalyco/opencode",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+   ],
+   "notes": [
+    "https://github.com/anomalyco/opencode/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "The vendor publishes no support window: fixes ship only in new releases, so the line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "hull-slate",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG OPENCODE_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-slate",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG OPENCODE_URL_AMD64=https://github\\.com/anomalyco/opencode/releases/download/v(?P<pin>[^/]+)/\\S+$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG OPENCODE_URL_ARM64=https://github\\.com/anomalyco/opencode/releases/download/v(?P<pin>[^/]+)/\\S+$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "agent/policies/default.json",
+     "form": "version",
+     "pattern": "^\\s*\"cli\": \"(?P<pin>[^ \"]+)",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "node-runtime-base",
+   "name": "Runtime base `node:24-bookworm-slim`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Node.js 24 on Debian 12, tag `24-bookworm-slim`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/node",
+     "follow": "24-bookworm-slim"
+    }
+   ],
+   "notes": [
+    "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md",
+    "https://www.debian.org/security/",
+    "https://www.debian.org/lts/security/"
+   ],
+   "support": {
+    "end": "2028-04-30",
+    "page": "https://github.com/nodejs/Release/blob/main/schedule.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/node:24-bookworm-slim@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "proxy-python-base",
+   "name": "Proxy base `python:3.11-slim-bookworm`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Python 3.11 on Debian 12, tag `3.11-slim-bookworm`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/python",
+     "follow": "3.11-slim-bookworm"
+    }
+   ],
+   "notes": [
+    "https://docs.python.org/release/3.11/whatsnew/changelog.html",
+    "https://www.debian.org/security/",
+    "https://www.debian.org/lts/security/"
+   ],
+   "support": {
+    "end": "2027-10-01",
+    "page": "https://devguide.python.org/versions/",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "network/Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/python@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "guard-alpine",
+   "name": "Guard compiler `alpine:3.25`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Alpine 3.25, tag `3.25`, with its `amd64` and `arm64` images in the runtime tests",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/alpine",
+     "follow": "3.25"
+    }
+   ],
+   "notes": [
+    "https://alpinelinux.org/posts/",
+    "https://security.alpinelinux.org/branch/3.25-main"
+   ],
+   "support": {
+    "end": "2028-11-01",
+    "page": "https://alpinelinux.org/releases.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "network/guard-build.Containerfile",
+     "form": "index",
+     "pattern": "^FROM docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/test_setup.py",
+     "form": "index",
+     "pattern": "'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'\\)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_network_runtime.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_network_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/test_network_runtime.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tools/windows-validate.ps1",
+     "form": "amd64",
+     "pattern": "^\\s*\\$image = 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})'$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "session-engine",
+   "name": "Session engine `quay.io/podman/stable`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "`-immutable` tags of Podman stable",
+   "sources": [
+    {
+     "kind": "quay",
+     "repository": "podman/stable",
+     "follow": "v{version}-immutable",
+     "line_query": "-immutable",
+     "line_tags": "^v(?P<version>\\d+\\.\\d+\\.\\d+)-immutable$"
+    }
+   ],
+   "notes": [
+    "https://github.com/containers/podman/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "Podman publishes no support window: fixes ship in new releases of the current line."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "launcher/engine/Containerfile",
+     "form": "version",
+     "pattern": "^FROM quay\\.io/podman/stable:v(?P<pin>\\d+\\.\\d+\\.\\d+)-immutable@",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "launcher/engine/Containerfile",
+     "form": "index",
+     "pattern": "^FROM quay\\.io/podman/stable:v\\S+-immutable@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "shellcheck",
+   "name": "ShellCheck image (`tools/shellcheck.sh`)",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "ShellCheck releases, tag `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "koalaman/shellcheck",
+     "follow": "v{version}",
+     "line_query": "v",
+     "line_tags": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-releases",
+     "repo": "koalaman/shellcheck"
+    }
+   ],
+   "notes": [
+    "https://github.com/koalaman/shellcheck/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "ShellCheck publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/shellcheck.sh",
+     "form": "version",
+     "pattern": "^# ShellCheck \\((?P<pin>\\d+\\.\\d+\\.\\d+)\\) in a container",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tools/shellcheck.sh",
+     "form": "amd64",
+     "pattern": "^image=docker\\.io/koalaman/shellcheck@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "powershell-lint-base",
+   "name": "PowerShell check image base `dotnet/runtime-deps:10.0-noble`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": ".NET 10 runtime dependencies on Ubuntu 24.04, tag `10.0-noble`",
+   "sources": [
+    {
+     "kind": "oci",
+     "registry": "mcr.microsoft.com",
+     "repository": "dotnet/runtime-deps",
+     "follow": "10.0-noble"
+    }
+   ],
+   "notes": [
+    "https://github.com/dotnet/dotnet-docker/discussions",
+    "https://ubuntu.com/security/notices"
+   ],
+   "support": {
+    "end": "2028-11-14",
+    "page": "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/powershell.Containerfile",
+     "form": "index",
+     "pattern": "^FROM mcr\\.microsoft\\.com/dotnet/runtime-deps@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "powershell-lint",
+   "name": "PowerShell 7.6 LTS (`tools/powershell.sh`)",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "PowerShell 7.6 LTS releases",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "PowerShell/PowerShell",
+     "versions": "^7\\.6\\."
+    }
+   ],
+   "notes": [
+    "https://github.com/PowerShell/PowerShell/releases"
+   ],
+   "support": {
+    "end": "2028-11-14",
+    "page": "https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/powershell.sh",
+     "form": "version",
+     "pattern": "^pwsh_version=(?P<pin>\\S+)$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "psscriptanalyzer",
+   "name": "PSScriptAnalyzer (`tools/powershell.sh` and CI)",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "PowerShell Gallery releases",
+   "sources": [
+    {
+     "kind": "powershell-gallery",
+     "package": "PSScriptAnalyzer"
+    }
+   ],
+   "notes": [
+    "https://github.com/PowerShell/PSScriptAnalyzer/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "PSScriptAnalyzer publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/powershell.sh",
+     "form": "version",
+     "pattern": "^pssa_version=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "rocky-sample",
+   "name": "Rocky Linux 9 test sample `rockylinux:9-ubi-init`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Rocky Linux 9, tag `9-ubi-init`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "rockylinux/rockylinux",
+     "follow": "9-ubi-init"
+    }
+   ],
+   "notes": [
+    "https://errata.rockylinux.org/"
+   ],
+   "support": {
+    "end": "2032-05-31",
+    "page": "https://docs.rockylinux.org/releases/",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tests/systemd-sample.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/mirror_rpm_runtime.py",
+     "form": "amd64",
+     "pattern": "^ROCKY = 'docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})'$",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tests/fixtures/mirror-molecule/molecule/default/targets.yml",
+     "form": "amd64",
+     "pattern": "image: \"docker\\.io/rockylinux/rockylinux@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "windows-node",
+   "name": "Node.js 24 recipe of `tools/windows-validate.ps1`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Node.js 24 releases",
+   "sources": [
+    {
+     "kind": "nodejs-dist",
+     "versions": "^24\\."
+    }
+   ],
+   "notes": [
+    "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md"
+   ],
+   "support": {
+    "end": "2028-04-30",
+    "page": "https://github.com/nodejs/Release/blob/main/schedule.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/windows-validate.ps1",
+     "form": "version",
+     "pattern": "\"name\": \"validate-node24\", \"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tools/windows-validate.ps1",
+     "form": "version",
+     "pattern": "\"url\": \"https://nodejs\\.org/dist/v(?P<pin>[^/]+)/",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "mirror-validate-al2023",
+   "name": "Amazon Linux 2023 repository of `tools/mirror-validate`",
+   "group": "products",
+   "table": "Base and reference images",
+   "line": "Amazon Linux 2023 `latest` mirror",
+   "sources": [
+    {
+     "kind": "al2023-mirror"
+    }
+   ],
+   "notes": [
+    "https://alas.aws.amazon.com/alas2023.html",
+    "https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes.html"
+   ],
+   "support": {
+    "end": "2029-06-30",
+    "page": "https://docs.aws.amazon.com/linux/al2023/ug/release-cadence.html",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "tools/mirror-validate.sh",
+     "form": "guid",
+     "pattern": "^al2023_path=\"al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "tools/mirror-validate.ps1",
+     "form": "guid",
+     "pattern": "^\\$al2023Path = 'al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": false
+    },
+    {
+     "repo": "hull-core",
+     "path": "tools/mirror-validate.ps1",
+     "form": "guid",
+     "pattern": "\"base_url\": \"https://cdn\\.amazonlinux\\.com/al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-checkout",
+   "name": "`actions/checkout` (products)",
+   "group": "products",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/checkout",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/checkout"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/checkout/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "uses: actions/checkout@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-setup-python",
+   "name": "`actions/setup-python` (products)",
+   "group": "products",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/setup-python",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/setup-python"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/setup-python/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "uses: actions/setup-python@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-attest-build-provenance",
+   "name": "`actions/attest-build-provenance` (products)",
+   "group": "products",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/attest-build-provenance",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/attest-build-provenance"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/attest-build-provenance/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": ".github/workflows/release.yml",
+     "form": "version",
+     "pattern": "uses: actions/attest-build-provenance@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-checkout-kits",
+   "name": "`actions/checkout` (kits, through `toolchain-kit`)",
+   "group": "kits",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/checkout",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/checkout"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/checkout/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "uses: actions/checkout@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-setup-python-kits",
+   "name": "`actions/setup-python` (kits, through `toolchain-kit`)",
+   "group": "kits",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/setup-python",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/setup-python"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/setup-python/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "uses: actions/setup-python@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "actions-attest-build-provenance-kits",
+   "name": "`actions/attest-build-provenance` (kits, through `toolchain-kit`)",
+   "group": "kits",
+   "table": "GitHub Actions",
+   "line": "GitHub releases `vX.Y.Z`",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "actions/attest-build-provenance",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "github-tag",
+     "repo": "actions/attest-build-provenance"
+    }
+   ],
+   "notes": [
+    "https://github.com/actions/attest-build-provenance/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "GitHub publishes no support window for Action releases; a release line ends when its runtime (`runs.using`) leaves the runners."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": true
+    },
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/release.yml",
+     "form": "version",
+     "pattern": "uses: actions/attest-build-provenance@[0-9a-f]{40} # v(?P<pin>\\S+)",
+     "owner": true
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "psscriptanalyzer-kits",
+   "name": "PSScriptAnalyzer (kit CI and `powershell-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "PowerShell Gallery releases",
+   "sources": [
+    {
+     "kind": "powershell-gallery",
+     "package": "PSScriptAnalyzer"
+    }
+   ],
+   "notes": [
+    "https://github.com/PowerShell/PSScriptAnalyzer/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "PSScriptAnalyzer publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "hull-core",
+     "path": "toolchain-kit/.github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "go-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "node-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "python-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG PSSA_VERSION=(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "build.sh",
+     "form": "version",
+     "pattern": "^PSSA_VERSION='(?P<pin>[^']+)'$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "tests/smoke.sh",
+     "form": "version",
+     "pattern": "^EXPECTED_PSSA_VERSION=\"(?P<pin>[^\"]+)\"$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "powershell-kit",
+   "name": "PowerShell 7.6 LTS (`powershell-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "PowerShell 7.6 LTS releases",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "PowerShell/PowerShell",
+     "versions": "^7\\.6\\."
+    }
+   ],
+   "notes": [
+    "https://github.com/PowerShell/PowerShell/releases"
+   ],
+   "support": {
+    "end": "2028-11-14",
+    "page": "https://learn.microsoft.com/en-us/powershell/scripting/install/powershell-support-lifecycle",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "powershell-toolchain",
+     "path": "Containerfile",
+     "form": "version",
+     "pattern": "^ARG POWERSHELL_VERSION=(?P<pin>\\S+)$",
+     "owner": true
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "build.sh",
+     "form": "version",
+     "pattern": "^POWERSHELL_VERSION='(?P<pin>[^']+)'$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "tests/smoke.sh",
+     "form": "version",
+     "pattern": "^EXPECTED_PWSH_VERSION=\"(?P<pin>[^\"]+)\"$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "powershell-kit-base",
+   "name": "`dotnet/runtime-deps:10.0-noble` (`powershell-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": ".NET 10 runtime dependencies on Ubuntu 24.04, tag `10.0-noble`",
+   "sources": [
+    {
+     "kind": "oci",
+     "registry": "mcr.microsoft.com",
+     "repository": "dotnet/runtime-deps",
+     "follow": "10.0-noble"
+    }
+   ],
+   "notes": [
+    "https://github.com/dotnet/dotnet-docker/discussions",
+    "https://ubuntu.com/security/notices"
+   ],
+   "support": {
+    "end": "2028-11-14",
+    "page": "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "powershell-toolchain",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM mcr\\.microsoft\\.com/dotnet/runtime-deps@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^ARG BASE_DIGEST=(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "build.sh",
+     "form": "index",
+     "pattern": "^BASE_DIGEST='(?P<pin>sha256:[0-9a-f]{64})'$",
+     "owner": false
+    },
+    {
+     "repo": "powershell-toolchain",
+     "path": "tests/smoke.sh",
+     "form": "index",
+     "pattern": "^EXPECTED_BASE_DIGEST=\"(?P<pin>sha256:[0-9a-f]{64})\"$",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "go",
+   "name": "Go 1.27 (`go-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Go 1.27 releases, image tag `1.27`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/golang",
+     "follow": "1.27"
+    },
+    {
+     "kind": "go-dl",
+     "versions": "^1\\.27\\."
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://go.dev/doc/devel/release"
+   ],
+   "support": {
+    "end": null,
+    "reason": "Go supports each major release until two newer major releases exist, so Go 1.27 ends when Go 1.29 is released, on no fixed date (https://go.dev/doc/devel/release#policy)."
+   },
+   "locations": [
+    {
+     "repo": "go-toolchain",
+     "path": "recipes/go.x86_64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "go-toolchain",
+     "path": "recipes/go.aarch64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": "recipes/go.x86_64.json",
+     "form": "index",
+     "pattern": "\"image\": \"docker\\.io/library/golang@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "go-toolchain",
+     "path": "recipes/go.aarch64.json",
+     "form": "arm64",
+     "pattern": "\"image\": \"docker\\.io/library/golang@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "go-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "index",
+     "pattern": "recipe\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/golang@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    },
+    {
+     "repo": "go-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "arm64",
+     "pattern": "arm\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/golang@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "temurin-21",
+   "name": "Eclipse Temurin 21 (`jvm-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Temurin 21 GA releases, image tag `21-jdk`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/eclipse-temurin",
+     "follow": "21-jdk"
+    },
+    {
+     "kind": "adoptium",
+     "feature": 21
+    }
+   ],
+   "notes": [
+    "https://adoptium.net/temurin/release-notes/"
+   ],
+   "support": {
+    "end": "2031-09-01",
+    "page": "https://adoptium.net/support/",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/java21.x86_64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/java21.aarch64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/java21.x86_64.json",
+     "form": "index",
+     "pattern": "\"image\": \"docker\\.io/library/eclipse-temurin@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/java21.aarch64.json",
+     "form": "arm64",
+     "pattern": "\"image\": \"docker\\.io/library/eclipse-temurin@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "index",
+     "pattern": "java\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/eclipse-temurin@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "arm64",
+     "pattern": "java_arm\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/eclipse-temurin@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "maven-3.9",
+   "name": "Maven 3.9 (`jvm-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Maven 3.9 on Temurin 21, tags `3.9.x-eclipse-temurin-21`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/maven",
+     "follow": "3.9-eclipse-temurin-21",
+     "line_query": "-eclipse-temurin-21",
+     "line_tags": "^(?P<version>3\\.9\\.\\d+)-eclipse-temurin-21$"
+    }
+   ],
+   "notes": [
+    "https://maven.apache.org/docs/history.html"
+   ],
+   "support": {
+    "end": null,
+    "reason": "Apache Maven publishes no end date for the 3.9 line."
+   },
+   "locations": [
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/maven3.9.x86_64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/maven3.9.aarch64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/maven3.9.x86_64.json",
+     "form": "index",
+     "pattern": "\"image\": \"docker\\.io/library/maven@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "recipes/maven3.9.aarch64.json",
+     "form": "arm64",
+     "pattern": "\"image\": \"docker\\.io/library/maven@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "index",
+     "pattern": "maven\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/maven@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    },
+    {
+     "repo": "jvm-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "arm64",
+     "pattern": "maven_arm\\['sources'\\], \\[\\{\\n\\s+'image': 'docker\\.io/library/maven@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "node-24-kits",
+   "name": "Node.js 24 (`node-toolchain`, `openspec-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Node.js 24 releases",
+   "sources": [
+    {
+     "kind": "nodejs-dist",
+     "versions": "^24\\."
+    }
+   ],
+   "notes": [
+    "https://github.com/nodejs/node/blob/main/doc/changelogs/CHANGELOG_V24.md"
+   ],
+   "support": {
+    "end": "2028-04-30",
+    "page": "https://github.com/nodejs/Release/blob/main/schedule.json",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "node-toolchain",
+     "path": "recipes/node24.x86_64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": true
+    },
+    {
+     "repo": "node-toolchain",
+     "path": "recipes/node24.aarch64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": "recipes/openspec.x86_64.json",
+     "form": "version",
+     "pattern": "\"url\": \"https://nodejs\\.org/dist/v(?P<pin>[^/]+)/[^\"]+\"",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": "recipes/openspec.aarch64.json",
+     "form": "version",
+     "pattern": "\"url\": \"https://nodejs\\.org/dist/v(?P<pin>[^/]+)/[^\"]+\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "cpython-3.13",
+   "name": "CPython 3.13 standalone build (`python-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "`python-build-standalone` releases (date tags)",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "astral-sh/python-build-standalone",
+     "tag": "^(?P<version>\\d{8})$",
+     "per_page": 10
+    }
+   ],
+   "notes": [
+    "https://github.com/astral-sh/python-build-standalone/releases"
+   ],
+   "support": {
+    "end": "2029-10-01",
+    "page": "https://devguide.python.org/versions/",
+    "read": "2026-12-22"
+   },
+   "scheme": "date",
+   "pin_id": "\\+(?P<id>\\d{8})$",
+   "locations": [
+    {
+     "repo": "python-toolchain",
+     "path": "recipes/python3.13.x86_64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": true
+    },
+    {
+     "repo": "python-toolchain",
+     "path": "recipes/python3.13.aarch64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "rust-stable",
+   "name": "Rust stable (`rust-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Rust stable channel",
+   "sources": [
+    {
+     "kind": "rust-channel"
+    }
+   ],
+   "notes": [
+    "https://github.com/rust-lang/rust/blob/master/RELEASES.md"
+   ],
+   "support": {
+    "end": null,
+    "reason": "Rust supports only the newest stable release; a line has no dated end."
+   },
+   "locations": [
+    {
+     "repo": "rust-toolchain",
+     "path": "recipes/rust.x86_64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": true
+    },
+    {
+     "repo": "rust-toolchain",
+     "path": "recipes/rust.aarch64.json",
+     "form": "version",
+     "pattern": "(?s)\"version\": \"(?P<pin>[^\"]+)\".*\\.tar\\.(?:xz|gz)\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "openspec",
+   "name": "OpenSpec (`openspec-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "npm `latest` dist-tag",
+   "sources": [
+    {
+     "kind": "npm",
+     "package": "@fission-ai/openspec",
+     "channel": "latest"
+    },
+    {
+     "kind": "github-releases",
+     "repo": "Fission-AI/OpenSpec",
+     "tag": "^v(?P<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://github.com/Fission-AI/OpenSpec/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "OpenSpec publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "openspec-toolchain",
+     "path": "recipes/openspec.x86_64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": "recipes/openspec.aarch64.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": false
+    },
+    {
+     "repo": "openspec-toolchain",
+     "path": "bundle/package.json",
+     "form": "version",
+     "pattern": "\"@fission-ai/openspec\": \"(?P<pin>[^\"]+)\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "openspec-lock",
+   "name": "OpenSpec bundle lock (`openspec-toolchain`)",
+   "group": "kits",
+   "table": "Locked packages",
+   "line": "the npm tree locked by `bundle/package-lock.json`",
+   "sources": [
+    {
+     "kind": "npm"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://osv.dev/list?ecosystem=npm"
+   ],
+   "support": {
+    "end": null,
+    "reason": "npm packages publish no support windows; the lock follows the OpenSpec release."
+   },
+   "locations": [
+    {
+     "repo": "openspec-toolchain",
+     "path": "bundle/package-lock.json",
+     "form": "lock",
+     "parser": "npm-lock",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "al2023-image",
+   "name": "`amazonlinux:2023` (`al2023-systemd-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Amazon Linux 2023, Public ECR tag `2023`",
+   "sources": [
+    {
+     "kind": "oci",
+     "registry": "public.ecr.aws",
+     "repository": "amazonlinux/amazonlinux",
+     "follow": "2023"
+    }
+   ],
+   "notes": [
+    "https://alas.aws.amazon.com/alas2023.html",
+    "https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes.html"
+   ],
+   "support": {
+    "end": "2029-06-30",
+    "page": "https://docs.aws.amazon.com/linux/al2023/ug/release-cadence.html",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^FROM public\\.ecr\\.aws/amazonlinux/amazonlinux@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "al2023-mirror",
+   "name": "Amazon Linux 2023 repository (`al2023-systemd-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Amazon Linux 2023 `latest` mirror",
+   "sources": [
+    {
+     "kind": "al2023-mirror"
+    }
+   ],
+   "notes": [
+    "https://alas.aws.amazon.com/alas2023.html",
+    "https://docs.aws.amazon.com/linux/al2023/release-notes/relnotes.html"
+   ],
+   "support": {
+    "end": "2029-06-30",
+    "page": "https://docs.aws.amazon.com/linux/al2023/ug/release-cadence.html",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": "mirrors/al2023.x86_64.json",
+     "form": "guid",
+     "pattern": "\"base_url\": \"https://cdn\\.amazonlinux\\.com/al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": true
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": "mirrors/al2023.aarch64.json",
+     "form": "guid",
+     "pattern": "\"base_url\": \"https://cdn\\.amazonlinux\\.com/al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": false
+    },
+    {
+     "repo": "al2023-systemd-toolchain",
+     "path": "tests/build_ps1_tests.ps1",
+     "form": "guid",
+     "pattern": "^\\$expectedCoreUrl = 'https://cdn\\.amazonlinux\\.com/al2023/core/guids/(?P<pin>[0-9a-f]{64})/",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "rocky-9-kits",
+   "name": "`rockylinux:9-ubi-init` (`rocky9-systemd-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Rocky Linux 9, tag `9-ubi-init`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "rockylinux/rockylinux",
+     "follow": "9-ubi-init"
+    }
+   ],
+   "notes": [
+    "https://errata.rockylinux.org/"
+   ],
+   "support": {
+    "end": "2032-05-31",
+    "page": "https://docs.rockylinux.org/releases/",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "recipes/rocky9-systemd.x86_64.json",
+     "form": "amd64",
+     "pattern": "\"images\": \\[\\s*\"docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "recipes/rocky9-systemd.aarch64.json",
+     "form": "arm64",
+     "pattern": "\"images\": \\[\\s*\"docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": true
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "recipes/rocky9-systemd.x86_64.json",
+     "form": "amd64",
+     "pattern": "\"/bin/sh\",\\s*\"docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "recipes/rocky9-systemd.aarch64.json",
+     "form": "arm64",
+     "pattern": "\"/bin/sh\",\\s*\"docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "amd64",
+     "pattern": "^PINNED_IMAGE = \\(\\n\\s+'docker\\.io/rockylinux/rockylinux:9-ubi-init'\\n\\s+'@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    },
+    {
+     "repo": "rocky9-systemd-toolchain",
+     "path": "tests/test_build_sh.py",
+     "form": "arm64",
+     "pattern": "^PINNED_ARM64_IMAGE = \\(\\n\\s+'docker\\.io/rockylinux/rockylinux:9-ubi-init'\\n\\s+'@(?P<pin>sha256:[0-9a-f]{64})'",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "ubuntu-24.04",
+   "name": "`ubuntu:24.04` (`docgen-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "Ubuntu 24.04, tag `24.04`",
+   "sources": [
+    {
+     "kind": "docker-hub",
+     "repository": "library/ubuntu",
+     "follow": "24.04"
+    }
+   ],
+   "notes": [
+    "https://ubuntu.com/security/notices"
+   ],
+   "support": {
+    "end": "2029-05-01",
+    "page": "https://ubuntu.com/about/release-cycle",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "docgen-toolchain",
+     "path": "Containerfile",
+     "form": "index",
+     "pattern": "^ARG BASE_DIGEST=(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": "tests/host/test_build_sh.py",
+     "form": "index",
+     "pattern": "\"ARG BASE_DIGEST=(?P<pin>sha256:[0-9a-f]{64})\"",
+     "owner": false
+    }
+   ]
+  },
+  {
+   "id": "ubuntu-snapshot",
+   "name": "Ubuntu archive snapshot (`docgen-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "daily snapshots of `noble-updates` and `noble-security`",
+   "sources": [
+    {
+     "kind": "ubuntu-snapshot",
+     "suites": [
+      "noble-updates",
+      "noble-security"
+     ]
+    }
+   ],
+   "notes": [
+    "https://ubuntu.com/security/notices"
+   ],
+   "support": {
+    "end": "2029-05-01",
+    "page": "https://ubuntu.com/about/release-cycle",
+    "read": "2026-12-22"
+   },
+   "locations": [
+    {
+     "repo": "docgen-toolchain",
+     "path": "Containerfile",
+     "form": "snapshot",
+     "pattern": "^ARG SNAPSHOT=(?P<pin>\\S+)$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "uv-image",
+   "name": "`uv` image (`docgen-toolchain/tools/lock.sh`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "uv releases, GHCR tag `X.Y.Z-python3.12-trixie-slim`",
+   "sources": [
+    {
+     "kind": "oci",
+     "registry": "ghcr.io",
+     "repository": "astral-sh/uv",
+     "follow": "{version}-python3.12-trixie-slim"
+    },
+    {
+     "kind": "github-releases",
+     "repo": "astral-sh/uv"
+    }
+   ],
+   "notes": [
+    "https://github.com/astral-sh/uv/releases"
+   ],
+   "support": {
+    "end": null,
+    "reason": "uv publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "docgen-toolchain",
+     "path": "tools/lock.sh",
+     "form": "version",
+     "pattern": "^# uv (?P<pin>\\d+\\.\\d+\\.\\d+) with Python",
+     "owner": true
+    },
+    {
+     "repo": "docgen-toolchain",
+     "path": "tools/lock.sh",
+     "form": "index",
+     "pattern": "^UV_IMAGE=ghcr\\.io/astral-sh/uv@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": true
+    }
+   ]
+  },
+  {
+   "id": "docgen-lock",
+   "name": "docgen Python lock (`docgen-toolchain`)",
+   "group": "kits",
+   "table": "Locked packages",
+   "line": "the PyPI packages locked by `image/requirements.lock`",
+   "sources": [
+    {
+     "kind": "pypi"
+    },
+    {
+     "kind": "osv"
+    }
+   ],
+   "notes": [
+    "https://osv.dev/list?ecosystem=PyPI"
+   ],
+   "support": {
+    "end": null,
+    "reason": "PyPI packages publish no support windows; each locked package moves on its own release."
+   },
+   "locations": [
+    {
+     "repo": "docgen-toolchain",
+     "path": "image/requirements.lock",
+     "form": "lock",
+     "parser": "requirements-lock",
+     "owner": true
+    }
+   ]
+  }
+ ]
+}

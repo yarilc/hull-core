@@ -226,8 +226,9 @@ secrets) are skipped; a writable `/run/secrets` still stops startup.
 Provider mode retains exactly one bootstrap-verified preconnected data channel
 to its protected session proxy; offline retains none. A versioned bounded
 multiplex protocol supports repeated/concurrent independently authorized tunnels.
-The relay is confined. Its non-dumpable relay worker is a child of the guard,
-so the application can neither list its descriptors nor open its memory. No
+The relay is confined. The relay worker is non-dumpable and a child of the
+guard, not of the application, so the application can neither list its
+descriptors nor open its memory. No
 unfiltered supervisor remains, and neither proxy nor protocol sends host
 descriptors or exposes administration. The guard stays as
 the container's confined init: it runs the application as a child in the

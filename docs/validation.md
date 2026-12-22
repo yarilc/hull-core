@@ -44,8 +44,8 @@ map sha256 8219f96c605262d19e594a56823e48a248eb02e950c80f8467145236d72efea9
 | `python3 -B tools/parallel_tests.py test_alignment` | All 30 cases passed. |
 | Guard toolchain and runtime images | Built from the pinned inputs with the optional `build-ca` secret. The toolchain was `325230d0c645` and the runtime image was `6298814826e8`. The compiled guard measured `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`. |
 | `--guard`, relay and the two guard observer cases | All three passed under the production guard. |
-| `--guard`, remaining cases that fit two containers | 18 passed and two reproduced known session limitations on `main` at `e7e104d`. |
-| Relay test sensitivity | In a disposable clone with the relay worker's `PR_SET_DUMPABLE` call removed, the new case failed at the expected `/proc/<pid>/fd` assertion. The clone was removed. The design's “Spike” section records the earlier stand-in run and its control. |
+| `--guard`, remaining cases that fit two containers | 18 passed: 16 runtime cases and the two source checks. Two runtime cases reproduced known session limitations on `main` at `e7e104d`. |
+| Relay test sensitivity | In a disposable clone with the relay worker's `PR_SET_DUMPABLE` call removed, the new case failed at the expected `/proc/<pid>/fd` assertion. The clone was removed. The design's "Spike" section records the earlier stand-in run and its control. |
 
 Unavailable in the session:
 

@@ -300,7 +300,8 @@ CHECK_INPUTS = {
            {'support': {'end': '2026-12-01', 'page': 'https://fixture.test/go-policy', 'read': '2026-12-22'}}),
     'rust': ('kits', 'Kit components', [{'kind': 'rust-channel'}], {'version': '1.89.0'},
              {'support': {'end': '2028-01-01', 'page': 'https://fixture.test/rust', 'read': '2026-12-22'}}),
-    'temurin': ('kits', 'Kit components', [{'kind': 'adoptium', 'feature': 21}], {'version': '21.0.5.1'}, {}),
+    'temurin': ('kits', 'Kit components', [{'kind': 'adoptium', 'feature': 21}], {'version': '21.0.5.1'},
+                {'name': f'Temurin 21 (`{KIT}`)'}),
     'mirror': ('kits', 'Kit components', [{'kind': 'al2023-mirror'}], {'guid': 'e1' * 32}, {}),
     'snapshot': ('kits', 'Kit components', [{'kind': 'ubuntu-snapshot', 'suites': ['noble-security']}],
                  {'snapshot': '20261219T000000Z'}, {}),
@@ -603,6 +604,10 @@ class CheckTests(FixtureWorkspace):
         for text in ('review: candidate', 'keep: nothing newer', 'keep: no candidate yet'):
             self.assertIn(text, out)
         self.assertNotIn('admit', out.lower())
+        # The owner's repository follows the name, unless the name already gives it.
+        self.assertIn(f'| burst (`{CORE}`) |', out)
+        self.assertIn(f'| Temurin 21 (`{KIT}`) |', out)
+        self.assertNotIn(f'(`{KIT}`) (`{KIT}`)', out)
 
     def test_support_windows_are_reported(self):
         _, _, data, _ = self.run_json()

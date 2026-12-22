@@ -1737,7 +1737,8 @@ def print_draft(report, entries):
             if data['table'] != table:
                 continue
             entry = by_id[data['id']]
-            label = f'{entry["name"]} (`{owner_repo(entry)}`)'
+            owner = f'`{owner_repo(entry)}`'
+            label = entry['name'] if owner in entry['name'] else f'{entry["name"]} ({owner})'
             if 'packages' not in data:
                 print(row_text(label, pins_text(data['pins']), data))
                 continue

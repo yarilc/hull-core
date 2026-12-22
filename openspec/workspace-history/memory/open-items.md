@@ -246,16 +246,20 @@ line in each kit's `docs/validation.md`).
 - Records: the follow-up list of "Release `hull-ref-19`" in `hull-core`, and
   each wrapper's adoption record.
 
-## Session engine performance (not started; start only when the user asks)
+## `tune-session-engine-capacity` follow-up
 
-- **Task cliff:** at about six parallel systemd targets, the engine API stopped
-  answering when it reached its limit of 921 tasks.
-- **CPU budget:** the engine gets the sandbox's CPU limit minus 2. In the macOS
-  benchmark, the CPU-bound write step doubled at four targets.
-- Sources: the Non-Goals of the archived change
-  `2026-12-16-use-native-overlay-in-session-engine`, which leaves both budgets
-  to separate changes, and `hull-core` `docs/validation.md`, "macOS upgrade
-  with hull-core as the canary".
+- The [validation record](../../../docs/validation.md#change-tune-session-engine-capacity-2026-12-22)
+  tracks the before-and-after exec test, the macOS canary and sustained exec
+  runs, Docker-compatible exec status, the WSL and native Linux release runs,
+  and adoption by the wrappers.
+
+## Default task limit for nested containers (candidate change)
+
+- Spike S4 in the [session engine capacity record](../../../docs/validation.md#change-tune-session-engine-capacity-2026-12-22)
+  found that the nested `pids_limit = 512` default did not apply. This conflicts
+  with "Nested engine defaults and PID-namespace-safe reconciliation" in the
+  `session-container-engine` capability. An explicit `--pids-limit=512`
+  applied on the same engine.
 
 ## macOS runtime harness defects (candidate change, not started)
 

@@ -59,16 +59,26 @@ def recipe_violations(recipe):
 
 def configuration_violations(text):
     found = []
-    settings = dict(re.findall(r'(?m)^\s*([a-z_]+)\s*=\s*(.+?)\s*$', text))
+    settings = {}
+    table = ''
+    for line in text.splitlines():
+        heading = re.fullmatch(r'\s*\[([^]]+)\]\s*(?:#.*)?', line)
+        if heading:
+            table = heading[1]
+        setting = re.fullmatch(r'\s*([a-z_]+)\s*=\s*(.+?)\s*', line)
+        if setting:
+            settings[table, setting[1]] = setting[2]
     for key in ('netns', 'pidns', 'ipcns', 'utsns', 'userns', 'cgroupns', 'cgroups', 'volumes', 'mounts'):
-        if key in settings:
+        if any(name == key for _, name in settings):
             found.append(key + ' must keep the rootless default')
-    if settings.get('log_driver') != '"k8s-file"':
+    if settings.get(('containers', 'log_driver')) != '"k8s-file"':
         found.append('log_driver must be k8s-file')
-    if settings.get('label') != 'false':
+    if settings.get(('containers', 'label')) != 'false':
         found.append('label must be false for nested containers')
-    if settings.get('runtime') != '"crun"':
+    if settings.get(('engine', 'runtime')) != '"crun"':
         found.append('runtime must be crun')
+    if settings.get(('engine', 'exit_command_delay')) != '15':
+        found.append('[engine] must set exit_command_delay = 15')
     return found
 
 
@@ -107,6 +117,18 @@ class EngineRecipeTests(unittest.TestCase):
         self.assertTrue(configuration_violations(self.configuration.replace('k8s-file', 'journald')))
         self.assertTrue(configuration_violations(self.configuration.replace('label = false\n', '')))
         self.assertTrue(configuration_violations(self.configuration.replace('label = false', 'label = true')))
+
+    def test_exec_cleanup_delay_must_be_set_in_the_engine_table(self):
+        base = re.sub(r'(?m)^exit_command_delay = .*\n', '', self.configuration)
+        expected = '[engine] must set exit_command_delay = 15'
+        cases = {
+            'missing': base,
+            'wrong value': base.replace('[engine]\n', '[engine]\nexit_command_delay = 300\n'),
+            'wrong table': base.replace('[containers]\n', '[containers]\nexit_command_delay = 15\n'),
+        }
+        for name, configuration in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(configuration_violations(configuration), [expected])
 
     def test_build_context_admits_only_engine_inputs(self):
         ignore = (ENGINE / '.containerignore').read_text().splitlines()

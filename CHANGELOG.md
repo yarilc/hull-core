@@ -61,6 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Nested task limits.** The engine's `containers.conf` no longer sets the
+  `pids_limit` that the engine ignored. `docs/toolchains.md` states that nested
+  containers have no default task limit, and how to limit one of them.
 - Advanced setup correctly explains shared state for profiles without shared
   directories.
 

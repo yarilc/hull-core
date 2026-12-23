@@ -1048,7 +1048,8 @@ echo SYSTEMD_OK
 
     def test_engine_cgroup_delegation_in_sessions(self):
         # support-nested-systemd-containers: Delegated engine cgroup subtree / Explicit limits for
-        # nested containers / Engine startup step / Ineligible engines are announced.
+        # nested containers / align-nested-task-limit: Nested containers have no default task
+        # limit / Engine startup step / Ineligible engines are announced.
         reason = self.eligibility()
         if reason is not None:
             # An ineligible engine: the session starts, and nested limits fail.
@@ -1074,6 +1075,8 @@ if limits=$(podman run --rm --network=none --memory=64m --pids-limit=32 localhos
 else
   echo "NESTED_LIMITS refused"
 fi
+podman run --rm --network=none localhost/hull-test-sample:1 \
+  sh -c 'if [ -e /sys/fs/cgroup/pids.max ]; then echo "NESTED_DEFAULT_PIDS $(cat /sys/fs/cgroup/pids.max)"; else echo "NESTED_DEFAULT_PIDS absent"; fi'
 echo SESSION_READY
 while [ ! -e .inspected ]; do sleep 0.2; done
 echo DELEGATION_SESSION_OK
@@ -1116,6 +1119,7 @@ echo DELEGATION_SESSION_OK
         self.assertGreaterEqual(len(nested), 2, output)
         self.assertTrue(all(result.endswith(':denied') for result in nested), nested)
         self.assertIn('NESTED_LIMITS 67108864 32' if limited else 'NESTED_LIMITS refused', output)
+        self.assertIn('NESTED_DEFAULT_PIDS max' if 'pids' in controllers else 'NESTED_DEFAULT_PIDS absent', output)
         self.assertEqual(self.engines(), [])
 
     def test_live_image_and_isolated_concurrent_sessions(self):

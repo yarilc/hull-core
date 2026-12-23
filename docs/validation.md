@@ -1,5 +1,99 @@
 # Validation record
 
+## Change `align-nested-task-limit` (2026-12-23)
+
+The session engine's `containers.conf` no longer sets `pids_limit = 512`.
+Nested containers have no default task limit of their own; the engine's task
+budget bounds them together, and one container that keeps forking can use all
+of it. `--pids-limit=<n>` limits one nested container where the engine has the
+`pids` controller. The recipe check refuses `pids_limit` in any table, and
+`SessionEngineTests` checks the default nested run.
+
+Design spikes S1 through S3 read Podman v6.2.1 and `go.podman.io/common`
+v0.70.0 and measured the session engine on 2026-12-23:
+
+- S1: `Config.PidsLimit()` returns 0 when the engine is rootless and
+  `Engine.CgroupManager` is not `systemd`. The server adds a pids limit only
+  when that value is nonzero, so neither the Podman API nor the
+  Docker-compatible API gave nested containers a default, whatever
+  `containers.conf` sets. The session engine is rootless with `cgroupfs`.
+- S2: none of the other settings read gave nested containers a default.
+  `cgroup_conf` was not applied by the server, and the client's
+  `--cgroup-conf` flag defaults to an empty list.
+- S3: on the session's Podman 6.2.1 engine (`rootless=true manager=cgroupfs
+  controllers=[cpu io memory pids] cgroup=v2`), a nested container without a
+  limit reported `pids.max` as `max`; with `--pids-limit=512` it reported
+  `512`, and `podman create` without a limit followed by `podman inspect`
+  reported `HostConfig.PidsLimit` as `0`.
+
+On 2026-12-23 the operator chose to align the requirement with the engine's
+own task budget instead of applying a per-container default through another
+mechanism.
+
+Verification ran on Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, with
+Python 3.11.2, OpenSpec 2.4.1 and a `virtiofs` checkout. Host Python and Podman
+client 4.3.1 used the rootless Podman 6.2.1 service over loopback TCP
+(`cgroupfs`, cgroup v2, controllers `[cpu io memory pids]`). Independent unit
+groups ran in subagents on a cheaper, faster model with separate prepared
+scripts, logs and private scratch directories; every report was checked
+against its log. `HULL_TEST_TMPDIR` stayed on the workspace mount, and native
+`TMPDIR` was on `/hull-scratch` for `test_launcher` and the other groups. The
+macOS guest group ran with the session's `XDG_*` variables unset.
+
+At `1bd2aaa` (after tracking the change), `python3 -I tools/select-tests.py
+main HEAD` printed:
+
+```text
+12 changed paths since main to HEAD, tier default
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_engine test_image_pins test_launcher test_macos_launcher test_propagate test_release_packaging test_render_docs test_runtime test_setup test_update_check test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_engine.py tests/test_runtime.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-nested-task-limit --strict
+Runner modes:
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --network -k test_offline_session_engine_has_no_external_path
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+| Check | Result |
+| --- | --- |
+| Recipe check | `test_engine` failed against the original `containers.conf` with the `pids_limit must stay unset: rootless Podman on cgroupfs ignores it` violation; the new `pids_limit` cases passed. After the edit, 91 tests in `test_engine`, `test_image_pins` and `test_update_check` passed. |
+| Runtime probe and syntax | The design probe, run against the session engine with `localhost/al2023-systemd:1.1.0` in place of the sample, printed `NESTED_DEFAULT_PIDS max` (exit 0). `python3 -B -m py_compile tests/test_runtime.py` passed. The case still starts one nested container at a time. |
+| Documentation checks | `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py` and `git diff --check` passed; the rendered "Nested task limits" bullet matches the scenario "Nested task limits documented". |
+| Unit group 1 | 199 tests in `test_alignment`, `test_engine`, `test_image_pins`, `test_macos_launcher`, `test_release_packaging`, `test_update_check` and `test_verify_published_release` passed. |
+| `test_launcher` (group 2) | 175 tests: 14 failures, 34 skipped. The failures were three process-rlimit cases (the agent and both entry layouts; the rootless `cgroupfs` engine delegates no `pids` controller), two SELinux labeling cases, and nine mirror/provider/netlog cases denied by `AF_UNIX` (`Operation not permitted`). |
+| `test_propagate` and `test_render_docs` | 52 and 14 tests passed, respectively. |
+| `test_setup` and `test_runtime` | 167 tests: one failure, three errors and 32 skipped. The four failed results were two `OSError: [Errno 9] Bad file descriptor` errors writing a command file, one `AF_UNIX` `PermissionError` in socket validation, and the SELinux smoke label subtest. All 32 `RuntimeTests` skipped because `HULL_RUNTIME_TESTS` was unset. These are session environment failures; the changed cases passed. |
+| Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, `openspec validate align-nested-task-limit --strict` and `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-nested-task-limit` passed. |
+| Python 3.9 compile | Passed: Python 3.9.25 in the Rocky Linux 9 image `459155a169a0` with `--network=none` compiled `tests/test_engine.py` and `tests/test_runtime.py` (`COMPILE_OK`). |
+| Engine image preparation | Unavailable: `podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine` exited 125 with `quay.io/podman/stable@sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896: image not known`; the pinned base is absent and the session cannot resolve the registry. |
+| Runtime modes | Unavailable: `bash tests/run-runtime.sh --qualification`, `bash tests/run-runtime.sh` and `bash tests/run-runtime.sh --network -k test_offline_session_engine_has_no_external_path` each exited 125 because `localhost/hull-core:latest` is absent from the engine and the localhost registry refused connections; `localhost/hull-core-guard-toolchain:development` is absent too, and the pinned bases cannot be pulled. `SessionEngineTests` and the network engine case did not run. |
+
+Follow-up after closure:
+
+- In the next product release's host runs on WSL (`x86_64`) and on the macOS
+  Podman Machine (`aarch64`), run `test_engine_cgroup_delegation_in_sessions`
+  with the engine cases. Where `pids` is among the delegated controllers,
+  expect `NESTED_DEFAULT_PIDS max`; elsewhere expect `NESTED_DEFAULT_PIDS
+  absent`. `NESTED_LIMITS` must not change.
+- Build `localhost/hull-core-engine:latest` and run the selected runtime modes
+  where `localhost/hull-core:latest`,
+  `localhost/hull-core-guard-toolchain:development` and the pinned bases are
+  available.
+- Carry `launcher/engine/containers.conf` and the shared tests to the six
+  wrappers in the next reference release and adoption.
+
 ## Mac host run procedure fixes (2026-12-22)
 
 Verification of the [host-runs-on-wsl-and-macos](#change-host-runs-on-wsl-and-macos-2026-12-22)

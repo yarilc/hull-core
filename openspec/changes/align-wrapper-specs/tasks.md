@@ -71,22 +71,22 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 3. `hull-opal`
 
-- [ ] 3.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
+- [x] 3.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-opal`.
-- [ ] 3.2 Step B.
+- [x] 3.2 Step B.
   - Fix the copied reference literals, such as `HULL_CORE_` in `shared-launcher` "Shared variables stay outside product prefixes" and `hull-core` in `container-launcher` "Old option names have no special meaning".
   - Declare `runtime-image` "The runtime image starts Bash" `omitted`, and move "Runtime image entrypoint and home" to `rovo-dev-wrapper`.
   - Review every requirement of the survey's reference-only list, which `hull-opal` copied on 2026-12-14. One of them is `container-launcher` "Offline is the default runtime mode", against the `provider` setup default.
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception.
-- [ ] 3.3 Step C for `rovo-dev-wrapper`.
+- [x] 3.3 Step C for `rovo-dev-wrapper`.
 
   Verify with a scratch script that:
   - no own requirement has the title or normalized digest of a product requirement;
   - every product Purpose equals the reference's with `hull-opal`'s names;
   - the title search finds nothing.
-- [ ] 3.4 Step D.
+- [x] 3.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (18 `before` items before), the created capabilities, each exception with its reason, the moved and deleted requirements, and any defect.
 

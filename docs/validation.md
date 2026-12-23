@@ -126,6 +126,23 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
   "Fixed engine hardening exceptions", which this change does not touch. The
   export reported the same warning.
 
+### Hosted CI after the push (2026-12-23)
+
+The user pushed `hull-core` `main` at `6db618d`
+(`6db618d4a9d7df04a014469a19e4ce1ee3fad3b6`), 13 commits from `6c53df7` to
+the archive merge. It was confirmed on 2026-12-23 through the GitHub API:
+- `branches/main` matches `6db618d`;
+- `actions/runs?head_sha=<commit>` and `actions/runs/<id>/jobs` show `ci.yml`
+  run [`51219143263`](https://github.com/yarilc/hull-core/actions/runs/51219143263)
+  (`verify`, `push` event). It passed on attempt 1 and completed at
+  2026-12-23T01:34:38Z.
+- Every step passed, including the privacy check, ShellCheck,
+  PSScriptAnalyzer, `Host unit tests` and `Release packaging dry-run`.
+
+The merged local branches `align-nested-task-limit`,
+`fix-delegation-case-citation` and `archive-align-nested-task-limit` were
+deleted before the push.
+
 ## Mac host run procedure fixes (2026-12-22)
 
 Verification of the [host-runs-on-wsl-and-macos](#change-host-runs-on-wsl-and-macos-2026-12-22)

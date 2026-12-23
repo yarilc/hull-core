@@ -59,7 +59,9 @@ Updated: 2026-12-23
   [procedure fixes](../../../docs/validation.md#mac-host-run-procedure-fixes-2026-12-22).
 - **Nested task limit:** `align-nested-task-limit` was merged into
   `hull-core` `main` on 2026-12-23, then archived, syncing
-  `session-container-engine`. It awaits the push and the next `hull-ref-*`.
+  `session-container-engine`. The user pushed `main` at `6db618d` the same
+  day, and hosted CI passed (run `51219143263`). It awaits the next
+  `hull-ref-*`.
   [Change record](../../../docs/validation.md#change-align-nested-task-limit-2026-12-23).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0

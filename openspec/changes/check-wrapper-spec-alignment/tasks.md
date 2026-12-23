@@ -61,14 +61,14 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
   Add a `tests/test_propagate.py` case for each scenario of the `reference-propagation` delta.
 
   Verify that `python3 -B tools/parallel_tests.py test_propagate` passes.
-- [ ] 3.2 Run `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` as a dry run for each of the six wrappers.
+- [x] 3.2 Run `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` as a dry run for each of the six wrappers.
 
   Verify that:
   - each wrapper stays clean;
   - each plan lists `session-container-engine` "Nested containers have no default task limit" as missing, marked `range`;
   - `[not in target]` appears only on `family` capabilities;
   - the other requirement work matches the 2.2 output for that wrapper.
-- [ ] 3.3 In a disposable clone of `hull-core` with a scratch tag on the branch head, and a disposable clone of `hull-jade`, run `propagate.py --apply` from `hull-ref-22` to the scratch tag.
+- [x] 3.3 In a disposable clone of `hull-core` with a scratch tag on the branch head, and a disposable clone of `hull-jade`, run `propagate.py --apply` from `hull-ref-22` to the scratch tag.
 
   Verify that:
   - the written manifest equals the one that `parity.py check specs` computes for the clone;
@@ -80,7 +80,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
 
 ## 4. Documentation and records
 
-- [ ] 4.1 Update `docs/propagation.md`:
+- [x] 4.1 Update `docs/propagation.md`:
   - §2: the requirement work, the three-way merge to the tag's main specs, exception review and the check in the checklist (D8). This replaces "Apply each applicable reference delta";
   - a new subsection on `openspec/reference-exceptions.json`, with its kinds and an example;
   - "Family alignment": the item `specs`, and the D9 note that `check` with no names fails until `align-wrapper-specs` ends;

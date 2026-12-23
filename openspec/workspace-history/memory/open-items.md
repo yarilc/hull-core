@@ -1,6 +1,6 @@
 # Open items
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
@@ -49,6 +49,12 @@ record.
   `always-start-session-engine`.
 - Exec exit status through `DOCKER_HOST` with a Docker-compatible client such
   as Testcontainers (`tune-session-engine-capacity`).
+- `tests.test_setup_wrapper` in `hull-cobalt` and `hull-quartz` where Unix
+  sockets are available: its
+  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+  confirms on `aarch64` the shared fake engine's architecture that
+  `hull-ref-22` brought. A session denies its `AF_UNIX` socket before that
+  path. Record: "Adoption of `hull-ref-22`" in each.
 
 ## Real-account checks
 
@@ -68,15 +74,6 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
   (`v1.2.0` ships 2.4.4). Its check needs the rebuild and setup named in its
   record, and applies to 2.6.6 if the next update check admits it.
 
-## Adoption of `hull-ref-22`
-
-- The six wrappers adopt `hull-ref-22` (local, not pushed) in the continuous
-  cycle. It modifies `tests/guard_runtime_fixture.py`, `tests/test_session.py`
-  and `tests/test_setup.py`. In that adoption `hull-quartz` removes its
-  fake-engine architecture substitution, and the `hull-cobalt` case below is
-  verified. Record: "Change `host-runs-on-wsl-and-macos` (2026-12-22)", "Tag
-  `hull-ref-22`".
-
 ## Candidate changes
 
 - **Nested task limit** (decided 2026-12-22, not started). Spike S4 of
@@ -95,13 +92,11 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
   `always-start-session-engine`, every session starts it unless
   `<P>_ENGINE=0`. A documentation maintenance update fixes them. Record:
   "Release `hull-ref-21` (2026-12-22)".
-- **`hull-cobalt` fake engine architecture** (found 2026-12-22). The fake
-  engine of its `tests/test_setup_wrapper.py` reports `amd64`, so
-  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
-  fails on `aarch64` (the Mac). The next adoption carries the shared fix
-  and removes the architecture substitution from `hull-quartz`. Verify
-  the Cobalt case in that adoption. See the [host and harness validation](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22)
-  and "Adoption of `hull-ref-21`" in `hull-cobalt`.
+- **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
+  systemd check" section of its `docs/setup.md` runs
+  `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`
+  does not define. A documentation maintenance update removes or replaces
+  the section. Record: "Adoption of `hull-ref-22`" in `hull-opal`.
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.

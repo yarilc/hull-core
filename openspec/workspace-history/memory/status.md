@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.
@@ -15,8 +15,10 @@ Updated: 2026-12-22
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-22` (annotated tag on the merge `439f740`,
   2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
-  It is local only, and no wrapper has adopted it yet (see `open-items.md`).
-  Record: "Change `host-runs-on-wsl-and-macos` (2026-12-22)", "Tag
+  The user pushed it on 2026-12-23. All six wrappers adopted it in their
+  local `main` on 2026-12-23, with the family parity sync; the adoptions
+  await the user's push. Record: "Change `host-runs-on-wsl-and-macos`
+  (2026-12-22)", "Tag `hull-ref-22`", and each wrapper's "Adoption of
   `hull-ref-22`". Before it, `hull-ref-21` (annotated tag on the merge
   `ac7cbfe`, 2026-12-22) was pushed by the user the same day. It carries
   tunnel grants, the engine in every session, the engine capacity tuning and
@@ -24,7 +26,9 @@ Updated: 2026-12-22
   `docs/validation.md`, "Release `hull-ref-21` (2026-12-22)". `hull-ref-20`
   (`1c28598`, 2026-12-19) is published; its record is "Release
   `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-21` on 2026-12-22, with the family
+- **Wrappers:** all six adopted `hull-ref-22` on 2026-12-23 in their local
+  `main`, awaiting the user's push ("Adoption of `hull-ref-22`").
+  Before, all six adopted `hull-ref-21` on 2026-12-22, with the family
   parity sync. Each record is "Adoption of `hull-ref-21`" in the wrapper's
   `docs/validation.md`. The user pushed the tag, `hull-core` `main`
   (`7c2867b`) and the six wrappers' `main` the same day, and hosted CI passed
@@ -46,8 +50,9 @@ Updated: 2026-12-22
   locally into `hull-core` and the six wrappers on 2026-12-22, then archived.
   The Mac procedure fixes from its verification followed in `hull-core`,
   `hull-quartz` and `hull-slate`. Its shared test changes are tagged
-  `hull-ref-22`. The seven `main` branches and the tag await the user's
-  push. [Change record](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22),
+  `hull-ref-22`. The user pushed the seven `main` branches and the tag on
+  2026-12-23, and hosted CI passed at each published commit.
+  [Change record](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22),
   [procedure fixes](../../../docs/validation.md#mac-host-run-procedure-fixes-2026-12-22).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
@@ -102,7 +107,8 @@ Updated: 2026-12-22
   Record: "Kit reference `kit-ref-7` (2026-12-22)".
 - **Published refs and CI:** GitHub's `kit-ref-7`, `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags, and so does
-  `hull-ref-21` (`cfa98a2`, peeling to `ac7cbfe`). Every repository publishes
+  `hull-ref-21` (`cfa98a2`, peeling to `ac7cbfe`) and `hull-ref-22`
+  (`d77f13a`, peeling to `439f740`). Every repository publishes
   only `main`; the merged local branches were deleted on 2026-12-22. GitHub's
   `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
   published commits. The adoption pushes of 2026-12-19 failed at "Host unit

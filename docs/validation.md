@@ -292,15 +292,56 @@ shared inventory is the one the checks above used. Against the tag, the six
 dry runs `hull-ref-21 hull-ref-22` exited 0 with the plan above, moved the
 manifest to `439f740` and left every wrapper clean. `hull-ref-21` still
 peels to `ac7cbfe`, and `hull-ref-12` to `48fa126e…`. `privacy.py check
---ref` passed for the tag and for `main`. The tag is not pushed.
+--ref` passed for the tag and for `main`.
+
+**Push (2026-12-23).** The user pushed `hull-core` `main`, the tag
+`hull-ref-22` and the six wrappers' `main` branches. `git ls-remote` over
+HTTPS showed every published `main` equal to the local one, and `hull-ref-22`
+as `d77f13aa7c1f` peeling to `439f7409ac24`. The public GitHub Actions API
+reported the `CI` workflow completed with success on attempt 1 for each exact
+commit. The push also carried this change, its archive and the Mac host run
+procedure fixes, so their hosted CI follow-ups resolve here.
+
+| Repository | Commit | CI run |
+| --- | --- | --- |
+| `hull-core` | `a0bd1ece3745` | `51203299256` |
+| `hull-amber` | `9818b2c8bb68` | `51203271545` |
+| `hull-cobalt` | `e4d448d0fe30` | `51203285888` |
+| `hull-jade` | `5f28fe1c00b6` | `51203314274` |
+| `hull-opal` | `0dd379d96cae` | `51203326474` |
+| `hull-quartz` | `edd25ef90450` | `51203338328` |
+| `hull-slate` | `7361ba43ecc9` | `51203351654` |
+
+**Adoption (2026-12-23).** The six wrappers adopted `hull-ref-22` in their
+local `main`. Every plan copied the same three files, with no `review:` or
+`migration:` line, and `hull-quartz` dropped its fake-engine architecture
+substitution. The checklist unit command passed in all six (62 tests each).
+Beyond the checklist, `tests.test_setup_wrapper` passed in `hull-amber`,
+`hull-jade`, `hull-opal` and `hull-slate`. In `hull-cobalt` and
+`hull-quartz`,
+`test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+stops at its first `AF_UNIX` socket, before it reaches the architecture path,
+so the Cobalt case stays pending where Unix sockets are available.
+`--setup-runtime` was unavailable: no wrapper image is in the session engine.
+The packaging dry-run and `privacy.py check` passed at each adoption, and no
+failure came from a shared file. The family parity sync followed on `main` in
+the seven repositories. The `hull-opal` adoption found a stale setup guide
+section, recorded in its adoption record and in the shared memory.
+
+- [hull-amber adoption record](https://github.com/yarilc/hull-amber/blob/661c3a0a900b7db5e4432978f118be0892af88b9/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `4368a6dd37352c34dc94d5f1bb2d69ec4bf7dcf5`).
+- [hull-cobalt adoption record](https://github.com/yarilc/hull-cobalt/blob/ca595d3fdd4e2787f19024ce99027be84bd19e6e/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `9b3fe2abdafc5a68b55220c1aa6ef7f03fb71267`).
+- [hull-jade adoption record](https://github.com/yarilc/hull-jade/blob/02235d62d26a8c43d794460b6606d9b499e0bc25/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `6818fc0f879ff5629f22c1e5ff1914bc23cc036e`).
+- [hull-opal adoption record](https://github.com/yarilc/hull-opal/blob/413bdd285fd00479921005d40489b3132248dd46/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `84cc62fed250cf1c9b843ee63c968d3e22b9c54e`).
+- [hull-quartz adoption record](https://github.com/yarilc/hull-quartz/blob/3b49cab8533e3226c1c65ec93330c731b8588c65/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `d726283d2f4d189670888de7ea24938cf8292d62`).
+- [hull-slate adoption record](https://github.com/yarilc/hull-slate/blob/9ca5a3730a44d0287d061aa4e9a98b838ec55184/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `6a7a5742244e20d7919c2329df7998fee8cc7028`).
 
 Follow-up after closure:
-- The six wrappers adopt `hull-ref-22` in the continuous cycle. In that
-  adoption, `hull-quartz` removes its fake-engine architecture substitution,
-  and `hull-cobalt`'s setup case is verified where Unix sockets are available.
+- Where Unix sockets are available, run
+  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+  in `hull-cobalt` and `hull-quartz` (pending).
 - The runner modes and the two manual steps run with the host runs of the
-  next product release, on WSL and on the macOS Podman Machine.
-- Check hosted CI after the operator pushes `main` and the tag.
+  next product release, on WSL and on the macOS Podman Machine (pending).
+- Check hosted CI after the operator pushes the adoptions (pending).
 
 ## Release `hull-ref-21` (2026-12-22)
 

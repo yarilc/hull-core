@@ -20,6 +20,14 @@ How the user wants work done, beyond the "Family workspace" block of
     session. Test traps for agent sessions that clone stay in
     `session-environment.md`.
 
+- **`gemini-api` in `hull-cobalt`:** the profile stays untested with a real
+  key, and its support theoretical.
+  - Why: no key is available. On 2026-12-23 the user chose to track no
+    follow-up for it ("Real-account checks (2026-12-23)").
+  - How to apply: list no real-key `gemini-api` check as pending in records
+    or open items, also after an Antigravity update. Whoever has a key
+    confirms the profile in a record or opens a defect.
+
 ## Limits
 
 - **Planning and apply:** a request to propose a change authorizes planning

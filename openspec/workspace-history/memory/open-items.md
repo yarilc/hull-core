@@ -23,13 +23,9 @@ record.
   [`align-nested-task-limit`](../../../docs/validation.md#change-align-nested-task-limit-2026-12-23)).
   - On the macOS Podman Machine (SELinux), check that the guard tests'
     privileged observer works. If an engine refuses it, a new change decides.
-  - Prepare the pinned Rocky Linux base in the engine before the run.
-    WSL uses `tests/systemd-sample.x86_64.Containerfile` and the Mac uses
-    `tests/systemd-sample.aarch64.Containerfile`. Without it,
-    `test_systemd_runs_in_nested_containers` skips and the run exits 1.
-    On the Mac, the procedure's pull script prepares it. Its first real run
-    records the images it pulled ("Mac host run procedure fixes
-    (2026-12-22)").
+  - Follow the procedure's image pull step on each host and record the
+    images it pulled ("Mac host run procedure fixes (2026-12-22)", "Host
+    run follow-ups review (2026-12-23)").
   - [Host and harness validation](../../../docs/validation.md#change-host-runs-on-wsl-and-macos-2026-12-22).
 - `tools/adoption-run.sh` for each wrapper from `hull-ref-15` to the new
   reference, on WSL or the macOS Podman Machine. It covers the
@@ -39,16 +35,16 @@ record.
   against its current Rovo Dev policy and the `hull-cobalt` cases of
   "Antigravity CLI update (2026-12-20)".
 - Windows: `tools/windows-validate.ps1` on Windows PowerShell 5.1 from `main`
-  (the Node.js 24.24.0 recipe), and a session with `$env:<P>_ENGINE='0'` next
-  to a default one (`always-start-session-engine`).
-- Mac: the Apple Silicon checklist, the first image added during a macOS
-  session (`always-start-session-engine`), and the candidate self-check and
+  (the Node.js 24.24.0 recipe).
+- Mac: the Apple Silicon checklist, and the candidate self-check and
   published-release verifier for the seven products (`verify-archives-on-macos`).
-- The startup time of a default session and of one with `<P>_ENGINE=0`,
-  unrestricted and offline, on WSL and on the Mac, next to the S2 results of
-  `always-start-session-engine`.
-- Exec exit status through `DOCKER_HOST` with a Docker-compatible client such
-  as Testcontainers (`tune-session-engine-capacity`).
+- Engine sessions on Windows and on the Mac (`always-start-session-engine`),
+  in one pass per host with the installed release: a default session and
+  one with `<P>_ENGINE=0` (`$env:<P>_ENGINE='0'` on Windows), each timed,
+  unrestricted and offline, next to the S2 results. On the Mac, also add
+  the first image toolchain from another shell during a session and run it
+  there without a restart. Record: "Host run follow-ups review
+  (2026-12-23)".
 
 ## Candidate changes
 
@@ -59,6 +55,19 @@ record.
   `--guard` until a shared test fix under a new `hull-ref` reports that step
   as not applicable. Fix it before the next product release. Record:
   "Windows Podman Machine `--guard` run (2026-12-23)".
+- **Exec exit status through the Docker-compatible API**
+  (`tune-session-engine-capacity`, chosen 2026-12-23). The requirement
+  "Prompt cleanup of finished exec sessions" of `session-container-engine`
+  lets a client read an exec session's exit status until the engine cleans
+  it up, 15 seconds after the exec ends, but
+  `test_exec_sessions_release_their_engine_tasks` reads it only through
+  `podman exec`. A new `SessionEngineTests` case creates, starts and
+  inspects an exec of `sh -c 'exit 3'` with `curl` through `$DOCKER_HOST`
+  (`POST /containers/{id}/exec`, `POST /exec/{id}/start`,
+  `GET /exec/{id}/json`) and expects `ExitCode` 3 with `Running` false. It
+  replaces the manual check with a client such as Testcontainers, and can
+  share a reference tag with the `AF_VSOCK` fix. Record: "Host run
+  follow-ups review (2026-12-23)".
 - **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
   systemd check" section of its `docs/setup.md` runs
   `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`

@@ -130,7 +130,7 @@ The verification of 2026-12-23, after the merge, found these follow-ups.
 - [x] 5.4 In `tools/test-areas.json`, add `test_alignment` to the `reference-specs` area (design D1).
 
   Verify that `python3 -I tools/select-tests.py ff0e9da^ ff0e9da`, the archive of `align-nested-task-limit`, prints `test_alignment` and `test_parity`, and that `python3 -B tools/parallel_tests.py test_areas` passes.
-- [ ] 5.5 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
+- [x] 5.5 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
 
   Verify that:
   - every printed check passes, or is kept as unavailable in the session with its reason;

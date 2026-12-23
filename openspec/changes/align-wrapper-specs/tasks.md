@@ -152,16 +152,16 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 8. `hull-slate`
 
-- [ ] 8.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
+- [x] 8.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-slate`.
-- [ ] 8.2 Step B, for 111 different, 79 missing and 48 extra items.
+- [x] 8.2 Step B, for 111 different, 79 missing and 48 extra items.
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception.
-- [ ] 8.3 Step C for `container-session` (17 requirements).
+- [x] 8.3 Step C for `container-session` (17 requirements).
 
   Verify the three checks of 3.3 for `hull-slate`.
-- [ ] 8.4 Step D.
+- [x] 8.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (244 `before` items before) and the other contents of 3.4.
 

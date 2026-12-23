@@ -199,7 +199,7 @@ On the macOS Podman Machine, `tools/release-run.sh` and `tools/adoption-run.sh` 
 - **THEN** it names the clone location, the command that runs inside the machine, the samples to pull for `arm64` and the copy of the archive to the Mac
 
 ### Requirement: Test harness runs on both release hosts
-The unit tests and runner modes of `hull-core` and of each wrapper SHALL make no architecture or SELinux assumption that fails on a release host. Default test images and fixtures SHALL follow the host's architecture, with admitted pins. `tests/run-runtime.sh` SHALL pass on the `HULL_TEST_*_SAMPLE` overrides that the tests read. No container SHALL run without SELinux labels, except the runner container of `tests/run-runtime.sh`, which holds the engine socket.
+The unit tests and runner modes of `hull-core` and of each wrapper SHALL make no architecture, SELinux or seccomp profile assumption that fails on a release host. Default test images and fixtures SHALL follow the host's architecture, with admitted pins. `tests/run-runtime.sh` SHALL pass on the `HULL_TEST_*_SAMPLE` overrides that the tests read. No container SHALL run without SELinux labels, except the runner container of `tests/run-runtime.sh`, which holds the engine socket.
 
 #### Scenario: Default samples on aarch64
 - **WHEN** `hull-core`'s `SessionEngineTests` run on the macOS Podman Machine without sample overrides
@@ -210,6 +210,11 @@ The unit tests and runner modes of `hull-core` and of each wrapper SHALL make no
 - **WHEN** `test_production_filter_and_landlock_on_real_rootless_kernel` runs on `aarch64`
 - **THEN** the fixture checks the guard with the `aarch64` syscall numbers
 - **AND** its output reports the i386 compatibility step as not applicable
+
+#### Scenario: Engine profile that denies AF_VSOCK
+- **WHEN** `test_existing_late_sockets_and_aliases_across_bind_roots` runs on an engine whose seccomp profile denies `AF_VSOCK` sockets
+- **THEN** its unguarded control passes with its three `AF_UNIX` sends and creates no `AF_VSOCK` socket
+- **AND** the test then runs its guarded half
 
 #### Scenario: Runner under SELinux
 - **WHEN** `bash tests/run-runtime.sh --wrapper` runs on an engine that reports SELinux enabled

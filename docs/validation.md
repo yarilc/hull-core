@@ -77,6 +77,44 @@ Follow-up after closure:
 - The next `hull-ref` tag carries `tests/test_guard.py` to the six wrappers
   through their adoptions.
 
+### Archive (2026-12-23)
+
+The verification before the archive found no critical issue, one warning and
+two suggestions, all fixed in `94ca8a0`:
+- **Warning:** the shared memory's `session-environment.md` still said that
+  the control fails in `hull-core` and that a candidate change in
+  `open-items.md` fixes it. It now names this change, keeps the trap for the
+  wrappers until they adopt the next `hull-ref`, and notes that the `aarch64`
+  guard fixture passed in a session.
+- **Suggestions:** this record now names the engine's crun version, and the
+  `legacy-names.py` check that the whole branch selects.
+
+The verification reran on the host `python3 -B tools/parallel_tests.py
+test_guard` (27 tests, 25 skipped), `openspec validate
+drop-unguarded-vsock-control --strict`, `git diff --check`,
+`python3 -I tools/legacy-names.py`, `python3 -I tools/render_docs.py --check`
+and `privacy.py check --ref drop-unguarded-vsock-control`. All passed. It did
+not repeat the `--guard` runs, which need the images that the applying
+session built.
+
+The archive synced `release-cycles`. The change's MODIFIED block replaced
+"Test harness runs on both release hosts": its description adds the seccomp
+profile, and "Engine profile that denies AF_VSOCK" follows "Guard fixture on
+aarch64". A block-by-block comparison found the block identical to the delta,
+with its seven earlier scenarios kept. The other 14 requirements, their
+order, the title and the Purpose were unchanged, and no delta headers were
+left. `openspec validate --specs` passed all 42 specs, and the change passed
+`openspec validate --strict` at its active path before the move. The change is
+archived in
+[`2026-12-23-drop-unguarded-vsock-control`](../openspec/changes/archive/2026-12-23-drop-unguarded-vsock-control/proposal.md).
+
+For the archive paths, the selector
+(`map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate drop-unguarded-vsock-control --strict` and
+`openspec validate release-cycles --strict --type spec`. All four passed; the
+change was validated at its active path, before the move.
+
 ## Host run follow-ups review (2026-12-23)
 
 The user reviewed three follow-ups of the next product release's host runs

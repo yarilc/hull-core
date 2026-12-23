@@ -44,7 +44,7 @@ Session scratch goes under `.scratch/align-nested-task-limit/` in the workspace 
   - the pending follow-up.
 
   Commit. Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
-- [ ] 2.4 Update the shared memory on the same branch:
+- [x] 2.4 Update the shared memory on the same branch:
   - `open-items.md`: remove the "Nested task limit" candidate, and add `align-nested-task-limit` to the engine cases of the next product release's host runs, pointing to the new record;
   - `README.md`: the `Updated:` lines of the file and the index.
 

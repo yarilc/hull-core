@@ -19,7 +19,8 @@ record.
   (`fix-non-dumpable-guard-tests`, `add-relay-memory-denial-test`), the mirror
   CONNECT gate and mirror runtime case (`add-acl-tunnel-grants`) and the
   engine cases (`always-start-session-engine`,
-  `tune-session-engine-capacity`).
+  `tune-session-engine-capacity`,
+  [`align-nested-task-limit`](../../../docs/validation.md#change-align-nested-task-limit-2026-12-23)).
   - On the macOS Podman Machine (SELinux), check that the guard tests'
     privileged observer works. If an engine refuses it, a new change decides.
   - Prepare the pinned Rocky Linux base in the engine before the run.
@@ -76,13 +77,6 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 
 ## Candidate changes
 
-- **Nested task limit** (decided 2026-12-22, not started). Spike S4 of
-  "Change `tune-session-engine-capacity`" found that the nested
-  `pids_limit = 512` default did not apply, against "Nested engine defaults
-  and PID-namespace-safe reconciliation" in `session-container-engine`. An
-  explicit `--pids-limit=512` applied on the same engine. Find why and fix it.
-  If the engine cannot apply it, align the requirement with the engine's own
-  task budget.
 - **Stale engine wording** (found 2026-12-22 by the `hull-ref-21`
   adoptions). `AGENTS.md` in `hull-core` and in every wrapper except
   `hull-opal`, and `docs/setup.md` in `hull-core` and in every wrapper except

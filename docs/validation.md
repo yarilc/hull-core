@@ -14,17 +14,20 @@ and OpenCode 2.4.4 in `v1.2.0` and 2.6.5 on `main`.
 The `gemini-api` profile of `hull-cobalt` stays untested with a real key,
 because no key is available. Its support remains theoretical, and no
 follow-up tracks it: anyone who has a key can confirm it or open a defect.
-The report does not separate the two Windows checks of `hull-opal`: the
-`--hull-netlog` line for `acli.atlassian.com:443` and a second session that
-reuses the plugin cache. At the user's request they close with the item.
-Each wrapper record names the follow-ups it resolves.
+The two Windows checks of `hull-opal` closed on the same day. The operator
+captured `hull-opal --hull-netlog --follow` during a provider session on
+Windows, and confirmed that a new session reuses the downloaded plugin. The
+log lists the profile's hosts and `raw.githubusercontent.com:443` through
+the operator's tunnel grant `0f2fb851`, with no denial and no plugin
+download from `acli.atlassian.com`. Each wrapper record names the
+follow-ups it resolves.
 
 ### Wrapper records
 
 - [hull-amber validation record](https://github.com/yarilc/hull-amber/blob/42cc492da464f60969b63591762661c07383820f/docs/validation.md#real-account-checks-2026-12-23) (merge `42cc492da464f60969b63591762661c07383820f`).
 - [hull-cobalt validation record](https://github.com/yarilc/hull-cobalt/blob/bc85eb2d69e2502fae6d9a61436e479c67d41fb0/docs/validation.md#real-account-checks-2026-12-23) (merge `bc85eb2d69e2502fae6d9a61436e479c67d41fb0`).
 - [hull-jade validation record](https://github.com/yarilc/hull-jade/blob/35beb62d9671afaae82937d4fd91813bbe6b56e5/docs/validation.md#real-account-checks-2026-12-23) (merge `35beb62d9671afaae82937d4fd91813bbe6b56e5`).
-- [hull-opal validation record](https://github.com/yarilc/hull-opal/blob/63923810cc649e06fe2eaafca7273edbbcabd68c/docs/validation.md#real-account-checks-2026-12-23) (merge `63923810cc649e06fe2eaafca7273edbbcabd68c`).
+- [hull-opal validation record](https://github.com/yarilc/hull-opal/blob/6ef21ec9b418043a27842da644433c71dd703e28/docs/validation.md#real-account-checks-2026-12-23) (merge `6ef21ec9b418043a27842da644433c71dd703e28`).
 - [hull-quartz validation record](https://github.com/yarilc/hull-quartz/blob/2058c354d4f2fefd8ee5f14a3408d655dbfa3893/docs/validation.md#real-account-checks-2026-12-23) (merge `2058c354d4f2fefd8ee5f14a3408d655dbfa3893`).
 - [hull-slate validation record](https://github.com/yarilc/hull-slate/blob/77c164c38913ef0d19de97430906b009e35ffd8d/docs/validation.md#real-account-checks-2026-12-23) (merge `77c164c38913ef0d19de97430906b009e35ffd8d`).
 

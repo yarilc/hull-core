@@ -95,7 +95,7 @@ in the workspace root, and is removed once its results are in
   and that
   `grep -n "Exec exit status through the Docker-compatible API" openspec/workspace-history/memory/open-items.md`
   finds nothing. Commit, and verify that `git status --short` is empty.
-- [ ] 3.3 Remove `.scratch/drop-unguarded-vsock-control/` after checking its
+- [x] 3.3 Remove `.scratch/drop-unguarded-vsock-control/` after checking its
   contents. Verify that the directory no longer exists.
 
 ## Workflow follow-up

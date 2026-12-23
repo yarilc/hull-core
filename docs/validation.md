@@ -1,5 +1,105 @@
 # Validation record
 
+## Change `check-wrapper-spec-alignment` (2026-12-23)
+
+The change adds the requirement manifest and comparison check for the
+wrappers' product specs: `tools/spec-classes.json`, the shared
+`tests/spec_alignment.py`, the checkout check in `tests/test_alignment.py`,
+the `specs` item of `tools/parity.py`, and the manifest and requirement work
+of `tools/propagate.py`. It also documents the procedure and the declared
+exceptions. No product behavior changed, so no changelog entry is needed.
+
+The session ran Linux `aarch64` (`7.2.11-300.fc45.aarch64`), host Python
+3.11.2, OpenSpec 2.4.1 and Podman client 4.3.1. The Python 3.9 compilation
+used the cached Rocky Linux 9 image `459155a169a0` (Python 3.9.25).
+
+**Selector.** `python3 -I tools/select-tests.py main --checklist` printed:
+
+```text
+unit	unit	python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_areas test_parity test_propagate test_release_run
+manual	py39	compile with Python 3.9 (Rocky 9 image): tests/spec_alignment.py tests/test_alignment.py tests/test_parity.py tests/test_propagate.py tools/parity.py tools/propagate.py
+check	diff	git diff --check
+workspace	guidelines	python3 -I tools/parity.py check block section
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-check-wrapper-spec-alignment	openspec validate check-wrapper-spec-alignment --strict
+```
+
+`python3 -I tools/select-tests.py main` printed
+`map sha256 fa6ebf616ac8cfb215cb76561dcdc5fd6e1a8a87a37f771ccd4ba8c85fefa832`.
+The unit modules ran through `python3 -B tools/parallel_tests.py` (183 tests
+passed, 1 skipped) and Python 3.9 compiled the six files with `COMPILE_OK`.
+`git diff --check`, `parity.py check block section`, `render_docs.py --check`,
+`legacy-names.py` and `openspec validate check-wrapper-spec-alignment
+--strict` passed, as did `privacy.py check --ref
+refs/heads/check-wrapper-spec-alignment` after the commits. The host unit run,
+Python 3.9 compilation and static checks each ran through a prepared script
+in a subagent with its own scratch directory and log; every report was checked
+against its log.
+
+**Baseline (`parity.py check specs` on the workspace).** The family check
+exited 1 and wrote nothing; the six wrappers stayed clean. In the capabilities
+each wrapper already has, the departures matched the proposal's probe; the
+missing product capabilities are listed apart:
+
+| Wrapper | Different | Missing requirements | Extra requirements | Missing product capabilities |
+| --- | --- | --- | --- | --- |
+| `hull-amber` | 65 | 35 | 19 | 5 |
+| `hull-cobalt` | 91 | 75 | 53 | 6 |
+| `hull-jade` | 100 | 53 | 40 | 7 |
+| `hull-opal` | 10 | 1 | 1 | 6 |
+| `hull-quartz` | 108 | 81 | 49 | 6 |
+| `hull-slate` | 111 | 80 | 48 | 6 |
+
+`hull-jade`'s 200 departures equalled those of the checkout check run in a
+disposable clone with the module, the test and a manifest built from
+`hull-ref-22`. This table is the starting point of `align-wrapper-specs`.
+
+**Dry runs (`propagate.py ../<wrapper> hull-ref-22 HEAD`).** Every dry run
+exited 0 and left its wrapper clean. Each plan listed
+`session-container-engine: Nested containers have no default task limit:
+missing (range)` and the other `session-container-engine` requirement changed
+in the range; `[not in target]` appeared only on `family` capabilities. Apart
+from the requirements added or changed in the range, the requirement work
+matched the baseline. The checkout check reported 201 departures for
+`hull-jade`.
+
+**Manifest and exception mutations in disposable clones.** A clone of
+`hull-core` with the scratch tag `hull-ref-99-scratch` on the branch head and
+a clone of `hull-jade` adopted from `hull-ref-22` with `--apply`. The written
+`openspec/reference-requirements.json` equalled the manifest `parity.py check
+specs` computed for the clone (no manifest difference was reported), and the
+clone's `test_alignment` failed with the 201 departures of the dry run. An
+`omitted` entry with the manifest's digest for "Nested containers have no
+default task limit" removed that missing requirement (200 departures); the
+same entry with another digest was reported as stale (202 departures,
+including `stale-exception`). One changed digest in the manifest made
+`parity.py check specs` report `hull-jade: manifest:
+openspec/reference-requirements.json: session-container-engine: Nested
+containers have no default task limit: digest differs`. Both clones were
+removed. Before committing the module, 16 one-at-a-time rules mutations of
+`tests/spec_alignment.py` each failed the mechanics tests and were reverted.
+
+**Tag rule (D9).** No tag is created by this change. `hull-ref-23` waits for
+`align-wrapper-specs` to close the wrappers' spec gaps, as the user decided on
+2026-12-23; it carries this change, `share-runtime-cases`,
+`align-nested-task-limit` and `drop-unguarded-vsock-control`.
+
+Unavailable in the session: none of the selected checks. One unit test
+skipped (`test_areas.Command.test_reference_range_and_json`, because this
+checkout lacks the `hull-ref-52` and `hull-ref-53` tags); the working-tree
+range and JSON cases ran.
+
+Follow-up after closure:
+
+- The user pushes `hull-core` `main`; check hosted CI on the exact commit.
+- `align-wrapper-specs` closes the wrappers' gaps from the baseline above,
+  then `share-runtime-cases`; `hull-ref-23` is created after
+  `align-wrapper-specs` merges and carries this change. Each adoption writes
+  the wrapper's manifest and turns the spec check on in its CI; the check
+  passes before each adoption merges.
+- Archive `check-wrapper-spec-alignment` when the user asks.
+
 ## Change `drop-unguarded-vsock-control` (2026-12-23)
 
 The unguarded positive control of

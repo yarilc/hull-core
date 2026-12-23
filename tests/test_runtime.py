@@ -1048,8 +1048,8 @@ echo SYSTEMD_OK
 
     def test_engine_cgroup_delegation_in_sessions(self):
         # support-nested-systemd-containers: Delegated engine cgroup subtree / Explicit limits for
-        # nested containers / align-nested-task-limit: Nested containers have no default task
-        # limit / Engine startup step / Ineligible engines are announced.
+        # nested containers / Engine startup step / Ineligible engines are announced.
+        # align-nested-task-limit: Nested containers have no default task limit.
         reason = self.eligibility()
         if reason is not None:
             # An ineligible engine: the session starts, and nested limits fail.

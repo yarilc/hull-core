@@ -87,10 +87,12 @@ Updated: 2026-12-23
   [Change record](../../../docs/validation.md#change-drop-unguarded-vsock-control-2026-12-23).
 - **`hull-opal` nested systemd guide:** the maintenance update that removes
   the "ARM64 nested systemd check" section from `hull-opal` `docs/setup.md`,
-  which ran a test the wrapper does not define, was merged locally into
-  `hull-opal` `main` at `38e475a` on 2026-12-23. It awaits the user's push;
-  no tag is needed. Record: "Nested systemd guide (2026-12-23)" in
-  `hull-opal`.
+  which ran a test the wrapper does not define, was merged into
+  `hull-opal` `main` at `38e475a` on 2026-12-23. The user pushed it the same
+  day with `hull-core` `main` at `3478408`, and hosted CI passed (runs
+  `51364178603` and `51364148779`); the merged branch was deleted. No tag is
+  needed. The CI record `49db041` in `hull-opal` awaits the user's push.
+  Record: "Nested systemd guide (2026-12-23)" in `hull-opal`.
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The published assets are verified, with their

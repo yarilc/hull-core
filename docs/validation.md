@@ -93,6 +93,39 @@ Follow-up after closure:
 - Carry `launcher/engine/containers.conf` and the shared tests to the six
   wrappers in the next reference release and adoption.
 
+### Archive (2026-12-23)
+
+The verification before the archive found no critical issue, no warning and
+three suggestions:
+- **Controllers:** the runtime case derives `NESTED_DEFAULT_PIDS` from the
+  delegated controllers. The operator closed it without a change, because the
+  case follows the launcher's `delegated()` rule, as the `NESTED_LIMITS`
+  assertion beside it does.
+- **Citation:** the requirement citation in
+  `test_engine_cgroup_delegation_in_sessions` was fixed in `6c31649` and
+  merged into `main` at `ee4aeba`.
+- **Engine image preparation:** resolved in the table above.
+
+The archive synced `session-container-engine`. The change's MODIFIED block,
+with its two scenarios, replaced "Nested engine defaults and
+PID-namespace-safe reconciliation". "Nested containers have no default task
+limit" was added after the last requirement. A block-by-block comparison found
+both blocks identical to the delta. The other 25 requirements, their order and
+the Purpose were unchanged, and no delta headers were left.
+`openspec validate --specs` passed all 42 specs. The change is archived in
+[`2026-12-23-align-nested-task-limit`](../openspec/changes/archive/2026-12-23-align-nested-task-limit/proposal.md).
+
+For the archive paths, the selector
+(`map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate align-nested-task-limit --strict` and
+`openspec validate session-container-engine --strict --type spec`.
+- The first three passed. The change was validated at its active path, in a
+  `git archive` export of the branch taken before the move.
+- The strict spec validation reported one warning, for the 604-character
+  "Fixed engine hardening exceptions", which this change does not touch. The
+  export reported the same warning.
+
 ## Mac host run procedure fixes (2026-12-22)
 
 Verification of the [host-runs-on-wsl-and-macos](#change-host-runs-on-wsl-and-macos-2026-12-22)

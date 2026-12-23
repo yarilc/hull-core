@@ -118,16 +118,16 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
 
 The verification of 2026-12-23, after the merge, found these follow-ups.
 
-- [ ] 5.1 Create a branch `check-wrapper-spec-alignment-fixes` from `main` `63b4162`, and commit this change's revised planning artifacts on it. Before any code edit, keep in the scratch log the output of `python3 -I tools/parity.py check specs` and of the six dry runs `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD`.
-- [ ] 5.2 In `tools/parity.py`, build each tag's expected manifest with that tag's `tools/spec-classes.json`, parsed by the tag's module. Use the running checkout's classes only for a tag without one (design D6). This replaces the running checkout's classes of 2.1. Update the module docstring, and the `specs` row and paragraph of "Family alignment" in `docs/propagation.md`. Add a `tests/test_parity.py` case for the scenario "Capability reclassified after the pinned tag".
+- [x] 5.1 Create a branch `check-wrapper-spec-alignment-fixes` from `main` `63b4162`, and commit this change's revised planning artifacts on it. Before any code edit, keep in the scratch log the output of `python3 -I tools/parity.py check specs` and of the six dry runs `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD`.
+- [x] 5.2 In `tools/parity.py`, build each tag's expected manifest with that tag's `tools/spec-classes.json`, parsed by the tag's module. Use the running checkout's classes only for a tag without one (design D6). This replaces the running checkout's classes of 2.1. Update the module docstring, and the `specs` row and paragraph of "Family alignment" in `docs/propagation.md`. Add a `tests/test_parity.py` case for the scenario "Capability reclassified after the pinned tag".
 
   Verify that `python3 -B tools/parallel_tests.py test_parity` passes, and that the new case fails with the classes of 2.1 (one mutation, reverted).
-- [ ] 5.3 Write the tag module loader and the manifest comparison once, in `tools/propagate.py` (design D7). The loader takes the repository it reads from. `tools/parity.py` calls both, and drops `load_tag_module` and `manifest_differences`. In `tests/test_parity.py`, read the class list with `spec_alignment.parse_classes` instead of the parser of `spec_class_problems`, and keep the three named failures of 1.2 (design D1).
+- [x] 5.3 Write the tag module loader and the manifest comparison once, in `tools/propagate.py` (design D7). The loader takes the repository it reads from. `tools/parity.py` calls both, and drops `load_tag_module` and `manifest_differences`. In `tests/test_parity.py`, read the class list with `spec_alignment.parse_classes` instead of the parser of `spec_class_problems`, and keep the three named failures of 1.2 (design D1).
 
   Verify that:
   - `python3 -B tools/parallel_tests.py test_parity test_propagate` passes;
   - the output of `parity.py check specs` and of the six dry runs equals the output kept in 5.1, apart from the commits that the `manifest:` lines name.
-- [ ] 5.4 In `tools/test-areas.json`, add `test_alignment` to the `reference-specs` area (design D1).
+- [x] 5.4 In `tools/test-areas.json`, add `test_alignment` to the `reference-specs` area (design D1).
 
   Verify that `python3 -I tools/select-tests.py ff0e9da^ ff0e9da`, the archive of `align-nested-task-limit`, prints `test_alignment` and `test_parity`, and that `python3 -B tools/parallel_tests.py test_areas` passes.
 - [ ] 5.5 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.

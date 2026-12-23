@@ -155,7 +155,7 @@
     {"name": "legacy-names", "paths": ["tools/legacy-names.py"], "unit": ["test_legacy_names"], "checks": ["legacy"]},
     {"name": "family-alignment", "paths": ["tools/parity.py", "tools/spec-classes.json"],
      "unit": ["test_parity"]},
-    {"name": "reference-specs", "paths": ["openspec/specs/"], "unit": ["test_parity"]},
+    {"name": "reference-specs", "paths": ["openspec/specs/"], "unit": ["test_parity", "test_alignment"]},
     {"name": "family-guidelines", "paths": ["AGENTS.md", "CLAUDE.md"], "checks": ["guidelines"]},
     {"name": "parallel-runner",
      "paths": ["tools/parallel_tests.py"],

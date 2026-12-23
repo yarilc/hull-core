@@ -1550,12 +1550,13 @@ in the checkouts beside this one, and copies each text from its source:
 | `table` | the parity table of `docs/network-contract.md` | the seven Hull repositories of `setup/family-paths.json` | each row from its owner: the reference row from `hull-core`, a wrapper's row from that wrapper, found by the `display_name` of its `agent/profile.json` |
 | `block` | the "Family workspace" block of `AGENTS.md`, from `<!-- family-workspace:start -->` to `<!-- family-workspace:end -->` | the seven, the ten kits above and the workspace root | `hull-core` |
 | `section` | the body of the "Change workflow and validation environments" section of `AGENTS.md` | the seven | `hull-core`; each repository keeps its own heading level |
-| `specs` | each wrapper's product specs | the six wrappers, compared with `hull-core` | the reference's main specs and profile at the tag the wrapper pins in `tests/test_reference_copy.py`, with the capability classes of the checkout the tool runs from |
+| `specs` | each wrapper's product specs | the six wrappers, compared with `hull-core` | the reference's main specs and profile at the tag the wrapper pins in `tests/test_reference_copy.py`, with that tag's capability classes, or the running checkout's for a tag that has none |
 
 The `specs` comparison builds the expected requirement manifest with the
 reference module of the wrapper's pinned tag, or with the running checkout's
-module for a tag that has none, and checks the wrapper's working tree with its
-`openspec/reference-exceptions.json`. It reports a wrapper manifest that
+module for a tag that has none, and that tag's capability classes (the running
+checkout's for a tag without them). It checks the wrapper's working tree with
+its `openspec/reference-exceptions.json`. It reports a wrapper manifest that
 differs from the computed one, and adds a word diff for each different
 requirement. It writes nothing.
 
@@ -1589,9 +1590,9 @@ three copy texts. They exit 2 and write nothing when any of these is wrong:
 - a row lacks a cell or has an extra one;
 - a table lacks a repository's row, or has a row whose label belongs to no
   repository;
-- a wrapper's pinned tag is absent from `hull-core`, `tools/spec-classes.json`
-  does not class a capability of that tag, or a spec, manifest or exception
-  file cannot be parsed.
+- a wrapper's pinned tag is absent from `hull-core`, the capability classes
+  used for that tag do not class a capability of that tag, or a spec, class,
+  manifest or exception file cannot be parsed.
 
 To change the block or the section, edit it in `hull-core/AGENTS.md`, run
 `sync`, and commit the same edit in every repository that it wrote, in the

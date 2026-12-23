@@ -155,9 +155,10 @@ def load_running_spec_module():
     return module
 
 
-def load_tag_spec_module(tag):
+def load_tag_module(repo, tag):
+    """The tag's tests/spec_alignment.py loaded from the repository, or None when it has none."""
     try:
-        source = git(REFERENCE, 'show', f'{tag}:{SPEC_MODULE_FILE}')
+        source = git(repo, 'show', f'{tag}:{SPEC_MODULE_FILE}')
     except PropagationError:
         return None
     module = types.ModuleType('propagate_spec_alignment_at_' + re.sub(r'\W', '_', tag))
@@ -171,7 +172,7 @@ def load_tag_spec_module(tag):
 
 def tag_spec_info(tag):
     """The tag's spec module and capability classes, or None when either is absent."""
-    module = load_tag_spec_module(tag)
+    module = load_tag_module(REFERENCE, tag)
     try:
         classes_text = git(REFERENCE, 'show', f'{tag}:{CLASSES_FILE}')
     except PropagationError:
@@ -349,7 +350,7 @@ def spec_adoption(target, old, new, old_commit, new_commit, old_files, new_files
         new_manifest_text = new_module.manifest_text(new_manifest)
     except Exception as error:
         raise PropagationError(f'cannot build the requirement manifest at {new}: {error}') from None
-    old_module = load_tag_spec_module(old) or new_module
+    old_module = load_tag_module(REFERENCE, old) or new_module
     old_specs = specs_at(old, old_files)
     old_profile = reference_profile_at(old)
     old_map = digest_map(old_specs, old_profile, old_module)

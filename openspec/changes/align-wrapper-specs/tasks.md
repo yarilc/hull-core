@@ -107,16 +107,16 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 5. `hull-cobalt`
 
-- [ ] 5.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
+- [x] 5.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-cobalt`.
-- [ ] 5.2 Step B, for 91 different, 74 missing and 53 extra items.
+- [x] 5.2 Step B, for 91 different, 74 missing and 53 extra items.
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception.
-- [ ] 5.3 Step C for `agent-authentication` and `container-session`. Among others, `container-session` restates `container-launcher` "Restricted launches require current local qualification".
+- [x] 5.3 Step C for `agent-authentication` and `container-session`. Among others, `container-session` restates `container-launcher` "Restricted launches require current local qualification".
 
   Verify the three checks of 3.3 for `hull-cobalt`.
-- [ ] 5.4 Step D.
+- [x] 5.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (224 `before` items before) and the other contents of 3.4.
 

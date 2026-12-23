@@ -62,7 +62,9 @@ The border cases, decided by the test above:
 - **`shared-runtime-base`, `mirror-validation` and `product-naming` are `family`.** They state a lockstep rule, a validation procedure and the family's names.
 - **`wrapper-spec-alignment` is `family`.** The wrapper runs its check, but the rule speaks for the family.
 
-The list stays in `tools/`, so it is never copied. A wrapper learns the classes from its manifest (D3). A reference test in `tests/test_parity.py` fails when a capability is unclassified, classed twice, or listed without a main spec. `tools/test-areas.json` maps `openspec/specs/` to that test, so a change that adds a capability runs it.
+The list stays in `tools/`, so it is never copied. A wrapper learns the classes from its manifest (D3). A reference test in `tests/test_parity.py` fails when a capability is unclassified, classed twice, or listed without a main spec. The test reads the list with `parse_classes` of `tests/spec_alignment.py`, so the list has one parser. `tools/test-areas.json` maps `openspec/specs/` to that test and to `test_alignment`, whose reference checkout check (D5) refuses a duplicate title in a product capability. A change that adds a capability or edits a main spec runs both.
+
+**When `wrapper-spec-alignment` joins the list.** The class test refuses a listed capability without a main spec, so `tools/spec-classes.json` lists 20 `family` capabilities until this change is archived. The archive commit, which creates the main spec, adds `wrapper-spec-alignment` to `family`. Until then, a plan shows the change's `wrapper-spec-alignment` delta without `[not in target]`. A tag cut without the class would make `propagate.py` and `parity.py check specs` refuse it.
 
 **Alternatives:**
 - A class marker in each spec's text. It would put metadata into normative text and into the wrappers' copies.
@@ -170,7 +172,7 @@ There is no `added` kind. A rule for one agent belongs in the wrapper's own capa
 
 For each wrapper, the family check:
 1. reads `REFERENCE_TAG` from `tests/test_reference_copy.py`, with the same pattern as `propagate.py`;
-2. reads the reference's specs and profile at that tag with `git show`, and the classes from the checkout it runs from;
+2. reads the reference's specs, profile and `tools/spec-classes.json` at that tag with `git show`. A tag without classes, which means `hull-ref-22` and older, uses the classes of the checkout it runs from;
 3. builds the expected manifest with the module of that tag, or with the running checkout's module for a tag that has none, which means `hull-ref-22` and older (D7);
 4. compares the wrapper's working tree, with its exception file;
 5. compares the wrapper's manifest, when it has one, with the expected manifest.
@@ -179,7 +181,7 @@ For a different text, it prints the first three differing word spans, each cut t
 
 `specs` joins `ITEMS`, so `check` with no names checks it too. `sync` ignores it: it takes no item names, and it keeps writing only the three texts.
 
-Taking the classes from the running checkout lets the check work at `hull-ref-22`, before any tag has classes. A capability reclassified later then counts with its new class for every wrapper at once. The wrapper's own check keeps the classes of its manifest until its next adoption.
+The running checkout's classes let the check work at `hull-ref-22`, before any tag has classes. From the first tag with classes, the check uses that tag's classes, the same ones that `propagate.py --apply` writes into the wrapper's manifest. A capability reclassified on `main` therefore counts with its new class for a wrapper only once the wrapper adopts a tag that carries it, as in the wrapper's own check. Taking the running checkout's classes for every tag would report each tool-written manifest as differing, and would compare the wrapper with classes that its CI does not use.
 
 **Alternative:** a `--check-specs` mode of `propagate.py`. `propagate.py` works on one target and one tag pair. The family view across six checkouts is the job of `parity.py`.
 
@@ -192,6 +194,8 @@ Taking the classes from the running checkout lets the check work at `hull-ref-22
 It loads each module from `git show <tag>:tests/spec_alignment.py` into a private module object. A tag with no module or no `tools/spec-classes.json` has no manifest. A wrapper on such a tag is accepted without one, so the first adoption with the check works (spec scenario "First adoption with the check").
 
 The manifest written into a wrapper therefore always matches the module the wrapper receives with the same tag, and a normalization change can never mix versions. The code executed comes only from this repository's own tags, which the procedure already trusts for every copied file.
+
+One loader in `propagate.py` serves both tools. It takes the repository to read from, because `parity.py` reads the workspace's `hull-core`, which its tests replace with a fixture. The comparison of two manifests, which both tools run, is also written once in `propagate.py`, and `parity.py` calls it.
 
 ### D8. An adoption reaches the tag's main specs, not the deltas
 

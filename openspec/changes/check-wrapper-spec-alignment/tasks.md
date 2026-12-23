@@ -114,6 +114,36 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
   Merge the branch into `main` with `--no-ff`. Verify that each entry names its record, that `privacy.py check --ref refs/heads/main` passes and that `git status` is clean.
 - [x] 4.5 Check the contents of `.scratch/check-wrapper-spec-alignment/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout and that the six wrappers are clean.
 
+## 5. Verification follow-ups
+
+The verification of 2026-12-23, after the merge, found these follow-ups.
+
+- [ ] 5.1 Create a branch `check-wrapper-spec-alignment-fixes` from `main` `63b4162`, and commit this change's revised planning artifacts on it. Before any code edit, keep in the scratch log the output of `python3 -I tools/parity.py check specs` and of the six dry runs `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD`.
+- [ ] 5.2 In `tools/parity.py`, build each tag's expected manifest with that tag's `tools/spec-classes.json`, parsed by the tag's module. Use the running checkout's classes only for a tag without one (design D6). This replaces the running checkout's classes of 2.1. Update the module docstring, and the `specs` row and paragraph of "Family alignment" in `docs/propagation.md`. Add a `tests/test_parity.py` case for the scenario "Capability reclassified after the pinned tag".
+
+  Verify that `python3 -B tools/parallel_tests.py test_parity` passes, and that the new case fails with the classes of 2.1 (one mutation, reverted).
+- [ ] 5.3 Write the tag module loader and the manifest comparison once, in `tools/propagate.py` (design D7). The loader takes the repository it reads from. `tools/parity.py` calls both, and drops `load_tag_module` and `manifest_differences`. In `tests/test_parity.py`, read the class list with `spec_alignment.parse_classes` instead of the parser of `spec_class_problems`, and keep the three named failures of 1.2 (design D1).
+
+  Verify that:
+  - `python3 -B tools/parallel_tests.py test_parity test_propagate` passes;
+  - the output of `parity.py check specs` and of the six dry runs equals the output kept in 5.1, apart from the commits that the `manifest:` lines name.
+- [ ] 5.4 In `tools/test-areas.json`, add `test_alignment` to the `reference-specs` area (design D1).
+
+  Verify that `python3 -I tools/select-tests.py ff0e9da^ ff0e9da`, the archive of `align-nested-task-limit`, prints `test_alignment` and `test_parity`, and that `python3 -B tools/parallel_tests.py test_areas` passes.
+- [ ] 5.5 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
+
+  Verify that:
+  - every printed check passes, or is kept as unavailable in the session with its reason;
+  - `openspec validate check-wrapper-spec-alignment --strict` passes;
+  - `python3 -I .github/scripts/privacy.py check --ref refs/heads/check-wrapper-spec-alignment-fixes` passes.
+- [ ] 5.6 In `docs/validation.md`, add "Verification follow-ups" to the record "Change `check-wrapper-spec-alignment` (2026-12-23)", with:
+  - the four follow-ups: the classes of each pinned tag, the code written once, `test_alignment` in the `reference-specs` area, and the class of `wrapper-spec-alignment` at the archive;
+  - the selector output with its `map sha256`, and the results;
+  - the 5.3 output comparison.
+
+  Update the `hull-core` line of the shared memory's `status.md`, and the `Updated:` lines of its `README.md` when they change. Merge the branch into `main` with `--no-ff`. Verify that `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/main` pass, and that `git status` is clean.
+- [ ] 5.7 Check the contents of `.scratch/check-wrapper-spec-alignment/`, then remove it. Verify that the directory no longer exists and that the six wrappers are clean.
+
 ## Workflow follow-up
 
 - Archive `check-wrapper-spec-alignment` when the user asks, on a branch merged into `main` with `--no-ff`. The archive syncs:
@@ -121,7 +151,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
   - `reference-propagation`;
   - `family-alignment`.
 
-  It must come before `hull-ref-23` (D8).
+  The archive commit, which creates the `wrapper-spec-alignment` main spec, also adds `wrapper-spec-alignment` to `family` in `tools/spec-classes.json` (design D1). Without it, `test_parity` fails. The archive must come before `hull-ref-23` (D8).
 - Delete the merged branches on request, with `git branch -d`.
 - Propose `align-wrapper-specs`, then `share-runtime-cases`, when the user asks.
 

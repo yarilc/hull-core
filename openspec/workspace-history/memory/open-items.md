@@ -52,11 +52,6 @@ record.
 
 ## Candidate changes
 
-- **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
-  systemd check" section of its `docs/setup.md` runs
-  `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`
-  does not define. A documentation maintenance update removes or replaces
-  the section. Record: "Adoption of `hull-ref-22`" in `hull-opal`.
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.

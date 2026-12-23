@@ -85,6 +85,12 @@ Updated: 2026-12-23
   (run `51359453134`); the merged branch was deleted. It awaits the next
   `hull-ref-*`, which carries `tests/test_guard.py` to the six wrappers.
   [Change record](../../../docs/validation.md#change-drop-unguarded-vsock-control-2026-12-23).
+- **`hull-opal` nested systemd guide:** the maintenance update that removes
+  the "ARM64 nested systemd check" section from `hull-opal` `docs/setup.md`,
+  which ran a test the wrapper does not define, was merged locally into
+  `hull-opal` `main` at `38e475a` on 2026-12-23. It awaits the user's push;
+  no tag is needed. Record: "Nested systemd guide (2026-12-23)" in
+  `hull-opal`.
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The published assets are verified, with their

@@ -128,6 +128,13 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   relay holds, and
   `test_npm_install_uses_rewritten_tarball_in_a_fresh_cache` can hang a
   worker.
+- **Systemd sample base on `aarch64`:** the pinned Rocky Linux base of
+  `tests/systemd-sample.aarch64.Containerfile` (`583f…`) is the image of the
+  `rocky9-systemd` toolchain. Where the library holds it, the reference
+  resolves through the library's store with `--pull=never`, also in a
+  restricted session (checked with `podman image inspect` on 2026-12-23).
+  - How to apply: check `podman image exists <reference>` before preparing
+    that base by hand.
 - **Pinned images in a restricted session:** the engine pulls nothing there,
   so `podman pull` fails at name resolution. Only the session's processes reach
   the proxy, and only for hosts the operator opened as tunnel grants. Quay.io

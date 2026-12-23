@@ -1,6 +1,6 @@
 # Working practices
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 How the user wants work done, beyond the "Family workspace" block of
 `AGENTS.md`.
@@ -32,6 +32,23 @@ How the user wants work done, beyond the "Family workspace" block of
   Podman Machine, may be deleted at any time.
   - How to apply: recreating the machine and restoring from the host is a
     valid fast path. Never keep anything only inside it.
+- **Runner modes in change sessions:** when `tools/select-tests.py` prints
+  runner modes whose images the session engine lacks, ask the user for an
+  unrestricted session and build the images there.
+  - Why: the user chose it on 2026-12-23 over an image-only toolchain of test
+    images built in the `hull` machine. That toolchain would save only the
+    builds (about 3 minutes). It would need a rebuild and `add` after each
+    change to the runtime image inputs, and the library replaces an image
+    only while no session engine reads it. The value of these runs is finding
+    defects before the release host runs: a session `--guard` run reproduces
+    the failure that `fix-non-dumpable-guard-tests` fixed 11 days after it
+    was introduced ("Release `hull-ref-20`", `--guard` baseline).
+  - How to apply: ask as soon as the selector output is known, because the
+    network mode is chosen when the session starts. Build the images as
+    "Runner modes" in `session-environment.md` describes, run the case
+    selections that fit two containers, and record the rest as unavailable.
+    `SessionEngineTests`, the installed-qualification cases and
+    `--setup-runtime` still stop at `newuidmap`.
 - **Workspace root:** never delete these items:
   - `.claude/` and `.agents/`, which hold the OpenSpec skills;
   - `.hull-mirrors.json`, which the launcher reads to enable this workspace's

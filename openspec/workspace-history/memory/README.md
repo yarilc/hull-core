@@ -37,8 +37,9 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
   host runs, real-account checks and candidate changes, with links to their
   records. Updated 2026-12-23.
 - [working-practices.md](working-practices.md): how the user wants work done,
-  beyond the `AGENTS.md` block: scope, limits, subagent runs, OpenSpec,
-  maintenance, releases and adoptions, kits. Updated 2026-12-22.
+  beyond the `AGENTS.md` block: scope, limits, runner modes in change
+  sessions, subagent runs, OpenSpec, maintenance, releases and adoptions,
+  kits. Updated 2026-12-23.
 - [session-environment.md](session-environment.md): what an agent session in a
   Hull wrapper looks like on each host, its traps and their workarounds.
   Updated 2026-12-23.

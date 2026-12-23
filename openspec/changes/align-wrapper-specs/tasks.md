@@ -24,7 +24,7 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 1. Survey of the six wrappers
 
-- [ ] 1.1 Create branch `align-wrapper-specs-reference` in `hull-core` from `main`, and commit this change's planning artifacts on it.
+- [x] 1.1 Create branch `align-wrapper-specs-reference` in `hull-core` from `main`, and commit this change's planning artifacts on it.
 
   Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
 - [ ] 1.2 Save the six dry-run plans `python3 -I tools/propagate.py ../hull-<w> hull-ref-22 HEAD` under the scratch directory. Write the session script of design D4. It renders each reference block with a profile's names, and prints the digest of each requirement of the main specs through `tests/spec_alignment.py`.

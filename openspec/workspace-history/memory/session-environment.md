@@ -58,6 +58,11 @@ What an agent session inside a Hull wrapper looks like, and its traps.
     `localhost/docgen:1.0.0`. For `test_wrapper` and `test_setup_wrapper` there,
     use `--user 1000:1000`, `--network=none`, the workspace read-only and
     `HULL_TEST_TMPDIR` on a `0700` directory of the container's own storage.
+  - For that directory, `--mount type=tmpfs,destination=/work,tmpfs-mode=0700,U=true`
+    works; Podman refuses `uid=` in `--tmpfs`. Point `HOME` there too: setup
+    refuses an installation path under the world-writable `/tmp`. With it,
+    `localhost/docgen:1.1.0` ran the Unix socket case of `test_setup_wrapper`
+    on 2026-12-23.
   - `hull-slate`'s and `hull-quartz`'s `tests/run-runtime.sh` look only for a
     Unix Podman socket. On 2026-12-19 their scratch copies set it to the
     engine's own `/run/user/1000/podman/podman.sock`, as the other runners do

@@ -50,12 +50,6 @@ record.
   `always-start-session-engine`.
 - Exec exit status through `DOCKER_HOST` with a Docker-compatible client such
   as Testcontainers (`tune-session-engine-capacity`).
-- `tests.test_setup_wrapper` in `hull-cobalt` and `hull-quartz` where Unix
-  sockets are available: its
-  `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
-  confirms on `aarch64` the shared fake engine's architecture that
-  `hull-ref-22` brought. A session denies its `AF_UNIX` socket before that
-  path. Record: "Adoption of `hull-ref-22`" in each.
 
 ## Real-account checks
 

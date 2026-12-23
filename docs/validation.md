@@ -605,10 +605,26 @@ locally; neither had been pushed.
 | `hull-quartz` | `ed6b8b2273d0` | `51207044402` |
 | `hull-slate` | `66019b02e47e` | `51207057456` |
 
+**Unix socket case (2026-12-23).** The `aarch64` session host denies
+`AF_UNIX` sockets, so
+`test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
+ran in the container `localhost/docgen:1.1.0` (`arm64`), where they work, as
+user 1000 with `--network none`, the checkout read-only, and `HOME` and
+`HULL_TEST_TMPDIR` on a private `0700` tmpfs. It passed in `hull-cobalt` at
+`941a2bb` and in `hull-quartz` at `575724a`: setup accepted the fake engine's
+`arm64` platform. On an export of `hull-cobalt` before the adoption
+(`e4d448d`), the case failed with "Unsupported restricted platform", the
+defect the [`hull-ref-21` adoption](#release-hull-ref-21-2026-12-22) found.
+The shared fake engine of this tag fixes it. No file changed.
+
+- [hull-cobalt adoption record](https://github.com/yarilc/hull-cobalt/blob/e17f6252c4a83c9b41a6278d997226afcc6eb5e9/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `e17f6252c4a83c9b41a6278d997226afcc6eb5e9`).
+- [hull-quartz adoption record](https://github.com/yarilc/hull-quartz/blob/943da134633fea70b5cec4ac0fd36707c2e313cb/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `943da134633fea70b5cec4ac0fd36707c2e313cb`).
+
 Follow-up after closure:
 - Where Unix sockets are available, run
   `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
-  in `hull-cobalt` and `hull-quartz` (pending).
+  in `hull-cobalt` and `hull-quartz`: passed, see "Unix socket case
+  (2026-12-23)" above.
 - The runner modes and the two manual steps run with the host runs of the
   next product release, on WSL and on the macOS Podman Machine (pending).
 - Check hosted CI after the operator pushes the adoptions: passed, see

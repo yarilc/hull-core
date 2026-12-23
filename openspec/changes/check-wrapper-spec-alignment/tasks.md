@@ -4,15 +4,15 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
 
 ## 1. Classes and the comparison module
 
-- [ ] 1.1 Create a branch `check-wrapper-spec-alignment` from `main` `6f8f8db`, and commit this change's planning artifacts on it. In a `git archive` export of the branch under the scratch directory, add two JSON files to `openspec/`. Then run `openspec list --specs --json` and `openspec validate --specs` with and without them.
+- [x] 1.1 Create a branch `check-wrapper-spec-alignment` from `main` `6f8f8db`, and commit this change's planning artifacts on it. In a `git archive` export of the branch under the scratch directory, add two JSON files to `openspec/`. Then run `openspec list --specs --json` and `openspec validate --specs` with and without them.
 
   Verify that both commands give the same output in the two runs (design D3).
-- [ ] 1.2 Add `tools/spec-classes.json` with the D1 classes. Add the class test to `tests/test_parity.py`: a capability without a class, one classed twice, and a listed capability without a main spec each fail and are named. Map `openspec/specs/` to `test_parity` in `tools/test-areas.json`.
+- [x] 1.2 Add `tools/spec-classes.json` with the D1 classes. Add the class test to `tests/test_parity.py`: a capability without a class, one classed twice, and a listed capability without a main spec each fail and are named. Map `openspec/specs/` to `test_parity` in `tools/test-areas.json`.
 
   Verify that:
   - `python3 -B tools/parallel_tests.py test_parity test_areas` passes;
   - the class test fails on a scratch copy of `hull-core` with an extra `openspec/specs/example-capability/spec.md`.
-- [ ] 1.3 Write `tests/spec_alignment.py` with D2 and D4:
+- [x] 1.3 Write `tests/spec_alignment.py` with D2 and D4:
   - block parsing;
   - normalization version 1;
   - the digest, the manifest builder and the comparison, which returns departures as data.
@@ -23,7 +23,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
   - the new tests pass, and each one fails when its rule is removed from the module (one mutation at a time, reverted);
   - the shared-file identifier scan of `test_alignment` passes;
   - `tests/spec_alignment.py` and `tests/test_alignment.py` compile under Python 3.9.
-- [ ] 1.4 Add the checkout check to `tests/test_alignment.py` (D5). In a wrapper, which means a checkout with `tests/test_reference_copy.py`, it requires the manifest and lists every departure. In `hull-core`, it only checks that each product capability parses with unique titles.
+- [x] 1.4 Add the checkout check to `tests/test_alignment.py` (D5). In a wrapper, which means a checkout with `tests/test_reference_copy.py`, it requires the manifest and lists every departure. In `hull-core`, it only checks that each product capability parses with unique titles.
 
   Verify that:
   - it passes in `hull-core`;
@@ -31,7 +31,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
 
 ## 2. The family check
 
-- [ ] 2.1 Add the item `specs` to `tools/parity.py` (D6, D7):
+- [x] 2.1 Add the item `specs` to `tools/parity.py` (D6, D7):
   - the pinned tag read from each wrapper;
   - the reference's specs and profile at that tag;
   - the tag's module, or the checkout's module for a tag without one;
@@ -42,7 +42,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
   `sync` keeps writing only the three texts. Update the module docstring. Add a `tests/test_parity.py` case for each scenario of the `family-alignment` delta.
 
   Verify that `python3 -B tools/parallel_tests.py test_parity` passes.
-- [ ] 2.2 Run `python3 -I tools/parity.py check specs` from `hull-core` on the workspace, and keep its output in the scratch log.
+- [x] 2.2 Run `python3 -I tools/parity.py check specs` from `hull-core` on the workspace, and keep its output in the scratch log.
 
   Verify that:
   - it exits 1 and writes nothing: `git status --short` is empty in the six wrappers;
@@ -51,7 +51,7 @@ Session scratch goes under `.scratch/check-wrapper-spec-alignment/` in the works
 
 ## 3. Propagation
 
-- [ ] 3.1 Extend `tools/propagate.py` (D7, D8):
+- [x] 3.1 Extend `tools/propagate.py` (D7, D8):
   - load the module of each tag from the tag's tree;
   - check the target's manifest against the old tag, and accept a target without one when the old tag has no classes;
   - add the plan's requirement work, with `range` and `before`;

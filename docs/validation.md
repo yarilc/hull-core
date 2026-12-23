@@ -151,6 +151,51 @@ refs/heads/check-wrapper-spec-alignment-fixes` after the commits.
 the outputs kept in 5.1 byte for byte, including the requirement work and
 manifest lines; the six wrappers stayed clean.
 
+### Test follow-ups (2026-12-23)
+
+The second verification after the merge suggested two test follow-ups. They
+were applied on `check-wrapper-spec-alignment-tests` in `587677d` and
+`ce27e62`:
+
+- `test_capability_reclassified_after_the_pinned_tag` asserts its
+  precondition: this checkout's `tools/spec-classes.json` classes
+  `family-alignment` as `family`. In a disposable clone that classed it as
+  `product`, the case failed on the precondition (`'product' != 'family'`).
+  The case of `f08ff63` passed there without testing a reclassification (one
+  mutation, reverted).
+- `test_malformed_class_file_at_a_pinned_tag_is_refused` covers the new
+  `family-alignment` scenario "Malformed class file at a pinned tag". A
+  wrapper pins a tag whose `tools/spec-classes.json` is not valid JSON, or
+  classes a capability twice. `check specs` exits 2, names the wrapper, the
+  file and the tag, and writes nothing. In a clone whose `tools/parity.py`
+  fell back to the running checkout's classes, both subcases failed with
+  `0 != 2 : specs: aligned` (one mutation, reverted).
+
+**Selector.** `python3 -I tools/select-tests.py main` on the branch, before
+`ce27e62`, printed:
+
+```text
+3 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_parity
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_parity.py
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate check-wrapper-spec-alignment --strict
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+`test_parity` passed through `python3 -B tools/parallel_tests.py` (24
+tests). Python 3.9.25 compiled `tests/test_parity.py` in Rocky Linux 9
+(`459155a169a0`) with `COMPILE_OK`, from a read-only mount. `git diff
+--check`, `legacy-names.py` and `openspec validate
+check-wrapper-spec-alignment --strict` passed, as did `privacy.py check --ref
+refs/heads/check-wrapper-spec-alignment-tests` after `ce27e62`. Two
+subagents ran the tests and the checks in parallel; only the compile used an
+engine. The six wrappers stayed clean.
+
 ## Change `drop-unguarded-vsock-control` (2026-12-23)
 
 The unguarded positive control of

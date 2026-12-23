@@ -48,7 +48,9 @@ Updated: 2026-12-23
   "Agent CLI update (2026-12-20)" in each wrapper's `docs/validation.md`.
   Their push passed hosted CI the same day. Antigravity 1.6.1 followed in
   `hull-cobalt`. `hull-slate` moved to OpenCode 2.6.5 on 2026-12-21, after
-  `v1.2.0` (see `open-items.md`).
+  `v1.2.0`. The operator tested every pushed version of the six wrappers
+  with real accounts on the Mac and on Windows: `hull-core`
+  `docs/validation.md`, "Real-account checks (2026-12-23)".
 - **Host runs on WSL and macOS:** `host-runs-on-wsl-and-macos` was merged
   locally into `hull-core` and the six wrappers on 2026-12-22, then archived.
   The Mac procedure fixes from its verification followed in `hull-core`,

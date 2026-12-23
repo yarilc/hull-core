@@ -51,24 +51,6 @@ record.
 - Exec exit status through `DOCKER_HOST` with a Docker-compatible client such
   as Testcontainers (`tune-session-engine-capacity`).
 
-## Real-account checks
-
-The operator runs a provider session with a real account for each of the six
-CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
-`docs/validation.md`, and "OpenCode update (2026-12-21)" in `hull-slate`.
-- Claude Code (`hull-amber`), Codex (`hull-jade`), Pi (`hull-quartz`) and
-  Antigravity (`hull-cobalt`) at their pins. For `hull-cobalt`, include the
-  `gemini-api` profile with a real key.
-- ACLI (`hull-opal`): this is also the authenticated Rovo Dev use of
-  `allow-opal-acli-plugin-download`, which needs separate operator
-  authorization. On Windows, also `hull-opal --hull-netlog` showing
-  `acli.atlassian.com:443` allowed, and a second session that reuses the
-  plugin cache without a download. Record: "Change:
-  allow-opal-acli-plugin-download (2026-12-18)" in `hull-opal`.
-- OpenCode (`hull-slate`): `main` has 2.6.5, which no release ships yet
-  (`v1.2.0` ships 2.4.4). Its check needs the rebuild and setup named in its
-  record, and applies to 2.6.6 if the next update check admits it.
-
 ## Candidate changes
 
 - **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested

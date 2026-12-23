@@ -1,5 +1,31 @@
 # Validation record
 
+## Real-account checks (2026-12-23)
+
+The operator reported that they tested every version of the six wrappers
+pushed to GitHub with real accounts, in provider mode, on the Mac and on
+Windows. Pi (`hull-quartz`) and OpenCode (`hull-slate`) used the operator's
+OpenCode Go subscription. This closes the real-account checks that the
+[open items review](#open-items-review-2026-12-22) kept for the six agent
+CLIs, at the pins of `v1.2.0` and of `main` as pushed on 2026-12-23: Claude
+Code 2.1.352, Codex 0.179.0, Pi 1.10.0, Antigravity 1.6.1 and ACLI 1.3.43,
+and OpenCode 2.4.4 in `v1.2.0` and 2.6.5 on `main`.
+
+The report does not separate the `gemini-api` profile of `hull-cobalt` with a
+real key, or the two Windows checks of `hull-opal`: the `--hull-netlog` line
+for `acli.atlassian.com:443` and a second session that reuses the plugin
+cache. At the user's request they close with the item. Each wrapper record
+names the follow-ups it resolves.
+
+### Wrapper records
+
+- [hull-amber validation record](https://github.com/yarilc/hull-amber/blob/42cc492da464f60969b63591762661c07383820f/docs/validation.md#real-account-checks-2026-12-23) (merge `42cc492da464f60969b63591762661c07383820f`).
+- [hull-cobalt validation record](https://github.com/yarilc/hull-cobalt/blob/7e9f98cad1984ba8b8e966a9c02adfb7c89213c7/docs/validation.md#real-account-checks-2026-12-23) (merge `7e9f98cad1984ba8b8e966a9c02adfb7c89213c7`).
+- [hull-jade validation record](https://github.com/yarilc/hull-jade/blob/35beb62d9671afaae82937d4fd91813bbe6b56e5/docs/validation.md#real-account-checks-2026-12-23) (merge `35beb62d9671afaae82937d4fd91813bbe6b56e5`).
+- [hull-opal validation record](https://github.com/yarilc/hull-opal/blob/63923810cc649e06fe2eaafca7273edbbcabd68c/docs/validation.md#real-account-checks-2026-12-23) (merge `63923810cc649e06fe2eaafca7273edbbcabd68c`).
+- [hull-quartz validation record](https://github.com/yarilc/hull-quartz/blob/2058c354d4f2fefd8ee5f14a3408d655dbfa3893/docs/validation.md#real-account-checks-2026-12-23) (merge `2058c354d4f2fefd8ee5f14a3408d655dbfa3893`).
+- [hull-slate validation record](https://github.com/yarilc/hull-slate/blob/77c164c38913ef0d19de97430906b009e35ffd8d/docs/validation.md#real-account-checks-2026-12-23) (merge `77c164c38913ef0d19de97430906b009e35ffd8d`).
+
 ## Stale engine wording (2026-12-23)
 
 The [`hull-ref-21` adoptions](#release-hull-ref-21-2026-12-22) found that

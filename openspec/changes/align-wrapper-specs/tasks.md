@@ -137,16 +137,16 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 7. `hull-quartz`
 
-- [ ] 7.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
+- [x] 7.1 Step A. Create the six missing capabilities: `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-quartz`.
-- [ ] 7.2 Step B, for 108 different, 80 missing and 49 extra items.
+- [x] 7.2 Step B, for 108 different, 80 missing and 49 extra items.
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception.
-- [ ] 7.3 Step C for `container-session` (19 requirements).
+- [x] 7.3 Step C for `container-session` (19 requirements).
 
   Verify the three checks of 3.3 for `hull-quartz`.
-- [ ] 7.4 Step D.
+- [x] 7.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (243 `before` items before) and the other contents of 3.4.
 

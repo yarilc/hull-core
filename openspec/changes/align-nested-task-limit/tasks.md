@@ -49,7 +49,7 @@ Session scratch goes under `.scratch/align-nested-task-limit/` in the workspace 
   - `README.md`: the `Updated:` lines of the file and the index.
 
   Commit, then merge the branch into `main` with `--no-ff`. Verify that the entries name their record, and that `privacy.py check --ref refs/heads/main` passes.
-- [ ] 2.5 Check the contents of `.scratch/align-nested-task-limit/` and of the spike sources in `.scratch/nested-pids-limit/`, then remove both. Verify that neither directory exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
+- [x] 2.5 Check the contents of `.scratch/align-nested-task-limit/` and of the spike sources in `.scratch/nested-pids-limit/`, then remove both. Verify that neither directory exists, that `git worktree list` shows only the main checkout, and that `git status` is clean in `hull-core`.
 
 ## Workflow follow-up
 

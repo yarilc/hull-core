@@ -81,8 +81,9 @@ Updated: 2026-12-23
   [Record](../../../docs/validation.md#host-run-follow-ups-review-2026-12-23).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
-  It awaits the push, then the next `hull-ref-*`, which carries
-  `tests/test_guard.py` to the six wrappers.
+  The user pushed `main` at `fcc5f79` the same day, and hosted CI passed
+  (run `51359453134`); the merged branch was deleted. It awaits the next
+  `hull-ref-*`, which carries `tests/test_guard.py` to the six wrappers.
   [Change record](../../../docs/validation.md#change-drop-unguarded-vsock-control-2026-12-23).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0

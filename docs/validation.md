@@ -115,6 +115,24 @@ selected `git diff --check`, `python3 -I tools/legacy-names.py`,
 `openspec validate release-cycles --strict --type spec`. All four passed; the
 change was validated at its active path, before the move.
 
+### Hosted CI after the push (2026-12-23)
+
+The user pushed `hull-core` `main` at `fcc5f79`
+(`fcc5f79066a834acf28706c457d0182caf8ee92e`), 7 commits from `7d20c1a` to
+the change's merge. It was confirmed on 2026-12-23:
+- `git ls-remote` over HTTPS shows `main` at `fcc5f79`, the only branch on
+  the remote;
+- `actions/runs?head_sha=<commit>` and `actions/runs/<id>/jobs` show the
+  `CI` run
+  [`51359453134`](https://github.com/yarilc/hull-core/actions/runs/51359453134)
+  (`verify`, `push` event). It passed on attempt 1 and completed at
+  2026-12-23T14:47:50Z;
+- all 12 steps passed, including the privacy check, ShellCheck,
+  PSScriptAnalyzer, `Host unit tests` and `Release packaging dry-run`.
+
+The merged local branch `drop-unguarded-vsock-control` was deleted after the
+run passed.
+
 ## Host run follow-ups review (2026-12-23)
 
 The user reviewed three follow-ups of the next product release's host runs

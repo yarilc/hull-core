@@ -77,7 +77,7 @@ map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
 | `test_setup` and `test_runtime` | 167 tests: one failure, three errors and 32 skipped. The four failed results were two `OSError: [Errno 9] Bad file descriptor` errors writing a command file, one `AF_UNIX` `PermissionError` in socket validation, and the SELinux smoke label subtest. All 32 `RuntimeTests` skipped because `HULL_RUNTIME_TESTS` was unset. These are session environment failures; the changed cases passed. |
 | Static checks | `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, `openspec validate align-nested-task-limit --strict` and `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-nested-task-limit` passed. |
 | Python 3.9 compile | Passed: Python 3.9.25 in the Rocky Linux 9 image `459155a169a0` with `--network=none` compiled `tests/test_engine.py` and `tests/test_runtime.py` (`COMPILE_OK`). |
-| Engine image preparation | Unavailable: `podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine` exited 125 with `quay.io/podman/stable@sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896: image not known`; the pinned base is absent and the session cannot resolve the registry. |
+| Engine image preparation | Passed later on 2026-12-23, at `e483b6b`. The first run of `podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine` exited 125 with `quay.io/podman/stable@sha256:1e0371fee6f525d3cc961036a1b5bfe664a2932218aebc461f8264004f7a6896: image not known`: the pinned base was absent, the session's proxy refused `quay.io` (`502`), and the engine of a restricted session pulls nothing. With tunnel grants for `quay.io` and `cdn01.quay.io`, the base came through the proxy. The index matched the pinned digest, and the `linux/arm64` manifest, config and ten layers matched their digests and sizes. `podman load` of an OCI archive rooted at the pinned index, then `podman tag` to `quay.io/podman/stable:v6.2.1-immutable`, made the pinned reference resolve. The same build then passed (image `fa8c1bc5c950`). The image's `/etc/containers/containers.conf` equals the checkout's file and has no `pids_limit` line. |
 | Runtime modes | Unavailable: `bash tests/run-runtime.sh --qualification`, `bash tests/run-runtime.sh` and `bash tests/run-runtime.sh --network -k test_offline_session_engine_has_no_external_path` each exited 125 because `localhost/hull-core:latest` is absent from the engine and the localhost registry refused connections; `localhost/hull-core-guard-toolchain:development` is absent too, and the pinned bases cannot be pulled. `SessionEngineTests` and the network engine case did not run. |
 
 Follow-up after closure:
@@ -87,8 +87,7 @@ Follow-up after closure:
   with the engine cases. Where `pids` is among the delegated controllers,
   expect `NESTED_DEFAULT_PIDS max`; elsewhere expect `NESTED_DEFAULT_PIDS
   absent`. `NESTED_LIMITS` must not change.
-- Build `localhost/hull-core-engine:latest` and run the selected runtime modes
-  where `localhost/hull-core:latest`,
+- Run the selected runtime modes where `localhost/hull-core:latest`,
   `localhost/hull-core-guard-toolchain:development` and the pinned bases are
   available.
 - Carry `launcher/engine/containers.conf` and the shared tests to the six

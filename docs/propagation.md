@@ -210,12 +210,51 @@ product release and list a pending entry per host:
 - `bash tools/release-run.sh hull-ref-N` on the macOS Podman Machine: pending.
 ```
 
+The runner builds without pulling base images, so each host first pulls the
+digest-pinned bases of the checked-out recipes and the test samples of its
+architecture, `x86_64` or `aarch64` as `uname -m` reports it. The recipes
+cover the runtime, guard toolchain, session engine, proxy, PowerShell lint
+image and the architecture's systemd sample. The Alpine sample comes from
+`tests/test_runtime.py`. Without the systemd sample,
+`test_systemd_runs_in_nested_containers` skips as `NOT PREPARED` and the run
+fails. Write the pull script once on each host, beside the clones and outside
+the `hull-core` clone, because the release runner refuses a clone with
+untracked files. The commands use `~/hull-releases`. On the Mac, write it from
+the Mac into the directory that the machine shares.
+
+```bash
+mkdir -p "$HOME/hull-releases"
+cat > "$HOME/hull-releases/pull-release-images.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+# Pull the pinned bases and test samples of a hull-core checkout for this host.
+set -Eeuo pipefail
+cd -- "$1"
+arch=$(uname -m)
+case "$arch" in
+    x86_64 | aarch64) ;;
+    *) printf 'unsupported architecture: %s\n' "$arch" >&2; exit 1 ;;
+esac
+bases=$(awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
+    Containerfile network/guard-build.Containerfile launcher/engine/Containerfile \
+    network/Containerfile tools/powershell.Containerfile \
+    "tests/systemd-sample.$arch.Containerfile")
+mapfile -t images <<< "$bases"
+alpine=$(sed -n "s/^ *'$arch': '\([^']*\)',\$/\1/p" tests/test_runtime.py)
+[[ -n "$alpine" ]] || { printf 'no %s engine sample in tests/test_runtime.py\n' "$arch" >&2; exit 1; }
+images+=("$alpine")
+for image in "${images[@]}"; do
+    podman pull "$image"
+done
+SCRIPT
+```
+
 After the user pushes `main` and the product release tags, run these lines
 in the WSL `hull-core` clone. On the Mac, use the machine procedure below.
 
 ```bash
 git fetch origin --tags
 git switch --detach hull-ref-N
+bash "$HOME/hull-releases/pull-release-images.sh" "$PWD"
 bash tools/release-run.sh hull-ref-N
 ```
 
@@ -286,32 +325,11 @@ git -C "$reference" fetch origin --tags
 git -C "$reference" switch --detach "$tag"
 ```
 
-In the machine, pull the digest-pinned bases from the checked-out recipes
-and the ARM64 samples that the tests use. The recipes cover the runtime,
-guard toolchain, session engine, proxy, PowerShell lint image and ARM64
-systemd sample. The Alpine sample comes from `tests/test_runtime.py`. Write
-the pull script beside the clones, outside the `hull-core` clone, because
-the release runner refuses a clone with untracked files. The machine then
-runs it from the shared path, with no SSH standard input.
+Write the pull script of the [release procedure](#releases) from the Mac.
+The machine runs it from the shared path, with no SSH standard input, and
+pulls the `aarch64` images.
 
 ```bash
-cat > "$HOME/hull-releases/pull-release-images.sh" <<'SCRIPT'
-#!/usr/bin/env bash
-# Pull the pinned bases and ARM64 test samples of a hull-core checkout.
-set -Eeuo pipefail
-cd -- "$1"
-bases=$(awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
-    Containerfile network/guard-build.Containerfile launcher/engine/Containerfile \
-    network/Containerfile tools/powershell.Containerfile \
-    tests/systemd-sample.aarch64.Containerfile)
-mapfile -t images <<< "$bases"
-alpine=$(sed -n "s/^ *'aarch64': '\([^']*\)',\$/\1/p" tests/test_runtime.py)
-[[ -n "$alpine" ]] || { printf 'no aarch64 engine sample in tests/test_runtime.py\n' >&2; exit 1; }
-images+=("$alpine")
-for image in "${images[@]}"; do
-    podman pull "$image"
-done
-SCRIPT
 podman machine ssh hull "bash '$HOME/hull-releases/pull-release-images.sh' '$reference'"
 ```
 

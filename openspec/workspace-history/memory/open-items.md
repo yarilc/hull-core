@@ -16,13 +16,17 @@ record.
 - `tools/release-run.sh <new reference>` on WSL and on the macOS Podman
   Machine, all modes in full. Follow the [host run procedure](../../../docs/propagation.md#releases).
   They cover the whole `--guard` mode
-  (`fix-non-dumpable-guard-tests`, `add-relay-memory-denial-test`), the mirror
+  (`fix-non-dumpable-guard-tests`, `add-relay-memory-denial-test`,
+  `drop-unguarded-vsock-control`), the mirror
   CONNECT gate and mirror runtime case (`add-acl-tunnel-grants`) and the
   engine cases (`always-start-session-engine`,
   `tune-session-engine-capacity`,
   [`align-nested-task-limit`](../../../docs/validation.md#change-align-nested-task-limit-2026-12-23)).
   - On the macOS Podman Machine (SELinux), check that the guard tests'
     privileged observer works. If an engine refuses it, a new change decides.
+  - `test_existing_late_sockets_and_aliases_across_bind_roots` must pass in
+    `--guard`; on the macOS Podman Machine it is its first run under SELinux
+    past the control.
   - Follow the procedure's image pull step on each host and record the
     images it pulled ("Mac host run procedure fixes (2026-12-22)", "Host
     run follow-ups review (2026-12-23)").
@@ -48,26 +52,6 @@ record.
 
 ## Candidate changes
 
-- **`AF_VSOCK` control of `test_guard`** (found 2026-12-23). The unguarded
-  positive control of `test_existing_late_sockets_and_aliases_across_bind_roots`
-  creates an `AF_VSOCK` socket, which the standard OCI seccomp profile of
-  current engines denies with `EPERM`. The WSL and macOS release runs fail
-  `--guard` until a shared test fix under a new `hull-ref` reports that step
-  as not applicable. Fix it before the next product release. Record:
-  "Windows Podman Machine `--guard` run (2026-12-23)".
-- **Exec exit status through the Docker-compatible API**
-  (`tune-session-engine-capacity`, chosen 2026-12-23). The requirement
-  "Prompt cleanup of finished exec sessions" of `session-container-engine`
-  lets a client read an exec session's exit status until the engine cleans
-  it up, 15 seconds after the exec ends, but
-  `test_exec_sessions_release_their_engine_tasks` reads it only through
-  `podman exec`. A new `SessionEngineTests` case creates, starts and
-  inspects an exec of `sh -c 'exit 3'` with `curl` through `$DOCKER_HOST`
-  (`POST /containers/{id}/exec`, `POST /exec/{id}/start`,
-  `GET /exec/{id}/json`) and expects `ExitCode` 3 with `Running` false. It
-  replaces the manual check with a client such as Testcontainers, and can
-  share a reference tag with the `AF_VSOCK` fix. Record: "Host run
-  follow-ups review (2026-12-23)".
 - **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
   systemd check" section of its `docs/setup.md` runs
   `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`

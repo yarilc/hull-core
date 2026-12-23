@@ -1,5 +1,120 @@
 # Validation record
 
+## Change `drop-unguarded-vsock-control` (2026-12-23)
+
+The unguarded positive control of
+`test_existing_late_sockets_and_aliases_across_bind_roots` no longer creates
+an `AF_VSOCK` socket. It keeps its three `AF_UNIX` sends, which the guarded
+half checks as denied, and the comment above it states why it makes no
+`AF_VSOCK` step (design D1). Nothing else in `tests/test_guard.py` changed.
+No product behavior changed, so no changelog entry is needed.
+
+The session ran Linux `aarch64` with Python 3.11.2 and OpenSpec 2.4.1. The
+rootless Podman 6.2.1 engine ran kernel `7.2.11-300.fc45.aarch64`, with
+crun 1.31 from the pinned engine image and SELinux disabled. Podman client
+4.3.1 reached it over loopback TCP.
+The session was unrestricted: it pulled the digest-pinned bases of
+`Containerfile` and `network/guard-build.Containerfile`, and built both
+images with the `build-ca` secret. The runtime image
+`localhost/hull-core:latest` was
+`b58e3e066770b2de0825f30ec99644e52bfbe27e20f13d9ec5574274ff64ce15`; the
+guard toolchain `localhost/hull-core-guard-toolchain:development` was
+`822762d705e6ade2baa89f19a206dc31d3fbe782e928b6806326307210c4dd84`.
+
+**Selector.** `python3 -I tools/select-tests.py main HEAD --checklist` on
+`45cc22d` printed:
+
+```text
+image	runtime	localhost/hull-core:latest
+image	toolchain	localhost/hull-core-guard-toolchain:development
+unit	unit	python3 -B tools/parallel_tests.py test_guard
+manual	py39	compile with Python 3.9 (Rocky 9 image): tests/test_guard.py
+check	diff	git diff --check
+mode	guard	bash tests/run-runtime.sh --guard
+```
+
+The same selection without `--checklist` printed
+`map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`.
+On the whole branch, which adds this record, the change directory and the
+shared memory, the selector with the same map also selected
+`python3 -I tools/legacy-names.py` and
+`openspec validate drop-unguarded-vsock-control --strict`.
+
+The container checks (the two image builds, the Python 3.9 compilation and
+the `--guard` runs) shared the session engine, in sequence, with at most two
+containers at a time. The host unit run, `git diff --check` and OpenSpec
+validation ran on the host without containers. A cheaper, faster model ran
+one prepared script per independent check through subagents, with its own
+log; every report was checked against its log.
+
+| Check | Result |
+| --- | --- |
+| Image builds | Passed from the pinned inputs with the `build-ca` secret. |
+| `python3 -B tools/parallel_tests.py test_guard` | Passed: 27 tests, both source checks passed and 25 runtime cases skipped without `HULL_GUARD_TESTS=1`. |
+| Python 3.9 compilation | Passed: `tests/test_guard.py` compiled with Python 3.9.25 in Rocky Linux 9 (`docker.io/rockylinux/rockylinux@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25`) from a read-only mount. |
+| `git diff --check` | Passed on the worktree and on `main..HEAD`. |
+| `openspec validate drop-unguarded-vsock-control --strict` | Passed: the change is valid. |
+| `python3 -I tools/legacy-names.py` | Passed on the whole branch, in the verification before the archive. |
+| `--guard` control, scratch clone of `main` at `7d20c1a` | Failed as expected in its unguarded positive control: after the three `AF_UNIX` sends, `socket(40, SOCK_STREAM)` raised `PermissionError` (errno 1), reproducing the Windows Podman Machine failure. The scratch runner copy used UID and GID 1000 for its engine volume. |
+| `--guard` control, branch at `45cc22d` | Passed, guarded half included, with the same selection and scratch runner copy. |
+| `--guard`, remaining cases that fit two containers | 23 tests: 22 passed and 1 skipped (`test_guarded_multiplex_idle_resume`, which runs only under `--guard-idle`). The production guard has SHA-256 `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`. `test_production_filter_and_landlock_on_real_rootless_kernel` passed with `{"native_guard": "passed", "kernel": "7.2.11-300.fc45.aarch64", "arch": "aarch64", "compat_abi": "not applicable", "pairs": ["stream", "seqpacket"], "new_unix_sockets": "denied", "connected_pair_autobind": "allowed"}`. |
+
+Unavailable in the session:
+
+- The three regular `test_guarded_multiplex_*` cases
+  (`test_guarded_multiplex_proxy_tls_streaming_and_websocket`,
+  `test_guarded_multiplex_delayed_close_ack_preserves_tls` and
+  `test_guarded_multiplex_control_pressure_preserves_tls`) need a proxy
+  container beside the runner and the guarded container. The session runs at
+  most two containers at once.
+
+Follow-up after closure:
+
+- `bash tests/run-runtime.sh --guard` on WSL and on the macOS Podman Machine,
+  in the next product release's host runs.
+  `test_existing_late_sockets_and_aliases_across_bind_roots` must pass. On the
+  macOS Podman Machine this is its first run under SELinux past the control.
+- The next `hull-ref` tag carries `tests/test_guard.py` to the six wrappers
+  through their adoptions.
+
+### Archive (2026-12-23)
+
+The verification before the archive found no critical issue, one warning and
+two suggestions, all fixed in `94ca8a0`:
+- **Warning:** the shared memory's `session-environment.md` still said that
+  the control fails in `hull-core` and that a candidate change in
+  `open-items.md` fixes it. It now names this change, keeps the trap for the
+  wrappers until they adopt the next `hull-ref`, and notes that the `aarch64`
+  guard fixture passed in a session.
+- **Suggestions:** this record now names the engine's crun version, and the
+  `legacy-names.py` check that the whole branch selects.
+
+The verification reran on the host `python3 -B tools/parallel_tests.py
+test_guard` (27 tests, 25 skipped), `openspec validate
+drop-unguarded-vsock-control --strict`, `git diff --check`,
+`python3 -I tools/legacy-names.py`, `python3 -I tools/render_docs.py --check`
+and `privacy.py check --ref drop-unguarded-vsock-control`. All passed. It did
+not repeat the `--guard` runs, which need the images that the applying
+session built.
+
+The archive synced `release-cycles`. The change's MODIFIED block replaced
+"Test harness runs on both release hosts": its description adds the seccomp
+profile, and "Engine profile that denies AF_VSOCK" follows "Guard fixture on
+aarch64". A block-by-block comparison found the block identical to the delta,
+with its seven earlier scenarios kept. The other 14 requirements, their
+order, the title and the Purpose were unchanged, and no delta headers were
+left. `openspec validate --specs` passed all 42 specs, and the change passed
+`openspec validate --strict` at its active path before the move. The change is
+archived in
+[`2026-12-23-drop-unguarded-vsock-control`](../openspec/changes/archive/2026-12-23-drop-unguarded-vsock-control/proposal.md).
+
+For the archive paths, the selector
+(`map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`)
+selected `git diff --check`, `python3 -I tools/legacy-names.py`,
+`openspec validate drop-unguarded-vsock-control --strict` and
+`openspec validate release-cycles --strict --type spec`. All four passed; the
+change was validated at its active path, before the move.
+
 ## Host run follow-ups review (2026-12-23)
 
 The user reviewed three follow-ups of the next product release's host runs
@@ -28,6 +143,13 @@ in the shared memory and chose to:
   the Mac the first image added during a session. The startup times move
   from WSL to the Windows entry, whose sessions run in the Podman Machine's
   WSL distribution.
+
+Later on 2026-12-23 the user dropped the second follow-up, the `curl` runtime
+case for exec exit status through the Docker-compatible API. Nothing in the
+family uses `curl` or a Docker-API client against the session engine: the
+launcher reaches the engine with `podman --remote`, the kits' build scripts
+unset `DOCKER_HOST` for their engine commands, and `DOCKER_HOST` appears
+only in user-facing text. The manual check stays closed without a test.
 
 The procedure fix changes no behavior, so no changelog entry or tag is
 needed.
@@ -145,9 +267,8 @@ Until the control accepts an engine that denies `AF_VSOCK`, `--guard` fails
 on the WSL release host, which shares this kernel and engine family, and
 probably on the macOS Podman Machine, whose sessions show the same `EPERM`.
 That breaks "Test harness runs on both release hosts" of `release-cycles`.
-A shared test fix under a new `hull-ref` tag, before the next product
-release, reports that step as not applicable; the shared memory tracks it as
-a candidate change.
+[Change `drop-unguarded-vsock-control`](#change-drop-unguarded-vsock-control-2026-12-23)
+fixes the control under a new `hull-ref` tag before the next product release.
 
 ## Real-account checks (2026-12-23)
 

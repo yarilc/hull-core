@@ -92,16 +92,16 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 4. `hull-amber`
 
-- [ ] 4.1 Step A. Create the five missing capabilities: `egress-traffic-log`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
+- [x] 4.1 Step A. Create the five missing capabilities: `egress-traffic-log`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-amber`.
-- [ ] 4.2 Step B. Create `claude-wrapper` (D5) for the agent rules among the 19 extras, such as "Independent approvals", "Separate Claude authentication profiles" and "Pinned CLI matches the tested policy version". Delete the extras that a reference requirement supersedes, such as "First-user setup guidance".
+- [x] 4.2 Step B. Create `claude-wrapper` (D5) for the agent rules among the 19 extras, such as "Independent approvals", "Separate Claude authentication profiles" and "Pinned CLI matches the tested policy version". Delete the extras that a reference requirement supersedes, such as "First-user setup guidance".
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception, and that `openspec validate --specs` passes with `claude-wrapper`.
-- [ ] 4.3 Step C for `claude-wrapper`.
+- [x] 4.3 Step C for `claude-wrapper`.
 
   Verify the three checks of 3.3 for `hull-amber`.
-- [ ] 4.4 Step D.
+- [x] 4.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (123 `before` items before) and the other contents of 3.4.
 

@@ -61,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Session engine in the setup guide.** `docs/setup.md` states that every
+  session runs the container engine unless `HULL_CORE_ENGINE=0`, and that
+  sessions on an image store not yet rebuilt start their engine without the
+  library's images, instead of without an engine.
 - **Nested task limits.** The engine's `containers.conf` no longer sets the
   `pids_limit` that the engine ignored. `docs/toolchains.md` states that nested
   containers have no default task limit, and how to limit one of them.

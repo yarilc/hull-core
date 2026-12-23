@@ -27,6 +27,14 @@ How the user wants work done, beyond the "Family workspace" block of
   - How to apply: list no real-key `gemini-api` check as pending in records
     or open items, also after an Antigravity update. Whoever has a key
     confirms the profile in a record or opens a defect.
+- **Docker-API clients of the session engine:** nothing in the family uses
+  `curl` or a Docker-API client against the session engine.
+  - Why: the user dropped the `curl` runtime case on 2026-12-23 ("Host run
+    follow-ups review (2026-12-23)"). The launcher reaches the engine with
+    `podman --remote`, the kits' build scripts unset `DOCKER_HOST` for their
+    engine commands, and `DOCKER_HOST` appears only in user-facing text.
+  - How to apply: propose no check or test of a Docker-API client against the
+    session engine.
 
 ## Limits
 

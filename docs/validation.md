@@ -1,5 +1,63 @@
 # Validation record
 
+## Host run follow-ups review (2026-12-23)
+
+The user reviewed three follow-ups of the next product release's host runs
+in the shared memory and chose to:
+
+- Move the WSL image preparation into the [release procedure](propagation.md#releases).
+  The runner builds without pulling base images, but only the
+  [macOS Podman Machine procedure](propagation.md#macos-podman-machine) had
+  a pull script. On WSL the step was written only in the shared memory, and
+  the [Windows `--guard` run](#windows-podman-machine---guard-run-2026-12-23)
+  pulled its bases by hand. The script now sits in the release procedure and
+  picks the systemd and Alpine samples of the architecture that `uname -m`
+  reports, `x86_64` or `aarch64`. Both hosts run it before
+  `tools/release-run.sh`: WSL in its clone, the Mac in the machine from the
+  shared path, as before.
+- Replace the manual check of exec exit status through `DOCKER_HOST` with a
+  Docker-compatible client such as Testcontainers
+  ([Change `tune-session-engine-capacity`](#change-tune-session-engine-capacity-2026-12-22),
+  kept by the [open items review](#open-items-review-2026-12-22)) with a
+  candidate change. A runtime case would read the exit status through the
+  engine's Docker-compatible API with `curl`, so every release run checks
+  it.
+- Merge the session checks of [Change `always-start-session-engine`](#change-always-start-session-engine-2026-12-20)
+  on Windows and on the Mac into one pass on each host: a default session
+  and one with `<P>_ENGINE=0`, each timed, unrestricted and offline, and on
+  the Mac the first image added during a session. The startup times move
+  from WSL to the Windows entry, whose sessions run in the Podman Machine's
+  WSL distribution.
+
+The procedure fix changes no behavior, so no changelog entry or tag is
+needed.
+
+| Check | Result |
+| --- | --- |
+| `bash -n` on the seven Bash blocks of the release procedure and on the extracted pull script | Passed. |
+| Pull script against this checkout with stubbed Podman and `uname` | Passed. Each architecture pulled seven images: the five product and lint bases, its Rocky systemd sample and its Alpine sample. The sample digests match `tests/systemd-sample.<arch>.Containerfile` and `tests/test_runtime.py`. The `aarch64` pulls are identical to those of the previous Mac script. The `hull-core` clone stayed clean. |
+| Pull script failure paths | `arm64`, which the Mac itself reports, stopped with `unsupported architecture`. An empty `tests/test_runtime.py` stopped with `no x86_64 engine sample`, and a missing `x86_64` systemd recipe stopped in `awk`. None pulled an image. |
+| Selector checks (`git diff --check`, `render_docs.py --check`, `legacy-names.py`) | Passed. |
+| `privacy.py staged` and `privacy.py check` on the branch and on `main` | Passed. |
+| ShellCheck and real host runs | Unavailable. The pinned ShellCheck image was absent and the session could not resolve the image registry. ShellCheck does not cover the guide's code blocks anyway. The session has no WSL host or macOS Podman Machine. |
+
+### Selector output
+
+```text
+1 changed path since main to HEAD, tier default
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+### Follow-up after closure
+
+- At the next product release's runs, follow the image pull step as written
+  on each host and record the images it pulled.
+- Check hosted CI after the operator pushes `main`.
+
 ## Windows Podman Machine `--guard` run (2026-12-23)
 
 The operator ran `bash tools/release-run.sh --only guard hull-ref-22` in the

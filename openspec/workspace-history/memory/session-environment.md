@@ -1,6 +1,6 @@
 # Session environment
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 What an agent session inside a Hull wrapper looks like, and its traps.
 
@@ -123,6 +123,18 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   relay holds, and
   `test_npm_install_uses_rewritten_tarball_in_a_fresh_cache` can hang a
   worker.
+- **Pinned images in a restricted session:** the engine pulls nothing there,
+  so `podman pull` fails at name resolution. Only the session's processes reach
+  the proxy, and only for hosts the operator opened as tunnel grants. Quay.io
+  blobs redirect to `cdn01.quay.io`, which needs its own grant. Record:
+  "Change `align-nested-task-limit`" (engine image preparation).
+  - How to apply: ask the operator to open the registry hosts. With `curl`
+    through the proxy, fetch the pinned index, the instance manifest of the
+    engine's architecture, its config and its layers into
+    `.scratch/<topic>/`. Check every digest and size. Pack an OCI archive whose
+    `index.json` points at the pinned index, then `podman load` it and
+    `podman tag` it with the pinned name. `FROM name:tag@digest` then
+    resolves with `--pull=never`.
 - **Linters:** with unrestricted network access, `tools/shellcheck.sh` pulls
   the pinned ShellCheck image and runs on both hosts (on `aarch64` under
   `linux/amd64` emulation, confirmed on 2026-12-21); without network access,

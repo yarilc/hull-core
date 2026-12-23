@@ -85,6 +85,29 @@ above.
 
 - Check hosted CI after the operator pushes the seven `main` branches.
 
+### Hosted CI after the push (2026-12-23)
+
+The user pushed the seven `main` branches at the merges of this update. On
+2026-12-23, `git ls-remote` over HTTPS showed each published `main` equal to
+the local one, and only `main` on each remote. Through the public GitHub API,
+`actions/runs?head_sha=<commit>` and `actions/runs/<id>/jobs` show one `CI`
+run per commit (`push` event). Each passed on attempt 1: its `verify` job
+completed with success, with all 12 steps passed and none skipped.
+
+| Repository | Commit | CI run | Completed (UTC) |
+| --- | --- | --- | --- |
+| `hull-core` | `f33ea6024f69` | [`51291866640`](https://github.com/yarilc/hull-core/actions/runs/51291866640) | 09:00:12 |
+| `hull-amber` | `d03baa1cd536` | [`51291841135`](https://github.com/yarilc/hull-amber/actions/runs/51291841135) | 09:01:59 |
+| `hull-cobalt` | `941a2bbeaf99` | [`51291854267`](https://github.com/yarilc/hull-cobalt/actions/runs/51291854267) | 09:01:44 |
+| `hull-jade` | `41ab274d0f94` | [`51291882859`](https://github.com/yarilc/hull-jade/actions/runs/51291882859) | 09:03:59 |
+| `hull-opal` | `6bb863898bc0` | [`51291895811`](https://github.com/yarilc/hull-opal/actions/runs/51291895811) | 09:02:56 |
+| `hull-quartz` | `575724ab7e75` | [`51291910351`](https://github.com/yarilc/hull-quartz/actions/runs/51291910351) | 09:03:22 |
+| `hull-slate` | `4b950505546d` | [`51291924659`](https://github.com/yarilc/hull-slate/actions/runs/51291924659) | 09:02:40 |
+
+After the CI check, the merged local branches `fix-stale-engine-wording` were
+deleted in the seven repositories. This resolves the follow-up above and the
+one in each wrapper record.
+
 ## Change `align-nested-task-limit` (2026-12-23)
 
 The session engine's `containers.conf` no longer sets `pids_limit = 512`.

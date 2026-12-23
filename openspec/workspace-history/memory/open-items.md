@@ -39,9 +39,8 @@ record.
   against its current Rovo Dev policy and the `hull-cobalt` cases of
   "Antigravity CLI update (2026-12-20)".
 - Windows: `tools/windows-validate.ps1` on Windows PowerShell 5.1 from `main`
-  (the Node.js 24.24.0 recipe), `bash tests/run-runtime.sh --guard` in the
-  Windows Podman Machine, and a session with `$env:<P>_ENGINE='0'` next to a
-  default one (`always-start-session-engine`).
+  (the Node.js 24.24.0 recipe), and a session with `$env:<P>_ENGINE='0'` next
+  to a default one (`always-start-session-engine`).
 - Mac: the Apple Silicon checklist, the first image added during a macOS
   session (`always-start-session-engine`), and the candidate self-check and
   published-release verifier for the seven products (`verify-archives-on-macos`).
@@ -53,6 +52,13 @@ record.
 
 ## Candidate changes
 
+- **`AF_VSOCK` control of `test_guard`** (found 2026-12-23). The unguarded
+  positive control of `test_existing_late_sockets_and_aliases_across_bind_roots`
+  creates an `AF_VSOCK` socket, which the standard OCI seccomp profile of
+  current engines denies with `EPERM`. The WSL and macOS release runs fail
+  `--guard` until a shared test fix under a new `hull-ref` reports that step
+  as not applicable. Fix it before the next product release. Record:
+  "Windows Podman Machine `--guard` run (2026-12-23)".
 - **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
   systemd check" section of its `docs/setup.md` runs
   `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`

@@ -180,10 +180,13 @@ What an agent session inside a Hull wrapper looks like, and its traps.
   they expect `x86_64` digests:
   `test_smoke_dnf_mirror_passes_default…` and `SandboxCrossValidationTests`.
   The `x86_64` CI is the reference.
-- **`hull-core` `--guard`:** on both session hosts,
+- **`hull-core` `--guard`:**
   `test_existing_late_sockets_and_aliases_across_bind_roots` fails in its
-  unguarded positive control. The session engine refuses `AF_VSOCK` sockets
-  with `EPERM`, even without the guard. The native Linux host passes it.
+  unguarded positive control on current engines, in sessions and on the
+  release hosts: the standard OCI seccomp profile denies `AF_VSOCK` sockets
+  with `EPERM`, even without the guard ("Windows Podman Machine `--guard`
+  run (2026-12-23)"). The native Linux host, with an older profile, passes
+  it. A candidate change in `open-items.md` fixes the control.
   Since `host-runs-on-wsl-and-macos`, the fixture of
   `test_production_filter_and_landlock_on_real_rootless_kernel` follows the
   host's syscall numbers on `aarch64`. Its first full run there is the next

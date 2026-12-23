@@ -1,5 +1,67 @@
 # Validation record
 
+## Windows Podman Machine `--guard` run (2026-12-23)
+
+The operator ran `bash tools/release-run.sh --only guard hull-ref-22` in the
+Windows Podman Machine, from a clone at the tag (`439f740`) on the Windows
+drive, after pulling the digest-pinned bases of `Containerfile`,
+`network/guard-build.Containerfile`, `launcher/engine/Containerfile` and
+`network/Containerfile`. It is the Windows Podman Machine run of the `--guard`
+follow-up of [Change `fix-non-dumpable-guard-tests`](#change-fix-non-dumpable-guard-tests-2026-12-18)
+and [Change `add-relay-memory-denial-test`](#change-add-relay-memory-denial-test-2026-12-22).
+The WSL and macOS Podman Machine runs stay with the next product release.
+
+**Host.** The machine `podman-hull` is one of the two WSL 2 distributions of
+the Windows host, with `Ubuntu`; both run kernel
+`6.18.58.1-microsoft-standard-WSL2`. Its engine is rootless Podman 6.2.1
+(Fedora 45 `podman-machine-os`), with the `systemd` cgroup manager and the
+`cpu`, `io`, `memory` and `pids` controllers, crun 1.31, SELinux and AppArmor
+disabled and the seccomp profile `/usr/share/containers/seccomp.json`. Host
+Python is 3.15.2. The archive
+`sbx-logs-hull-core-hull-ref-22-<host>-20261223-123315.tar.gz` stays with the
+operator's records; the host name is left out here.
+
+```text
+build runtime exit=0
+image runtime: 8cbf1facf73345fa64b4d9fdaf5401b38cc2181c27db5a81084db09c2d6d5277
+build toolchain exit=0
+image toolchain: a7e0a8b6a42e26a6a5ac2d78646bbb48fdbae21bb5e86450e31103a921d087db
+build engine exit=0
+image engine: e696b6cde0495993ad73c7cec696d1e26f97e6bbb2313bb3bd2273e637285bb4
+guard exit=1 FAILED (failures=1, skipped=1)
+  skipped: test_guarded_multiplex_idle_resume (test_guard.GuardTests.test_guarded_multiplex_idle_resume): run tests/run-runtime.sh --guard-idle for the 305-second idle check
+result: failed
+```
+
+| Check | Result |
+| --- | --- |
+| `--guard` | 27 tests in 134.9 s: 25 passed, 1 skipped (`test_guarded_multiplex_idle_resume`, opt-in) and 1 failed. |
+| Multiplex cases | The three `test_guarded_multiplex_*` cases passed with controlled TLS through the production guard, relay and proxy (`tls-clienthello-sni-v2`). The pressure fault injected 8037 frames and recovered; the delayed close acknowledgement recovered. Sessions had not run them, because they need a third container. |
+| Rewritten and added cases | `test_relay_is_non_dumpable_and_not_a_child_of_the_application` and `test_waiting_guard_is_confined_and_keeps_only_standard_error` (`fix-non-dumpable-guard-tests`) and `test_real_provider_preconnect_and_descriptor_contract` (`add-relay-memory-denial-test`) passed. |
+| Production filter and Landlock | Passed: `{"native_guard": "passed", "kernel": "6.18.58.1-microsoft-standard-WSL2", "arch": "x86_64", "compat_abi": "denied", "pairs": ["stream", "seqpacket"], "new_unix_sockets": "denied", "connected_pair_autobind": "allowed"}`. |
+| Static guard | `test_static_identity_and_repeatable_build` passed; the production guard has SHA-256 `2439db5fe7264e09f2cfab1677a285fece87a014bcb91f5cc85f88dd4c47163b`. |
+| `test_existing_late_sockets_and_aliases_across_bind_roots` | Failed in its unguarded `--network=none` positive control, before any guard runs: after the three `AF_UNIX` sends, `socket(40, SOCK_STREAM)` raised `PermissionError` (errno 1). |
+
+**Cause of the failure.** In the machine's
+`/usr/share/containers/seccomp.json`, the `socket` rule admits the call only
+when argument 0, the family, differs from 40 (`AF_VSOCK`, `SCMP_CMP_NE`,
+lines 1062 to 1068). Other calls take the profile's default errno action. The
+engine's standard OCI profile therefore denies `AF_VSOCK` without the guard,
+and no Hull session was involved. Earlier records that report the same
+failure in sessions on the Mac and on the Windows Podman Machine attributed it
+to the session. The native Linux host, whose profile predates the rule,
+passed the test. The guard's own `AF_VSOCK` denial stays covered:
+`tests/guard_runtime_fixture.py` checks family 40 under the guard in
+`test_production_filter_and_landlock_on_real_rootless_kernel`, which passed.
+
+Until the control accepts an engine that denies `AF_VSOCK`, `--guard` fails
+on the WSL release host, which shares this kernel and engine family, and
+probably on the macOS Podman Machine, whose sessions show the same `EPERM`.
+That breaks "Test harness runs on both release hosts" of `release-cycles`.
+A shared test fix under a new `hull-ref` tag, before the next product
+release, reports that step as not applicable; the shared memory tracks it as
+a candidate change.
+
 ## Real-account checks (2026-12-23)
 
 The operator reported that they tested every version of the six wrappers

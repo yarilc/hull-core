@@ -1,5 +1,90 @@
 # Validation record
 
+## Stale engine wording (2026-12-23)
+
+The [`hull-ref-21` adoptions](#release-hull-ref-21-2026-12-22) found that
+`AGENTS.md` and `docs/setup.md` still said that the session engine starts only
+when the toolchain library holds image toolchains. Since
+`always-start-session-engine`, every session starts it unless `<P>_ENGINE=0`.
+This maintenance update corrects the reference and the six wrappers. A search of
+the family's current documents and specs found more than the shared memory
+listed:
+
+- in every product's `docs/setup.md`, `hull-cobalt` included, the sentence on
+  sessions before the one-time image store rebuild said that they start without
+  a container engine. They start their engine without the library's image
+  store and warn, as the scenario "Store written for fuse-overlayfs" of
+  `session-container-engine` states;
+- `hull-cobalt`'s `AGENTS.md` and the engine paragraph of its `docs/setup.md`,
+  `hull-quartz`'s `SECURITY.md`, and further passages of `hull-quartz`'s and
+  `hull-slate`'s `AGENTS.md`;
+- nine scenarios of the wrappers' own specs that the adoptions had not
+  transcribed: three in `hull-cobalt` and two each in `hull-jade`,
+  `hull-quartz` and `hull-slate`, in `network-egress`, `container-isolation`
+  and `hull-cobalt`'s `runtime-image`. They now follow the adopted requirement
+  "Engine in every session", edited in place as rule D4 of
+  `define-two-cycle-process` applies adoption deltas. Each wrapper record names
+  the changed lines.
+
+In `hull-core`, the edit commit changes the engine sentence of `AGENTS.md`
+("Build, Test, and Development Commands"), the engine image paragraph and the
+store rebuild sentence of `docs/setup.md`, and adds a `Fixed` entry under
+`[Unreleased]` in `CHANGELOG.md`; each wrapper gains the same entry. The
+passages on setup stopping on an old-format store with image toolchains are
+correct and unchanged. No code, test or shared file changes, so no tag is
+needed. `tools/propagate.py` checks the store rebuild passage of a wrapper's
+guide only through its two sentinels, which are unchanged.
+
+Session: Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, Python 3.11.2,
+workspace on `virtiofs`, `AF_UNIX` sockets denied. Subagents on a cheaper,
+faster model ran the unit commands from prepared scripts, each with its own
+scratch directory and log; every report was checked against its log. The
+other checks ran in the working session.
+
+| Check | Result |
+| --- | --- |
+| Selector checks: `git diff --check`, `python3 -I tools/parity.py check block section`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py` | Passed. Parity reported the block, the section and `CLAUDE.md` aligned. |
+| `python3 -B tools/parallel_tests.py test_alignment test_macos_launcher test_release_packaging test_setup test_update_check test_verify_published_release` | 292 tests: 1 failure and 3 errors, all in `test_setup`. The other five modules passed. |
+| `test_setup` again, with a `0700` `HULL_TEST_TMPDIR` under the scratch directory and `TMPDIR` on native `/hull-scratch`, on the branch and on a worktree of `main` (`b08190b`) | 135 tests, 1 failure and 3 errors on both, with the same IDs: two `OSError: [Errno 9] Bad file descriptor` errors writing a command file, one denied `AF_UNIX` socket in socket validation, and the SELinux smoke label subtest. These are the four session results that "Change `align-nested-task-limit`" records. |
+| `python3 -B tools/parallel_tests.py test_launcher`, first run | 175 tests: 15 failures, 34 skipped. The script had created `HULL_TEST_TMPDIR` with mode `755` and left `TMPDIR` unset, against the shared memory's session notes; `test_sensitive_workspaces_refused_before_engine` failed for that reason. |
+| `test_launcher` again, set up like `test_setup` above, on the branch and on the worktree of `main` | 175 tests, 14 failures and 34 skipped on both, with the same IDs. Ten stop at a denied `AF_UNIX` socket (mirror, provider, ACL, netlog and traffic log cases); the two entry-layout subtests of `test_process_rlimit_step_wraps_the_entry_program` fail because the rootless `cgroupfs` engine delegates no `pids` controller; and the two layout subtests of `test_selinux_launch_labels_only_the_directories_it_creates` find no container label on the session's library. |
+| Beyond the selector: `python3 -B tools/parallel_tests.py test_propagate`, which reads the reference's store rebuild passage | Passed: 52 tests. |
+| Wrappers: reference legacy-name check, `git diff --check`, `render_docs.py --check --tag hull-ref-22` with the renderer of `hull-ref-22`, the adoption checklist's host unit modules with `test_release_packaging`, and `openspec validate --specs` for the four wrappers with spec edits | Passed in each wrapper record. The renderer of `main` reports each wrapper's `docs/toolchains.md` as out of date, because `align-nested-task-limit` changed its template after `hull-ref-22`. |
+| `privacy.py staged` before each commit, and `privacy.py check` on each branch and `main` | Passed. |
+
+No runner mode covers these files, so none is unavailable.
+
+### Selector output
+
+```text
+3 changed paths since main to HEAD, tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_release_packaging test_setup test_update_check test_verify_published_release
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
+```
+
+The record commit adds `docs/validation.md`, which the map ignores, and the
+shared memory under `openspec/`, which selects the legacy-name check that ran
+above.
+
+### Wrapper records
+
+- [hull-amber validation record](https://github.com/yarilc/hull-amber/blob/d03baa1cd536dfcefb940a25d501fde2384353fc/docs/validation.md#stale-engine-wording-2026-12-23) (merge `d03baa1cd536dfcefb940a25d501fde2384353fc`).
+- [hull-cobalt validation record](https://github.com/yarilc/hull-cobalt/blob/941a2bbeaf99d40253d19ccf5d364a02e1ff6814/docs/validation.md#stale-engine-wording-2026-12-23) (merge `941a2bbeaf99d40253d19ccf5d364a02e1ff6814`).
+- [hull-jade validation record](https://github.com/yarilc/hull-jade/blob/41ab274d0f94c38941a7fa0db7850b01087b8584/docs/validation.md#stale-engine-wording-2026-12-23) (merge `41ab274d0f94c38941a7fa0db7850b01087b8584`).
+- [hull-opal validation record](https://github.com/yarilc/hull-opal/blob/6bb863898bc03f2d7bfc0eebba6e4d1eae3cb58a/docs/validation.md#stale-engine-wording-2026-12-23) (merge `6bb863898bc03f2d7bfc0eebba6e4d1eae3cb58a`).
+- [hull-quartz validation record](https://github.com/yarilc/hull-quartz/blob/575724ab7e75f6e73149f10226e240e98370bb84/docs/validation.md#stale-engine-wording-2026-12-23) (merge `575724ab7e75f6e73149f10226e240e98370bb84`).
+- [hull-slate validation record](https://github.com/yarilc/hull-slate/blob/4b950505546d88e04ef613911762935063fa387d/docs/validation.md#stale-engine-wording-2026-12-23) (merge `4b950505546d88e04ef613911762935063fa387d`).
+
+### Follow-up after closure
+
+- Check hosted CI after the operator pushes the seven `main` branches.
+
 ## Change `align-nested-task-limit` (2026-12-23)
 
 The session engine's `containers.conf` no longer sets `pids_limit = 512`.
@@ -663,6 +748,10 @@ found two defects outside the shared inventory, recorded in `open-items.md`:
   `amd64`, so
   `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
   fails on `aarch64` hosts, before and after the adoption.
+
+The first defect was fixed on 2026-12-23, with more passages and nine
+wrapper spec scenarios the adoptions had not transcribed:
+[Stale engine wording (2026-12-23)](#stale-engine-wording-2026-12-23).
 
 This adoption resolves the follow-ups of the included changes that wait for
 the next reference tag and the wrapper adoptions. The Real enforcement cells

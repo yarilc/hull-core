@@ -63,6 +63,12 @@ Updated: 2026-12-23
   day, and hosted CI passed (run `51219143263`). It awaits the next
   `hull-ref-*`.
   [Change record](../../../docs/validation.md#change-align-nested-task-limit-2026-12-23).
+- **Stale engine wording:** the maintenance update that says every session
+  starts the engine unless `<P>_ENGINE=0` was merged locally into the seven
+  `main` branches on 2026-12-23. It also fixed nine wrapper spec scenarios
+  that the `hull-ref-21` adoptions had not transcribed. It awaits the push and
+  hosted CI. No tag is needed.
+  [Record](../../../docs/validation.md#stale-engine-wording-2026-12-23).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The published assets are verified, with their

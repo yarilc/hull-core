@@ -77,15 +77,6 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 
 ## Candidate changes
 
-- **Stale engine wording** (found 2026-12-22 by the `hull-ref-21`
-  adoptions). `AGENTS.md` in `hull-core` and in every wrapper except
-  `hull-opal`, and `docs/setup.md` in `hull-core` and in every wrapper except
-  `hull-cobalt`, still say that the session engine starts only when the
-  toolchain library holds image toolchains; `hull-slate`'s `AGENTS.md` adds
-  that no engine starts with `HULL_SLATE_TOOLCHAINS=0`. Since
-  `always-start-session-engine`, every session starts it unless
-  `<P>_ENGINE=0`. A documentation maintenance update fixes them. Record:
-  "Release `hull-ref-21` (2026-12-22)".
 - **`hull-opal` nested systemd guide** (found 2026-12-23). The "ARM64 nested
   systemd check" section of its `docs/setup.md` runs
   `test_systemd_runs_in_nested_containers`, which its `tests/test_runtime.py`

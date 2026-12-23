@@ -122,16 +122,16 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 6. `hull-jade`
 
-- [ ] 6.1 Step A. Create the seven missing capabilities: `container-launcher`, `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`. Each requirement that `hull-jade` states in `container-session` is judged against the reference text of `container-launcher`.
+- [x] 6.1 Step A. Create the seven missing capabilities: `container-launcher`, `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`. Each requirement that `hull-jade` states in `container-session` is judged against the reference text of `container-launcher`.
 
   Verify that the plan lists no `missing-capability` item, and that `openspec validate --specs` passes in `hull-jade`.
-- [ ] 6.2 Step B, for 100 different, 52 missing and 40 extra items.
+- [x] 6.2 Step B, for 100 different, 52 missing and 40 extra items.
 
   Verify that the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception.
-- [ ] 6.3 Step C for `container-session`. Most of its 29 requirements restate `container-launcher`, for example "Optional session lifetime limit".
+- [x] 6.3 Step C for `container-session`. Most of its 29 requirements restate `container-launcher`, for example "Optional session lifetime limit".
 
   Verify the three checks of 3.3 for `hull-jade`.
-- [ ] 6.4 Step D.
+- [x] 6.4 Step D.
 
   Verify that every D10 check passes, and that the record lists the plan counts (199 `before` items before) and the other contents of 3.4.
 

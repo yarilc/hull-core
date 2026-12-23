@@ -10,8 +10,9 @@ half checks as denied, and the comment above it states why it makes no
 No product behavior changed, so no changelog entry is needed.
 
 The session ran Linux `aarch64` with Python 3.11.2 and OpenSpec 2.4.1. The
-rootless Podman 6.2.1 engine ran kernel `7.2.11-300.fc45.aarch64` with crun
-and SELinux disabled, and Podman client 4.3.1 reached it over loopback TCP.
+rootless Podman 6.2.1 engine ran kernel `7.2.11-300.fc45.aarch64`, with
+crun 1.31 from the pinned engine image and SELinux disabled. Podman client
+4.3.1 reached it over loopback TCP.
 The session was unrestricted: it pulled the digest-pinned bases of
 `Containerfile` and `network/guard-build.Containerfile`, and built both
 images with the `build-ca` secret. The runtime image
@@ -34,6 +35,10 @@ mode	guard	bash tests/run-runtime.sh --guard
 
 The same selection without `--checklist` printed
 `map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56`.
+On the whole branch, which adds this record, the change directory and the
+shared memory, the selector with the same map also selected
+`python3 -I tools/legacy-names.py` and
+`openspec validate drop-unguarded-vsock-control --strict`.
 
 The container checks (the two image builds, the Python 3.9 compilation and
 the `--guard` runs) shared the session engine, in sequence, with at most two
@@ -49,6 +54,7 @@ log; every report was checked against its log.
 | Python 3.9 compilation | Passed: `tests/test_guard.py` compiled with Python 3.9.25 in Rocky Linux 9 (`docker.io/rockylinux/rockylinux@sha256:583f3198533de8d7550f78a2670519af5c4f821441721fff4309da5283a6fc25`) from a read-only mount. |
 | `git diff --check` | Passed on the worktree and on `main..HEAD`. |
 | `openspec validate drop-unguarded-vsock-control --strict` | Passed: the change is valid. |
+| `python3 -I tools/legacy-names.py` | Passed on the whole branch, in the verification before the archive. |
 | `--guard` control, scratch clone of `main` at `7d20c1a` | Failed as expected in its unguarded positive control: after the three `AF_UNIX` sends, `socket(40, SOCK_STREAM)` raised `PermissionError` (errno 1), reproducing the Windows Podman Machine failure. The scratch runner copy used UID and GID 1000 for its engine volume. |
 | `--guard` control, branch at `45cc22d` | Passed, guarded half included, with the same selection and scratch runner copy. |
 | `--guard`, remaining cases that fit two containers | 23 tests: 22 passed and 1 skipped (`test_guarded_multiplex_idle_resume`, which runs only under `--guard-idle`). The production guard has SHA-256 `d6fb64f2c9ba43c5ef033150f162652adf7690a64d78f6e88295272e7bda6e28`. `test_production_filter_and_landlock_on_real_rootless_kernel` passed with `{"native_guard": "passed", "kernel": "7.2.11-300.fc45.aarch64", "arch": "aarch64", "compat_abi": "not applicable", "pairs": ["stream", "seqpacket"], "new_unix_sockets": "denied", "connected_pair_autobind": "allowed"}`. |

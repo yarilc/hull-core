@@ -100,6 +100,57 @@ Follow-up after closure:
   passes before each adoption merges.
 - Archive `check-wrapper-spec-alignment` when the user asks.
 
+### Verification follow-ups (2026-12-23)
+
+The post-merge verification found four follow-ups, fixed on
+`check-wrapper-spec-alignment-fixes` in `79e57b2` and `d65907e`:
+
+- `parity.py check specs` builds each pinned tag's expected manifest with that
+  tag's `tools/spec-classes.json`, parsed by the tag's module, and uses the
+  running checkout's classes only for a tag without them. The new
+  `test_capability_reclassified_after_the_pinned_tag` case passed; reverting to
+  the running checkout's classes made it fail, naming `hull-amber`'s
+  `family-alignment` departure and manifest differences (one mutation,
+  reverted).
+- The tag module loader and manifest comparison are written once in
+  `tools/propagate.py`; `tools/parity.py` calls both, and
+  `tests/test_parity.py` reads the class list with
+  `spec_alignment.parse_classes` while keeping the three named failures.
+- `tools/test-areas.json` adds `test_alignment` to the `reference-specs` area.
+  `python3 -I tools/select-tests.py ff0e9da^ ff0e9da` prints `test_alignment`
+  and `test_parity`.
+- `wrapper-spec-alignment` still awaits its class: the archive commit adds it
+  to `family` in `tools/spec-classes.json`, because the class test refuses a
+  listed capability without a main spec.
+
+**Selector.** `python3 -I tools/select-tests.py main HEAD --checklist` on
+`d65907e` printed:
+
+```text
+unit	unit	python3 -B tools/parallel_tests.py test_adoption_run test_areas test_parity test_propagate test_release_run
+manual	py39	compile with Python 3.9 (Rocky 9 image): tests/test_parity.py tools/parity.py tools/propagate.py
+check	diff	git diff --check
+check	render	python3 -I tools/render_docs.py --check
+check	legacy	python3 -I tools/legacy-names.py
+check	openspec-change-check-wrapper-spec-alignment	openspec validate check-wrapper-spec-alignment --strict
+```
+
+The same selection without `--checklist` printed
+`map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`.
+The selected unit modules passed through `python3 -B tools/parallel_tests.py`
+(133 tests, 1 skipped: `test_areas.Command.test_reference_range_and_json`,
+which needs the `hull-ref-52` and `hull-ref-53` tags). Python 3.9.25 compiled
+the three selected files in Rocky Linux 9 (`459155a169a0`) with `COMPILE_OK`,
+from a read-only mount. `git diff --check`, `render_docs.py --check`,
+`legacy-names.py` and `openspec validate check-wrapper-spec-alignment
+--strict` passed, as did `privacy.py check --ref
+refs/heads/check-wrapper-spec-alignment-fixes` after the commits.
+
+**Output comparison.** `python3 -I tools/parity.py check specs` and the six
+`python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` dry runs matched
+the outputs kept in 5.1 byte for byte, including the requirement work and
+manifest lines; the six wrappers stayed clean.
+
 ## Change `drop-unguarded-vsock-control` (2026-12-23)
 
 The unguarded positive control of

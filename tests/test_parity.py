@@ -312,6 +312,30 @@ class Parity(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertIn('hull-amber: different: wrapper-help: Shared help stays equal', result.stdout)
 
+    def test_capability_reclassified_after_the_pinned_tag(self):
+        capability = 'family-alignment'
+        spec = SPEC_TEXT.replace('wrapper-help', capability)
+        tag_classes = {'schema': 1, 'product': ['wrapper-help', capability], 'family': []}
+        self.write(f'hull-core/openspec/specs/{capability}/spec.md', spec)
+        self.write('hull-core/tools/spec-classes.json', json.dumps(tag_classes) + '\n')
+        self.write('hull-core/tests/spec_alignment.py', (ROOT / 'tests/spec_alignment.py').read_text())
+        self.git('add', '-A')
+        self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                 'commit', '-q', '-m', 'tag with classes')
+        self.git('tag', 'hull-ref-3')
+        reference_profile = json.loads(self.read('hull-core/agent/profile.json'))
+        manifest = spec_alignment.build_manifest(
+            {'wrapper-help': SPEC_TEXT, capability: spec}, reference_profile,
+            spec_alignment.parse_classes(tag_classes), 'hull-ref-3',
+            self.git('rev-parse', 'hull-ref-3^{commit}').strip())
+        self.write('hull-amber/openspec/reference-requirements.json',
+                   spec_alignment.manifest_text(manifest))
+        self.write(f'hull-amber/openspec/specs/{capability}/spec.md', spec)
+        self.write('hull-amber/tests/test_reference_copy.py', "REFERENCE_TAG = 'hull-ref-3'\n")
+        result = self.run_tool('check', 'specs')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.stdout.splitlines(), ['specs: aligned'])
+
     def test_different_text_reports_the_words_that_differ(self):
         changed = SPEC_TEXT.replace('The wrapper SHALL print the same help.',
                                     'The wrapper SHALL print drifted help.')
@@ -414,33 +438,16 @@ CLASSES = ROOT / 'tools/spec-classes.json'
 
 def spec_class_problems(data, capabilities):
     """Every capability of the reference's main specs has exactly one class."""
-    problems = []
-    if not isinstance(data, dict):
-        return ['tools/spec-classes.json must be an object']
-    unknown = sorted(set(data) - {'schema', 'product', 'family'})
-    if unknown:
-        problems.append('tools/spec-classes.json has unknown keys: ' + ', '.join(unknown))
-    if data.get('schema') != 1:
-        problems.append('tools/spec-classes.json must have schema 1')
-    grouped = {}
-    for kind in ('product', 'family'):
-        values = data.get(kind)
-        if not isinstance(values, list) or not all(isinstance(value, str) and value for value in values):
-            problems.append(f'tools/spec-classes.json {kind} must be a list of capability names')
-            continue
-        for capability in values:
-            if capability in grouped:
-                problems.append(f'capability {capability} is classed twice: '
-                                f'{grouped[capability]} and {kind}')
-            else:
-                grouped[capability] = kind
-    for capability in sorted(capabilities):
-        if capability not in grouped:
-            problems.append(f'capability {capability} has no class in tools/spec-classes.json')
-    for capability in sorted(grouped):
-        if capability not in capabilities:
-            problems.append(f'capability {capability} is listed in tools/spec-classes.json '
-                            'but has no main spec')
+    try:
+        classes = spec_alignment.parse_classes(data)
+    except spec_alignment.SpecAlignmentError as error:
+        return [str(error)]
+    capabilities = set(capabilities)
+    problems = [f'capability {capability} has no class in tools/spec-classes.json'
+                for capability in sorted(capabilities - set(classes))]
+    problems += [f'capability {capability} is listed in tools/spec-classes.json '
+                 'but has no main spec'
+                 for capability in sorted(set(classes) - capabilities)]
     return problems
 
 

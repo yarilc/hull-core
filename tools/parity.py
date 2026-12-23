@@ -20,11 +20,12 @@ the checkouts beside this one (the workspace, or DIR) and covers four texts:
   section of AGENTS.md in the seven Hull repositories. It comes from
   hull-core, and each repository keeps its own heading.
 - specs: each wrapper's product specs compared with hull-core's main specs at
-  the tag its tests/test_reference_copy.py pins, using the capability classes
-  of the checkout this tool runs from. The expected manifest is built with the
-  reference module of that tag, or this checkout's module for a tag without
-  one. Exceptions and a wrapper's own manifest are checked too, and a different
-  requirement prints a short word diff. Nothing under openspec/ is written.
+  the tag its tests/test_reference_copy.py pins, with the capability classes
+  of that tag, or of this checkout for a tag without them. The expected
+  manifest is built with the reference module of that tag, or this checkout's
+  module for a tag without one. Exceptions and a wrapper's own manifest are
+  checked too, and a different requirement prints a short word diff. Nothing
+  under openspec/ is written.
 
 check compares every copy with its source (all four texts without names) and
 prints one line per difference, then one summary line per item. sync writes
@@ -42,7 +43,6 @@ import json
 from pathlib import Path
 import re
 import sys
-import types
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = 'hull-core'
@@ -280,16 +280,6 @@ def load_spec_module():
     return module
 
 
-def load_tag_module(source, tag):
-    module = types.ModuleType('parity_spec_alignment_at_' + re.sub(r'\W', '_', tag))
-    module.__file__ = f'{tag}:{SPEC_MODULE_FILE}'
-    try:
-        exec(compile(source, module.__file__, 'exec'), module.__dict__)
-    except Exception as error:
-        raise Refused(f'cannot load {SPEC_MODULE_FILE} at {tag}: {error}') from None
-    return module
-
-
 def word_diff(reference_text, wrapper_text):
     """The first three differing word spans, each side cut to 80 characters."""
     old_words, new_words = (reference_text or '').split(), (wrapper_text or '').split()
@@ -308,36 +298,6 @@ def word_diff(reference_text, wrapper_text):
         if len(spans) == 3:
             break
     return '; '.join(spans)
-
-
-def manifest_differences(repo, expected, actual):
-    """One line per field or requirement of a wrapper manifest that differs from the expected one."""
-    lines = []
-    prefix = f'{repo}: manifest: {MANIFEST_FILE}'
-    for field in ('schema', 'normalization', 'tag', 'commit'):
-        if expected.get(field) != actual.get(field):
-            lines.append(f'{prefix}: {field} {actual.get(field)!r} differs from {expected.get(field)!r}')
-    expected_family, actual_family = set(expected['family']), set(actual['family'])
-    for capability in sorted(expected_family - actual_family):
-        lines.append(f'{prefix}: family capability {capability} is missing')
-    for capability in sorted(actual_family - expected_family):
-        lines.append(f'{prefix}: family capability {capability} is unexpected')
-    expected_product, actual_product = expected['product'], actual['product']
-    for capability in sorted(expected_product):
-        if capability not in actual_product:
-            lines.append(f'{prefix}: product capability {capability} is missing')
-            continue
-        expected_titles, actual_titles = expected_product[capability], actual_product[capability]
-        for title in sorted(expected_titles):
-            if title not in actual_titles:
-                lines.append(f'{prefix}: {capability}: {title}: requirement is missing')
-            elif actual_titles[title] != expected_titles[title]:
-                lines.append(f'{prefix}: {capability}: {title}: digest differs')
-        for title in sorted(set(actual_titles) - set(expected_titles)):
-            lines.append(f'{prefix}: {capability}: {title}: requirement is unexpected')
-    for capability in sorted(set(actual_product) - set(expected_product)):
-        lines.append(f'{prefix}: product capability {capability} is unexpected')
-    return lines
 
 
 class TagSnapshot:
@@ -365,14 +325,24 @@ class SpecReferences:
         except propagate.PropagationError:
             raise Refused(f'{wrapper}: {REFERENCE_TAG_FILE} names {tag}, which {REFERENCE} does not have') from None
         try:
-            source = propagate.git(self.reference, 'show', f'{tag}:{SPEC_MODULE_FILE}')
-            module = load_tag_module(source, tag)
-        except propagate.PropagationError:
+            module = propagate.load_tag_module(self.reference, tag)
+        except propagate.PropagationError as error:
+            raise Refused(f'{wrapper}: {error}') from None
+        if module is None:
             module = self.running_module
         try:
             profile = json.loads(propagate.git(self.reference, 'show', f'{tag}:{PROFILE_FILE}'))
         except (propagate.PropagationError, ValueError) as error:
             raise Refused(f'{wrapper}: cannot read {PROFILE_FILE} at {tag}: {error}') from None
+        try:
+            classes_text = propagate.git(self.reference, 'show', f'{tag}:{CLASSES_FILE}')
+        except propagate.PropagationError:
+            classes = self.classes
+        else:
+            try:
+                classes = module.parse_classes(json.loads(classes_text))
+            except Exception as error:
+                raise Refused(f'{wrapper}: cannot read {CLASSES_FILE} at {tag}: {error}') from None
         try:
             listing = propagate.git(self.reference, 'ls-tree', '-r', '--name-only', f'{tag}:openspec/specs')
         except propagate.PropagationError as error:
@@ -387,7 +357,7 @@ class SpecReferences:
             except propagate.PropagationError as error:
                 raise Refused(f'{wrapper}: cannot read spec {path} at {tag}: {error}') from None
         try:
-            manifest = module.build_manifest(specs, profile, self.classes, tag, commit)
+            manifest = module.build_manifest(specs, profile, classes, tag, commit)
         except Exception as error:
             raise Refused(f'{wrapper}: pinned tag {tag}: {error}') from None
         snapshot = TagSnapshot(module, profile, specs, manifest)
@@ -468,7 +438,8 @@ class Specs:
                     line += ': ' + difference
             lines.append(line)
         if wrapper_manifest is not None:
-            lines.extend(manifest_differences(wrapper, snapshot.manifest, wrapper_manifest))
+            lines.extend(f'{wrapper}: manifest: {MANIFEST_FILE}: {problem}'
+                         for problem in propagate.manifest_problems(snapshot.manifest, wrapper_manifest))
         return lines
 
     def lines(self):

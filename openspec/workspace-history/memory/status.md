@@ -80,10 +80,12 @@ Updated: 2026-12-23
   branches were deleted. No tag is needed.
   [Record](../../../docs/validation.md#host-run-follow-ups-review-2026-12-23).
 - **Spec alignment check:** `check-wrapper-spec-alignment` was merged into
-  `hull-core` `main` on 2026-12-23. No tag is created; `hull-ref-23` waits
-  for `align-wrapper-specs`, as the user decided on 2026-12-23, then carries
-  this change with `share-runtime-cases`, `align-nested-task-limit` and
-  `drop-unguarded-vsock-control` to the six wrappers.
+  `hull-core` `main` on 2026-12-23, and its verification follow-ups
+  (`check-wrapper-spec-alignment-fixes`) on the same day. No tag is created;
+  `hull-ref-23` waits for `align-wrapper-specs`, as the user decided on
+  2026-12-23, then carries this change with `share-runtime-cases`,
+  `align-nested-task-limit` and `drop-unguarded-vsock-control` to the six
+  wrappers.
   [Change record](../../../docs/validation.md#change-check-wrapper-spec-alignment-2026-12-23).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.

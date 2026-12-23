@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Specs are compared at each wrapper's pinned tag
-For the item `specs`, the tool SHALL compare each of the six wrappers as the wrapper check of `wrapper-spec-alignment` does. It SHALL compute the expected digests from `hull-core` at the tag that the wrapper's `tests/test_reference_copy.py` names, with the capability classes of the checkout it runs from. It SHALL work whether or not the wrapper holds a manifest.
+For the item `specs`, the tool SHALL compare each of the six wrappers as the wrapper check of `wrapper-spec-alignment` does. It SHALL compute the expected digests from `hull-core` at the tag that the wrapper's `tests/test_reference_copy.py` names, with that tag's capability classes, or with those of the checkout it runs from when the tag has none. It SHALL work whether or not the wrapper holds a manifest.
 
 #### Scenario: Wrapper without a manifest
 - **WHEN** a maintainer runs `python3 -I tools/parity.py check specs` while the wrappers pin `hull-ref-22` and hold no requirement manifest
@@ -12,6 +12,10 @@ For the item `specs`, the tool SHALL compare each of the six wrappers as the wra
 #### Scenario: Wrappers on different tags
 - **WHEN** `hull-amber` has adopted `hull-ref-23` and `hull-jade` still pins `hull-ref-22`
 - **THEN** the tool compares `hull-amber` with `hull-ref-23` and `hull-jade` with `hull-ref-22`
+
+#### Scenario: Capability reclassified after the pinned tag
+- **WHEN** `hull-core` `main` classes a capability as `family` that `hull-amber`'s pinned tag classes as `product`, and `hull-amber` holds the manifest that its adoption wrote
+- **THEN** the tool compares `hull-amber` with the classes of its pinned tag, and reports no difference for that capability or for the manifest
 
 ### Requirement: Spec departures are reported and never written
 For `specs`, `check` SHALL print one line for each departure, naming the repository, the capability, the requirement and the kind of departure. For a different text it SHALL add a word diff against the reference. It SHALL report a wrapper manifest that differs from the computed digests. `sync` SHALL write no spec, manifest or exception file.
@@ -29,7 +33,7 @@ For `specs`, `check` SHALL print one line for each departure, naming the reposit
 - **THEN** no file under any wrapper's `openspec/` is written
 
 ### Requirement: Unreadable spec inputs are refused
-For `specs`, the tool SHALL exit 2 and print the cause when a wrapper's pinned tag is absent from `hull-core`, when `tools/spec-classes.json` does not class a capability of that tag, or when a spec, manifest or exception file cannot be parsed. It SHALL still write no file.
+For `specs`, the tool SHALL exit 2 and print the cause when a wrapper's pinned tag is absent from `hull-core`, when the capability classes used for that tag do not class one of its capabilities, or when a spec, class, manifest or exception file cannot be parsed. It SHALL still write no file.
 
 #### Scenario: Unknown pinned tag
 - **WHEN** a wrapper's `tests/test_reference_copy.py` names a tag that the `hull-core` checkout does not have

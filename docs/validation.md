@@ -335,13 +335,33 @@ section, recorded in its adoption record and in the shared memory.
 - [hull-quartz adoption record](https://github.com/yarilc/hull-quartz/blob/3b49cab8533e3226c1c65ec93330c731b8588c65/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `d726283d2f4d189670888de7ea24938cf8292d62`).
 - [hull-slate adoption record](https://github.com/yarilc/hull-slate/blob/9ca5a3730a44d0287d061aa4e9a98b838ec55184/docs/validation.md#adoption-of-hull-ref-22-2026-12-23) (merge `6a7a5742244e20d7919c2329df7998fee8cc7028`).
 
+**Adoption push (2026-12-23).** The user pushed `hull-core` `main` and the
+six wrappers' `main` branches with the adoptions and the family parity sync.
+`git ls-remote` over HTTPS showed every published `main` equal to the local
+one. The public GitHub Actions API reported the `CI` workflow completed with
+success on attempt 1 for each exact commit, so the wrappers' "Check hosted CI
+after the operator pushes the merge" follow-ups resolve here. The merged
+branches `release-hull-ref-22` and `adopt-hull-ref-22` were then deleted
+locally; neither had been pushed.
+
+| Repository | Commit | CI run |
+| --- | --- | --- |
+| `hull-core` | `fdccdc8be736` | `51207001853` |
+| `hull-amber` | `431948edca0a` | `51206972597` |
+| `hull-cobalt` | `ee317e9d4bc7` | `51206985870` |
+| `hull-jade` | `a0377df5b9ea` | `51207017429` |
+| `hull-opal` | `d50f60e24464` | `51207030674` |
+| `hull-quartz` | `ed6b8b2273d0` | `51207044402` |
+| `hull-slate` | `66019b02e47e` | `51207057456` |
+
 Follow-up after closure:
 - Where Unix sockets are available, run
   `test_mirror_questionnaire_requires_acknowledgement_and_skips_authentication`
   in `hull-cobalt` and `hull-quartz` (pending).
 - The runner modes and the two manual steps run with the host runs of the
   next product release, on WSL and on the macOS Podman Machine (pending).
-- Check hosted CI after the operator pushes the adoptions (pending).
+- Check hosted CI after the operator pushes the adoptions: passed, see
+  "Adoption push (2026-12-23)" above.
 
 ## Release `hull-ref-21` (2026-12-22)
 

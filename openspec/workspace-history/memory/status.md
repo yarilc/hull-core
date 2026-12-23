@@ -15,9 +15,10 @@ Updated: 2026-12-23
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-22` (annotated tag on the merge `439f740`,
   2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
-  The user pushed it on 2026-12-23. All six wrappers adopted it in their
-  local `main` on 2026-12-23, with the family parity sync; the adoptions
-  await the user's push. Record: "Change `host-runs-on-wsl-and-macos`
+  The user pushed it on 2026-12-23. All six wrappers adopted it on
+  2026-12-23, with the family parity sync; the user pushed the seven `main`
+  branches the same day, and hosted CI passed at each published commit
+  ("Adoption push"). Record: "Change `host-runs-on-wsl-and-macos`
   (2026-12-22)", "Tag `hull-ref-22`", and each wrapper's "Adoption of
   `hull-ref-22`". Before it, `hull-ref-21` (annotated tag on the merge
   `ac7cbfe`, 2026-12-22) was pushed by the user the same day. It carries
@@ -26,8 +27,10 @@ Updated: 2026-12-23
   `docs/validation.md`, "Release `hull-ref-21` (2026-12-22)". `hull-ref-20`
   (`1c28598`, 2026-12-19) is published; its record is "Release
   `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-22` on 2026-12-23 in their local
-  `main`, awaiting the user's push ("Adoption of `hull-ref-22`").
+- **Wrappers:** all six adopted `hull-ref-22` on 2026-12-23 ("Adoption of
+  `hull-ref-22`"). The user pushed their `main` the same day, and hosted CI
+  passed at each published commit: `hull-core` `docs/validation.md`, "Tag
+  `hull-ref-22`", "Adoption push".
   Before, all six adopted `hull-ref-21` on 2026-12-22, with the family
   parity sync. Each record is "Adoption of `hull-ref-21`" in the wrapper's
   `docs/validation.md`. The user pushed the tag, `hull-core` `main`

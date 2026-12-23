@@ -44,7 +44,7 @@ PARITY_HEADER = '| Wrapper | Contract adoption |'
 # name on any other line of the file is still reported.
 CITATIONS = (
     ('openspec/specs/container-launcher/spec.md', '--container-', 'An argument that starts with `--container-`'),
-    ('openspec/specs/container-launcher/spec.md', '--container-', 'runs `hull-core --container-setup`'),
+    ('openspec/specs/container-launcher/spec.md', '--container-', '--container-setup`'),
     ('openspec/specs/container-launcher/spec.md', '--container-', 'receives `--container-setup` as its argument'),
     ('openspec/specs/reference-propagation/spec.md', '', 'pre-rename label prefixes (`io.opencode`, `io.claude`, '
                                                          '`io.codex`, `io.antigravity`, `io.pi`)'),

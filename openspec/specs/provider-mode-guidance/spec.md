@@ -56,7 +56,7 @@ Wrapper documentation and help SHALL describe provider connectivity as required 
 - **WHEN** the operator consults the network contract
 - **THEN** it explains that prompts and selected workspace context can reach the authorized service and that filtering destinations does not enforce request content or account identity inside the TLS connection
 
-#### Scenario: Reference shell
+#### Scenario: Profile without authentication methods
 
-- **WHEN** an operator reads the reference shell documentation
-- **THEN** it identifies hosted inference as a wrapper feature and states that the shell has no provider profile
+- **WHEN** an operator reads documentation for a profile without authentication methods
+- **THEN** it identifies hosted inference as a wrapper feature and states that the profile has no provider profile

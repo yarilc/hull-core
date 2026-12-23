@@ -37,7 +37,7 @@ The macOS entry SHALL target the shared dedicated `hull` Podman Machine by defau
 The macOS entry SHALL run setup and launches as the guest non-root user on the guest-local Podman engine. Releases, `setup.json`, egress assets, images, toolchains, guest caches (`~/.cache/hull/{projects,mirror}/`), and scratch (`~/.local/state/hull/scratch/`) SHALL stay on native guest storage. Wrapper state, `preferences.json`, shared dirs, mirrors, ACLs, recipes, and optional `.agents` SHALL default to host `~/.config/hull/`. Setup guidance SHALL name the Mac entry.
 
 #### Scenario: First setup and ordinary launch
-- **WHEN** an eligible machine has no managed release and the operator runs `--hull-setup` from the reference checkout
+- **WHEN** an eligible machine has no managed release and the operator runs `--hull-setup` from its checkout
 - **THEN** the entry reaches guided setup, the accepted release is installed in native guest storage, and wrapper configuration/state defaults to `~/.config/hull/<wrapper>/config`
 - **AND** ordinary invocation uses that release from other projects and reports setup guidance if the release is missing
 
@@ -96,7 +96,7 @@ The macOS entry SHALL map the canonical project at the same absolute guest path 
 The macOS entry SHALL preserve the managed launcher's arguments, stdin, stdout, stderr, terminal selection, signals and exit status across the guest transport. Only `--hull-*` options SHALL be the entry's own; every other argument, including a bare `--help`, SHALL reach the session command as on the Linux and Windows entries.
 
 #### Scenario: Pipeline with literal arguments
-- **WHEN** the operator pipes input and supplies empty arguments, quotes, whitespace, Unicode or shell metacharacters
+- **WHEN** the operator pipes input and supplies empty arguments, quotes, whitespace, Unicode or metacharacters
 - **THEN** the guest sees the exact arguments and stdin bytes, with separate stdout and stderr and no allocated pseudo-terminal
 - **AND** the wrapper returns the session exit status
 
@@ -123,7 +123,7 @@ The macOS entry SHALL forward only wrapper settings, profile `native.forwarded_e
 
 #### Scenario: Shell and Podman hijack variables blocked
 - **WHEN** `<P>_ENV_VARS` lists `SHELLOPTS`, `PS4`, `CONTAINERS_CONF`, or `TMPDIR` on macOS
-- **THEN** neither the macOS entry nor the guest launcher forwards those variables into the guest shell or `podman` environment
+- **THEN** neither the macOS entry nor the guest launcher forwards those variables into the guest session or `podman` environment
 
 ### Requirement: macOS validation instructions
 `README.md` (Quick Start) and the linked `docs/macos.md` guide SHALL describe Apple Silicon rootless Podman Machine (`libkrun`) prerequisites, Homebrew installation, wrapper-managed provisioning and automatic start/stop of the dedicated `hull` machine (with default 4 CPUs, 8 GiB memory, 100 GiB disk, `/Users` and `/Volumes` mounts, and CPU and memory choices in both setup modes), conflict handling when `podman-machine-default` is running, preliminary `~/.local/bin` PATH setup in `~/.zshrc`, protected guest installation, the `~/.config/hull/` host persistence layout and machine recovery workflow (including `--hull-toolchain restore`), the managed Mac command, network modes, and validation checks, stating that mount root directories must deny group write.

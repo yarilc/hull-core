@@ -37,7 +37,7 @@ Session scratch goes under `.scratch/align-nested-task-limit/` in the workspace 
 
   Record the runtime modes as unavailable in the session if the wrapper's own engine stops at `newuidmap` inside the session's engine, as in "Release `hull-ref-21`", and keep the error. Verify that every check passes, or is kept for the record as unavailable with its reason, and that `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-nested-task-limit` passes.
 - [x] 2.2 Commit the change directory as "Track the nested task limit change in OpenSpec", with the tasks marked as they stand. Verify that `openspec validate align-nested-task-limit --strict` passes and that `git status` shows no change under `openspec/changes/align-nested-task-limit/`.
-- [ ] 2.3 In `docs/validation.md`, add "Change `align-nested-task-limit` (<date>)":
+- [x] 2.3 In `docs/validation.md`, add "Change `align-nested-task-limit` (<date>)":
   - the cause from spikes S1 to S3 of the design, and the operator's decision of 2026-12-23;
   - the selector output with its `map sha256`, and the results of group 1 and 2.1;
   - the unavailable checks with their reasons;

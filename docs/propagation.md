@@ -178,6 +178,10 @@ fails naming the exact ref and these recovery commands.
 
 Record every mode and its result in `docs/validation.md`, under a section that
 names the new tag. Do not tag while a mode that ran fails because of the change.
+Archive each implemented OpenSpec change included in the tag before creating
+it, so the tag's main specs hold the change's deltas. A change still active at
+a tag leaves its deltas out of that tag's main specs; wrappers receive them
+with the first tag whose main specs hold them.
 When the change closes, merge it into `main`, then create an annotated tag on the
 merge commit:
 
@@ -534,6 +538,11 @@ The tool refuses to change a target when:
 - a tag is missing here;
 - a copied file differs from the old tag (a fork);
 - the branch `adopt-hull-ref-N` already exists;
+- the target's `openspec/reference-requirements.json` is missing or differs
+  from the manifest the old tag gives, when the old tag carries
+  `tests/spec_alignment.py` and `tools/spec-classes.json`; a target without a
+  manifest is accepted only when the old tag has no `tools/spec-classes.json`
+  (or no `tests/spec_alignment.py`), as at `hull-ref-22`;
 - its `docs/network-contract.md` has a parity table, but the tool cannot find
   the wrapper's row. It looks for one row labeled with the `display_name` of
   the wrapper's `agent/profile.json`, with the header's number of cells.
@@ -555,7 +564,11 @@ The dry run prints:
 - `review: <path>:<line>` for each line of the wrapper's own files that names
   a shared file of a directory where the tag adds or removes files;
 - the reference's OpenSpec changes touched between the tags, under
-  `reference changes:`;
+  `reference changes:`, with each change's location at `HEAD` and its state at
+  the new tag, and its delta capabilities;
+- its `requirement work:` list against the new tag's manifest, or
+  `requirement work: none`, and `requirement manifest:` naming the manifest
+  the applied run writes;
 - the commands to run in the working session, by changed component (step 1):
   `Prepare in the session:` and `Run in the session:`, then the images they
   need under `Images needed:`, and the map's digest under `checklist map:`;
@@ -581,30 +594,58 @@ nothing. Lines of the shared files, the manifest, `docs/validation.md`,
 `CHANGELOG.md` and `openspec/` are never listed.
 
 Each reference change is listed with its location in this checkout, archived
-or still active, and the capabilities of its delta specs:
+or still active, its state at the new tag, and the capabilities of its delta
+specs:
 
 ```text
 reference changes: 2
-  declare-engine-image-capabilities: archive/2026-11-26-declare-engine-image-capabilities; specs: session-container-engine
-  keep-parity-history-in-propagation: archive/2026-11-26-keep-parity-history-in-propagation; specs: reference-propagation [not in target]
+  declare-engine-image-capabilities: archive/2026-11-26-declare-engine-image-capabilities; at hull-ref-N: active; specs: session-container-engine
+  keep-parity-history-in-propagation: archive/2026-11-26-keep-parity-history-in-propagation; at hull-ref-N: active; specs: reference-propagation [not in target]
 ```
 
-Apply each applicable reference delta directly to the wrapper's main spec.
-Use the wrapper's requirement text, the old reference text and the new
-reference text for a three-way merge, with the wrapper's names. The
-`[not in target]` marker identifies a capability with no main spec in the
-wrapper. Skip those deltas, including reference-only capabilities such as
-`reference-propagation` and `change-validation`. Introduce a capability in
-the wrapper through a planned change when the wrapper needs it.
-Check the tasks and tagged implementation before taking deltas from active
-reference changes. In the adoption record, name each reference change
-transcribed and the main specs it updates.
+`[not in target]` marks only capabilities that `tools/spec-classes.json`
+classes as `family`; they stay in `hull-core` and the adoption skips their
+deltas, including reference-only capabilities such as `reference-propagation`
+and `change-validation`. A `product` capability that the wrapper lacks is not
+marked there; the plan lists it under requirement work as missing. A change
+that is active at the new tag has no deltas in that tag's main specs, so the
+adoption does not transcribe them and the requirement arrives with the first
+tag whose main specs hold it.
+
+The reference's main specs at the new tag are the source of truth for the
+adoption. The plan's `requirement work:` lists each departure that the wrapper
+check would report against the new tag's manifest, with its capability,
+requirement and kind of departure. Each item is marked `range` when the
+reference text of that requirement differs between the old and new tags,
+including a requirement added or removed there, and `before` otherwise. When
+nothing would be reported, the plan says `requirement work: none`.
+
+For each listed requirement:
+1. bring the wrapper's requirement to the new reference text with a three-way
+   merge: the wrapper's text, the old reference text and the new reference
+   text, with the wrapper's names;
+2. or review its entry in `openspec/reference-exceptions.json` and update its
+   digest and reason;
+3. then run the checklist below, whose `tests/test_alignment.py` includes the
+   wrapper check.
+
+An adoption that needs a wrapper design decision, such as a tag whose
+replacement for a removed hook has more than one reasonable form, is a planned
+change in that wrapper and is adopted through it. In the adoption record, name
+each reference change transcribed and the main specs it updates.
 
 When the plan is right, apply it:
 
 ```bash
 python3 -I tools/propagate.py ../hull-jade hull-ref-M hull-ref-N --apply
 ```
+
+The applied run also writes `openspec/reference-requirements.json` from the
+reference's main specs and `tools/spec-classes.json` at the new tag. Only
+`tools/propagate.py --apply` writes that manifest; a failed run restores it or
+removes it with the other files. A wrapper check uses it to compare the
+wrapper's product specs, and `openspec/reference-exceptions.json` declares its
+reviewed departures.
 
 This switches the wrapper to the new branch `adopt-hull-ref-N`, copies the
 files byte for byte, deletes removed files, and rewrites `REFERENCE_TAG`,
@@ -657,6 +698,46 @@ wrapper's `## [Unreleased]` section, worded for the wrapper. Keep the
 wrapper's past entries. The tool leaves `docs/validation.md`, `CHANGELOG.md`,
 `todo.md` and archived OpenSpec changes as written. Commit, merge, tag,
 push and test through the steps in this guide.
+
+### Declared spec exceptions
+
+`openspec/reference-requirements.json` holds the reference requirement
+manifest written by `tools/propagate.py --apply`. `tests/test_alignment.py`
+fails in a wrapper whose product specs depart from that manifest, unless each
+departure is declared in the wrapper's own `openspec/reference-exceptions.json`
+(hand-written per wrapper; a missing file means no exceptions, and an empty
+list is valid):
+
+```json
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "capability": "container-launcher",
+      "requirement": "Offline is the default runtime mode",
+      "kind": "variant",
+      "reference": "<sha256 of the reviewed reference requirement>",
+      "reason": "Provider mode is the setup default of this wrapper; offline applies only when selected."
+    }
+  ]
+}
+```
+
+Each entry names a normalized `capability` and `requirement`, a non-empty
+`reason`, and a `reference` digest equal to the manifest's digest for that
+requirement (`kind` is `variant` or `omitted`):
+
+- `variant` accepts the wrapper's own text under that requirement title;
+- `omitted` accepts the requirement's absence and fails when the wrapper
+  carries it.
+
+When the reference changes a requirement, its new manifest digest makes the
+entry stale until it is reviewed and its `reference` digest updated, or its
+spec text is brought to the reference's and the entry removed. The check also
+fails on an unknown, stale or unneeded entry (a `variant` whose wrapper text
+equals the reference). Prefer making reference text agent-neutral over
+declaring an exception; a rule that belongs to one agent belongs in a
+wrapper's own capability, not in a shared product capability.
 
 ### First adoption after `validate-releases-in-batches`
 
@@ -1461,33 +1542,45 @@ directory once the check is recorded.
 
 ## Family alignment
 
-Three texts must be identical across the family. `tools/parity.py` checks them
-in the checkouts beside this one, and copies each from its source:
+Four inputs must be aligned across the family. `tools/parity.py` checks them
+in the checkouts beside this one, and copies each text from its source:
 
 | Item | Text | Repositories | Source |
 | --- | --- | --- | --- |
 | `table` | the parity table of `docs/network-contract.md` | the seven Hull repositories of `setup/family-paths.json` | each row from its owner: the reference row from `hull-core`, a wrapper's row from that wrapper, found by the `display_name` of its `agent/profile.json` |
 | `block` | the "Family workspace" block of `AGENTS.md`, from `<!-- family-workspace:start -->` to `<!-- family-workspace:end -->` | the seven, the ten kits above and the workspace root | `hull-core` |
 | `section` | the body of the "Change workflow and validation environments" section of `AGENTS.md` | the seven | `hull-core`; each repository keeps its own heading level |
+| `specs` | each wrapper's product specs | the six wrappers, compared with `hull-core` | the reference's main specs and profile at the tag the wrapper pins in `tests/test_reference_copy.py`, with the capability classes of the checkout the tool runs from |
+
+The `specs` comparison builds the expected requirement manifest with the
+reference module of the wrapper's pinned tag, or with the running checkout's
+module for a tag that has none, and checks the wrapper's working tree with its
+`openspec/reference-exceptions.json`. It reports a wrapper manifest that
+differs from the computed one, and adds a word diff for each different
+requirement. It writes nothing.
 
 With the block, every `CLAUDE.md` of those repositories and of the root must
 hold exactly `@AGENTS.md`. The tool reports one that does not, and never
 writes it.
 
 ```bash
-python3 -I tools/parity.py check                  # all three texts
+python3 -I tools/parity.py check                  # all four inputs
 python3 -I tools/parity.py check block section    # the check the selector prints for AGENTS.md
+python3 -I tools/parity.py check specs            # only the wrappers' specs against their pinned tags
 python3 -I tools/parity.py sync                   # write each source into the copies that differ
 python3 -I tools/parity.py sync --from hull-core  # take every parity row from one repository
 ```
 
 `check` prints one line for each copy that differs, then `<item>: aligned` or
-the number of copies that differ per item. It exits 1 when anything differs.
-`sync` writes only the working tree and prints each file it wrote. It never
-stages, commits or switches branches.
+the number of copies that differ per item; `specs` prints one line per
+departure naming the wrapper, capability, requirement and kind, and then the
+number of wrappers that differ. It exits 1 when anything differs. `sync`
+writes only the working tree for `table`, `block` and `section` and prints
+each file it wrote; it never touches `openspec/`, stages, commits or switches
+branches.
 
-Both commands read and parse every file first. They exit 2 and write nothing
-when any of these is wrong:
+`check` reads and parses every required input first, and `sync` reads the
+three copy texts. They exit 2 and write nothing when any of these is wrong:
 
 - a checkout is missing;
 - an `AGENTS.md` lacks the block markers, or a Hull `AGENTS.md` lacks the
@@ -1495,7 +1588,10 @@ when any of these is wrong:
 - a contract has no parity table, or more than one;
 - a row lacks a cell or has an extra one;
 - a table lacks a repository's row, or has a row whose label belongs to no
-  repository.
+  repository;
+- a wrapper's pinned tag is absent from `hull-core`, `tools/spec-classes.json`
+  does not class a capability of that tag, or a spec, manifest or exception
+  file cannot be parsed.
 
 To change the block or the section, edit it in `hull-core/AGENTS.md`, run
 `sync`, and commit the same edit in every repository that it wrote, in the
@@ -1507,6 +1603,9 @@ repositories own. An example is a release that updates every wrapper's row in
 
 The selector never prints the table check: between a tag and the last
 adoption the tables differ, and step 4 checks them when an adoption completes.
+`check` with no item names includes `specs` and fails on the wrappers'
+departures until `align-wrapper-specs` ends; the selector maps `AGENTS.md` to
+`check block section`, and no automatic step runs `check` without names.
 A new kit joins the list in [Toolchain kits](#toolchain-kits) and `KITS` in
 `tools/parity.py` in the same change. `tests/test_parity.py` checks that the
 two lists match.

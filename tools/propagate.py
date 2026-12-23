@@ -32,12 +32,19 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 
-REFERENCE = Path(__file__).resolve().parents[1]
+TOOL_ROOT = Path(__file__).resolve().parents[1]
+REFERENCE = TOOL_ROOT
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render_docs  # noqa: E402
 MANIFEST_FILE = 'tests/test_reference_copy.py'
 ALIGNMENT_FILE = 'tests/test_alignment.py'
+SPEC_MODULE_FILE = 'tests/spec_alignment.py'
+CLASSES_FILE = 'tools/spec-classes.json'
+REQUIREMENTS_FILE = 'openspec/reference-requirements.json'
+EXCEPTIONS_FILE = 'openspec/reference-exceptions.json'
+SPECS_DIRECTORY = 'openspec/specs'
 # Current-state documents; history (docs/validation.md, CHANGELOG.md, todo.md,
 # openspec/) is never rewritten.
 DOCUMENTS = ('README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/setup.md', 'docs/network-contract.md')
@@ -137,6 +144,111 @@ def shared_set(tag, files):
     return directories, shared | tests, tests
 
 
+def load_running_spec_module():
+    path = TOOL_ROOT / SPEC_MODULE_FILE
+    try:
+        spec = importlib.util.spec_from_file_location('propagate_spec_alignment', path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except Exception as error:
+        raise PropagationError(f'cannot load {SPEC_MODULE_FILE}: {error}') from None
+    return module
+
+
+def load_tag_spec_module(tag):
+    try:
+        source = git(REFERENCE, 'show', f'{tag}:{SPEC_MODULE_FILE}')
+    except PropagationError:
+        return None
+    module = types.ModuleType('propagate_spec_alignment_at_' + re.sub(r'\W', '_', tag))
+    module.__file__ = f'{tag}:{SPEC_MODULE_FILE}'
+    try:
+        exec(compile(source, module.__file__, 'exec'), module.__dict__)
+    except Exception as error:
+        raise PropagationError(f'cannot load {SPEC_MODULE_FILE} at {tag}: {error}') from None
+    return module
+
+
+def tag_spec_info(tag):
+    """The tag's spec module and capability classes, or None when either is absent."""
+    module = load_tag_spec_module(tag)
+    try:
+        classes_text = git(REFERENCE, 'show', f'{tag}:{CLASSES_FILE}')
+    except PropagationError:
+        classes_text = None
+    if module is None or classes_text is None:
+        return None
+    try:
+        classes = module.parse_classes(json.loads(classes_text))
+    except Exception as error:
+        raise PropagationError(f'cannot read {CLASSES_FILE} at {tag}: {error}') from None
+    return module, classes
+
+
+def specs_at(tag, files):
+    specs = {}
+    prefix, suffix = SPECS_DIRECTORY + '/', '/spec.md'
+    for path in sorted(files):
+        if path.startswith(prefix) and path.endswith(suffix):
+            capability = path[len(prefix):-len(suffix)]
+            if capability:
+                specs[capability] = git(REFERENCE, 'show', f'{tag}:{path}')
+    return specs
+
+
+def reference_profile_at(tag):
+    try:
+        return json.loads(git(REFERENCE, 'show', f'{tag}:{PROFILE_FILE}'))
+    except PropagationError as error:
+        raise PropagationError(f'cannot read {PROFILE_FILE} at {tag}: {error}') from None
+    except ValueError as error:
+        raise PropagationError(f'cannot parse {PROFILE_FILE} at {tag}: {error}') from None
+
+
+def digest_map(specs, profile, module):
+    result = {}
+    for capability, text in specs.items():
+        blocks, _ = module.normalized_requirements(text, profile)
+        result[capability] = {title: module.digest(block) for title, block in blocks.items()}
+    return result
+
+
+def running_classes():
+    try:
+        data = json.loads((TOOL_ROOT / CLASSES_FILE).read_text())
+        return load_running_spec_module().parse_classes(data)
+    except Exception as error:
+        raise PropagationError(f'cannot read {CLASSES_FILE}: {error}') from None
+
+
+def manifest_problems(expected, actual):
+    problems = []
+    for field in ('schema', 'normalization', 'tag', 'commit'):
+        if expected.get(field) != actual.get(field):
+            problems.append(f'{field} {actual.get(field)!r} differs from {expected.get(field)!r}')
+    expected_family, actual_family = set(expected['family']), set(actual['family'])
+    for capability in sorted(expected_family - actual_family):
+        problems.append(f'family capability {capability} is missing')
+    for capability in sorted(actual_family - expected_family):
+        problems.append(f'family capability {capability} is unexpected')
+    expected_product, actual_product = expected['product'], actual['product']
+    for capability in sorted(expected_product):
+        if capability not in actual_product:
+            problems.append(f'{capability}: product capability is missing')
+            continue
+        expected_titles, actual_titles = expected_product[capability], actual_product[capability]
+        for title in sorted(expected_titles):
+            if title not in actual_titles:
+                problems.append(f'{capability}: {title}: requirement is missing')
+            elif actual_titles[title] != expected_titles[title]:
+                problems.append(f'{capability}: {title}: digest differs')
+        for title in sorted(set(actual_titles) - set(expected_titles)):
+            problems.append(f'{capability}: {title}: requirement is unexpected')
+    for capability in sorted(set(actual_product) - set(expected_product)):
+        problems.append(f'{capability}: product capability is unexpected')
+    return problems
+
+
 def read_manifest(target):
     path = target / MANIFEST_FILE
     if not path.is_file():
@@ -205,6 +317,71 @@ def render_target_docs(target, new, new_files):
     return changed, set(rendered)
 
 
+def spec_adoption(target, old, new, old_commit, new_commit, old_files, new_files):
+    """Check the old manifest, build the new manifest and list the wrapper's requirement work."""
+    old_info = tag_spec_info(old)
+    new_info = tag_spec_info(new)
+    target_manifest_path = target / REQUIREMENTS_FILE
+    if old_info is not None:
+        old_module, old_classes = old_info
+        try:
+            old_manifest = old_module.build_manifest(specs_at(old, old_files), reference_profile_at(old),
+                                                     old_classes, old, old_commit)
+        except Exception as error:
+            raise PropagationError(f'cannot build the requirement manifest at {old}: {error}') from None
+        if not target_manifest_path.is_file():
+            raise PropagationError(f'{target} has no {REQUIREMENTS_FILE}; {old} requires one')
+        try:
+            target_manifest = old_module.load_manifest(target_manifest_path)
+        except Exception as error:
+            raise PropagationError(f'{target}/{REQUIREMENTS_FILE}: {error}') from None
+        problems = manifest_problems(old_manifest, target_manifest)
+        if problems:
+            raise PropagationError(f'{target}/{REQUIREMENTS_FILE} differs from {old}: '
+                                   + '; '.join(problems))
+    if new_info is None:
+        return [], None
+    new_module, new_classes = new_info
+    new_specs = specs_at(new, new_files)
+    new_profile = reference_profile_at(new)
+    try:
+        new_manifest = new_module.build_manifest(new_specs, new_profile, new_classes, new, new_commit)
+        new_manifest_text = new_module.manifest_text(new_manifest)
+    except Exception as error:
+        raise PropagationError(f'cannot build the requirement manifest at {new}: {error}') from None
+    old_module = load_tag_spec_module(old) or new_module
+    old_specs = specs_at(old, old_files)
+    old_profile = reference_profile_at(old)
+    old_map = digest_map(old_specs, old_profile, old_module)
+    new_map = digest_map(new_specs, new_profile, new_module)
+    try:
+        target_profile = json.loads((target / PROFILE_FILE).read_text())
+    except (OSError, ValueError) as error:
+        raise PropagationError(f'cannot read {PROFILE_FILE} in {target}: {error}') from None
+    try:
+        target_specs = new_module.read_specs(target / SPECS_DIRECTORY)
+    except Exception as error:
+        raise PropagationError(f'cannot read {SPECS_DIRECTORY} in {target}: {error}') from None
+    try:
+        exceptions = new_module.load_exceptions(target / EXCEPTIONS_FILE)
+    except Exception as error:
+        raise PropagationError(f'cannot read {EXCEPTIONS_FILE} in {target}: {error}') from None
+    try:
+        departures = new_module.compare_specs(target_specs, target_profile, new_manifest, exceptions)
+    except Exception as error:
+        raise PropagationError(f'cannot compare {target} with {new}: {error}') from None
+    work = []
+    for departure in departures:
+        if departure.requirement is not None:
+            old_digest = old_map.get(departure.capability, {}).get(departure.requirement)
+            new_digest = new_map.get(departure.capability, {}).get(departure.requirement)
+            mark = 'range' if old_digest != new_digest else 'before'
+        else:
+            mark = 'range' if old_map.get(departure.capability) != new_map.get(departure.capability) else 'before'
+        work.append((departure.capability, departure.requirement, departure.kind, mark))
+    return work, (REQUIREMENTS_FILE, new_manifest_text)
+
+
 def plan(target, old, new):
     target = Path(target).resolve()
     if not (target / '.git').exists():
@@ -221,6 +398,8 @@ def plan(target, old, new):
     old_files, new_files = tree(old), tree(new)
     directories, old_shared, old_tests = shared_set(old, old_files)
     new_directories, new_shared, _ = shared_set(new, new_files)
+    requirement_work, requirements_manifest = spec_adoption(
+        target, old, new, old_commit, new_commit, old_files, new_files)
     for path in sorted(adopted):
         if path not in old_files:
             raise PropagationError(f'manifest entry {path} is not in {old}')
@@ -262,7 +441,8 @@ def plan(target, old, new):
                 uncovered=uncovered(modified + added + removed), map_sha256=map_digest(),
                 migration=migration_notes(target),
                 review=review_lines(target, added + removed, set(adopted) | set(added), old_shared | new_shared),
-                changes=range_changes(target, old, new),
+                changes=range_changes(target, old, new, new_files),
+                requirement_work=requirement_work, requirements_manifest=requirements_manifest,
                 new_files=new_files, sibling=sibling, reference_name=REFERENCE.name)
 
 
@@ -290,11 +470,24 @@ def review_lines(target, changed, shared, shared_paths):
     return found
 
 
-def range_changes(target, old, new):
-    """The reference's OpenSpec changes touched between the tags: (name, location, [(capability, in target)]).
+def change_state_at(files, name):
+    if files is None:
+        return 'unknown'
+    if any(path.startswith(f'{CHANGES}/{name}/') for path in files):
+        return 'active'
+    archive = re.compile(r'^' + re.escape(CHANGES) + r'/archive/\d{4}-\d{2}-\d{2}-'
+                         + re.escape(name) + r'/')
+    if any(archive.match(path) for path in files):
+        return 'archived'
+    return 'absent'
 
+
+def range_changes(target, old, new, new_files=None):
+    """The reference's OpenSpec changes touched between the tags.
+
+    Each item is (name, location at HEAD, state at the new tag, [(capability, is family)]).
     The location is read at this checkout's HEAD, because a change can be
-    archived after its tag.
+    archived after its tag; the state is read from the new tag's tree.
     """
     names = []
     for path in git(REFERENCE, 'log', '--name-only', '--format=', f'{old}..{new}', '--', CHANGES).splitlines():
@@ -307,6 +500,7 @@ def range_changes(target, old, new):
             continue
         if name not in names:
             names.append(name)
+    classes = running_classes()
     found = []
     for name in sorted(names):
         root = REFERENCE / CHANGES / name
@@ -321,8 +515,8 @@ def range_changes(target, old, new):
         if root is not None and (root / 'specs').is_dir():
             for spec in sorted((root / 'specs').rglob('spec.md')):
                 capability = spec.parent.relative_to(root / 'specs').as_posix()
-                capabilities.append((capability, (target / 'openspec/specs' / capability / 'spec.md').is_file()))
-        found.append((name, location, capabilities))
+                capabilities.append((capability, classes.get(capability) == 'family'))
+        found.append((name, location, change_state_at(new_files, name), capabilities))
     return found
 
 
@@ -727,6 +921,15 @@ def apply(result):
         manifest = target / MANIFEST_FILE
         write_atomic(manifest, text.encode(), manifest.stat().st_mode & 0o7777)
         written.append(MANIFEST_FILE)
+        if result.get('requirements_manifest') is not None:
+            rel, content = result['requirements_manifest']
+            path = target / rel
+            existed = path.exists()
+            mode = path.stat().st_mode & 0o7777 if existed else 0o644
+            write_atomic(path, content.encode('utf-8'), mode)
+            written.append(rel)
+            if not existed:
+                created.append(rel)
         for name, (replaced, _) in result['documents'].items():
             if not replaced:
                 continue
@@ -766,11 +969,24 @@ def report(result, applied):
     if result.get('rendered_docs'):
         out.append('rendered docs: ' + ', '.join(sorted(result['rendered_docs'])))
     out.append('manifest: ' + MANIFEST_FILE + f" -> {result['new']} ({result['new_commit']})")
+    if result.get('requirements_manifest') is not None:
+        out.append(f"requirement manifest: {REQUIREMENTS_FILE} -> {result['new']} ({result['new_commit']})")
+    else:
+        out.append('requirement manifest: none')
     out += ['review: ' + line for line in result['review']]
     out.append('reference changes: ' + ('none' if not result['changes'] else str(len(result['changes']))))
-    for name, location, capabilities in result['changes']:
-        specs = ', '.join(capability + ('' if present else ' [not in target]') for capability, present in capabilities)
-        out.append(f'  {name}: {location}; specs: {specs or "none"}')
+    for name, location, state_at_new, capabilities in result['changes']:
+        specs = ', '.join(capability + (' [not in target]' if family else '')
+                          for capability, family in capabilities)
+        out.append(f'  {name}: {location}; at {result["new"]}: {state_at_new}; specs: {specs or "none"}')
+    work = result.get('requirement_work') or []
+    if work:
+        out.append(f'requirement work: {len(work)}')
+        for capability, requirement, kind, mark in work:
+            subject = f'{capability}: {requirement}' if requirement else f'{capability} (capability)'
+            out.append(f'  {subject}: {kind} ({mark})')
+    else:
+        out.append('requirement work: none')
     if result['sibling'] != result['reference_name']:
         out.append(f"manifest: names {result['reference_name']} instead of {result['sibling']}")
     entries = result['entries']

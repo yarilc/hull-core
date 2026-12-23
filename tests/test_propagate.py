@@ -8,8 +8,14 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import spec_alignment  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / 'tools/propagate.py'
+SAMPLE_PROFILE = {'name': 'hull-core', 'display_name': 'Hull core', 'wrapper': 'hull-core.sh',
+                  'env_prefix': 'HULL_CORE', 'label_namespace': 'io.hull-core',
+                  'identifiers': ['hull-core']}
 
 ALIGNMENT = """SHARED_DIRECTORIES = ('network', 'setup')
 SHARED_TESTS = ('tests/test_alignment.py', 'tests/test_shared.py'{extra})
@@ -113,6 +119,15 @@ def write(root, files):
         path.write_text(text)
 
 
+def spec_doc(capability, requirements):
+    body = f'# {capability} Specification\n\n'
+    for title, text in requirements:
+        body += (f'### Requirement: {title}\n{text}\n\n'
+                 f'#### Scenario: Check\n- **WHEN** the check runs\n'
+                 f'- **THEN** {capability} follows it\n\n')
+    return body
+
+
 class Propagation(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix='propagate-')
@@ -127,6 +142,7 @@ class Propagation(unittest.TestCase):
             git(repo, 'config', 'user.name', 'Test')
         old = {'network/a.py': 'a = 1\n', 'network/b.py': 'b = 1\n', 'network/gone.py': 'gone\n',
                'setup/diagnostics.py': 'diagnostics = 1\n', 'setup/common.py': 'common = 1\n',
+               'agent/profile.json': json.dumps(SAMPLE_PROFILE) + '\n',
                'tests/test_alignment.py': ALIGNMENT.format(extra=''), 'tests/test_shared.py': 'shared = 1\n',
                'tests/test_reference_only.py': 'not shared\n'}
         self.old_files = old
@@ -145,12 +161,16 @@ class Propagation(unittest.TestCase):
         # Target adopts network/ and the shared tests, but only setup/diagnostics.py.
         adopted = {name: old[name] for name in ('network/a.py', 'network/b.py', 'network/gone.py',
                                                  'setup/diagnostics.py', 'tests/test_alignment.py', 'tests/test_shared.py')}
+        self.adopted_files = adopted
         write(self.target, adopted)
         write(self.target, {
             'tests/test_reference_copy.py': self.manifest('hull-ref-1', self.old_commit, adopted),
             'tests/run-runtime.sh': RUNNER,
             'README.md': 'Copied from tag `hull-ref-1`; see hull-ref-10 and hull-ref-1x.\n',
-            'agent/profile.json': '{"name": "hull-quartz", "display_name": "Pi"}\n',
+            'agent/profile.json': json.dumps({
+                'name': 'hull-quartz', 'display_name': 'Pi', 'wrapper': 'hull-quartz.sh',
+                'env_prefix': 'HULL_QUARTZ', 'label_namespace': 'io.hull-quartz',
+                'identifiers': ['hull-quartz']}) + '\n',
             'docs/network-contract.md': CONTRACT.format(tag='hull-ref-1', commit=self.old_commit),
             'docs/validation.md': 'Adoption of `hull-ref-1`.\n',
             'CHANGELOG.md': 'Shared files now come from `hull-ref-1`.\n',
@@ -172,6 +192,34 @@ class Propagation(unittest.TestCase):
         entries = ''.join(f"    '{name}': '{hashlib.sha256(text.encode()).hexdigest()}',\n"
                           for name, text in sorted(files.items()))
         return MANIFEST_HEAD.format(tag=tag, commit=commit, entries=entries)
+
+    def spec_files(self, specs, with_module=True, with_classes=True):
+        files = dict(self.old_files)
+        files['agent/profile.json'] = json.dumps(SAMPLE_PROFILE) + '\n'
+        if with_module:
+            files['tests/spec_alignment.py'] = (ROOT / 'tests/spec_alignment.py').read_text()
+        if with_classes:
+            files['tools/spec-classes.json'] = (ROOT / 'tools/spec-classes.json').read_text()
+        for capability, text in specs.items():
+            files[f'openspec/specs/{capability}/spec.md'] = text
+        return files
+
+    def tag_manifest(self, tag, files):
+        classes = spec_alignment.parse_classes(json.loads((ROOT / 'tools/spec-classes.json').read_text()))
+        profile = json.loads(files['agent/profile.json'])
+        prefix, suffix = 'openspec/specs/', '/spec.md'
+        specs = {path[len(prefix):-len(suffix)]: text for path, text in files.items()
+                 if path.startswith(prefix) and path.endswith(suffix)}
+        commit = git(self.reference, 'rev-parse', tag + '^{commit}').strip()
+        return spec_alignment.build_manifest(specs, profile, classes, tag, commit)
+
+    def point_target_at(self, tag, files=None):
+        commit = git(self.reference, 'rev-parse', tag + '^{commit}').strip()
+        updates = {'tests/test_reference_copy.py': self.manifest(tag, commit, self.adopted_files)}
+        updates.update(files or {})
+        write(self.target, updates)
+        git(self.target, 'add', '-A')
+        git(self.target, 'commit', '-q', '-m', 'point target at ' + tag)
 
     def run_tool(self, *args, old='hull-ref-1', new='hull-ref-2'):
         return subprocess.run([sys.executable, '-I', str(TOOL), str(self.target), old, new,
@@ -903,10 +951,196 @@ class Propagation(unittest.TestCase):
         result = self.run_tool(new='hull-ref-3')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('reference changes: 3\n'
-                      '  alpha: archive/2026-11-26-alpha; specs: cap-a\n'
-                      '  beta: archive/2026-11-25-beta; specs: reference-propagation [not in target]\n'
-                      '  gamma: active; specs: none\n', result.stdout)
+                      '  alpha: archive/2026-11-26-alpha; at hull-ref-3: active; specs: cap-a\n'
+                      '  beta: archive/2026-11-25-beta; at hull-ref-3: archived; '
+                      'specs: reference-propagation [not in target]\n'
+                      '  gamma: active; at hull-ref-3: active; specs: none\n', result.stdout)
 
+
+    def test_first_adoption_with_the_check_accepts_no_manifest_and_writes_it(self):
+        spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        new_files = self.spec_files({'session-container-engine': spec}, with_module=True, with_classes=True)
+        self.commit_tag(new_files, 'hull-spec-2')
+        new_commit = git(self.reference, 'rev-parse', 'hull-spec-2^{commit}').strip()
+        self.assertFalse((self.target / 'openspec/reference-requirements.json').exists())
+        dry = self.run_tool(new='hull-spec-2')
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        self.assertIn('requirement manifest: openspec/reference-requirements.json -> hull-spec-2', dry.stdout)
+        applied = self.run_tool('--apply', new='hull-spec-2')
+        self.assertEqual(applied.returncode, 0, applied.stderr)
+        manifest = json.loads((self.target / 'openspec/reference-requirements.json').read_text())
+        self.assertEqual(manifest, self.tag_manifest('hull-spec-2', new_files))
+        self.assertEqual(manifest['tag'], 'hull-spec-2')
+        self.assertEqual(manifest['commit'], new_commit)
+        self.assertIn('Existing engine rule', manifest['product']['session-container-engine'])
+
+    def test_target_without_manifest_is_refused_when_old_tag_has_classes(self):
+        spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        old_files = self.spec_files({'session-container-engine': spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        new_files = dict(old_files, **{'network/a.py': 'a = 7\n'})
+        self.commit_tag(new_files, 'hull-spec-new')
+        self.point_target_at('hull-spec-old')
+        before = self.snapshot()
+        for args in ((), ('--apply',)):
+            result = self.run_tool(*args, old='hull-spec-old', new='hull-spec-new')
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn('openspec/reference-requirements.json', result.stderr)
+            self.assertIn('requires one', result.stderr)
+            self.assertEqual(self.snapshot(), before)
+
+    def test_hand_edited_manifest_is_refused_naming_capability_and_requirement(self):
+        spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        old_files = self.spec_files({'session-container-engine': spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        new_files = dict(old_files, **{'network/a.py': 'a = 8\n'})
+        self.commit_tag(new_files, 'hull-spec-new')
+        manifest = self.tag_manifest('hull-spec-old', old_files)
+        title = next(iter(manifest['product']['session-container-engine']))
+        manifest['product']['session-container-engine'][title] = '0' * 64
+        self.point_target_at('hull-spec-old', {
+            'openspec/reference-requirements.json': spec_alignment.manifest_text(manifest)})
+        before = self.snapshot()
+        for args in ((), ('--apply',)):
+            result = self.run_tool(*args, old='hull-spec-old', new='hull-spec-new')
+            self.assertEqual(result.returncode, 1, result.stdout)
+            self.assertIn('session-container-engine', result.stderr)
+            self.assertIn(title, result.stderr)
+            self.assertIn('digest differs', result.stderr)
+            self.assertEqual(self.snapshot(), before)
+
+    def test_apply_failure_after_manifest_write_removes_a_created_manifest(self):
+        spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        new_files = self.spec_files({'session-container-engine': spec}, with_module=True, with_classes=True)
+        self.commit_tag(new_files, 'hull-spec-2')
+        tool = load_tool(self.areas_map)
+        tool.REFERENCE = self.reference
+        planned = tool.plan(self.target, 'hull-ref-1', 'hull-spec-2')
+        self.assertIsNotNone(planned['requirements_manifest'])
+        self.assertIn('README.md', planned['documents'])
+        original = tool.write_atomic
+
+        def fail_on_readme(path, data, mode):
+            if Path(path).name == 'README.md':
+                raise OSError('simulated failure after manifest')
+            return original(path, data, mode)
+
+        tool.write_atomic = fail_on_readme
+        with self.assertRaisesRegex(tool.PropagationError, 'rolled back'):
+            tool.apply(planned)
+        self.assertFalse((self.target / 'openspec/reference-requirements.json').exists())
+        self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
+        self.assertEqual(git(self.target, 'status', '--porcelain').strip(), '')
+
+    def test_apply_failure_after_manifest_write_restores_the_previous_manifest(self):
+        spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        old_files = self.spec_files({'session-container-engine': spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        new_files = dict(old_files, **{'network/a.py': 'a = 9\n'})
+        self.commit_tag(new_files, 'hull-spec-new')
+        old_manifest = spec_alignment.manifest_text(self.tag_manifest('hull-spec-old', old_files))
+        self.point_target_at('hull-spec-old', {
+            'openspec/reference-requirements.json': old_manifest,
+            'README.md': 'Copied from tag `hull-spec-old`.\n'})
+        tool = load_tool(self.areas_map)
+        tool.REFERENCE = self.reference
+        planned = tool.plan(self.target, 'hull-spec-old', 'hull-spec-new')
+        self.assertIn('README.md', planned['documents'])
+        original = tool.write_atomic
+
+        def fail_on_readme(path, data, mode):
+            if Path(path).name == 'README.md':
+                raise OSError('simulated failure after manifest')
+            return original(path, data, mode)
+
+        tool.write_atomic = fail_on_readme
+        with self.assertRaisesRegex(tool.PropagationError, 'rolled back'):
+            tool.apply(planned)
+        self.assertEqual((self.target / 'openspec/reference-requirements.json').read_text(), old_manifest)
+        self.assertEqual(git(self.target, 'branch', '--show-current').strip(), 'main')
+        self.assertEqual(git(self.target, 'status', '--porcelain').strip(), '')
+
+    def test_requirement_work_marks_a_requirement_added_in_the_range(self):
+        old_spec = spec_doc('session-container-engine', [('Existing engine rule', 'The engine rule.')])
+        new_spec = spec_doc('session-container-engine', [
+            ('Existing engine rule', 'The engine rule.'),
+            ('Nested containers have no default task limit', 'Nested containers have no default task limit.')])
+        old_files = self.spec_files({'session-container-engine': old_spec},
+                                    with_module=False, with_classes=False)
+        new_files = self.spec_files({'session-container-engine': new_spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        self.commit_tag(new_files, 'hull-spec-new')
+        self.point_target_at('hull-spec-old', {
+            'openspec/specs/session-container-engine/spec.md': old_spec})
+        result = self.run_tool(old='hull-spec-old', new='hull-spec-new')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('requirement work: 1\n'
+                      '  session-container-engine: Nested containers have no default task limit: '
+                      'missing (range)\n', result.stdout)
+
+    def test_requirement_work_marks_a_departure_older_than_the_range_as_before(self):
+        reference_spec = spec_doc('network-egress', [('Egress rule', 'The reference egress rule.')])
+        old_files = self.spec_files({'network-egress': reference_spec},
+                                    with_module=False, with_classes=False)
+        new_files = self.spec_files({'network-egress': reference_spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        self.commit_tag(new_files, 'hull-spec-new')
+        wrapper_spec = spec_doc('network-egress', [('Egress rule', 'The wrapper egress rule.')])
+        self.point_target_at('hull-spec-old', {'openspec/specs/network-egress/spec.md': wrapper_spec})
+        result = self.run_tool(old='hull-spec-old', new='hull-spec-new')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('requirement work: 1\n'
+                      '  network-egress: Egress rule: different (before)\n', result.stdout)
+
+    def test_requirement_work_marks_an_exception_made_stale_by_the_range_as_range(self):
+        old_spec = spec_doc('network-egress', [('Variant rule', 'The old reference variant wording.')])
+        new_spec = spec_doc('network-egress', [('Variant rule', 'The new reference variant wording.')])
+        old_files = self.spec_files({'network-egress': old_spec}, with_module=False, with_classes=False)
+        new_files = self.spec_files({'network-egress': new_spec})
+        self.commit_tag(old_files, 'hull-spec-old')
+        self.commit_tag(new_files, 'hull-spec-new')
+        old_manifest = self.tag_manifest('hull-spec-old', old_files)
+        reviewed = old_manifest['product']['network-egress']['Variant rule']
+        wrapper_spec = spec_doc('network-egress', [('Variant rule', 'The wrapper variant wording.')])
+        exceptions = {'schema': 1, 'exceptions': [{
+            'capability': 'network-egress', 'requirement': 'Variant rule', 'kind': 'variant',
+            'reference': reviewed, 'reason': 'The wrapper keeps its own wording.'}]}
+        self.point_target_at('hull-spec-old', {
+            'openspec/specs/network-egress/spec.md': wrapper_spec,
+            'openspec/reference-exceptions.json': json.dumps(exceptions) + '\n'})
+        result = self.run_tool(old='hull-spec-old', new='hull-spec-new')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('  network-egress: Variant rule: stale-exception (range)\n', result.stdout)
+        self.assertIn('  network-egress: Variant rule: different (range)\n', result.stdout)
+
+    def test_range_changes_mark_only_family_and_list_product_capability_missing(self):
+        old_files = self.spec_files({}, with_module=False, with_classes=False)
+        self.commit_tag(old_files, 'hull-spec-old')
+        main_spec = spec_doc('wrapper-help', [('Help rule', 'Help is stable.')])
+        delta_spec = spec_doc('wrapper-help', [('Delta help', 'A delta.')])
+        new_files = self.spec_files({'wrapper-help': main_spec})
+        new_files['openspec/changes/add-product/proposal.md'] = 'Add product wrapper help.\n'
+        new_files['openspec/changes/add-product/specs/wrapper-help/spec.md'] = delta_spec
+        new_files['openspec/changes/change-family/proposal.md'] = 'Family change.\n'
+        new_files['openspec/changes/change-family/specs/reference-propagation/spec.md'] = '# Delta\n'
+        self.commit_tag(new_files, 'hull-spec-new')
+        (self.reference / 'openspec/changes/archive').mkdir(parents=True, exist_ok=True)
+        git(self.reference, 'mv', 'openspec/changes/add-product',
+            'openspec/changes/archive/2026-12-23-add-product')
+        git(self.reference, 'mv', 'openspec/changes/change-family',
+            'openspec/changes/archive/2026-12-23-change-family')
+        git(self.reference, 'commit', '-qm', 'archive both after the tag')
+        self.point_target_at('hull-spec-old')
+        result = self.run_tool(old='hull-spec-old', new='hull-spec-new')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('reference changes: 2\n'
+                      '  add-product: archive/2026-12-23-add-product; at hull-spec-new: active; '
+                      'specs: wrapper-help\n'
+                      '  change-family: archive/2026-12-23-change-family; at hull-spec-new: active; '
+                      'specs: reference-propagation [not in target]\n', result.stdout)
+        self.assertIn('  wrapper-help (capability): missing-capability (range)\n', result.stdout)
+        self.assertNotIn('Delta help', result.stdout)
+        self.assertNotIn('wrapper-help [not in target]', result.stdout)
 
     def test_help_files_render_on_dry_run_and_apply_and_the_move_is_a_migration_step(self):
         full_profile = (ROOT / 'tests/fixtures/agent/profile.json').read_text()

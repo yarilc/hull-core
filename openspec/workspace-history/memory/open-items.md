@@ -8,6 +8,26 @@ The user reviewed every item on 2026-12-22 and dropped those that serve no
 Windows or macOS use or add no information: record "Open items review
 (2026-12-22)" in `hull-core` `docs/validation.md`.
 
+## Next reference tag
+
+`hull-ref-23` waits for `align-wrapper-specs`, as the user decided on
+2026-12-23 ("Change `check-wrapper-spec-alignment`"). The sequence (design D9):
+1. `check-wrapper-spec-alignment` merges; `python3 -I tools/parity.py check
+   specs` records each wrapper's baseline against `hull-ref-22`.
+2. `align-wrapper-specs` aligns each wrapper with `hull-ref-22` until `check
+   specs` exits 0, writes the exception files, and adds the missing
+   capabilities and requirements.
+3. `hull-ref-23` carries `check-wrapper-spec-alignment`,
+   `share-runtime-cases`, `align-nested-task-limit` and
+   `drop-unguarded-vsock-control`.
+4. Each wrapper's adoption writes its `openspec/reference-requirements.json`
+   manifest, and `tests/test_alignment.py` turns the spec check on green in
+   wrapper CI.
+
+The two planned changes that follow are `align-wrapper-specs`, then
+`share-runtime-cases`. Record:
+[Change `check-wrapper-spec-alignment`](../../../docs/validation.md#change-check-wrapper-spec-alignment-2026-12-23).
+
 ## Host runs of the next product release
 
 They resolve every pending host follow-up from `hull-ref-19` to the new

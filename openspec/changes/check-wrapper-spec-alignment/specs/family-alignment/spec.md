@@ -1,0 +1,57 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Specs are compared at each wrapper's pinned tag
+For the item `specs`, the tool SHALL compare each of the six wrappers as the wrapper check of `wrapper-spec-alignment` does. It SHALL compute the expected digests from `hull-core` at the tag that the wrapper's `tests/test_reference_copy.py` names, with the capability classes of the checkout it runs from. It SHALL work whether or not the wrapper holds a manifest.
+
+#### Scenario: Wrapper without a manifest
+- **WHEN** a maintainer runs `python3 -I tools/parity.py check specs` while the wrappers pin `hull-ref-22` and hold no requirement manifest
+- **THEN** the tool compares each wrapper's specs with the reference's main specs at `hull-ref-22`, and reports the departures
+
+#### Scenario: Wrappers on different tags
+- **WHEN** `hull-amber` has adopted `hull-ref-23` and `hull-jade` still pins `hull-ref-22`
+- **THEN** the tool compares `hull-amber` with `hull-ref-23` and `hull-jade` with `hull-ref-22`
+
+### Requirement: Spec departures are reported and never written
+For `specs`, `check` SHALL print one line for each departure, naming the repository, the capability, the requirement and the kind of departure. For a different text it SHALL add a word diff against the reference. It SHALL report a wrapper manifest that differs from the computed digests. `sync` SHALL write no spec, manifest or exception file.
+
+#### Scenario: Different text
+- **WHEN** a requirement of `hull-slate` `network-egress` differs from the reference after normalization, and no exception covers it
+- **THEN** `check specs` prints the repository, capability and requirement, followed by the words that differ, and exits 1
+
+#### Scenario: Hand-edited manifest
+- **WHEN** a digest in a wrapper's `openspec/reference-requirements.json` differs from the one computed at its pinned tag
+- **THEN** `check specs` names the wrapper, the manifest and the requirement, and exits 1
+
+#### Scenario: Sync leaves specs alone
+- **WHEN** `check specs` reports departures and a maintainer runs `python3 -I tools/parity.py sync`
+- **THEN** no file under any wrapper's `openspec/` is written
+
+### Requirement: Unreadable spec inputs are refused
+For `specs`, the tool SHALL exit 2 and print the cause when a wrapper's pinned tag is absent from `hull-core`, when `tools/spec-classes.json` does not class a capability of that tag, or when a spec, manifest or exception file cannot be parsed. It SHALL still write no file.
+
+#### Scenario: Unknown pinned tag
+- **WHEN** a wrapper's `tests/test_reference_copy.py` names a tag that the `hull-core` checkout does not have
+- **THEN** `check specs` names the wrapper and the tag, and exits 2
+
+#### Scenario: Malformed exception file
+- **WHEN** a wrapper's `openspec/reference-exceptions.json` is not valid JSON, or an entry lacks its reason
+- **THEN** `check specs` names the wrapper, the file and the entry, and exits 2
+
+## MODIFIED Requirements
+
+### Requirement: Check reports every difference
+`check` SHALL accept the item names `table`, `block`, `section` and `specs`, and check all four when none is given. It SHALL print one line for each copy that differs from its source, naming the repository, the file and, for the parity table, the row and its owner. It SHALL also print each `CLAUDE.md` of those repositories and of the root that does not hold exactly `@AGENTS.md`. It SHALL exit 0 when nothing differs and 1 otherwise.
+
+#### Scenario: Kit block edited by hand
+- **WHEN** the block of `go-toolchain/AGENTS.md` differs from the block of `hull-core`
+- **THEN** `check` prints a line naming `go-toolchain` and `AGENTS.md`, and exits 1
+
+#### Scenario: Only the guidelines are checked
+- **WHEN** the parity tables differ between a tag and its adoptions, and a maintainer runs `python3 -I tools/parity.py check block section`
+- **THEN** the tool ignores the parity tables and the specs, and exits 0 when the blocks and sections match
+
+#### Scenario: Only the specs are checked
+- **WHEN** a maintainer runs `python3 -I tools/parity.py check specs`
+- **THEN** the tool compares only the wrappers' specs, and exits 0 when no wrapper departs from its pinned tag

@@ -119,6 +119,10 @@ These files are per wrapper:
 - the release metadata: `VERSION`, `CHANGELOG.md` and `release-smoke.json`,
   the operator smoke record of the next product release
   (`docs/propagation.md`, "Publication checks on GitHub");
+- the spec alignment files: `openspec/reference-exceptions.json`, the
+  hand-written declared spec exceptions, and `openspec/reference-requirements.json`,
+  the reference requirement manifest, written only by
+  `tools/propagate.py --apply`;
 - the end-to-end tests: `test_wrapper.py` (reference shell checks only; the
   launcher is tested by the shared `test_launcher.py`), `test_setup_wrapper.py` (setup
   checks that launch this wrapper), `test_runtime.py`,

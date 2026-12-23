@@ -164,7 +164,7 @@ The second verification of 2026-12-23 suggested these two test follow-ups, and t
 - [x] 6.5 In `docs/validation.md`, add "Test follow-ups (2026-12-23)" to the record "Change `check-wrapper-spec-alignment` (2026-12-23)". It holds the two cases, the two mutations, the selector output with its `map sha256`, and the results. Update the "Spec alignment check" line of the shared memory's `status.md`. Check the contents of `.scratch/check-wrapper-spec-alignment-tests/`, then remove it.
 
   Verify that `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/check-wrapper-spec-alignment-tests` pass after the commit.
-- [ ] 6.6 Merge the branch into `main` with `--no-ff`, then mark this task in a commit on `main`. Verify that:
+- [x] 6.6 Merge the branch into `main` with `--no-ff`, then mark this task in a commit on `main`. Verify that:
   - `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/main` pass;
   - `git status` is clean;
   - the six wrappers are clean.

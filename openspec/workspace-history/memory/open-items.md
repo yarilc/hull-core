@@ -94,3 +94,17 @@ CLIs. Records: "Agent CLI update (2026-12-20)" in each wrapper's
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.
+- **Test-image toolchain** (proposed 2026-12-23, not started). A session's
+  runner modes lack `localhost/hull-core:latest`, the guard toolchain, the
+  proxy and engine images, and a restricted session cannot pull them. An
+  image-only toolchain of local images built in the `hull` machine would let
+  parts of the default mode and `--qualification` run in sessions. A change
+  evaluates it by what it proves for Windows and macOS users. Limits:
+  - `SessionEngineTests` and the installed-qualification cases still stop at
+    `newuidmap`, because of the session's hardening;
+  - the launcher's `build-inputs-hash` check needs a rebuild and `add` after
+    each change to the runtime image inputs;
+  - recreating the machine loses the local images, and sessions still run at
+    most two containers.
+
+  Record of the unavailable modes: "Change `align-nested-task-limit`".

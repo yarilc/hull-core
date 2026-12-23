@@ -314,6 +314,9 @@ class Parity(unittest.TestCase):
 
     def test_capability_reclassified_after_the_pinned_tag(self):
         capability = 'family-alignment'
+        running_classes = spec_alignment.parse_classes(json.loads((ROOT / 'tools/spec-classes.json').read_text()))
+        self.assertEqual(running_classes.get(capability), 'family',
+                         f'{capability} must be family in this checkout, or the case tests no reclassification')
         spec = SPEC_TEXT.replace('wrapper-help', capability)
         tag_classes = {'schema': 1, 'product': ['wrapper-help', capability], 'family': []}
         self.write(f'hull-core/openspec/specs/{capability}/spec.md', spec)
@@ -404,6 +407,29 @@ class Parity(unittest.TestCase):
         self.assertIn('hull-quartz', result.stderr)
         self.assertIn('reference-exceptions.json', result.stderr)
         self.assertIn('Shared help stays equal', result.stderr)
+
+    def test_malformed_class_file_at_a_pinned_tag_is_refused(self):
+        cases = {
+            'not valid JSON': '{not json\n',
+            'capability classed twice': json.dumps(
+                {'schema': 1, 'product': [SPEC_CAPABILITY], 'family': [SPEC_CAPABILITY]}) + '\n',
+        }
+        for number, (case, classes_text) in enumerate(cases.items(), start=3):
+            with self.subTest(case=case):
+                tag = f'hull-ref-{number}'
+                self.write('hull-core/tools/spec-classes.json', classes_text)
+                self.write('hull-core/tests/spec_alignment.py', (ROOT / 'tests/spec_alignment.py').read_text())
+                self.git('add', '-A')
+                self.git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+                         'commit', '-q', '-m', case)
+                self.git('tag', tag)
+                self.write('hull-amber/tests/test_reference_copy.py', f"REFERENCE_TAG = '{tag}'\n")
+                before = self.snapshot()
+                result = self.run_tool('check', 'specs')
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                for part in ('hull-amber', 'tools/spec-classes.json', tag):
+                    self.assertIn(part, result.stderr)
+                self.assertEqual(self.snapshot(), before)
 
     def test_only_the_specs_are_checked(self):
         self.edit(f'hull-jade/{CONTRACT}', row('Pi'), row('Pi', 'changed results'))

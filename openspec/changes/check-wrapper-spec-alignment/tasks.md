@@ -149,13 +149,13 @@ The verification of 2026-12-23, after the merge, found these follow-ups.
 The second verification of 2026-12-23 suggested these two test follow-ups, and the user asked to apply them. Session scratch goes under `.scratch/check-wrapper-spec-alignment-tests/`. Each task is marked in a branch commit, so the merge commit holds no edit of its own.
 
 - [x] 6.1 Create a branch `check-wrapper-spec-alignment-tests` from `main` `f08ff63`, and commit on it these tasks and the `family-alignment` scenario "Malformed class file at a pinned tag".
-- [ ] 6.2 In `tests/test_parity.py`, make `test_capability_reclassified_after_the_pinned_tag` assert its precondition: the running checkout's `tools/spec-classes.json` classes `family-alignment` as `family`.
+- [x] 6.2 In `tests/test_parity.py`, make `test_capability_reclassified_after_the_pinned_tag` assert its precondition: the running checkout's `tools/spec-classes.json` classes `family-alignment` as `family`.
 
   Verify that `python3 -B tools/parallel_tests.py test_parity` passes. In a disposable clone whose `tools/spec-classes.json` classes `family-alignment` as `product`, verify that the case fails on its precondition (one mutation, reverted).
-- [ ] 6.3 In `tests/test_parity.py`, add a case for the scenario "Malformed class file at a pinned tag". A wrapper pins a tag whose `tools/spec-classes.json` is not valid JSON, or classes a capability twice. `check specs` exits 2, names the wrapper, the file and the tag, and writes nothing.
+- [x] 6.3 In `tests/test_parity.py`, add a case for the scenario "Malformed class file at a pinned tag". A wrapper pins a tag whose `tools/spec-classes.json` is not valid JSON, or classes a capability twice. `check specs` exits 2, names the wrapper, the file and the tag, and writes nothing.
 
   Verify that `test_parity` passes. In a disposable clone whose `tools/parity.py` falls back to the running checkout's classes for a class file it cannot parse, verify that the case fails (one mutation, reverted).
-- [ ] 6.4 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
+- [x] 6.4 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
 
   Verify that:
   - every printed check passes, or is kept as unavailable in the session with its reason;

@@ -196,6 +196,59 @@ refs/heads/check-wrapper-spec-alignment-tests` after `ce27e62`. Two
 subagents ran the tests and the checks in parallel; only the compile used an
 engine. The six wrappers stayed clean.
 
+### Archive (2026-12-23)
+
+The second verification before the archive found no critical issue and no
+warning. It made three suggestions: the first two became the test follow-ups
+above. The third, a merge commit that holds edits of its own, was followed
+from `check-wrapper-spec-alignment-tests` on. The verification reran:
+- the six unit modules (184 tests, 1 skipped);
+- the repository checks and the Python 3.9 compile;
+- the 5.2 mutation;
+- `parity.py check specs` and the six dry runs with the code of `63b4162`
+  and of `f08ff63`. They differed only in the clone's directory name and the
+  test map's hash.
+
+The archive synced three capabilities. A block-by-block comparison found
+every synced block identical to the delta. The other requirements, their
+order, the titles and the Purposes were unchanged, and no delta headers were
+left:
+- `family-alignment`: "Specs are compared at each wrapper's pinned tag",
+  "Spec departures are reported and never written" and "Unreadable spec
+  inputs are refused" follow "Guideline changes select the guideline check".
+  "Check reports every difference" adds the scenario "Only the specs are
+  checked". The spec has 9 requirements.
+- `reference-propagation`: "Applied run writes the requirement manifest" and
+  "Plan lists the requirement work" follow "Adoptions are maintenance
+  updates". "Reference changes of the range" adds "Product capability the
+  target lacks"; "Adoptions are maintenance updates" adds "Change archived
+  after the tag" and "Variant made stale". The spec has 34 requirements.
+- `wrapper-spec-alignment` is a new main spec, with the delta's Purpose and
+  its seven requirements.
+
+The same commit adds `wrapper-spec-alignment` to `family` in
+`tools/spec-classes.json`, which now classes all 43 capabilities: 22
+`product` and 21 `family`. `openspec validate --specs` passed all 43 specs,
+and the change passed `openspec validate --strict` at its active path before
+the move. The change is archived in
+[`2026-12-23-check-wrapper-spec-alignment`](../openspec/changes/archive/2026-12-23-check-wrapper-spec-alignment/proposal.md).
+
+For the archive paths, the selector
+(`map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`)
+selected:
+- `python3 -B tools/parallel_tests.py test_alignment test_parity`;
+- `git diff --check` and `python3 -I tools/legacy-names.py`;
+- `openspec validate check-wrapper-spec-alignment --strict`;
+- `openspec validate <capability> --strict --type spec` for the three synced
+  capabilities.
+
+The unit modules passed (75 tests), as did the other checks; the change was
+validated at its active path, before the move. `parity.py check specs` kept
+the baseline counts above, with no `family-capability` departure. The dry run
+`propagate.py ../hull-opal hull-ref-22 HEAD` now marks
+`wrapper-spec-alignment` `[not in target]`, like the change's other two
+family capabilities.
+
 ## Change `drop-unguarded-vsock-control` (2026-12-23)
 
 The unguarded positive control of

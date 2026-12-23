@@ -12,8 +12,9 @@ Windows or macOS use or add no information: record "Open items review
 
 `hull-ref-23` waits for `align-wrapper-specs`, as the user decided on
 2026-12-23 ("Change `check-wrapper-spec-alignment`"). The sequence (design D9):
-1. `check-wrapper-spec-alignment` merges; `python3 -I tools/parity.py check
-   specs` records each wrapper's baseline against `hull-ref-22`.
+1. `check-wrapper-spec-alignment` merged and was archived on 2026-12-23;
+   `python3 -I tools/parity.py check specs` recorded each wrapper's baseline
+   against `hull-ref-22`.
 2. `align-wrapper-specs` aligns each wrapper with `hull-ref-22` until `check
    specs` exits 0, writes the exception files, and adds the missing
    capabilities and requirements.

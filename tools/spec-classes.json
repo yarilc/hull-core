@@ -44,6 +44,7 @@
     "toolchain-releases",
     "unit-test-runner",
     "upstream-update-admission",
-    "upstream-update-check"
+    "upstream-update-check",
+    "wrapper-spec-alignment"
   ]
 }

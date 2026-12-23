@@ -10,14 +10,21 @@ Windows or macOS use or add no information: record "Open items review
 
 ## Next reference tag
 
-`hull-ref-23` waits for `align-wrapper-specs`, as the user decided on
-2026-12-23 ("Change `check-wrapper-spec-alignment`"). The sequence (design D9):
+`hull-ref-23` follows `align-wrapper-specs`, which the user decided on 2026-12-23
+("Change `check-wrapper-spec-alignment`"). The sequence (design D9):
 1. `check-wrapper-spec-alignment` merged and was archived on 2026-12-23;
    `python3 -I tools/parity.py check specs` recorded each wrapper's baseline
    against `hull-ref-22`.
-2. `align-wrapper-specs` aligns each wrapper with `hull-ref-22` until `check
-   specs` exits 0, writes the exception files, and adds the missing
-   capabilities and requirements.
+2. `align-wrapper-specs` is merged locally in `hull-core` and the six wrappers
+   on 2026-12-23: each wrapper is aligned with the reference's `main` (the
+   candidate for `hull-ref-23`), its exception file is written, and the
+   missing capabilities and requirements are added.
+   [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
+   The gate of design D8 runs again on the commit to tag. `check specs` stays
+   red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
+   `--apply` writes the manifest. No defect found by the wrapper groups
+   remains open; the `tools/legacy-names.py` old-option citation fix is in that
+   record.
 3. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.
@@ -25,8 +32,7 @@ Windows or macOS use or add no information: record "Open items review
    manifest, and `tests/test_alignment.py` turns the spec check on green in
    wrapper CI.
 
-The two planned changes that follow are `align-wrapper-specs`, then
-`share-runtime-cases`. Record:
+`share-runtime-cases` follows. Record:
 [Change `check-wrapper-spec-alignment`](../../../docs/validation.md#change-check-wrapper-spec-alignment-2026-12-23).
 
 ## Host runs of the next product release

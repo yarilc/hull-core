@@ -443,6 +443,16 @@ commit is the one to tag. The record is valid only when:
 A code change after the smoke needs a new smoke. CI prints the record's state
 with `--report-smoke` and never fails on it.
 
+#### Tag gate for wrapper requirement work
+
+Before creating the tag, run the dry-run plan of each wrapper from the tag it pins to the commit to tag:
+
+```bash
+python3 -I tools/propagate.py ../hull-<w> <pinned-tag> <commit-to-tag>
+```
+
+No plan may list a requirement work item marked `before`. Resolve each such item in the wrapper, with the reference's text or a reviewed exception, before the tag. Leave items marked `range` for the adoption, which transcribes them with the code that implements them. Run this gate again after any change to the candidate commit's specs before tagging.
+
 #### Check CI and tag
 
 Confirm that the commit to tag is published and verified:
@@ -735,9 +745,18 @@ When the reference changes a requirement, its new manifest digest makes the
 entry stale until it is reviewed and its `reference` digest updated, or its
 spec text is brought to the reference's and the entry removed. The check also
 fails on an unknown, stale or unneeded entry (a `variant` whose wrapper text
-equals the reference). Prefer making reference text agent-neutral over
-declaring an exception; a rule that belongs to one agent belongs in a
+equals the reference). Prefer making reference text agent-neutral over declaring an exception; a rule that belongs to one agent belongs in a
 wrapper's own capability, not in a shared product capability.
+
+Two rules keep the specs aligned by review:
+
+- every reference product text holds for every wrapper. A product capability's requirement names the session's
+  container, application and options by their role, not as the shell or Bash. Behavior only the reference has is a
+  requirement of its own, which each wrapper declares `omitted`, and a shared behavior a wrapper states belongs in the
+  reference's text;
+- a wrapper's own capability holds only the rules of its own agent, such as its CLI, authentication, approvals and
+  agent-specific state. It never restates a product requirement, whose text is the one that applies. The wrapper check
+  does not compare own capabilities, so each change or adoption that edits one keeps this rule by review.
 
 ### First adoption after `validate-releases-in-batches`
 
@@ -1604,9 +1623,7 @@ repositories own. An example is a release that updates every wrapper's row in
 
 The selector never prints the table check: between a tag and the last
 adoption the tables differ, and step 4 checks them when an adoption completes.
-`check` with no item names includes `specs` and fails on the wrappers'
-departures until `align-wrapper-specs` ends; the selector maps `AGENTS.md` to
-`check block section`, and no automatic step runs `check` without names.
+`check` with no item names includes `specs`; `check specs` stays red against `hull-ref-22` until each wrapper adopts `hull-ref-23`, whose `--apply` writes that wrapper's manifest. No automatic step runs `check specs`; until then the wrappers' dry-run plans are the measure. The selector maps `AGENTS.md` to `check block section`, and no automatic step runs `check` without names.
 A new kit joins the list in [Toolchain kits](#toolchain-kits) and `KITS` in
 `tools/parity.py` in the same change. `tests/test_parity.py` checks that the
 two lists match.

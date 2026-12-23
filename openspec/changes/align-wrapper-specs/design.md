@@ -83,7 +83,7 @@ The candidates come from the 2026-12-23 plans. Each is a reference requirement w
 
 | Capability | Requirement | Default treatment |
 | --- | --- | --- |
-| `container-isolation` | Shell containers drop all capabilities and privilege gains | Rename to "Agent containers drop all capabilities and privilege gains", the title `hull-amber` already uses, and use neutral text |
+| `container-isolation` | Agent containers drop all capabilities and privilege gains (from the shell-specific title) | Rename to this neutral title, which `hull-amber` already uses, and use neutral text |
 | `container-isolation` | Shell options do not weaken the network boundary | Neutral shared boundary rule. The reference's "no approval-bypass control" becomes a neutral rule on approval preferences, or a requirement of its own |
 | `container-isolation` | Engine-provided device mounts allow pseudo-terminals | Neutral text |
 | `container-isolation` | Process budget falls back to the process rlimit | Neutral text |
@@ -93,11 +93,11 @@ The candidates come from the 2026-12-23 plans. Each is a reference requirement w
 | `macos-launcher` | Bounded environment forwarding | Neutral text |
 | `macos-launcher` | Protected managed installation in the guest | Neutral text |
 | `network-egress` | Provider access for remote inference | Neutral text |
-| `persistent-state` | Shared shell state by default | Rename to a neutral title, and use neutral scenarios in place of Bash history |
+| `persistent-state` | Shared state by default (from the shell-specific title) | Rename to this neutral title, and use neutral scenarios in place of Bash history |
 | `runtime-image` | The runtime image starts Bash | Reference-only: stays, and each wrapper declares it `omitted` |
 | `shared-launcher` | PowerShell files pass PSScriptAnalyzer and logic tests | Neutral text |
 | `toolchain-library` | Agent variables are declared in the profile | Neutral text |
-| `windows-launcher` | Arguments reach Bash unchanged | Rename to "Arguments reach the session unchanged", with neutral text |
+| `windows-launcher` | Arguments reach the session unchanged (from the Bash-specific title) | Rename to this neutral title, with neutral text |
 | `windows-launcher` | Network modes from setup, without delegation | Neutral text |
 
 The survey can drop a candidate or add one, with its reason in the record.

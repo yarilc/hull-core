@@ -27,10 +27,10 @@ Each wrapper group follows the same four steps, A to D:
 - [x] 1.1 Create branch `align-wrapper-specs-reference` in `hull-core` from `main`, and commit this change's planning artifacts on it.
 
   Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
-- [ ] 1.2 Save the six dry-run plans `python3 -I tools/propagate.py ../hull-<w> hull-ref-22 HEAD` under the scratch directory. Write the session script of design D4. It renders each reference block with a profile's names, and prints the digest of each requirement of the main specs through `tests/spec_alignment.py`.
+- [x] 1.2 Save the six dry-run plans `python3 -I tools/propagate.py ../hull-<w> hull-ref-22 HEAD` under the scratch directory. Write the session script of design D4. It renders each reference block with a profile's names, and prints the digest of each requirement of the main specs through `tests/spec_alignment.py`.
 
   Verify the round trip for each of the six wrapper profiles and every requirement of every product capability: the rendered block, normalized with that profile, has the reference's digest.
-- [ ] 1.3 Classify the candidates.
+- [x] 1.3 Classify the candidates.
   - Each candidate of design D3, and each other `different` item whose reference side names the shell, Bash or the reference, gets one decision, with its reason: neutral text, rename with neutral text, or reference-only.
   - List the reference requirements that state a fact true only for the reference, such as `container-launcher` "Offline is the default runtime mode", whose `provider` refusal holds only without authentication methods. The wrapper groups review them even where a wrapper's text is equal.
   - Pair each `extra` of the six plans with the missing reference requirement it may replace. Otherwise class it as an agent rule or a shared behavior that the reference lacks (D5).
@@ -39,30 +39,30 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 2. Reference texts in `hull-core`
 
-- [ ] 2.1 Write the product deltas of the survey's decisions in this change's `specs/`: MODIFIED or RENAMED blocks for neutral texts, and ADDED blocks for shared behaviors that the reference lacks and its code has. Use the neutral words of design D3. Update the proposal's "Modified Capabilities" with the settled list.
+- [x] 2.1 Write the product deltas of the survey's decisions in this change's `specs/`: MODIFIED or RENAMED blocks for neutral texts, and ADDED blocks for shared behaviors that the reference lacks and its code has. Use the neutral words of design D3. Update the proposal's "Modified Capabilities" with the settled list.
 
   Verify that:
   - `openspec validate align-wrapper-specs --strict --no-interactive` passes;
   - each neutral text is true for the reference, read against the reference's own files.
-- [ ] 2.2 Edit the Purposes directly in `openspec/specs/`: the `persistent-state` Purpose without Claude, and any other product Purpose that names the shell (design D3).
+- [x] 2.2 Edit the Purposes directly in `openspec/specs/`: the `persistent-state` Purpose without Claude, and any other product Purpose that names the shell (design D3).
 
   Verify with a script that no product Purpose names a profile's display name, the shell or Bash, except the Purposes whose reason the survey list keeps.
-- [ ] 2.3 Search `hull-core` outside `openspec/changes/archive/` for each title that 2.1 renames, for example in `docs/launcher-test-map.md`, test names and docstrings, and update each reference.
+- [x] 2.3 Search `hull-core` outside `openspec/changes/archive/` for each title that 2.1 renames, for example in `docs/launcher-test-map.md`, test names and docstrings, and update each reference.
 
   Verify that the search finds each old title only in this change's deltas.
-- [ ] 2.4 Edit `docs/propagation.md`:
+- [x] 2.4 Edit `docs/propagation.md`:
   - add the tag step of design D8 before "Check CI and tag": the dry run for each wrapper against the commit to tag, and the rule for `before` and `range` items;
   - say that `check specs` stays red against `hull-ref-22` until each wrapper adopts `hull-ref-23` (D2), in place of "until `align-wrapper-specs` ends";
   - state the two new `wrapper-spec-alignment` rules where the document describes exceptions.
 
   Verify that the step meets the scenario "Procedure states the step", and that `git diff --check` passes.
-- [ ] 2.5 Sync all of this change's deltas into `openspec/specs/` through `openspec-sync-specs`, the two family deltas included.
+- [x] 2.5 Sync all of this change's deltas into `openspec/specs/` through `openspec-sync-specs`, the two family deltas included.
 
   Verify that:
   - `openspec validate --specs` passes for all 43 specs;
   - each synced block equals its delta, and untouched blocks, their order and the Purposes not edited in 2.2 are unchanged, by a script that rebuilds the main specs;
   - the change still passes `openspec validate align-wrapper-specs --strict --no-interactive`.
-- [ ] 2.6 Run what `python3 -I tools/select-tests.py main` prints for the branch, and keep the output with its `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-reference`. Commit, and merge into `main`.
+- [x] 2.6 Run what `python3 -I tools/select-tests.py main` prints for the branch, and keep the output with its `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-reference`. Commit, and merge into `main`.
 
   Verify that:
   - every selected check and the privacy check pass;

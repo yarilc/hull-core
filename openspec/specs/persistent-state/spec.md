@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Preserve compatible shared Claude state while offering explicit application-home isolation and enforcing private credential directory ownership and permissions.
+Preserve compatible shared application state while offering explicit application-home isolation and enforcing private credential directory ownership and permissions.
 
 ## Requirements
 
@@ -47,7 +47,7 @@ The wrapper SHALL create selected state directories with user-only permissions a
 #### Scenario: Directory the caller cannot enter
 - **WHEN** the shared configuration directory, a shared directory, the isolated home or one of its children exists with mode `000`
 - **THEN** startup fails before image operations with `hull-core: state directory is not accessible: <path>` and a hint to grant the caller access or choose another directory
-- **AND** stderr contains no shell error such as `cd: ... Permission denied`
+- **AND** stderr contains no raw error such as `cd: ... Permission denied`
 
 #### Scenario: Directory that cannot be created
 - **WHEN** a selected state directory is absent and its parent does not let the caller create it
@@ -81,7 +81,7 @@ The wrapper SHALL neither copy nor merge credentials or settings automatically. 
 
 #### Scenario: Migration instructions reviewed
 - **WHEN** a user reads the state-mode documentation
-- **THEN** it identifies source and destination layouts, conflict handling, visibility of copied secrets to the shell, backup privacy, and the lack of automatic imports
+- **THEN** it identifies source and destination layouts, conflict handling, visibility of copied secrets to the session, backup privacy, and the lack of automatic imports
 
 ### Requirement: Private state creation preserves the host process umask
 Private state-directory creation SHALL NOT change the umask inherited by subsequent host image, launch, or lifecycle commands. Missing state directories SHALL still be created with user-only permissions in shared and isolated modes. Existing ownership, access, mode, and resolved-path checks SHALL remain enforced without recursive permission repair. Documentation SHALL distinguish this host creation policy from actual container process and file modes.
@@ -92,7 +92,7 @@ Private state-directory creation SHALL NOT change the umask inherited by subsequ
 - **AND** the created state directories deny group and other access
 
 #### Scenario: Private creation applies in both state modes
-- **WHEN** shared shell configuration, toolchain state, or an isolated application home and its configuration directories must be created
+- **WHEN** shared configuration, toolchain state, or an isolated application home and its configuration directories must be created
 - **THEN** each directory created by those state operations has user-only permissions
 - **AND** existing private-directory validation and isolated symlink-escape rejection still apply
 
@@ -125,22 +125,22 @@ The wrapper SHALL refuse an isolated state directory that is the workspace mount
 - **WHEN** a managed launch selects an isolated state directory that overlaps the workspace
 - **THEN** the managed launcher refuses it before starting the wrapper
 
-### Requirement: Shared shell state by default
+### Requirement: Shared state by default
 With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_CONFIG_DIR:-$HOME/.config/hull-core}` (or `<host_root>/<wrapper>/config` when a host sandbox root is active) read/write at `/hull-home/.config/hull-core` below a fresh per-session guest scratch `/hull-home`. Other home content, except toolchain state, profile `cache_dirs`, and opted-in read-only `.agents`, SHALL disappear with the session, without creating unused host cache or share directories.
 
 #### Scenario: Existing default profile
 - **WHEN** no state or configuration-directory override is selected on native Linux
 - **THEN** host `~/.config/hull-core` is the shared persistent source
-- **AND** Bash history written in one session is available in the next
+- **AND** session state written in one session is available in the next
 
 #### Scenario: Host-backed shared profile on Podman Machine
 - **WHEN** no override is selected and the session launches through the macOS or Windows entry with `<host_root>` active
 - **THEN** `<host_root>/<wrapper>/config` supplies the wrapper's persistent configuration
-- **AND** Bash history and configuration survive recreation of the Podman Machine
+- **AND** session state and configuration survive recreation of the Podman Machine
 
 #### Scenario: Custom shared configuration directory
 - **WHEN** `HULL_CORE_CONFIG_DIR` names a custom directory and isolated state is not selected
-- **THEN** that directory supplies the shell state
+- **THEN** that directory supplies the session state
 
 #### Scenario: Host OpenSpec configuration is not shared
 - **WHEN** the host has `~/.config/openspec` and a shared-state session starts
@@ -169,4 +169,4 @@ With `HULL_CORE_STATE_DIR` unset or empty, the wrapper SHALL mount `${HULL_CORE_
 
 #### Scenario: Inaccessible read-only state
 - **WHEN** read-only state is selected and a configuration directory exists but the caller cannot enter it
-- **THEN** the launch stops before image operations with a prefixed error naming that directory, without a shell error
+- **THEN** the launch stops before image operations with a prefixed error naming that directory, without a raw error

@@ -767,11 +767,11 @@ adoption change; the reference rows are marked "reference: none".
 | U2 | wrapper specs | legacy names | reference: none; O and P adoptions REMOVE their alias, shim and notice requirements |
 | U3, U16, U17 | `container-launcher` | Predictable image operations | MODIFIED: `--hull-build` with no application argument builds and exits without a session, after validating every launch setting |
 | U3, U8 | `container-setup` | Mode-specific image and guard preparation; Wrapper-built runtime receives host CA trust | MODIFIED: setup always builds through the wrapper's build-only operation; `runtime_build` removed from the profile |
-| U4 | `persistent-state` | Shared shell state by default | reference: none (already shared); the Antigravity adoption MODIFIES its default-state requirement |
+| U4 | `persistent-state` | Shared state by default | reference: none (already shared); the Antigravity adoption MODIFIES its default-state requirement |
 | U5 | `container-launcher` | Extra variables forwarded by name | ADDED: `<P>_ENV_VARS` forwards listed names, never values, and skips reserved names with a notice |
 | U6 | `persistent-state` | Read-only state | ADDED: `<P>_READONLY_STATE` mounts existing shared or isolated state read-only and refuses missing state |
 | U7 | `container-isolation` | Ephemeral constrained temporary storage | MODIFIED: `/tmp` and `/var/tmp` 512 MiB, `/run` 32 MiB, ephemeral home 512 MiB; `noexec` unless the profile declares executable temporary storage, which applies to `/tmp` and the home only |
-| U7 | `persistent-state` | Shared shell state by default | MODIFIED: shared-state sessions mount a tmpfs home below the shared directories |
+| U7 | `persistent-state` | Shared state by default | MODIFIED: shared-state sessions mount a tmpfs home below the shared directories |
 | U8 | `container-launcher` | Predictable image operations | MODIFIED: images carry `build-inputs-hash`; a stale image is refused with rebuild guidance; explicit builds use the cache |
 | phase 1-2 | `container-launcher` | Predictable image operations | MODIFIED: an image name with whitespace or control characters is refused before any engine operation |
 | phase 1-2 | `persistent-state` | Resolved state paths and isolation scope | MODIFIED: `STATE_DIR` and the configuration override are absolute, without colon, CR or LF, checked before the engine |

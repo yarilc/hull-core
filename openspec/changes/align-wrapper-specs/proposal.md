@@ -17,7 +17,7 @@ Every item except the `range` ones is marked `before`, so it is older than the r
 
 The user deferred `hull-ref-23` until these gaps are closed (2026-12-23). Its adoption turns the check on in wrapper CI. Without this change, every wrapper's CI would fail at that adoption.
 
-Some reference texts are false for an agent wrapper only because the reference is a shell. One example is `container-isolation` "Shell containers drop all capabilities and privilege gains". Design D4 of `check-wrapper-spec-alignment` asks this change to make such texts agent-neutral first.
+Some reference texts are false for an agent wrapper only because the reference is a shell. One example is `container-isolation` "Agent containers drop all capabilities and privilege gains". Design D4 of `check-wrapper-spec-alignment` asks this change to make such texts agent-neutral first.
 
 These neutral texts reach `main` before any tag. So, on 2026-12-23, the user chose to align the wrappers with the reference's `main`, the candidate for `hull-ref-23`, and not with `hull-ref-22`. Against `hull-ref-22`, each neutral text would need a temporary variant. A variant cannot cover a renamed title either.
 
@@ -54,7 +54,7 @@ None.
 
 - `wrapper-spec-alignment`: adds "Reference product texts hold for every wrapper" and "A wrapper's own capability holds only its agent's rules".
 - `reference-propagation`: adds "A new tag leaves the wrappers no older requirement work".
-- The product capabilities whose reference texts become agent-neutral. The survey in task group 1 settles the list, and task group 2 writes their deltas. Design D3 lists the candidates, in `container-isolation`, `container-launcher`, `container-setup`, `macos-launcher`, `network-egress`, `persistent-state`, `runtime-image`, `shared-launcher`, `toolchain-library` and `windows-launcher`.
+- The product capabilities with neutral texts or added shared behaviors: `container-isolation`, `container-launcher`, `container-setup`, `macos-launcher`, `network-egress`, `persistent-state`, `provider-mode-guidance`, `runtime-image`, `shared-launcher`, `toolchain-library`, `toolchain-state`, `windows-launcher` and `workspace-mounts`.
 
 ## Impact
 

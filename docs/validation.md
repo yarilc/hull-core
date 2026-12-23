@@ -58,6 +58,35 @@ map sha256 d520288993127d23a4577539550c30a9d13c40e711ac65e60a59bc68d6653e56
   on each host and record the images it pulled.
 - Check hosted CI after the operator pushes `main`.
 
+### Hosted CI after the push (2026-12-23)
+
+The user pushed the seven `main` branches with this record, the
+[real-account checks](#real-account-checks-2026-12-23) and the
+[Windows `--guard` run](#windows-podman-machine---guard-run-2026-12-23):
+`hull-core` at `93894e2`, `hull-cobalt` at its `gemini-api` record,
+`hull-opal` at its netlog record and the other four wrappers at their
+real-account records. On 2026-12-23, `git ls-remote` over HTTPS showed each
+published `main` equal to the local one, and only `main` on each remote.
+Through the public GitHub API, `actions/runs?head_sha=<commit>` and
+`actions/runs/<id>/jobs` show one `CI` run per commit (`push` event). Each
+passed on attempt 1: its `verify` job completed with success, with all 12
+steps passed and none skipped.
+
+| Repository | Commit | CI run | Completed (UTC) |
+| --- | --- | --- | --- |
+| `hull-core` | `93894e2d0244` | [`51344926426`](https://github.com/yarilc/hull-core/actions/runs/51344926426) | 13:38:02 |
+| `hull-amber` | `42cc492da464` | [`51344894612`](https://github.com/yarilc/hull-amber/actions/runs/51344894612) | 13:39:41 |
+| `hull-cobalt` | `bc85eb2d69e2` | [`51344909098`](https://github.com/yarilc/hull-cobalt/actions/runs/51344909098) | 13:39:12 |
+| `hull-jade` | `35beb62d9671` | [`51344942779`](https://github.com/yarilc/hull-jade/actions/runs/51344942779) | 13:41:12 |
+| `hull-opal` | `6ef21ec9b418` | [`51344958580`](https://github.com/yarilc/hull-opal/actions/runs/51344958580) | 13:39:04 |
+| `hull-quartz` | `2058c354d4f2` | [`51344972317`](https://github.com/yarilc/hull-quartz/actions/runs/51344972317) | 13:41:05 |
+| `hull-slate` | `77c164c38913` | [`51344989426`](https://github.com/yarilc/hull-slate/actions/runs/51344989426) | 13:40:06 |
+
+After the CI check, the merged local branches were deleted:
+`fix-wsl-host-image-pull` in `hull-core`, `record-real-account-checks` in
+the six wrappers, `record-gemini-api-untested` in `hull-cobalt` and
+`record-opal-netlog` in `hull-opal`. This resolves the follow-up above.
+
 ## Windows Podman Machine `--guard` run (2026-12-23)
 
 The operator ran `bash tools/release-run.sh --only guard hull-ref-22` in the

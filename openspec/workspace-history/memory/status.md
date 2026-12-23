@@ -72,6 +72,13 @@ Updated: 2026-12-23
   seven `main` branches the same day, and hosted CI passed at each published
   merge; the merged branches were deleted. No tag is needed.
   [Record](../../../docs/validation.md#stale-engine-wording-2026-12-23).
+- **Host run records:** the real-account checks, the `hull-cobalt`
+  `gemini-api` and `hull-opal` netlog records, the Windows Podman Machine
+  `--guard` run and the WSL image pull step of the release procedure were
+  merged locally on 2026-12-23. The user pushed the seven `main` branches
+  the same day, and hosted CI passed at each published commit; the merged
+  branches were deleted. No tag is needed.
+  [Record](../../../docs/validation.md#host-run-follow-ups-review-2026-12-23).
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0
   (`node:24-bookworm-slim`). The published assets are verified, with their

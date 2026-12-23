@@ -144,6 +144,31 @@ The verification of 2026-12-23, after the merge, found these follow-ups.
   Update the `hull-core` line of the shared memory's `status.md`, and the `Updated:` lines of its `README.md` when they change. Merge the branch into `main` with `--no-ff`. Verify that `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/main` pass, and that `git status` is clean.
 - [x] 5.7 Check the contents of `.scratch/check-wrapper-spec-alignment/`, then remove it. Verify that the directory no longer exists and that the six wrappers are clean.
 
+## 6. Test follow-ups
+
+The second verification of 2026-12-23 suggested these two test follow-ups, and the user asked to apply them. Session scratch goes under `.scratch/check-wrapper-spec-alignment-tests/`. Each task is marked in a branch commit, so the merge commit holds no edit of its own.
+
+- [x] 6.1 Create a branch `check-wrapper-spec-alignment-tests` from `main` `f08ff63`, and commit on it these tasks and the `family-alignment` scenario "Malformed class file at a pinned tag".
+- [x] 6.2 In `tests/test_parity.py`, make `test_capability_reclassified_after_the_pinned_tag` assert its precondition: the running checkout's `tools/spec-classes.json` classes `family-alignment` as `family`.
+
+  Verify that `python3 -B tools/parallel_tests.py test_parity` passes. In a disposable clone whose `tools/spec-classes.json` classes `family-alignment` as `product`, verify that the case fails on its precondition (one mutation, reverted).
+- [x] 6.3 In `tests/test_parity.py`, add a case for the scenario "Malformed class file at a pinned tag". A wrapper pins a tag whose `tools/spec-classes.json` is not valid JSON, or classes a capability twice. `check specs` exits 2, names the wrapper, the file and the tag, and writes nothing.
+
+  Verify that `test_parity` passes. In a disposable clone whose `tools/parity.py` falls back to the running checkout's classes for a class file it cannot parse, verify that the case fails (one mutation, reverted).
+- [x] 6.4 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Commit with the co-author trailer.
+
+  Verify that:
+  - every printed check passes, or is kept as unavailable in the session with its reason;
+  - `openspec validate check-wrapper-spec-alignment --strict` passes;
+  - `python3 -I .github/scripts/privacy.py check --ref refs/heads/check-wrapper-spec-alignment-tests` passes.
+- [x] 6.5 In `docs/validation.md`, add "Test follow-ups (2026-12-23)" to the record "Change `check-wrapper-spec-alignment` (2026-12-23)". It holds the two cases, the two mutations, the selector output with its `map sha256`, and the results. Update the "Spec alignment check" line of the shared memory's `status.md`. Check the contents of `.scratch/check-wrapper-spec-alignment-tests/`, then remove it.
+
+  Verify that `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/check-wrapper-spec-alignment-tests` pass after the commit.
+- [ ] 6.6 Merge the branch into `main` with `--no-ff`, then mark this task in a commit on `main`. Verify that:
+  - `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/main` pass;
+  - `git status` is clean;
+  - the six wrappers are clean.
+
 ## Workflow follow-up
 
 - Archive `check-wrapper-spec-alignment` when the user asks, on a branch merged into `main` with `--no-ff`. The archive syncs:

@@ -43,6 +43,10 @@ For `specs`, the tool SHALL exit 2 and print the cause when a wrapper's pinned t
 - **WHEN** a wrapper's `openspec/reference-exceptions.json` is not valid JSON, or an entry lacks its reason
 - **THEN** `check specs` names the wrapper, the file and the entry, and exits 2
 
+#### Scenario: Malformed class file at a pinned tag
+- **WHEN** a wrapper pins a tag whose `tools/spec-classes.json` is not valid JSON, or classes a capability twice
+- **THEN** `check specs` names the wrapper, the file and the tag, exits 2, and writes no file
+
 ## MODIFIED Requirements
 
 ### Requirement: Check reports every difference

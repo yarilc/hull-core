@@ -89,6 +89,16 @@ Updated: 2026-12-23
   `align-nested-task-limit` and `drop-unguarded-vsock-control` to the six
   wrappers.
   [Change record](../../../docs/validation.md#change-check-wrapper-spec-alignment-2026-12-23).
+- **Spec alignment:** `align-wrapper-specs` was merged locally into
+  `hull-core` `main` and the six wrappers' `main` on 2026-12-23. It makes the
+  reference product texts agent-neutral, adds eight shared requirements, sets
+  the four product Purposes directly, and aligns each wrapper by creating its
+  missing capabilities and writing its `openspec/reference-exceptions.json`.
+  All six final dry-run plans contain only the two `range` items of
+  `align-nested-task-limit`; `check specs` stays red against `hull-ref-22`
+  until each wrapper adopts `hull-ref-23`. No tag is created; the tag gate of
+  `docs/propagation.md` runs again on the commit to tag.
+  [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

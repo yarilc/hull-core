@@ -1,5 +1,460 @@
 # Validation record
 
+## Change `align-wrapper-specs` (2026-12-23)
+
+The change makes the reference product requirement texts agent-neutral, adds the shared behaviors the reference lacked, and aligns all six wrappers with the reference `main` that becomes `hull-ref-23`. It creates the missing product capabilities, declares the remaining wrapper departures in each wrapper's `openspec/reference-exceptions.json`, moves agent rules to the wrapper's own capability, removes restatements from those capabilities, and sets each product Purpose to the reference's with the wrapper's names. The reference specs, `docs/propagation.md` and `tests/windows/shim_tests.ps1` test labels changed; `tools/legacy-names.py` gained one citation fix. No tag is created.
+
+### Survey list
+
+**Candidate decisions** (each requirement whose reference text named the shell, Bash or the reference, the design D3 candidates, and requirements exposed by the round-trip check):
+
+- `container-isolation::Agent containers have explicit resource budgets` - **neutral**: Use agent container, not shell container, for the session container.
+- `container-isolation::Engine-provided device mounts allow pseudo-terminals` - **neutral**: D3: use agent container and the session application instead of shell.
+- `container-isolation::Ephemeral constrained temporary storage` - **neutral**: Use session/agent container instead of shell session.
+- `container-isolation::Evidence-based isolation documentation` - **neutral**: Name the wrapper's supported modes, not why the reference offers no provider mode.
+- `container-isolation::Process budget falls back to the process rlimit` - **neutral**: D3: use agent container instead of shell container.
+- `container-isolation::Restricted containers have no capabilities or privilege gains` - **neutral**: Use agent or session container instead of shell session/container.
+- `container-isolation::Agent containers drop all capabilities and privilege gains` - **rename**: Agent containers drop all capabilities and privilege gains: D3 neutral title and text.
+- `container-isolation::Shell options do not weaken the network boundary` - **neutral**: D3: neutral shared boundary rule; approval preference belongs to the wrapper own capability.
+- `container-isolation::Standard runtime security policy` - **neutral**: Name the application/session start, not Bash.
+- `container-launcher::First-user setup and migration guidance` - **neutral**: State the profile default mode rather than offline-without-provider in the reference.
+- `container-launcher::Minimal image build context` - **neutral**: Use configuration state instead of shell configuration state.
+- `container-launcher::Missing offline installation directs to setup` - **neutral**: Name an offline or profile-default launch, not the offline default alone.
+- `container-launcher::Old option names have no special meaning` - **neutral**: The session receives the argument, not the session's shell.
+- `container-launcher::Optional session lifetime limit` - **neutral**: D3: agent container and the session application instead of shell container/Bash.
+- `container-launcher::Predictable image operations` - **neutral**: Name the ownership without shell wording; review only.
+- `container-launcher::Qualification binds agent hardening settings` - **neutral**: Qualify before the session/application starts, not before the shell starts.
+- `container-launcher::Transparent invocation and terminal handling` - **neutral**: Start the session application (Bash in the reference), and let --hull-shell select Bash in a wrapper.
+- `container-setup::Credential-preserving authentication assistance` - **neutral**: Use a profile without authentication methods, not the reference profile.
+- `container-setup::Mode-specific image and guard preparation` - **neutral**: Do not name the reference default or reference installation.
+- `container-setup::Per-wrapper setup image identity` - **neutral**: Example uses generic two wrappers, not wrapper identifiers.
+- `container-setup::Persistent non-secret managed launch preferences` - **neutral**: Keep shared wording; shell startup files are host shell files, not the reference.
+- `container-setup::Saved budgets govern managed launches and verification` - **neutral**: D3: the agent container receives saved budgets, not the shell container.
+- `container-setup::State mode explanation names the shared directories` - **neutral**: Use profile-declared shared directories, not an OpenCode path literal.
+- `container-setup::Verified readiness with separate authentication status` - **neutral**: D3: a launch smoke check and profile without authentication methods, not shell/reference.
+- `guest-cache-management::Host cache management command dispatch` - **neutral**: Name the wrapper entry without a literal shell placeholder.
+- `macos-launcher::Bounded environment forwarding` - **neutral**: D3: host shell/session variables instead of guest shell wording.
+- `macos-launcher::Protected managed installation in the guest` - **neutral**: D3: use wrapper or checkout wording, not reference checkout.
+- `macos-launcher::Transparent terminal and argument transfer` - **neutral**: Use terminal metacharacters unless a shell is explicitly named.
+- `network-egress::Agent-neutral shared sandbox components` - **neutral**: Describe the checkout with sibling wrappers, not the reference checkout.
+- `network-egress::Destination-binding acceptance evidence` - **reference-only**: Reference validation evidence and historical observations; wrappers omit. Neutralize historical wording.
+- `network-egress::Evidence and common contract documentation` - **neutral**: Permission modes need no reference/shell wording.
+- `network-egress::Mandatory inherited IPC enforcement` - **neutral**: Startup fails before the application or session command, not Bash.
+- `network-egress::Optional traffic remains opt-in` - **neutral**: Permission-bypass modes, not shell and native modes.
+- `network-egress::Profiles without authentication methods` - **neutral**: A profile without authentication methods loads; remove the reference profile name.
+- `network-egress::Provider access for remote inference` - **neutral**: D3: neutral documentation rule for profiles with authentication methods.
+- `network-egress::Runtime modes with an offline default` - **neutral**: Default mode depends on the profile: provider with authentication methods, offline otherwise.
+- `persistent-state::Explicit migration and reversible selection` - **neutral**: Visibility of copied secrets to the session, not the shell.
+- `persistent-state::Private credential directories` - **neutral**: No raw error, not no shell error.
+- `persistent-state::Private state creation preserves the host process umask` - **neutral**: Shared configuration, not shared shell configuration.
+- `persistent-state::Read-only state` - **neutral**: No raw error, not no shell error.
+- `persistent-state::Shared state by default` - **rename**: Shared state by default: neutral title and scenarios use session state, not Bash history.
+- `provider-mode-guidance::Operator guidance for hosted inference` - **neutral**: A profile without authentication methods has no provider profile.
+- `runtime-image::Runtime image inputs are pinned` - **neutral**: Pin any agent CLI like an input; do not claim every image lacks an agent CLI.
+- `runtime-image::The runtime image starts Bash` - **reference-only**: D3: reference-only shell image; wrappers omit. Neutralize example package name.
+- `session-container-engine::Engine in every session` - **neutral**: Keep wording; --hull-shell sessions apply to every wrapper.
+- `shared-launcher::Analyzer pin follows the powershell toolchain kit` - **neutral**: Name the repository check, not the reference check.
+- `shared-launcher::Common launcher interface` - **neutral**: A shell-command profile runs shell mode; do not name the reference in the scenario.
+- `shared-launcher::Harness metadata in the agent profile` - **neutral**: A profile without authentication methods, not the reference profile.
+- `shared-launcher::PowerShell files pass PSScriptAnalyzer and logic tests` - **neutral**: D3: neutral text naming the repository check.
+- `toolchain-library::Agent variables are declared in the profile` - **neutral**: D3: agent-neutral profile wording.
+- `toolchain-library::Self-describing library for the agent` - **neutral**: A session or shell environment, not "that shell", where generic.
+- `toolchain-library::Session variables are protected from toolchains` - **neutral**: Use a generic product variable example, not HULL_AMBER_NETWORK.
+- `toolchain-state::Declared state avoids reserved paths` - **neutral**: Use the running wrapper configuration and a generic shared directory owner.
+- `toolchain-state::Family reserved-path table` - **neutral**: Describe every family product and scenario roles without product identifiers.
+- `toolchain-state::Recipes can be checked before publication` - **neutral**: Use a generic product shared path and owner.
+- `windows-launcher::Arguments reach the session unchanged` - **rename**: Arguments reach the session unchanged: neutral title and text.
+- `windows-launcher::Network modes from setup, without delegation` - **neutral**: D3: neutral text naming a wrapper setup, not the reference setup.
+- `windows-launcher::Saved delegation refused` - **neutral**: A Linux session in the machine, not a Linux shell.
+- `workspace-mounts::Document parent-directory usage and access scope` - **neutral**: Shell-mode composition applies where the wrapper has it; remove shell wrapper/reference wording.
+- `workspace-mounts::Worktree option composition` - **neutral**: Forward other session arguments; --hull-shell starts Bash in agent wrappers.
+
+**Reference-only requirements reviewed by every wrapper group:**
+
+- `container-isolation :: Evidence-based isolation documentation` - Scenario states why the reference offers no provider mode; neutral text agreed in candidates.
+- `container-isolation :: Shell options do not weaken the network boundary` - Reference wrapper exposes no approval-bypass control; neutral text and wrapper approval rule agreed.
+- `container-launcher :: Offline is the default runtime mode` - Offline default and provider refusal hold only for a profile without authentication methods.
+- `container-launcher :: Missing offline installation directs to setup` - Includes the default offline mode; wrappers with authentication methods default to provider.
+- `container-launcher :: First-user setup and migration guidance` - States offline is the default mode without provider in the reference.
+- `container-launcher :: Transparent invocation and terminal handling` - Starts Bash; neutral text agreed so wrappers carry it for their session application.
+- `container-setup :: Credential-preserving authentication assistance` - Scenario covers the reference profile with nothing to authenticate.
+- `container-setup :: Provider selection in basic setup` - The reference profile declares no authentication methods and opts into no provider choice.
+- `container-setup :: Workflow questionnaire with explicit defaults` - Provider choices apply only to profiles with authentication methods.
+- `container-setup :: Mode-specific image and guard preparation` - Scenarios name the reference defaults and a reference installation.
+- `container-setup :: Verified readiness with separate authentication status` - Authentication status is not applicable with the reference profile.
+- `container-setup :: Agent profile in the protected installation` - The reference policy declares no policy profiles because it has no authentication methods.
+- `network-egress :: Runtime modes with an offline default` - Default offline and provider rules depend on the profile authentication methods.
+- `network-egress :: Profiles without authentication methods` - Scenario loads the reference profile with no authentication method.
+- `network-egress :: Provider access for remote inference` - Scenario states the reference shell has no provider profile.
+- `network-egress :: Destination-binding acceptance evidence` - Reference validation evidence and historical observations of a wrapper; wrappers omit.
+- `provider-mode-guidance :: Operator guidance for hosted inference` - Scenario states the reference shell has no provider profile.
+- `persistent-state :: Shared state by default` - Scenarios use Bash history and shell state; neutral title and scenarios agreed.
+- `runtime-image :: The runtime image starts Bash` - Reference image starts Bash and holds no agent CLI; wrappers omit.
+- `runtime-image :: Runtime image inputs are pinned` - Reference image installs no agent CLI; neutral wording covers wrappers that pin an agent CLI.
+- `shared-launcher :: Common launcher interface` - Shell profile scenario states the reference runs Bash with and without --hull-shell.
+- `shared-launcher :: Harness metadata in the agent profile` - Reference profile declares no authentication methods and no harness object.
+- `workspace-mounts :: Worktree option composition` - Reference scenario forwards arguments to Bash; neutral text agreed.
+
+**Shared behaviors added to the reference:**
+
+- `container-isolation/Host Git configuration is never mounted`
+- `container-isolation/Other agents' state is never mounted`
+- `container-launcher/Image name override`
+- `container-launcher/Shutdown prerequisite and user guidance`
+- `runtime-image/Pinned CLI matches the tested policy version`
+- `runtime-image/Proxy image acquisition requires maintenance and a digest`
+- `runtime-image/Restricted sessions use an immutable runtime image identity`
+- `runtime-image/Separate runtime and session engine images`
+
+**Extra decisions** (210 extras across the six plans):
+
+- `amber` `container-isolation :: Agent containers drop all capabilities and privilege gains` - **pair** `container-isolation/Agent containers drop all capabilities and privilege gains`: Same rule as the renamed reference requirement.
+- `amber` `container-isolation :: Independent approvals` - **move** `claude-wrapper`: Claude approval-bypass variable and flag are agent rules.
+- `amber` `container-launcher :: Actionable missing-setup admission` - **pair** `container-launcher/Missing offline installation directs to setup`: Setup guidance when the default mode lacks a protected installation.
+- `amber` `container-launcher :: First-user setup guidance` - **pair** `container-launcher/First-user setup and migration guidance`: Reference first-run guidance requirement.
+- `amber` `container-setup :: Profile-declared shared-directory privacy` - **pair** `container-setup/Shared-directory privacy is declared by the profile`: Same reference requirement.
+- `amber` `network-egress :: Authenticated account-profile reduction evidence` - **move** `claude-wrapper`: Claude account authentication evidence is an agent rule.
+- `amber` `network-egress :: Guard runtime test uses the wrapper's native home` - **pair** `reference-propagation/Shared tests run the real image with its own profile`: Existing family requirement in reference-propagation.
+- `amber` `network-egress :: Operator-selected runtime modes` - **pair** `network-egress/Runtime modes with an offline default`: Reference neutral runtime modes requirement.
+- `amber` `network-egress :: Separate <DISPLAY> authentication profiles` - **move** `claude-wrapper`: Claude authentication profiles are agent rules.
+- `amber` `network-egress :: Shared components match the hull-core reference copy` - **pair** `reference-propagation/Exact propagation within the adopted scope`: Existing family requirement in reference-propagation.
+- `amber` `persistent-state :: Compatible shared state by default` - **pair** `persistent-state/Shared state by default`: Renamed neutral reference requirement.
+- `amber` `runtime-image :: Pinned CLI matches the tested policy version` - **shared** `runtime-image/Pinned CLI matches the tested policy version`: Shared policy tested-cli metadata applies to every wrapper that pins a CLI.
+- `amber` `runtime-image :: Version updates follow explicit maintenance` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Same reference requirement.
+- `amber` `shared-launcher :: <DISPLAY> agent launcher part` - **pair** `shared-launcher/Agent launcher part consistent with the profile`: Reference launcher part requirement.
+- `amber` `shared-launcher :: <DISPLAY> launcher tests cover only <DISPLAY>'s part` - **pair** `shared-launcher/Shared launcher tests`: Reference shared launcher tests requirement.
+- `amber` `shared-launcher :: Guest storage in the shared core` - **pair** `shared-launcher/One shared launcher core`: Reference core guest storage requirement.
+- `amber` `shared-launcher :: Launcher runs on the shared core` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `amber` `workspace-mounts :: Launch directory is preserved` - **pair** `workspace-mounts/Launch directory is the working directory`: Same reference requirement.
+- `amber` `workspace-mounts :: Wrapper option composition` - **pair** `workspace-mounts/Worktree option composition`: Same reference requirement.
+- `cobalt` `container-isolation :: Hardening controls are documented` - **pair** `container-launcher/Hardening controls are documented`: Reference requirement in container-launcher.
+- `cobalt` `container-isolation :: Sessions drop all capabilities and privilege gains` - **pair** `container-isolation/Agent containers drop all capabilities and privilege gains`: Superseded by renamed neutral requirement.
+- `cobalt` `container-isolation :: Sessions have explicit resource budgets` - **pair** `container-isolation/Agent containers have explicit resource budgets`: Superseded by reference budget requirement.
+- `cobalt` `container-isolation :: Sessions receive no Podman socket` - **pair** `container-isolation/Read-only system and caller identity`: Reference requirement forbids mounting a Podman socket.
+- `cobalt` `container-isolation :: Terminal-compatible device mounts` - **pair** `container-isolation/Engine-provided device mounts allow pseudo-terminals`: Superseded by reference device mounts requirement.
+- `cobalt` `container-launcher :: Bounded owned session shutdown` - **pair** `container-launcher/Bounded session shutdown`: Same reference requirement.
+- `cobalt` `container-launcher :: Build and invocation preconditions` - **pair** `container-launcher/Predictable image operations`: Reference build and image operation rules.
+- `cobalt` `container-launcher :: Cleanup diagnostics preserve primary status` - **pair** `container-launcher/Bounded session shutdown`: Reference cleanup-status rule.
+- `cobalt` `container-launcher :: Complete launch engine validation` - **pair** `container-launcher/Verified launch engine`: Reference engine verification requirement.
+- `cobalt` `container-launcher :: Interrupted creation is recovered by ownership label` - **pair** `container-launcher/Owned container lifecycle`: Reference ownership recovery rule.
+- `cobalt` `container-launcher :: Name collisions are confirmed by ownership` - **pair** `container-launcher/A released name is created once more`: Reference collision retry requirement.
+- `cobalt` `container-launcher :: Ownership through interrupted creation` - **pair** `container-launcher/Owned container lifecycle`: Reference ownership rule.
+- `cobalt` `container-launcher :: Private state preflight before image operations` - **pair** `persistent-state/Resolved state paths and isolation scope`: Reference state path preflight requirement.
+- `cobalt` `container-launcher :: Restricted forwarding and secret controls` - **pair** `container-launcher/Extra variables forwarded by name`: Reference forwarding rule; restricted proxy rules are in network-egress.
+- `cobalt` `container-launcher :: Rootless lifecycle and identity` - **pair** `container-launcher/Owned container lifecycle`: Reference lifecycle and caller identity requirements.
+- `cobalt` `container-launcher :: Shutdown prerequisite and user guidance` - **shared** `container-launcher/Shutdown prerequisite and user guidance`: Shared timeout prerequisite and shutdown documentation implemented by the reference.
+- `cobalt` `container-launcher :: Temporary launch diagnostic cleanup` - **pair** `container-launcher/Owned container lifecycle`: Reference owned cleanup and diagnostics rule.
+- `cobalt` `container-launcher :: Terminal independent operation` - **pair** `container-launcher/Transparent invocation and terminal handling`: Reference stdin and terminal rule.
+- `cobalt` `container-launcher :: Transparent wrapper interface` - **pair** `shared-launcher/Common launcher interface`: Reference common launcher interface.
+- `cobalt` `container-launcher :: Valid Unix launch endpoint` - **pair** `container-launcher/Supported launch contexts`: Reference launch contexts requirement.
+- `cobalt` `network-egress :: <DISPLAY> tools under the outer boundary` - **move** `agent-authentication`: Antigravity tools and sandbox are agent rules.
+- `cobalt` `network-egress :: Guard runtime test uses the wrapper's native home` - **pair** `reference-propagation/Shared tests run the real image with its own profile`: Existing family requirement in reference-propagation.
+- `cobalt` `network-egress :: Launcher files are protected restricted inputs` - **pair** `network-egress/Profile-bound restricted identity`: Reference protected identity requirement.
+- `cobalt` `network-egress :: Mandatory TLS server-name binding` - **pair** `network-egress/Mandatory initial TLS server-name binding`: Reference initial TLS binding requirement.
+- `cobalt` `network-egress :: Measured Google account hosts` - **move** `agent-authentication`: Antigravity account host list is an agent rule.
+- `cobalt` `network-egress :: Operator-selected runtime modes` - **pair** `network-egress/Runtime modes with an offline default`: Reference neutral runtime modes requirement.
+- `cobalt` `network-egress :: Other upstreams need named profiles` - **move** `agent-authentication`: Agent-specific upstream profile rules.
+- `cobalt` `network-egress :: Profile-scoped telemetry exception` - **move** `agent-authentication`: Antigravity telemetry exception is an agent rule.
+- `cobalt` `network-egress :: Separate Google account and Gemini API profiles` - **move** `agent-authentication`: Antigravity authentication profiles are agent rules.
+- `cobalt` `runtime-image :: Complete documented toolset` - **move** `container-session`: Antigravity image toolset is an agent rule.
+- `cobalt` `runtime-image :: Explicit image build inputs` - **pair** `container-launcher/Minimal image build context`: Reference build context rule.
+- `cobalt` `runtime-image :: Image managed upgrades` - **move** `container-session`: Antigravity CLI update control is an agent rule.
+- `cobalt` `runtime-image :: Image working directory exists in the image` - **pair** `runtime-image/The image working directory exists in a layer`: Same reference requirement.
+- `cobalt` `runtime-image :: Official CLI and compatible Linux runtime` - **move** `container-session`: Antigravity CLI installation and base are agent rules.
+- `cobalt` `runtime-image :: Pinned CLI matches the tested policy version` - **shared** `runtime-image/Pinned CLI matches the tested policy version`: Shared policy tested-cli metadata applies to every wrapper that pins a CLI.
+- `cobalt` `runtime-image :: Proxy image acquisition requires maintenance and a digest` - **shared** `runtime-image/Proxy image acquisition requires maintenance and a digest`: Shared core proxy image pull rule.
+- `cobalt` `runtime-image :: Release artifact download honors the opt-in host CA` - **move** `container-session`: Antigravity release artifact download is an agent rule; shared build-ca rule is in runtime-image.
+- `cobalt` `runtime-image :: Restricted sessions use an immutable runtime image identity` - **shared** `runtime-image/Restricted sessions use an immutable runtime image identity`: Shared core resolves restricted runtime image IDs.
+- `cobalt` `runtime-image :: Separate runtime and session engine images` - **shared** `runtime-image/Separate runtime and session engine images`: Shared core derives a separate engine image name.
+- `cobalt` `runtime-image :: Version updates follow explicit maintenance` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Same reference requirement.
+- `cobalt` `shared-launcher :: <DISPLAY> agent launcher part` - **pair** `shared-launcher/Agent launcher part consistent with the profile`: Reference launcher part requirement.
+- `cobalt` `shared-launcher :: <DISPLAY> launcher tests cover only <DISPLAY>'s part` - **pair** `shared-launcher/Shared launcher tests`: Reference shared launcher tests requirement.
+- `cobalt` `shared-launcher :: <DISPLAY> session settings from the agent part` - **move** `agent-authentication`: Wrapper session settings in the agent part are agent rules.
+- `cobalt` `shared-launcher :: Guest storage in the shared core` - **pair** `shared-launcher/One shared launcher core`: Reference core guest storage requirement.
+- `cobalt` `shared-launcher :: Launcher runs on the shared core` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `cobalt` `toolchain-library :: <DISPLAY> session settings win over toolchain variables` - **move** `agent-authentication`: Wrapper session settings precedence over toolchain variables is an agent rule.
+- `cobalt` `workspace-mounts :: Dedicated executable scratch and noexec cache` - **pair** `container-isolation/Ephemeral constrained temporary storage`: Reference guest cache and scratch storage rule.
+- `cobalt` `workspace-mounts :: Default workspace boundary` - **pair** `workspace-mounts/Default workspace mount`: Same reference requirement.
+- `cobalt` `workspace-mounts :: Explicit parent directory for worktrees` - **pair** `workspace-mounts/Parent-directory workspace mount`: Same reference requirement.
+- `cobalt` `workspace-mounts :: Read only system and temporary storage` - **pair** `container-isolation/Read-only system and caller identity`: Reference read-only root requirement.
+- `cobalt` `workspace-mounts :: Read-only state` - **pair** `persistent-state/Read-only state`: Same reference requirement.
+- `cobalt` `workspace-mounts :: Scoped state creation permissions` - **pair** `persistent-state/Private state creation preserves the host process umask`: Same reference requirement.
+- `cobalt` `workspace-mounts :: Shared persistent state by default` - **pair** `persistent-state/Shared state by default`: Renamed neutral reference requirement.
+- `jade` `container-isolation :: Bounded noexec temporary storage` - **pair** `container-isolation/Ephemeral constrained temporary storage`: Superseded by reference temporary storage requirement.
+- `jade` `container-isolation :: Document persistent state protection` - **pair** `persistent-state/Explicit migration and reversible selection`: Documentation of shared and isolated state migration.
+- `jade` `container-isolation :: Document temporary storage boundaries` - **pair** `container-isolation/Evidence-based isolation documentation`: Documentation of storage boundaries and limits.
+- `jade` `container-isolation :: Explicit isolated application home` - **pair** `persistent-state/Explicit isolated application home`: Reference persistent-state requirement.
+- `jade` `container-isolation :: Hardening controls are documented` - **pair** `container-launcher/Hardening controls are documented`: Reference requirement in container-launcher.
+- `jade` `container-isolation :: Isolated home privacy` - **pair** `persistent-state/Private credential directories`: Reference state privacy requirement.
+- `jade` `container-isolation :: Isolated state does not overlap the workspace` - **pair** `persistent-state/Isolated state does not overlap the workspace`: Same reference requirement.
+- `jade` `container-isolation :: Preserve writable persistent mounts` - **pair** `persistent-state/Shared state by default`: Shared writable state requirement.
+- `jade` `container-isolation :: Private persistent state directory` - **pair** `persistent-state/Resolved state paths and isolation scope`: Reference path resolution and privacy requirement.
+- `jade` `container-isolation :: Read-only image filesystem in all session modes` - **pair** `container-isolation/Read-only system and caller identity`: Reference read-only root requirement.
+- `jade` `container-isolation :: Read-only state` - **pair** `persistent-state/Read-only state`: Same reference requirement.
+- `jade` `container-isolation :: Sessions drop all capabilities and privilege gains` - **pair** `container-isolation/Agent containers drop all capabilities and privilege gains`: Superseded by renamed neutral requirement.
+- `jade` `container-isolation :: Sessions have explicit resource budgets` - **pair** `container-isolation/Agent containers have explicit resource budgets`: Superseded by reference budget requirement.
+- `jade` `container-isolation :: Sessions receive no Podman socket` - **pair** `container-isolation/Read-only system and caller identity`: Reference requirement forbids mounting a Podman socket.
+- `jade` `container-isolation :: Writable ephemeral runtime locations` - **pair** `container-isolation/Ephemeral constrained temporary storage`: Superseded by reference temporary storage requirement.
+- `jade` `network-egress :: <DISPLAY> native sandbox under the outer boundary` - **move** `container-session`: Codex native sandbox is an agent rule.
+- `jade` `network-egress :: Guard runtime test uses the wrapper's native home` - **pair** `reference-propagation/Shared tests run the real image with its own profile`: Existing family requirement in reference-propagation.
+- `jade` `network-egress :: Launcher files are protected restricted inputs` - **pair** `network-egress/Profile-bound restricted identity`: Reference protected identity requirement.
+- `jade` `network-egress :: Mandatory TLS server-name binding` - **pair** `network-egress/Mandatory initial TLS server-name binding`: Reference initial TLS binding requirement.
+- `jade` `network-egress :: Operator-selected runtime modes` - **pair** `network-egress/Runtime modes with an offline default`: Reference neutral runtime modes requirement.
+- `jade` `network-egress :: Separate OpenAI authentication profiles` - **move** `container-session`: Codex authentication profiles are agent rules.
+- `jade` `runtime-image :: Build automatically only for a missing image` - **pair** `container-launcher/Predictable image operations`: Reference automatic build rule.
+- `jade` `runtime-image :: Document image and build-context policy` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Reference maintenance documentation requirement.
+- `jade` `runtime-image :: Exclude repository content from build inputs by default` - **pair** `container-launcher/Minimal image build context`: Reference build context rule.
+- `jade` `runtime-image :: Image working directory exists in the image` - **pair** `runtime-image/The image working directory exists in a layer`: Same reference requirement.
+- `jade` `runtime-image :: Pinned CLI matches the tested policy version` - **shared** `runtime-image/Pinned CLI matches the tested policy version`: Shared policy tested-cli metadata applies to every wrapper that pins a CLI.
+- `jade` `runtime-image :: Preserve explicit image selection and builds` - **pair** `container-launcher/Predictable image operations`: Reference image selection and build rule.
+- `jade` `runtime-image :: Proxy image acquisition requires maintenance and a digest` - **shared** `runtime-image/Proxy image acquisition requires maintenance and a digest`: Shared core proxy image pull rule.
+- `jade` `runtime-image :: Restricted sessions use an immutable runtime image identity` - **shared** `runtime-image/Restricted sessions use an immutable runtime image identity`: Shared core resolves restricted runtime image IDs.
+- `jade` `runtime-image :: Version updates follow explicit maintenance` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Same reference requirement.
+- `jade` `shared-launcher :: <DISPLAY> agent launcher part` - **pair** `shared-launcher/Agent launcher part consistent with the profile`: Reference launcher part requirement.
+- `jade` `shared-launcher :: <DISPLAY> launcher tests cover only <DISPLAY>'s part` - **pair** `shared-launcher/Shared launcher tests`: Reference shared launcher tests requirement.
+- `jade` `shared-launcher :: Guest storage in the shared core` - **pair** `shared-launcher/One shared launcher core`: Reference core guest storage requirement.
+- `jade` `shared-launcher :: Launcher runs on the shared core` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `jade` `shared-launcher :: Protected <DISPLAY> arguments by mode` - **move** `container-session`: Codex protected arguments by mode are agent rules.
+- `jade` `workspace-mounts :: Document mount scope and limitations` - **pair** `workspace-mounts/Document parent-directory usage and access scope`: Same reference requirement.
+- `jade` `workspace-mounts :: Explicit parent-directory workspace mount` - **pair** `workspace-mounts/Parent-directory workspace mount`: Same reference requirement.
+- `jade` `workspace-mounts :: Preserve launch context and absolute paths` - **pair** `workspace-mounts/Launch directory is the working directory`: Reference launch directory requirement.
+- `jade` `workspace-mounts :: Workspace-only access by default` - **pair** `workspace-mounts/Default workspace mount`: Same reference requirement.
+- `jade` `workspace-mounts :: Wrapper argument compatibility` - **pair** `workspace-mounts/Worktree option composition`: Reference worktree option composition requirement.
+- `opal` `runtime-image :: Runtime image entrypoint and home` - **move** `rovo-dev-wrapper`: Task 3.2: Rovo Dev entrypoint and home are agent rules.
+- `quartz` `container-isolation :: Caller identity without additional capabilities` - **pair** `container-isolation/Read-only system and caller identity`: Superseded by reference identity requirement.
+- `quartz` `container-isolation :: Dedicated container home` - **move** `container-session`: Pi home layout is the agent own rule; shared temporary storage comes from the reference.
+- `quartz` `container-isolation :: Explicit bounded ephemeral storage` - **pair** `container-isolation/Ephemeral constrained temporary storage`: Superseded by reference temporary storage requirement.
+- `quartz` `container-isolation :: Exposure controls are documented` - **move** `container-session`: Wrapper provider variables and catalog are agent own documentation.
+- `quartz` `container-isolation :: Hardening controls are documented` - **pair** `container-launcher/Hardening controls are documented`: Reference requirement in container-launcher.
+- `quartz` `container-isolation :: Host Git configuration is never mounted` - **shared** `container-isolation/Host Git configuration is never mounted`: Shared default mount boundary that the reference also implements.
+- `quartz` `container-isolation :: Isolated persistent state option` - **pair** `persistent-state/Explicit isolated application home`: Reference isolated state requirement.
+- `quartz` `container-isolation :: Physical workspace binds without host relabeling` - **pair** `workspace-mounts/Default workspace mount`: Shared workspace mount rule; relabeling is in Standard runtime security policy.
+- `quartz` `container-isolation :: Private writable persistent state` - **pair** `persistent-state/Private credential directories`: Reference private state creation requirement.
+- `quartz` `container-isolation :: Provider credentials follow the selected provider` - **move** `container-session`: Pi provider credential selection is an agent rule.
+- `quartz` `container-isolation :: Read-only persistent state remains available` - **pair** `persistent-state/Read-only state`: Same reference requirement.
+- `quartz` `container-isolation :: Sessions have explicit resource budgets` - **pair** `container-isolation/Agent containers have explicit resource budgets`: Superseded by reference budget requirement.
+- `quartz` `container-isolation :: Sessions receive no Podman socket` - **pair** `container-isolation/Read-only system and caller identity`: Reference requirement forbids mounting a Podman socket.
+- `quartz` `container-launcher :: <DISPLAY> has no approval layer to bypass` - **move** `container-session`: Pi validates its own YOLO variable; agent rule.
+- `quartz` `container-launcher :: Build and shell session modes` - **pair** `container-launcher/Predictable image operations`: Build-only and build-plus-session rules are in Predictable image operations.
+- `quartz` `container-launcher :: Build-only image refresh` - **pair** `container-launcher/Predictable image operations`: Reference build-only rule.
+- `quartz` `container-launcher :: Common variable names` - **pair** `shared-launcher/Common launcher interface`: Reference common variable requirement.
+- `quartz` `container-launcher :: Complete launch verification responses` - **pair** `container-launcher/Single-record launch verification response`: Reference single-record response requirement.
+- `quartz` `container-launcher :: Explicit worktree exposure` - **pair** `workspace-mounts/Parent-directory workspace mount`: Reference parent mount requirement.
+- `quartz` `container-launcher :: Image absence differs from operational failure` - **pair** `container-launcher/Predictable image operations`: Reference image inspection and build rule.
+- `quartz` `container-launcher :: Retained runtime and secret controls` - **pair** `container-launcher/Extra variables forwarded by name`: Reference forwarding rule; other parts are shared product requirements.
+- `quartz` `container-launcher :: Side-effect-free wrapper help and native arguments` - **pair** `container-launcher/Side effect free wrapper help`: Reference help requirement; argument forwarding is in Transparent invocation.
+- `quartz` `container-launcher :: Single image variant with coherent freshness` - **pair** `container-launcher/Predictable image operations`: Reference build-inputs freshness rule.
+- `quartz` `container-launcher :: Verifiable operational documentation` - **pair** `container-isolation/Evidence-based isolation documentation`: Reference documentation and validation evidence requirement.
+- `quartz` `container-launcher :: Verified launch engine before image operations` - **pair** `container-launcher/Verified launch engine`: Same reference requirement.
+- `quartz` `container-setup :: Runtime image built through the <DISPLAY> wrapper` - **pair** `container-setup/Mode-specific image and guard preparation`: Reference preparation of the runtime image.
+- `quartz` `container-setup :: Single-profile provider resolution in basic setup` - **pair** `container-setup/Provider selection in basic setup`: Reference provider selection requirement.
+- `quartz` `network-egress :: <DISPLAY> tools and extensions under the outer boundary` - **move** `container-session`: Pi tools and extensions are agent rules.
+- `quartz` `network-egress :: Guard runtime test uses the wrapper's native home` - **pair** `reference-propagation/Shared tests run the real image with its own profile`: Existing family requirement in reference-propagation.
+- `quartz` `network-egress :: Launcher files are protected restricted inputs` - **pair** `network-egress/Profile-bound restricted identity`: Reference protected identity requirement.
+- `quartz` `network-egress :: Mandatory TLS server-name binding` - **pair** `network-egress/Mandatory initial TLS server-name binding`: Reference initial TLS binding requirement.
+- `quartz` `network-egress :: Operator-selected runtime modes` - **pair** `network-egress/Runtime modes with an offline default`: Reference neutral runtime modes requirement.
+- `quartz` `network-egress :: Other upstreams need named profiles` - **move** `container-session`: Agent-specific upstream profile rules.
+- `quartz` `network-egress :: Unified <DISPLAY> provider profile` - **move** `container-session`: Pi provider profile is an agent rule.
+- `quartz` `runtime-image :: Default-deny build context` - **pair** `container-launcher/Minimal image build context`: Reference build context rule.
+- `quartz` `runtime-image :: Image with the common toolset` - **move** `container-session`: Pi image entrypoint and toolset are agent rules.
+- `quartz` `runtime-image :: Image working directory needs no engine creation` - **pair** `runtime-image/The image working directory exists in a layer`: Same reference requirement.
+- `quartz` `runtime-image :: OpenSpec comes from the operator toolchain` - **pair** `runtime-image/Runtime image inputs are pinned`: Image excludes OpenSpec; toolchain-state governs toolchain state.
+- `quartz` `runtime-image :: Pinned CLI matches the tested policy version` - **shared** `runtime-image/Pinned CLI matches the tested policy version`: Shared policy tested-cli metadata applies to every wrapper that pins a CLI.
+- `quartz` `runtime-image :: Proxy image acquisition requires maintenance and a digest` - **shared** `runtime-image/Proxy image acquisition requires maintenance and a digest`: Shared core proxy image pull rule.
+- `quartz` `runtime-image :: Restricted sessions use an immutable runtime image identity` - **shared** `runtime-image/Restricted sessions use an immutable runtime image identity`: Shared core resolves restricted runtime image IDs.
+- `quartz` `runtime-image :: Separate runtime and session engine images` - **shared** `runtime-image/Separate runtime and session engine images`: Shared core derives a separate engine image name.
+- `quartz` `runtime-image :: Version updates follow explicit maintenance` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Same reference requirement.
+- `quartz` `shared-launcher :: <DISPLAY> agent launcher part` - **pair** `shared-launcher/Agent launcher part consistent with the profile`: Reference launcher part requirement.
+- `quartz` `shared-launcher :: <DISPLAY> launcher tests cover only <DISPLAY>'s part` - **pair** `shared-launcher/Shared launcher tests`: Reference shared launcher tests requirement.
+- `quartz` `shared-launcher :: <DISPLAY> session settings from the agent part` - **move** `container-session`: Wrapper session settings in the agent part are agent rules.
+- `quartz` `shared-launcher :: Guest storage in the shared core` - **pair** `shared-launcher/One shared launcher core`: Reference core guest storage requirement.
+- `quartz` `shared-launcher :: Launcher runs on the shared core` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `quartz` `toolchain-library :: <DISPLAY> session settings win over toolchain variables` - **move** `container-session`: Wrapper session settings precedence over toolchain variables is an agent rule.
+- `slate` `container-isolation :: Consistent effective HOME and XDG layout` - **move** `container-session`: OpenCode home/XDG layout is the agent own rule; shared state rules come from persistent-state.
+- `slate` `container-isolation :: Explicit environment allowlist without credential arguments` - **move** `container-session`: OpenCode environment allowlist; shared forwarding rules are in container-launcher and network-egress.
+- `slate` `container-isolation :: Explicit ephemeral storage` - **pair** `container-isolation/Ephemeral constrained temporary storage`: Superseded by reference temporary storage requirement.
+- `slate` `container-isolation :: Exposure controls are documented` - **move** `container-session`: Wrapper provider variables and catalog are agent own documentation.
+- `slate` `container-isolation :: Hardening controls are documented` - **pair** `container-launcher/Hardening controls are documented`: Reference requirement in container-launcher.
+- `slate` `container-isolation :: Isolated persistent state option` - **pair** `persistent-state/Explicit isolated application home`: Reference isolated state requirement.
+- `slate` `container-isolation :: Operator-listed extra variables` - **pair** `container-launcher/Extra variables forwarded by name`: Reference extra-variable forwarding requirement.
+- `slate` `container-isolation :: Optional integrations require exact opt-in` - **move** `container-session`: OpenCode system configuration opt-in is agent own; shared .agents opt-in is in storage-classes.
+- `slate` `container-isolation :: Other agents' state is never mounted` - **shared** `container-isolation/Other agents' state is never mounted`: Shared mount boundary true for every wrapper.
+- `slate` `container-isolation :: Physical bind paths and integration boundaries` - **move** `container-session`: OpenCode integration boundaries are agent own; shared bind path rules are in workspace-mounts.
+- `slate` `container-isolation :: Preserve sandbox identity and hardening` - **pair** `container-isolation/Agent containers drop all capabilities and privilege gains`: Identity is in Read-only system and caller identity; hardening in the renamed capability requirement.
+- `slate` `container-isolation :: Private persistent state preflight` - **pair** `persistent-state/Private credential directories`: Reference private state creation requirement.
+- `slate` `container-isolation :: Provider credentials follow the selected provider` - **move** `container-session`: Pi provider credential selection is an agent rule.
+- `slate` `container-isolation :: Read-only persistent state` - **pair** `persistent-state/Read-only state`: Same reference requirement.
+- `slate` `container-isolation :: Sessions have explicit resource budgets` - **pair** `container-isolation/Agent containers have explicit resource budgets`: Superseded by reference budget requirement.
+- `slate` `container-isolation :: Sessions receive no Podman socket` - **pair** `container-isolation/Read-only system and caller identity`: Reference requirement forbids mounting a Podman socket.
+- `slate` `container-launcher :: Common entry point` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `slate` `container-launcher :: Complete launch verification responses` - **pair** `container-launcher/Single-record launch verification response`: Reference single-record response requirement.
+- `slate` `container-launcher :: Explicit image refresh and error handling` - **pair** `container-launcher/Predictable image operations`: Reference build and image error rules.
+- `slate` `container-launcher :: Explicit parent workspace exposure` - **pair** `workspace-mounts/Parent-directory workspace mount`: Reference parent mount requirement.
+- `slate` `container-launcher :: Image name override` - **shared** `container-launcher/Image name override`: Shared HULL_CORE_IMAGE override implemented by the core.
+- `slate` `container-launcher :: Shell mode` - **pair** `container-launcher/Transparent invocation and terminal handling`: Reference shell mode and argument handling requirement.
+- `slate` `container-launcher :: Transparent arguments and wrapper help` - **pair** `container-launcher/Transparent invocation and terminal handling`: Reference argument and help rule.
+- `slate` `container-launcher :: YOLO switch` - **move** `container-session`: OpenCode permission bypass configuration is an agent rule.
+- `slate` `network-egress :: <DISPLAY> local services and tools under the outer boundary` - **move** `container-session`: OpenCode local tools and services are agent rules.
+- `slate` `network-egress :: Guard runtime test uses the wrapper's native home` - **pair** `reference-propagation/Shared tests run the real image with its own profile`: Existing family requirement in reference-propagation.
+- `slate` `network-egress :: Launcher files are protected restricted inputs` - **pair** `network-egress/Profile-bound restricted identity`: Reference protected identity requirement.
+- `slate` `network-egress :: Mandatory TLS server-name binding` - **pair** `network-egress/Mandatory initial TLS server-name binding`: Reference initial TLS binding requirement.
+- `slate` `network-egress :: Operator-selected runtime modes` - **pair** `network-egress/Runtime modes with an offline default`: Reference neutral runtime modes requirement.
+- `slate` `network-egress :: Other upstreams need named profiles` - **move** `container-session`: Agent-specific upstream profile rules.
+- `slate` `network-egress :: Separate <DISPLAY> provider profiles` - **move** `container-session`: OpenCode provider profile is an agent rule.
+- `slate` `runtime-image :: Default-deny build context` - **pair** `container-launcher/Minimal image build context`: Reference build context rule.
+- `slate` `runtime-image :: Generic image with the common toolset` - **move** `container-session`: OpenCode image entrypoint and toolset are agent rules.
+- `slate` `runtime-image :: Image working directory exists in the image` - **pair** `runtime-image/The image working directory exists in a layer`: Same reference requirement.
+- `slate` `runtime-image :: Pinned CLI matches the tested policy version` - **shared** `runtime-image/Pinned CLI matches the tested policy version`: Shared policy tested-cli metadata applies to every wrapper that pins a CLI.
+- `slate` `runtime-image :: Proxy image acquisition requires maintenance and a digest` - **shared** `runtime-image/Proxy image acquisition requires maintenance and a digest`: Shared core proxy image pull rule.
+- `slate` `runtime-image :: Restricted sessions use an immutable runtime image identity` - **shared** `runtime-image/Restricted sessions use an immutable runtime image identity`: Shared core resolves restricted runtime image IDs.
+- `slate` `runtime-image :: Separate runtime and session engine images` - **shared** `runtime-image/Separate runtime and session engine images`: Shared core derives a separate engine image name.
+- `slate` `runtime-image :: Version updates follow explicit maintenance` - **pair** `runtime-image/Pinned input updates follow explicit maintenance`: Same reference requirement.
+- `slate` `shared-launcher :: <DISPLAY> XDG bases from the agent part` - **move** `container-session`: OpenCode XDG bases in the agent part are agent rules.
+- `slate` `shared-launcher :: <DISPLAY> agent launcher part` - **pair** `shared-launcher/Agent launcher part consistent with the profile`: Reference launcher part requirement.
+- `slate` `shared-launcher :: <DISPLAY> launcher tests cover only <DISPLAY>'s part` - **pair** `shared-launcher/Shared launcher tests`: Reference shared launcher tests requirement.
+- `slate` `shared-launcher :: <DISPLAY> native variables from the agent part` - **move** `container-session`: OpenCode native variables in the agent part are agent rules.
+- `slate` `shared-launcher :: <DISPLAY> restricted settings from the agent part` - **move** `container-session`: OpenCode restricted settings in the agent part are agent rules.
+- `slate` `shared-launcher :: <DISPLAY> standalone server mode from the agent part` - **move** `container-session`: OpenCode standalone server mode is an agent rule.
+- `slate` `shared-launcher :: Guest storage in the shared core` - **pair** `shared-launcher/One shared launcher core`: Reference core guest storage requirement.
+- `slate` `shared-launcher :: Launcher runs on the shared core` - **pair** `shared-launcher/Thin wrapper entry script`: Reference thin entry requirement.
+- `slate` `toolchain-library :: <DISPLAY> variables are protected from toolchains` - **pair** `toolchain-library/Session variables are protected from toolchains`: Reference protected profile variables requirement.
+
+### Neutral texts and Purpose edits
+
+- `container-isolation` modified: "Agent containers have explicit resource budgets", "Engine-provided device mounts allow pseudo-terminals", "Ephemeral constrained temporary storage", "Evidence-based isolation documentation", "Process budget falls back to the process rlimit", "Restricted containers have no capabilities or privilege gains", "Agent containers drop all capabilities and privilege gains", "Shell options do not weaken the network boundary", "Standard runtime security policy"
+- `container-launcher` modified: "Minimal image build context", "Old option names have no special meaning", "Optional session lifetime limit", "Qualification binds agent hardening settings", "Transparent invocation and terminal handling", "First-user setup and migration guidance", "Missing offline installation directs to setup"
+- `container-setup` modified: "Credential-preserving authentication assistance", "Mode-specific image and guard preparation", "Saved budgets govern managed launches and verification", "Verified readiness with separate authentication status", "Per-wrapper setup image identity", "State mode explanation names the shared directories"
+- `macos-launcher` modified: "Bounded environment forwarding", "Protected managed installation in the guest", "Transparent terminal and argument transfer"
+- `network-egress` modified: "Agent-neutral shared sandbox components", "Destination-binding acceptance evidence", "Mandatory inherited IPC enforcement", "Provider access for remote inference", "Runtime modes with an offline default", "Profiles without authentication methods"
+- `persistent-state` modified: "Shared state by default", "Explicit migration and reversible selection", "Private credential directories", "Private state creation preserves the host process umask", "Read-only state"
+- `provider-mode-guidance` modified: "Operator guidance for hosted inference"
+- `runtime-image` modified: "Runtime image inputs are pinned", "The runtime image starts Bash"
+- `shared-launcher` modified: "Analyzer pin follows the powershell toolchain kit", "Common launcher interface", "Harness metadata in the agent profile", "PowerShell files pass PSScriptAnalyzer and logic tests"
+- `toolchain-library` modified: "Agent variables are declared in the profile", "Self-describing library for the agent", "Session variables are protected from toolchains"
+- `toolchain-state` modified: "Declared state avoids reserved paths", "Recipes can be checked before publication", "Family reserved-path table"
+- `windows-launcher` modified: "Arguments reach the session unchanged", "Network modes from setup, without delegation", "Saved delegation refused"
+- `workspace-mounts` modified: "Document parent-directory usage and access scope", "Worktree option composition"
+
+Product Purposes edited directly in `openspec/specs/` because a delta cannot change a Purpose: `host-ca-trust` (no Claude wrapper name), `network-egress` (the session's application, not Claude), `persistent-state` (shared application state, not Claude), and `runtime-image` (sessions, not Claude Code). Scenario headings that the reference text renamed were also edited directly in the main specs, because a MODIFIED delta cannot rename a scenario; the deltas carry the renamed headings.
+
+The eight requirements added to the reference are the shared behaviors above: `container-isolation` "Host Git configuration is never mounted" and "Other agents' state is never mounted"; `container-launcher` "Image name override" and "Shutdown prerequisite and user guidance"; `runtime-image` "Pinned CLI matches the tested policy version", "Proxy image acquisition requires maintenance and a digest", "Restricted sessions use an immutable runtime image identity" and "Separate runtime and session engine images".
+
+### Wrapper summaries
+
+The six exception files are `hull-amber/openspec/reference-exceptions.json`, `hull-cobalt/openspec/reference-exceptions.json`, `hull-jade/openspec/reference-exceptions.json`, `hull-opal/openspec/reference-exceptions.json`, `hull-quartz/openspec/reference-exceptions.json` and `hull-slate/openspec/reference-exceptions.json`. The wrapper records list no open defect; the `hull-opal` record names the `tools/legacy-names.py` old-option citation defect fixed in commit `90397ea`.
+
+- `hull-amber`: 123 before items (65 different, 34 missing, 19 extra, 5 missing capabilities; 2 range); created `egress-traffic-log`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state`, `wrapper-help` and own `claude-wrapper`; 7 exceptions; 3 extras moved to `claude-wrapper`. [Record](https://github.com/yarilc/hull-amber/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+- `hull-cobalt`: 224 before items (91 different, 74 missing, 53 extra, 6 missing capabilities; 2 range); created `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`; 7 exceptions; 11 extras moved; 6 restatements removed from `container-session`. [Record](https://github.com/yarilc/hull-cobalt/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+- `hull-jade`: 199 before items (100 different, 52 missing, 40 extra, 7 missing capabilities; 2 range); created `container-launcher`, `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`; 7 exceptions; 3 extras moved. [Record](https://github.com/yarilc/hull-jade/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+- `hull-opal`: 18 before items (10 different, 1 missing, 1 extra, 6 missing capabilities; 2 range); created `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`; 7 exceptions; 1 extra moved to `rovo-dev-wrapper`. [Record](https://github.com/yarilc/hull-opal/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+- `hull-quartz`: 243 before items (108 different, 80 missing, 49 extra, 6 missing capabilities; 2 range); created `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`; 7 exceptions; 10 extras moved. [Record](https://github.com/yarilc/hull-quartz/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+- `hull-slate`: 244 before items (111 different, 79 missing, 48 extra, 6 missing capabilities; 2 range); created `egress-traffic-log`, `persistent-state`, `project-egress-acl`, `provider-mode-guidance`, `toolchain-state` and `wrapper-help`; 7 exceptions; 15 extras moved. [Record](https://github.com/yarilc/hull-slate/blob/main/docs/validation.md#spec-alignment-with-the-reference-2026-12-23).
+
+### Final acceptance plans (from `main` after the last wrapper merge)
+
+- `hull-amber`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-cobalt`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-jade`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-opal`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: different (range)
+```
+- `hull-quartz`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-slate`:
+```
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+
+### Selector output and checks
+
+Selector output for the reference branch (2.6), with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```
+39 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_parity test_update_check test_windows_bootstrap test_windows_enter
+Lint:
+  bash tools/powershell.sh .
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+  openspec validate container-isolation --strict --type spec
+  openspec validate container-launcher --strict --type spec
+  openspec validate container-setup --strict --type spec
+  openspec validate host-ca-trust --strict --type spec
+  openspec validate macos-launcher --strict --type spec
+  openspec validate network-egress --strict --type spec
+  openspec validate persistent-state --strict --type spec
+  openspec validate provider-mode-guidance --strict --type spec
+  openspec validate reference-propagation --strict --type spec
+  openspec validate runtime-image --strict --type spec
+  openspec validate shared-launcher --strict --type spec
+  openspec validate toolchain-library --strict --type spec
+  openspec validate toolchain-state --strict --type spec
+  openspec validate windows-launcher --strict --type spec
+  openspec validate workspace-mounts --strict --type spec
+  openspec validate wrapper-spec-alignment --strict --type spec
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+Selector output for this final branch, with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```
+3 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+- `python3 -B tools/parallel_tests.py test_alignment test_parity test_update_check test_windows_bootstrap test_windows_enter`: 144 tests OK.
+- `bash tools/powershell.sh .`: 78 cases, 0 failed.
+- `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`: passed.
+- `openspec validate align-wrapper-specs --strict`: valid. `openspec validate --specs`: 43 passed, 0 failed (the pre-existing long-requirement warnings remain). The per-spec `--strict --type spec` checks exit 1 on `main` and on the branch alike for those pre-existing warnings; baseline `openspec validate container-isolation --strict --type spec` exits 1 on `main`.
+- `python3 -I tools/parity.py check block section`: block and section aligned. `python3 -I tools/parity.py check specs` stays red against `hull-ref-22` (exit 1, six wrappers differ) until each wrapper adopts `hull-ref-23`, whose `--apply` writes its manifest; no automatic step runs it.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-reference` and `refs/heads/align-wrapper-specs`: passed. The six wrapper branches passed their own privacy checks.
+- Title search: the old renamed titles remain only in this change's `RENAMED` deltas and archived changes; wrapper-owned files in all six wrappers are updated.
+
+**Defects found:** the wrapper groups found no product defect. `tools/legacy-names.py` expected the literal `hull-core` in the old-option citation and failed a wrapper's corrected line; fixed in commit `90397ea`, with `tests/test_legacy_names.py` passing. No defect remains open.
+
+### Follow-up after closure
+
+- Archive this change when the user asks; its deltas are already synced.
+- `share-runtime-cases`, then the tag gate of `docs/propagation.md` on the commit to tag, then `hull-ref-23` and the six adoptions.
+- Push `hull-core` and the six wrappers when the user asks.
+
+### Workflow follow-up
+
+`share-runtime-cases` follows; the tag gate of design D8 runs again on the commit to tag. `check specs` stays red against `hull-ref-22` until the `hull-ref-23` adoptions.
+
 ## Change `check-wrapper-spec-alignment` (2026-12-23)
 
 The change adds the requirement manifest and comparison check for the

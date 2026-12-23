@@ -167,10 +167,10 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 9. Acceptance, record and memory
 
-- [ ] 9.1 Create branch `align-wrapper-specs` in `hull-core` from `main` after the last wrapper merge. Run the six plans of design D2.
+- [x] 9.1 Create branch `align-wrapper-specs` in `hull-core` from `main` after the last wrapper merge. Run the six plans of design D2.
 
   Verify that each plan lists only the two `range` items of design D2, and keep their `requirement work:` lines for the record.
-- [ ] 9.2 Write the record "Change `align-wrapper-specs` (<date>)" in `docs/validation.md`. It holds:
+- [x] 9.2 Write the record "Change `align-wrapper-specs` (<date>)" in `docs/validation.md`. It holds:
   - the survey list;
   - the neutral texts and the Purpose edits;
   - a summary of each wrapper, with a link to its record;
@@ -181,14 +181,14 @@ Each wrapper group follows the same four steps, A to D:
   - the defects found.
 
   Verify that the record names every exception file and every defect listed in the wrapper records, and that `git diff --check` passes.
-- [ ] 9.3 Update the shared memory. `status.md` gets the state of the specs. In `open-items.md`, under "Next reference tag":
+- [x] 9.3 Update the shared memory. `status.md` gets the state of the specs. In `open-items.md`, under "Next reference tag":
   - step 2 is done;
   - the gate of design D8 runs again on the commit to tag;
   - `check specs` stays red until the adoptions;
   - the defects found are listed.
 
   Verify that the memory names no person other than "the user" or "the operator", and holds no email, credential, token or account detail.
-- [ ] 9.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
+- [x] 9.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
 
   Verify that:
   - every selected check passes;

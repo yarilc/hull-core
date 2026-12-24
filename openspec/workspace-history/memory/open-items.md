@@ -1,6 +1,6 @@
 # Open items
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
@@ -18,13 +18,15 @@ Windows or macOS use or add no information: record "Open items review
 2. `align-wrapper-specs` is merged locally in `hull-core` and the six wrappers
    on 2026-12-23: each wrapper is aligned with the reference's `main` (the
    candidate for `hull-ref-23`), its exception file is written, and the
-   missing capabilities and requirements are added.
+   missing capabilities and requirements are added. Its fixes after
+   verification merged locally in all seven repositories on 2026-12-24.
    [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
+   [Fixes after verification](../../../docs/validation.md#fixes-after-verification-2026-12-24).
    The gate of design D8 runs again on the commit to tag. `check specs` stays
    red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
    `--apply` writes the manifest. No defect found by the wrapper groups
-   remains open; the `tools/legacy-names.py` old-option citation fix is in that
-   record.
+   remains open; the `tools/legacy-names.py` old-option citation fix is in
+   that record.
 3. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.

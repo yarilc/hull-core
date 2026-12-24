@@ -1,6 +1,6 @@
 # Shared agent memory
 
-Updated: 2026-12-23
+Updated: 2026-12-24
 
 What every agent of the Hull family should know about this workspace that no
 repository records: where the family stands, open follow-ups, how the user
@@ -32,10 +32,10 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 ## Index
 
 - [status.md](status.md): releases, adoptions, local merges, published refs,
-  CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-23.
+  CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-24.
 - [open-items.md](open-items.md): the next `hull-ref-*` sequence, the next
   WSL and macOS Podman Machine host runs and candidate changes, with links to
-  their records. Updated 2026-12-23.
+  their records. Updated 2026-12-24.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: scope, limits, runner modes in change
   sessions, subagent runs, OpenSpec, maintenance, releases and adoptions,

@@ -297,10 +297,10 @@ Each task verifies that:
 - [x] 13.1 Create branch `align-wrapper-specs-warnings-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
 
   Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
-- [ ] 13.2 Run the image check of design D12 on the seven `Containerfile`s, and keep its output under the scratch directory. A mismatch that D12 does not name gets a text or an exception, decided as in D4.
+- [x] 13.2 Run the image check of design D12 on the seven `Containerfile`s, and keep its output under the scratch directory. A mismatch that D12 does not name gets a text or an exception, decided as in D4.
 
   Verify that the output names, for each repository, every `runtime-image` product requirement that names an image fact, with its result, and that every mismatch has its decision.
-- [ ] 13.3 Write the texts of D12 in this change's deltas:
+- [x] 13.3 Write the texts of D12 in this change's deltas:
   - in `runtime-image`, the MODIFIED "The runtime image starts Bash", the ADDED "The runtime image home and working directory" and "The runtime image provides the common toolset", and the REMOVED "The runtime image sets the default editor" with its reason and migration;
   - in `container-launcher`, the ADDED "Session containers carry one ownership label".
 

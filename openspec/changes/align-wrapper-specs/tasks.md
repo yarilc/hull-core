@@ -379,7 +379,7 @@ Each task verifies that:
   - a new open item records that `hull-jade`'s image does not install `nano`, with its exception and the maintenance change that fixes it.
 
   Verify that the memory names no person other than "the user" or "the operator", and holds no email, credential, token or account detail.
-- [ ] 15.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
+- [x] 15.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
 
   Verify that:
   - every selected check passes;

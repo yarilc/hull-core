@@ -187,13 +187,13 @@ repository root with `<ref>` set to
   - the record names the five fix and record commits, and `hull-opal`'s scan
     with no edit;
   - `git status --short` is empty.
-- [ ] 4.3 Check the contents of `<scratch>`: every result that a record cites
+- [x] 4.3 Check the contents of `<scratch>`: every result that a record cites
   must be in that record. Then remove any `git worktree` of 3.3 and the
   directory.
 
   Verify that `<scratch>` no longer exists and that `git worktree list` shows
   only the main checkout in `hull-core` and the six wrappers.
-- [ ] 4.4 Check the boxes of 4.3 and 4.4 in `tasks.md`, and commit it alone as
+- [x] 4.4 Check the boxes of 4.3 and 4.4 in `tasks.md`, and commit it alone as
   "Check off fix-wrapper-netlog-runtime-cleanup tasks", with the co-author
   trailer.
 

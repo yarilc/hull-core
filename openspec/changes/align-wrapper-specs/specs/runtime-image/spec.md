@@ -40,6 +40,20 @@ The runtime image and the session container engine image SHALL remain separate i
 - **WHEN** a session starts without the engine opt-out and the engine image is missing
 - **THEN** the launch stops with guidance to rerun setup or set the engine opt-out, before the application starts
 
+### Requirement: The runtime image home and working directory
+The runtime image SHALL set `HOME=/hull-home`, created in a layer, and use `/workspace` as its working directory. The image home SHALL hold no credentials.
+
+#### Scenario: Image home
+- **WHEN** a container is started from the runtime image
+- **THEN** `HOME` is `/hull-home`, the working directory is `/workspace`, and `/hull-home` holds no credentials
+
+### Requirement: The runtime image provides the common toolset
+The runtime image SHALL install the Debian packages `bash`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `patch`, `podman`, `procps`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`. Python 3, Bubblewrap and `nano` have requirements of their own.
+
+#### Scenario: Common toolset
+- **WHEN** the image recipe is inspected
+- **THEN** it installs every listed package
+
 ## MODIFIED Requirements
 
 ### Requirement: Runtime image inputs are pinned
@@ -55,12 +69,18 @@ The image recipe SHALL install no OpenSpec CLI and SHALL reference the base imag
 - **THEN** the credential-free unit suite fails
 
 ### Requirement: The runtime image starts Bash
-The runtime image SHALL use `bash` as its entrypoint and SHALL contain no agent CLI. Its home SHALL be `/hull-home`, created in a layer with the `/workspace` working directory.
+The runtime image SHALL use `bash` as its entrypoint and SHALL contain no agent CLI.
 
 #### Scenario: Image entrypoint
 - **WHEN** a container is started from the runtime image without a command
-- **THEN** Bash runs with `HOME=/hull-home`
+- **THEN** Bash runs
 
 #### Scenario: No agent CLI
 - **WHEN** the unit suite inspects the image recipe
 - **THEN** it finds no agent CLI package
+
+## REMOVED Requirements
+
+### Requirement: The runtime image sets the default editor
+**Reason**: The image `ENV` of `hull-jade`, `hull-quartz` and `hull-slate` sets no editor, so the text is false for them. Every session receives `EDITOR=nano` and `VISUAL=nano` from the shared launcher.
+**Migration**: `container-launcher` "Transparent invocation and terminal handling" states the session's editor variables, and its scenario "Locale and proxy forwarding" states that a host editor does not reach the session.

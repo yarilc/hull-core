@@ -119,6 +119,87 @@ checks.
   locations (`hull-opal` adds both kinds). Archive this change before
   `hull-ref-23`, then check hosted CI after the user pushes `main`.
 
+### Verification fixes (2026-12-24)
+
+The verification of `main` `c150203` found no critical issue, two warnings and
+one suggestion. It ran these checks:
+- the units of the change through `tools/parallel_tests.py`: 270 tests, 33
+  skipped, OK;
+- `openspec validate --strict`, `update-check.py inventory`,
+  `render_docs.py --check`, `legacy-names.py .`,
+  `parity.py check block section`, `git diff --check` and
+  `privacy.py check --ref refs/heads/main`, all passed;
+- the six dry runs, which printed the migration lines of "3.2 Dry runs" with
+  the wrappers left clean;
+- a word diff of the shared class against `67efe78`, which showed only the D3
+  names and the listed folds;
+- a recount of the 74 map rows, with their repositories, classes and
+  "Covered by" cells, at the measured commits.
+
+Branch `share-runtime-cases-fixes` carried the fixes (tasks 5.1 to 5.3).
+
+**Findings.**
+- Design D3 named `REAL_ROOT / '.test-state'` as the workspace root. The
+  module reads `HULL_TEST_STATE_ROOT` first, which every runner sets, so the
+  reference's own cases now keep their workspace on the native volume. The
+  map and this record listed the change as a D4 fold; the design did not.
+- The scenario "Shared engine cases changed" of "Checklist commands for each
+  changed component" had no case in `tests/test_propagate.py`.
+- `tools/propagate.py` and the shared `tests/test_alignment.py` each parse
+  `tests/test_runtime.py` with their own copy of the engine case rule, and no
+  test kept the two in step.
+
+**Fixes.**
+- `design.md` D3 names `HULL_TEST_STATE_ROOT`, else `REAL_ROOT / '.test-state'`,
+  and the Risks name the move of the reference's cases to the native volume,
+  which the next product release's host runs exercise.
+- `tests/test_propagate.py` gains
+  `test_shared_engine_cases_change_selects_the_full_default_mode`, which covers
+  the scenario for a target that imports the shared class.
+- It also gains `test_engine_case_migration_agrees_with_the_alignment_check`.
+  On eleven sources, the case checks that the plan prints the
+  `tests/test_runtime.py` migration line exactly when
+  `engine_runtime_case_problems()` reports a problem. The sources include an
+  aliased, a relative and a function-level import, an own class, a nested
+  class and a syntax error. A comment in `migration_notes()` names the shared
+  check.
+
+**Selector output.**
+
+```text
+4 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_parity test_propagate test_release_run
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_propagate.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate share-runtime-cases --strict
+map sha256 66ebebee7b9e6b372c06999491f1481aa89a614cdd9c921aaedb522ea39763b9
+```
+
+| Check | Result |
+| --- | --- |
+| Unit tests | Two parallel sub-agents on a cheaper, faster model, each with its own script, scratch directory and log: `test_propagate`, 64 tests, OK; `test_adoption_run test_parity test_release_run`, 41 tests, OK. Both logs were read. |
+| Python 3.9 compilation | The two listed files compiled in cached Rocky Linux 9 image `459155a169a0` (Python 3.9.25) with `--network=none`. |
+| Static checks | `git diff --check`, `python3 -I tools/legacy-names.py .` and `openspec validate share-runtime-cases --strict` passed. |
+
+**Mutations.** Each mutation was applied alone and reverted, and the file's
+sha256 was checked after each revert:
+- The agreement case failed for each of these rule mutations:
+  - `tests/test_alignment.py` accepting an aliased import failed the
+    `aliased import` source;
+  - `tools/propagate.py` accepting a relative import failed the
+    `relative import` source;
+  - `tools/propagate.py` looking for the class only at module level failed the
+    `nested own class` source.
+- The scenario case reaches the full default mode by two paths: the
+  `engine-runtime-cases` area's mode, and the helper's importers (design D8).
+  - It passed when only the area's mode was dropped, and when only
+    `naming_modules()` was bypassed.
+  - It failed when both were removed together.
+
 ## Change `align-wrapper-specs` (2026-12-23)
 
 The change makes the reference product requirement texts agent-neutral, adds the shared behaviors the reference lacked, and aligns all six wrappers with the reference `main` that becomes `hull-ref-23`. It creates the missing product capabilities, declares the remaining wrapper departures in each wrapper's `openspec/reference-exceptions.json`, moves agent rules to the wrapper's own capability, removes restatements from those capabilities, and sets each product Purpose to the reference's with the wrapper's names. The reference specs, `docs/propagation.md` and `tests/windows/shim_tests.ps1` test labels changed; `tools/legacy-names.py` gained one citation fix. No tag is created.

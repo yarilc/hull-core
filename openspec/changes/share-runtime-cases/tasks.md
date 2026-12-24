@@ -109,6 +109,21 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
   Merge the branch into `main` with `--no-ff`. Verify that each entry names its record, that `privacy.py check --ref refs/heads/main` passes, and that `git status` is clean.
 - [x] 4.6 Check the contents of `.scratch/share-runtime-cases/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that the six wrappers are clean.
 
+## 5. Fixes after verification
+
+The verification of 2026-12-24 found two warnings and one suggestion. Branch `share-runtime-cases-fixes`, created from `main` `c150203`, carries the fixes.
+
+- [x] 5.1 In `design.md`, make D3 name the workspace root that the module uses: `HULL_TEST_STATE_ROOT`, else `REAL_ROOT / '.test-state'`. Add the move of the reference's own cases to the native volume to the risks.
+- [x] 5.2 In `tests/test_propagate.py`, add a case for the scenario "Shared engine cases changed", and a case that checks that the plan's migration rule and `engine_runtime_case_problems()` of `tests/test_alignment.py` agree on the same sources. In `tools/propagate.py`, name the shared check beside the plan's rule.
+
+  Verify that:
+  - `python3 -B tools/parallel_tests.py test_propagate` passes;
+  - each rule mutation, applied one at a time and reverted, fails the agreement case: an aliased import accepted by the alignment check, a relative import accepted by the plan, a nested class missed by the plan;
+  - the scenario case fails when the checklist loses both paths to the full mode: the area's mode and the importers of the changed helper.
+- [x] 5.3 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. In `docs/validation.md`, add "Fixes after verification (2026-12-24)" to the change record, with the findings, the selector output and its `map sha256`, the results and the mutations. Merge the branch into `main` with `--no-ff`.
+
+  Verify that `openspec validate share-runtime-cases --strict`, `git diff --check`, `legacy-names.py` and `privacy.py check --ref refs/heads/share-runtime-cases-fixes` pass.
+
 ## Workflow follow-up
 
 - Archive `share-runtime-cases` when the user asks, on a branch merged into `main` with `--no-ff`. The archive syncs `reference-propagation` and `upstream-update-check`, and must come before `hull-ref-23`.

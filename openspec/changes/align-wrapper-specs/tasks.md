@@ -346,7 +346,7 @@ Each task verifies that:
 - a scratch script finds none of the removed sentences and requirements;
 - every D10 check passes.
 
-- [ ] 14.1 `hull-opal`: "Private Rovo Dev state", and "Runtime image entrypoint" with `acli` and `HULL_OPAL_CONFIG_DIR`.
+- [x] 14.1 `hull-opal`: "Private Rovo Dev state", and "Runtime image entrypoint" with `acli` and `HULL_OPAL_CONFIG_DIR`.
 - [ ] 14.2 `hull-amber`: "Runtime image entrypoint" with `claude` and `CLAUDE_CONFIG_DIR`.
 - [ ] 14.3 `hull-cobalt`: "Complete documented toolset", and "Runtime image entrypoint" with `/usr/local/bin/hull-cobalt-entrypoint` only.
 - [ ] 14.4 `hull-jade`: "Runtime image entrypoint" with `codex` and `CODEX_HOME`, and the `omitted` entry for `runtime-image` "A terminal editor is available in the runtime image", whose reason states that the image does not install `nano`.

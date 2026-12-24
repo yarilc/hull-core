@@ -24,7 +24,7 @@ import spec_alignment
 
 SHARED_DIRECTORIES = ('.github', 'network', 'setup', 'launcher')
 SHARED_TESTS = (
-    'tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/test_alignment.py', 'tests/spec_alignment.py', 'tests/test_agent_profile.py',
+    'tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/common_runtime_cases.py', 'tests/test_alignment.py', 'tests/spec_alignment.py', 'tests/test_agent_profile.py',
     'tests/test_network_policy.py', 'tests/test_mux.py', 'tests/test_tls_client_hello.py',
     'tests/test_tls_proxy.py', 'tests/test_platform.py', 'tests/test_qualification.py',
     'tests/test_guard.py', 'tests/test_setup.py', 'tests/test_network_feasibility.py',
@@ -120,8 +120,8 @@ def violations(root, identifiers):
 # Shared tests that may read the checkout's own profile: the profile view
 # itself, the checkout checks, and the qualification gate run through the
 # checkout's wrapper. Every other shared test uses the fixture profile.
-REAL_READERS = ('tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/test_alignment.py',
-                'tests/test_agent_profile.py', 'tests/test_qualification.py')
+REAL_READERS = ('tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/common_runtime_cases.py',
+                'tests/test_alignment.py', 'tests/test_agent_profile.py', 'tests/test_qualification.py')
 REAL_NAMES = re.compile(r'\bREAL_(?:ROOT|PROFILE|WRAPPER|POLICY_FILE)\b|\breal_env\b')
 NEUTRAL_NAME = re.compile(r'\bHULL_[A-Z0-9_]+')
 
@@ -131,24 +131,34 @@ def real_profile_readers(root):
             and REAL_NAMES.search((root / name).read_text())]
 
 
-def engine_runtime_case_problems(root):
-    """The checkout's test_runtime.py imports the shared engine cases and defines none."""
+def runtime_case_problems(root, module, class_name):
+    """The checkout's test_runtime.py imports the shared case class and defines none."""
     name = 'tests/test_runtime.py'
     path = root / name
     try:
         tree = ast.parse(path.read_text())
     except (OSError, SyntaxError) as error:
-        return [f'{name}: cannot read the shared engine cases import: {error}']
+        return [f'{name}: cannot read the shared {class_name} import: {error}']
     problems = []
     imported = any(isinstance(node, ast.ImportFrom) and node.level == 0
-                   and node.module == 'engine_runtime_cases'
-                   and any(alias.name == 'SessionEngineTests' and alias.asname is None for alias in node.names)
+                   and node.module == module
+                   and any(alias.name == class_name and alias.asname is None for alias in node.names)
                    for node in tree.body)
     if not imported:
-        problems.append(f'{name} must import SessionEngineTests from engine_runtime_cases')
-    if any(isinstance(node, ast.ClassDef) and node.name == 'SessionEngineTests' for node in ast.walk(tree)):
-        problems.append(f'{name} must not define its own SessionEngineTests; import the shared class')
+        problems.append(f'{name} must import {class_name} from {module}')
+    if any(isinstance(node, ast.ClassDef) and node.name == class_name for node in ast.walk(tree)):
+        problems.append(f'{name} must not define its own {class_name}; import the shared class')
     return problems
+
+
+def engine_runtime_case_problems(root):
+    """The checkout's test_runtime.py imports the shared engine cases and defines none."""
+    return runtime_case_problems(root, 'engine_runtime_cases', 'SessionEngineTests')
+
+
+def common_runtime_case_problems(root):
+    """The checkout's test_runtime.py imports the shared common cases and defines none."""
+    return runtime_case_problems(root, 'common_runtime_cases', 'CommonRuntimeTests')
 
 
 def neutral_collisions(root, prefix):
@@ -487,6 +497,28 @@ class SharedComponentAlignment(unittest.TestCase):
             self.assertIn('tests/test_runtime.py', problems[0])
             target.write_text(original + '\nclass SessionEngineTests(unittest.TestCase):\n    pass\n')
             problems = engine_runtime_case_problems(copy)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn('tests/test_runtime.py', problems[0])
+
+    def test_checkout_imports_the_shared_common_runtime_cases(self):
+        self.assertEqual(common_runtime_case_problems(ROOT), [])
+
+    def test_checkout_common_runtime_case_definition_is_detected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            (copy / 'tests').mkdir()
+            original = (ROOT / 'tests/test_runtime.py').read_text()
+            target = copy / 'tests/test_runtime.py'
+            target.write_text(original)
+            self.assertEqual(common_runtime_case_problems(copy), [])
+            import_line = 'from common_runtime_cases import CommonRuntimeTests'
+            self.assertIn(import_line, original)
+            target.write_text(original.replace(import_line, '# removed', 1))
+            problems = common_runtime_case_problems(copy)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn('tests/test_runtime.py', problems[0])
+            target.write_text(original + '\nclass CommonRuntimeTests(unittest.TestCase):\n    pass\n')
+            problems = common_runtime_case_problems(copy)
             self.assertEqual(len(problems), 1, problems)
             self.assertIn('tests/test_runtime.py', problems[0])
 

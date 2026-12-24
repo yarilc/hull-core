@@ -850,6 +850,36 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 - `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-warnings-reference`, `refs/heads/align-wrapper-specs-warnings` and, on each wrapper, `refs/heads/align-wrapper-specs-warnings`: passed.
 - All six wrapper repositories and `hull-core` are clean on `main` after the local merges; `.scratch/align-wrapper-specs/` is removed.
 
+### Archive (2026-12-24)
+
+The third verification before the archive found no critical issue and no warning. It made four suggestions, which the archive does not apply:
+- The removed "The runtime image sets the default editor": the image `ENV` still sets `EDITOR` and `VISUAL` to `nano` in `hull-core`, `hull-opal`, `hull-amber` and `hull-cobalt`, and `AGENTS.md` says so. The removal takes away a guarantee that was false for three images, not the behavior, and every session receives both values from the shared launcher. A later maintenance change may drop the `ENV` lines and that sentence, so the seven images agree.
+- `hull-jade`'s `docs/security.md`, rendered from the shared template, says that the image bundles `nano`; it becomes true with the maintenance change of the `hull-jade` image editor open item. The same sentence says that no npm package is installed, which is false for `hull-quartz`, whose image installs Pi with npm; that predates this change.
+- `container-launcher` "Session containers carry one ownership label": its scenario "Container under a pre-rename prefix" has no case of its own. The naming and ownership cases of `tests/test_launcher.py` cover it together.
+- The two suggestions left out of the warning fixes stay open: the title "Case-insensitive YOLO environment values" in `hull-cobalt` and `hull-jade` `container-session`, and the stale "explicitly enabled service socket" in `hull-slate` `container-session`.
+
+The verification reran the image check of the seven `Containerfile`s, the six dry runs, the test fix against `90397ea` in a disposable clone and the D10 checks of the six wrappers. It also ran the unit modules `test_alignment test_parity test_legacy_names test_propagate test_update_check test_windows_bootstrap test_windows_enter` in `hull-core` (214 tests) and `tests.test_alignment` in each wrapper (30 tests each). All passed. A subagent on a cheaper, faster model ran the unit tests from a prepared script, and its report was checked against the log. Its first two runs failed for the session's test storage, as the shared memory's session notes describe: without `HULL_TEST_TMPDIR` on the `noexec` `/tmp`, then with `TMPDIR` on `/hull-scratch`, where `copytree` cannot copy extended attributes. The third run, with both directories under the scratch directory, passed.
+
+The deltas were already synced (tasks 2.5, 10.6 and 13.6), so the archive synced nothing. A block-by-block comparison of the 15 delta specs with their main specs found:
+- every ADDED and MODIFIED block identical to its delta (21 and 54);
+- the REMOVED requirement absent;
+- the four RENAMED requirements under their new titles only.
+
+`openspec validate --specs` passed all 43 specs, and the change passed `openspec validate --strict` at its active path before the move. The change is archived in [`2026-12-24-align-wrapper-specs`](../openspec/changes/archive/2026-12-24-align-wrapper-specs/proposal.md).
+
+For the archive paths, the selector, with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`, printed:
+
+```text
+41 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+`git diff --check` and `python3 -I tools/legacy-names.py` passed. The change passed `openspec validate align-wrapper-specs --strict` at its active path, before the move; after it, the name is no longer an active change. The six dry runs `propagate.py ../hull-<w> hull-ref-22 HEAD` still list only the two `range` items of design D2, and mark the change archived. `python3 -I .github/scripts/privacy.py check --ref refs/heads/archive-align-wrapper-specs` passed.
+
 ## Change `check-wrapper-spec-alignment` (2026-12-23)
 
 The change adds the requirement manifest and comparison check for the

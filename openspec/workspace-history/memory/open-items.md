@@ -22,10 +22,12 @@ Windows or macOS use or add no information: record "Open items review
    verification merged locally in all seven repositories on 2026-12-24; its
    warning fixes of 2026-12-24 add the image home/toolset and ownership-label
    requirements, remove the default-editor requirement, narrow the wrapper
-   entrypoints and remove the remaining restatements.
+   entrypoints and remove the remaining restatements. The change was archived
+   on 2026-12-24.
    [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
    [Fixes after verification](../../../docs/validation.md#fixes-after-verification-2026-12-24).
    [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
+   [Archive](../../../docs/validation.md#archive-2026-12-24).
    The gate of design D8 runs again on the commit to tag. `check specs` stays
    red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
    `--apply` writes the manifest. No defect found by the wrapper groups

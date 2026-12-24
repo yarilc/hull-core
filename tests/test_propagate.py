@@ -87,6 +87,9 @@ ENGINE_TESTS = {'tests/test_runtime.py': 'class SessionEngineTests(unittest.Test
                                                   '        pass\n')}
 ENGINE_IMPORT_TESTS = dict(ENGINE_TESTS, **{'tests/test_runtime.py': (
     'from engine_runtime_cases import SessionEngineTests  # noqa: F401  (shared session engine cases)\n')})
+COMMON_IMPORT_LINE = 'from common_runtime_cases import CommonRuntimeTests  # noqa: F401  (shared runtime cases)\n'
+COMMON_TESTS = {'tests/test_runtime.py': 'class CommonRuntimeTests(unittest.TestCase):\n    pass\n'}
+COMMON_IMPORT_TESTS = {'tests/test_runtime.py': COMMON_IMPORT_LINE}
 RUNNER = """case "${1:-}" in
     --wrapper) pattern=test_wrapper.py ;;
     --shared) pattern='' ;;
@@ -637,7 +640,7 @@ class Propagation(unittest.TestCase):
             'done\n')
         marker = 'tests/'
         write(self.target, {
-            'tests/test_runtime.py': 'class SessionEngineTests(unittest.TestCase):\n    pass\n',
+            'tests/test_runtime.py': COMMON_IMPORT_LINE + 'class SessionEngineTests(unittest.TestCase):\n    pass\n',
             'tests/run-runtime.sh': migrated_runner})
         notes = tool.migration_notes(self.target)
         runtime_notes = [note for note in notes if note.startswith(marker + 'test_runtime.py:')]
@@ -645,7 +648,7 @@ class Propagation(unittest.TestCase):
         self.assertIn('from engine_runtime_cases import SessionEngineTests', runtime_notes[0])
         self.assertFalse([note for note in notes if note.startswith(marker + 'run-runtime.sh:')])
         write(self.target, {
-            'tests/test_runtime.py': '# no engine cases\n',
+            'tests/test_runtime.py': COMMON_IMPORT_LINE + '# no engine cases\n',
             'tests/run-runtime.sh': 'podman run --rm <image>\n'})
         notes = tool.migration_notes(self.target)
         self.assertEqual(len([note for note in notes if note.startswith(marker + 'test_runtime.py:')]), 1, notes)
@@ -654,7 +657,7 @@ class Propagation(unittest.TestCase):
         self.assertIn('HULL_TEST_ENGINE_SAMPLE', runner_notes[0])
         self.assertIn('HULL_TEST_SYSTEMD_SAMPLE', runner_notes[0])
         write(self.target, {
-            'tests/test_runtime.py': import_line,
+            'tests/test_runtime.py': import_line + COMMON_IMPORT_LINE,
             'tests/run-runtime.sh': migrated_runner})
         self.assertFalse([note for note in tool.migration_notes(self.target) if note.startswith(marker)])
         # One forwarded override is not enough: both names must reach the runner container.
@@ -662,6 +665,64 @@ class Propagation(unittest.TestCase):
             'tests/run-runtime.sh': 'HULL_TEST_ENGINE_SAMPLE only\n'})
         notes = tool.migration_notes(self.target)
         self.assertEqual(len([note for note in notes if note.startswith(marker + 'run-runtime.sh:')]), 1, notes)
+
+    def test_common_runtime_case_migration_notes(self):
+        tool = load_tool(self.areas_map)
+        engine_import = 'from engine_runtime_cases import SessionEngineTests\n'
+        migrated_runner = (
+            'for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do\n'
+            '    :\n'
+            'done\n')
+        message = ('tests/test_runtime.py: import CommonRuntimeTests with from common_runtime_cases import '
+                   'CommonRuntimeTests, remove the cases that the runtime case map marks as dropped, and '
+                   'keep the image and agent cases (docs/propagation.md, "First adoption with the shared '
+                   'runtime cases")')
+        write(self.target, {
+            'tests/test_runtime.py': engine_import + 'class RuntimeTests(unittest.TestCase):\n    pass\n',
+            'tests/run-runtime.sh': migrated_runner})
+        common_notes = [n for n in tool.migration_notes(self.target) if 'CommonRuntimeTests' in n]
+        self.assertEqual(common_notes, [message])
+        write(self.target, {
+            'tests/test_runtime.py': engine_import + COMMON_IMPORT_LINE
+            + 'class CommonRuntimeTests(unittest.TestCase):\n    pass\n',
+            'tests/run-runtime.sh': migrated_runner})
+        common_notes = [n for n in tool.migration_notes(self.target) if 'CommonRuntimeTests' in n]
+        self.assertEqual(common_notes, [message])
+        write(self.target, {
+            'tests/test_runtime.py': engine_import + COMMON_IMPORT_LINE
+            + 'class RuntimeTests(unittest.TestCase):\n    pass\n',
+            'tests/run-runtime.sh': migrated_runner})
+        self.assertEqual([n for n in tool.migration_notes(self.target) if 'CommonRuntimeTests' in n], [])
+
+    def test_common_case_migration_agrees_with_the_alignment_check(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('alignment_check', ROOT / 'tests/test_alignment.py')
+        alignment = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(alignment)
+        tool = load_tool(self.areas_map)
+        engine_import = 'from engine_runtime_cases import SessionEngineTests\n'
+        write(self.target, {'tests/run-runtime.sh': 'HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE\n'})
+        sources = {
+            'import': ('from common_runtime_cases import CommonRuntimeTests  # noqa: F401\n', False),
+            'import among names': ('from common_runtime_cases import engine_budgets, CommonRuntimeTests\n', False),
+            'aliased import': ('from common_runtime_cases import CommonRuntimeTests as Cases\n', True),
+            'other module': ('from runtime_cases import CommonRuntimeTests\n', True),
+            'relative import': ('from .common_runtime_cases import CommonRuntimeTests\n', True),
+            'import inside a function': ('def load():\n    from common_runtime_cases import CommonRuntimeTests\n', True),
+            'own class': ('class CommonRuntimeTests:\n    pass\n', True),
+            'import and own class': ('from common_runtime_cases import CommonRuntimeTests\n'
+                                     'class CommonRuntimeTests:\n    pass\n', True),
+            'nested own class': ('from common_runtime_cases import CommonRuntimeTests\n'
+                                 'class Outer:\n    class CommonRuntimeTests:\n        pass\n', True),
+            'no common cases': ('# none\n', True),
+            'syntax error': ('class (\n', True),
+        }
+        for name, (source, expected) in sources.items():
+            with self.subTest(source=name):
+                write(self.target, {'tests/test_runtime.py': engine_import + source})
+                planned = any('CommonRuntimeTests' in note for note in tool.migration_notes(self.target))
+                self.assertEqual(planned, expected)
+                self.assertEqual(bool(alignment.common_runtime_case_problems(self.target)), expected)
 
     def test_engine_case_migration_agrees_with_the_alignment_check(self):
         # The plan and the shared checkout check parse tests/test_runtime.py separately: the plan
@@ -689,7 +750,7 @@ class Propagation(unittest.TestCase):
         }
         for name, (source, expected) in sources.items():
             with self.subTest(source=name):
-                write(self.target, {'tests/test_runtime.py': source})
+                write(self.target, {'tests/test_runtime.py': COMMON_IMPORT_LINE + source})
                 planned = any(note.startswith('tests/test_runtime.py:') for note in tool.migration_notes(self.target))
                 self.assertEqual(planned, expected)
                 self.assertEqual(bool(alignment.engine_runtime_case_problems(self.target)), expected)
@@ -701,6 +762,14 @@ class Propagation(unittest.TestCase):
         self.assertIn(tool.Entry('mode', 'runtime', 'bash tests/run-runtime.sh'), entries)
         self.assertIn(tool.Entry('prepare', 'engine', 'podman build --pull=never --tag '
                                  'localhost/pi-engine:latest launcher/engine'), entries)
+        self.assertNotIn('runtime-engine', self.names(entries))
+
+    def test_shared_common_runtime_cases_change_selects_the_full_default_mode(self):
+        # Spec "Checklist commands for each changed component", scenario "Shared common runtime cases changed".
+        tool = self.claude_like(COMMON_IMPORT_TESTS)
+        entries = tool.checklist(self.target, ['tests/common_runtime_cases.py'])
+        self.assertIn(tool.Entry('mode', 'runtime', 'bash tests/run-runtime.sh'), entries)
+        self.assertNotIn('prepare', [entry.kind for entry in entries])
         self.assertNotIn('runtime-engine', self.names(entries))
 
     def test_storage_migration_notes_identify_each_leftover(self):

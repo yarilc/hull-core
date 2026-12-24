@@ -132,7 +132,9 @@ Updated: 2026-12-24
   into `hull-quartz` `main` with `--no-ff` on 2026-12-24 (`baf1728`, from
   `085eef3`). The runtime image installs Debian `fd-find` and exposes
   `/usr/bin/fdfind` as `/usr/local/bin/fd`, so restricted Pi sessions no
-  longer warn that `fd` is missing. Its validation records a pre-existing
+  longer warn that `fd` is missing. It was archived on `main` the same day
+  (`076c413`), syncing "Pi finds fd in the image" into `container-session`;
+  the merged branch is still present. Its validation records a pre-existing
   `test_cli_credentials_and_optional_controls_both_state_modes` cleanup
   assertion failure for retained `netlog` and unavailable `SessionEngineTests`
   (`newuidmap`). The user push and hosted CI remain pending; the next host

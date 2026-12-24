@@ -294,6 +294,7 @@ the released-name cases `test_released_name_is_created_once_more`,
 `test_name_removed_between_the_lookups_is_released`,
 `test_name_released_twice_reports_the_failure` and
 `test_failed_existence_lookup_is_not_a_release` (reference),
+`test_container_under_a_pre_rename_prefix_is_left_untouched` (reference),
 `test_interrupted_creation_*`, `test_*signal*`, `test_stalled_creation_*`,
 `test_stubborn_application_and_stalled_cleanup_are_bounded` (X, P),
 `test_cleanup_failure_or_stall_preserves_application_status` (S, C),

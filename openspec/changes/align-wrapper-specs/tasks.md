@@ -358,7 +358,7 @@ Each task verifies that:
 - [x] 15.1 Create branch `align-wrapper-specs-warnings` in `hull-core` from `main` after the last wrapper merge of group 14. Run the six plans of design D2.
 
   Verify that each plan lists only the two `range` items of D2, and keep their `requirement work:` lines for the record.
-- [ ] 15.2 Write the subsection "Warning fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D12). It holds:
+- [x] 15.2 Write the subsection "Warning fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D12). It holds:
   - the findings and the image check output of 13.2;
   - the reference texts;
   - the revised decisions, each naming the entry of the 10.2 list it supersedes;
@@ -373,7 +373,7 @@ Each task verifies that:
   Verify that:
   - the subsection names every requirement added, removed, renamed or split, every exception edited or added, and every wrapper subsection;
   - `git diff --check` passes.
-- [ ] 15.3 Update the shared memory:
+- [x] 15.3 Update the shared memory:
   - `status.md` states that the warning fixes merged;
   - in `open-items.md`, step 2 of "Next reference tag" names them and their record;
   - a new open item records that `hull-jade`'s image does not install `nano`, with its exception and the maintenance change that fixes it.

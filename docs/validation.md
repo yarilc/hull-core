@@ -450,6 +450,7 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 - Archive this change when the user asks; its deltas are already synced.
 - `share-runtime-cases`, then the tag gate of `docs/propagation.md` on the commit to tag, then `hull-ref-23` and the six adoptions.
 - Push `hull-core` and the six wrappers when the user asks.
+- On a Windows host, run `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` from `hull-core` on Windows PowerShell 5.1, for the renamed test labels of `tests/windows/shim_tests.ps1`, as the selector output of task 2.6 lists: pending.
 
 ### Workflow follow-up
 
@@ -697,6 +698,157 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 
 - The selected branch checks passed: `git diff --check`, `python3 -I tools/legacy-names.py` and `openspec validate align-wrapper-specs --strict` (valid); the branch privacy check passed. The archive verification on the reference branch reported `specsUpdated: false` (the change's deltas are already synced). All six wrapper repositories and `hull-core` are clean on `main` after the local merges; `.scratch/align-wrapper-specs/` is removed.
 
+
+### Warning fixes after verification (2026-12-24)
+
+The verification of 2026-12-24 found five warnings in the fixes of 2026-12-23, and checking the image texts for them found two more problems. Branch `align-wrapper-specs-warnings-reference` carried the planning update, the reference texts and the test fix into `main`; branch `align-wrapper-specs-warnings` carried the acceptance, this record and the shared memory. Each wrapper's branch `align-wrapper-specs-warnings` merged locally into its `main`.
+
+**Findings.**
+- Own "Runtime image entrypoint and home" requirements of `hull-cobalt`, `hull-quartz` and `hull-slate` stated that the image sets the profile's configuration variable; their `Containerfile`s set none, and the shared launcher sets it in every session.
+- The case that task 10.5 added to `tests/test_legacy_names.py` passed with the citation of `90397ea`, because the line it expects reported had no backtick.
+- All six wrappers repeated the image home and working directory; `hull-quartz` and `hull-slate` repeated the common toolset list.
+- Requirements classed as agent rules still restated product requirements: `hull-opal` "Private Rovo Dev state"; the toolset requirements of `hull-cobalt`, `hull-quartz` and `hull-slate`; and `hull-slate` "Common label namespace".
+- The selector output of task 2.6 listed a manual Windows PowerShell 5.1 run for `tests/windows/shim_tests.ps1`, but "Follow-up after closure" said "None".
+- `runtime-image` "The runtime image sets the default editor" was false for `hull-jade`, `hull-quartz` and `hull-slate`, whose image `ENV` sets no editor; every session still receives `EDITOR=nano` and `VISUAL=nano` from the shared launcher.
+- `hull-jade`'s image does not install `nano`, so `runtime-image` "A terminal editor is available in the runtime image" is false for it.
+
+**Image check output (13.2).** The check ran on the seven `Containerfile`s with all `runtime-image` product requirements that name an image fact:
+
+```text
+Requirement | hull-core | hull-opal | hull-amber | hull-cobalt | hull-jade | hull-quartz | hull-slate
+--- | --- | --- | --- | --- | --- | --- | ---
+Python 3 is available in the runtime image | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+Bubblewrap is available in the runtime image | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+A terminal editor is available in the runtime image | PASS | PASS | PASS | PASS | MISMATCH | PASS | PASS
+Runtime image inputs are pinned | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+Image package sources use verified HTTPS | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+Package-source trust bootstrap uses pinned inputs and opt-in host CA | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+The image working directory exists in a layer | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+The runtime image home and working directory | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+The runtime image provides the common toolset | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+Pinned CLI matches the tested policy version | PASS | PASS | PASS | PASS | PASS | PASS | PASS
+The runtime image starts Bash | PASS | MISMATCH | MISMATCH | MISMATCH | MISMATCH | MISMATCH | MISMATCH
+```
+
+The seven mismatches have decisions of D12:
+- `The runtime image starts Bash` in all six wrappers: `ENTRYPOINT` is `acli`, `claude`, `/usr/local/bin/hull-cobalt-entrypoint`, `codex`, `pi` or `opencode` with an agent CLI present. This is the reference-only requirement; each wrapper declares it `omitted` and updates the digest and reason to name its own "Runtime image entrypoint".
+- `A terminal editor is available in the runtime image` in `hull-jade`: package `nano` is missing. `hull-jade` declares it `omitted`; the shared memory records the maintenance change that adds `nano`.
+- The removed `The runtime image sets the default editor`: `ENV` sets `EDITOR` and `VISUAL` to `nano` in `hull-core`, `hull-opal`, `hull-amber` and `hull-cobalt`, and sets neither in `hull-jade`, `hull-quartz` and `hull-slate`. The requirement is removed because the launcher sets the session variables.
+
+**Reference texts.**
+- `runtime-image` "The runtime image starts Bash" (MODIFIED): keeps only `bash` as the entrypoint and the absence of an agent CLI.
+- `runtime-image` "The runtime image home and working directory" (ADDED): `HOME=/hull-home`, created in a layer, `/workspace` as working directory, and a home without credentials.
+- `runtime-image` "The runtime image provides the common toolset" (ADDED): the Debian packages `bash`, `bzip2`, `ca-certificates`, `coreutils`, `curl`, `diffutils`, `file`, `findutils`, `gawk`, `git`, `grep`, `jq`, `less`, `patch`, `podman`, `procps`, `ripgrep`, `sed`, `tar`, `unzip`, `util-linux`, `xz-utils` and `zip`; Python 3, Bubblewrap and `nano` keep their own requirements.
+- `runtime-image` "The runtime image sets the default editor" (REMOVED): the `ENV` of `hull-jade`, `hull-quartz` and `hull-slate` sets no editor; migration to `container-launcher` "Transparent invocation and terminal handling" and its "Locale and proxy forwarding" scenario.
+- `container-launcher` "Session containers carry one ownership label" (ADDED): each session container carries `io.hull-core.session=<private session token>` and no other `io.hull-core.*` label; only a container with that label and token is treated as owned, and a container under a pre-rename prefix is left untouched.
+
+All five texts are synced into `openspec/specs/`; the wrappers carry them with their own names, including `io.hull-<wrapper>` labels, and `hull-jade` removes the terminal-editor requirement it declares `omitted`.
+
+**Revised decisions.** Each supersedes an entry of the 10.2 list:
+
+- `hull-opal` `rovo-dev-wrapper` "Private Rovo Dev state" — 10.2 decision `agent rule` revised to `split`: the state-path rules of `persistent-state` and `toolchain-state` "Launch-time conflicts stop the session" apply; the requirement keeps Rovo Dev's `.rovodev`, `.config/acli` and executable `.local/share/acli` guest-cache paths and plugin runtime behavior.
+- `hull-cobalt` `container-session` "Complete documented toolset" — 10.2 decision `agent rule` revised to `split`: common packages are `runtime-image` "The runtime image provides the common toolset", Python 3, Bubblewrap and `nano`; no OpenSpec and the pinned base are `runtime-image` "Runtime image inputs are pinned"; the requirement keeps the Google CLI's extra dependencies (`gzip`, `libc6`, `libgcc-s1`, `libstdc++6`, `openssl`) and the absence of D-Bus and GNOME keyring.
+- `hull-quartz` `container-session` "Image with the common toolset" — 10.2 decision `agent rule` revised to `split`: the pinned base and absence of OpenSpec are `runtime-image` "Runtime image inputs are pinned"; the package list is `runtime-image` "The runtime image provides the common toolset"; Python 3, Bubblewrap and `nano` have own requirements; the entrypoint is stated by own "Runtime image entrypoint"; the requirement keeps `pi` CLI availability and the absence of a caller identity.
+- `hull-slate` `container-session` "Generic image with the common toolset" — 10.2 decision `agent rule` revised to `split`: the pinned base and absence of OpenSpec are `runtime-image` "Runtime image inputs are pinned"; the package list is `runtime-image` "The runtime image provides the common toolset"; Python 3, Bubblewrap and `nano` have own requirements; the entrypoint is stated by own "Runtime image entrypoint"; the requirement keeps `opencode` availability, the absence of caller-derived user identity and the OpenTUI interactive scenario.
+- `hull-slate` `container-session` "Common label namespace" — 10.2 decision `agent rule` revised to removed: the ownership label, the absence of other labels and pre-rename rejection are `container-launcher` "Session containers carry one ownership label".
+
+**Own entrypoint requirements.** Each wrapper renamed "Runtime image entrypoint and home" to "Runtime image entrypoint" and limited it to the `Containerfile` entrypoint plus, only where the image `ENV` sets it, the profile's configuration variable:
+- `hull-opal`: `acli` and `HULL_OPAL_CONFIG_DIR=/hull-home/.rovodev`.
+- `hull-amber`: `claude` and `CLAUDE_CONFIG_DIR=/hull-home/.claude`.
+- `hull-cobalt`: `/usr/local/bin/hull-cobalt-entrypoint` only; the image sets no configuration variable (`HULL_COBALT_CONFIG_DIR` is launcher-set).
+- `hull-jade`: `codex` and `CODEX_HOME=/hull-home/.codex`.
+- `hull-quartz`: `pi` only; the image sets no configuration variable (`HULL_QUARTZ_CONFIG_DIR` is launcher-set).
+- `hull-slate`: `opencode` only; the image sets no configuration variable (`HULL_SLATE_CONFIG_DIR` is launcher-set).
+
+**Exceptions.**
+- Every wrapper edited `runtime-image` "The runtime image starts Bash" (`omitted`): the reference digest is now `f35bfa64762ef87e6b6ba51e443bcbd08c8c2741ce2171fbb33c13501cc1c855`, and the reason names the wrapper's own "Runtime image entrypoint".
+- `hull-jade` added `runtime-image` "A terminal editor is available in the runtime image" (`omitted`, digest `7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca`): `Containerfile` does not install `nano`.
+
+**Test fix.** `test_container_launcher_citation_matches_wrapper_scenario_and_reports_another_line` now names the old option in backticks on the line it expects reported. On the branch `python3 -B tools/parallel_tests.py test_legacy_names` passes (9 tests OK). In a disposable clone at `90397ea` with that commit's `tools/legacy-names.py`, the case fails with `AssertionError: 0 != 1`, because both lines are cited. `python3 -I tools/legacy-names.py` passes in `hull-core` and in all six wrappers.
+
+**Wrapper summaries.** Each wrapper branch `align-wrapper-specs-warnings` merged locally into its `main`; its record subsection follows.
+- `hull-opal`: "Private Rovo Dev state" split; entrypoint requirement narrowed; one exception edited; [subsection](https://github.com/yarilc/hull-opal/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- `hull-amber`: entrypoint requirement narrowed; one exception edited; [subsection](https://github.com/yarilc/hull-amber/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- `hull-cobalt`: "Complete documented toolset" split; entrypoint requirement narrowed; one exception edited; [subsection](https://github.com/yarilc/hull-cobalt/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- `hull-jade`: entrypoint requirement narrowed; terminal-editor requirement removed and declared `omitted`; starts-Bash exception edited; missing `nano` recorded as a defect; [subsection](https://github.com/yarilc/hull-jade/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- `hull-quartz`: "Image with the common toolset" split; entrypoint requirement narrowed; one exception edited; [subsection](https://github.com/yarilc/hull-quartz/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- `hull-slate`: "Generic image with the common toolset" split; "Common label namespace" removed; entrypoint requirement narrowed; one exception edited; [subsection](https://github.com/yarilc/hull-slate/blob/main/docs/validation.md#warning-fixes-after-verification-2026-12-24).
+
+**Final acceptance plans.** On `main` after the last wrapper merge, every plan lists only the two `range` items of design D2:
+
+- `hull-opal`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: different (range)
+```
+- `hull-amber`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-cobalt`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-jade`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-quartz`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+- `hull-slate`:
+```text
+requirement work: 2
+  session-container-engine: Nested containers have no default task limit: missing (range)
+  session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+```
+
+**Selector output for the reference branch (13.7)**, with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```text
+9 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_legacy_names test_parity
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_legacy_names.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+  openspec validate container-launcher --strict --type spec
+  openspec validate runtime-image --strict --type spec
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+**Selector output for this branch**, with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```text
+4 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+**Checks.**
+- `python3 -I tools/select-tests.py main` selected the unit command `python3 -B tools/parallel_tests.py test_alignment test_legacy_names test_parity`: 84 tests OK. Python 3.9.25 in cached Rocky Linux 9 compiled `tests/test_legacy_names.py` with `COMPILE_OK`. In the `90397ea` clone the fixed case fails as stated above.
+- `openspec validate --specs`: 43 passed, 0 failed. `openspec validate align-wrapper-specs --strict`: valid. Per-spec `--strict --type spec` for `container-launcher` exits 1 on `main` and on the branch alike for the same pre-existing long-requirement warnings. The archive in a disposable clone reported `specsUpdated: false` and treated the removed editor requirement as already removed.
+- `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py` in `hull-core` and `python3 -I tools/legacy-names.py <wrapper>` for all six wrappers: passed. `python3 -I tools/parity.py check block section`: aligned; `check specs` stays red against `hull-ref-22` until the adoptions.
+- All seven image checks and all six wrapper checks pass: each applicable `runtime-image` requirement and each own entrypoint requirement matches the `Containerfile`; the declared exceptions cover the remaining differences; the removed sentences and requirements are absent outside the archive and validation records.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-warnings-reference`, `refs/heads/align-wrapper-specs-warnings` and, on each wrapper, `refs/heads/align-wrapper-specs-warnings`: passed.
+- All six wrapper repositories and `hull-core` are clean on `main` after the local merges; `.scratch/align-wrapper-specs/` is removed.
 
 ## Change `check-wrapper-spec-alignment` (2026-12-23)
 

@@ -19,14 +19,19 @@ Windows or macOS use or add no information: record "Open items review
    on 2026-12-23: each wrapper is aligned with the reference's `main` (the
    candidate for `hull-ref-23`), its exception file is written, and the
    missing capabilities and requirements are added. Its fixes after
-   verification merged locally in all seven repositories on 2026-12-24.
+   verification merged locally in all seven repositories on 2026-12-24; its
+   warning fixes of 2026-12-24 add the image home/toolset and ownership-label
+   requirements, remove the default-editor requirement, narrow the wrapper
+   entrypoints and remove the remaining restatements.
    [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
    [Fixes after verification](../../../docs/validation.md#fixes-after-verification-2026-12-24).
+   [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
    The gate of design D8 runs again on the commit to tag. `check specs` stays
    red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
    `--apply` writes the manifest. No defect found by the wrapper groups
-   remains open; the `tools/legacy-names.py` old-option citation fix is in
-   that record.
+   remains open except `hull-jade`'s missing `nano`, recorded under Candidate
+   changes; the `tools/legacy-names.py` old-option citation fix is in that
+   record.
 3. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.
@@ -84,3 +89,11 @@ record.
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.
+- **`hull-jade` image editor** (`hull-jade`): its `Containerfile` does not
+  install `nano`, so `runtime-image` "A terminal editor is available in the
+  runtime image" is declared `omitted` in
+  `openspec/reference-exceptions.json` (digest
+  `7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca`). A
+  maintenance change adds `nano` to the image recipe and removes the
+  exception. Record:
+  [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).

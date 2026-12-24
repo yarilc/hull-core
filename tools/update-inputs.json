@@ -756,105 +756,126 @@
     },
     {
      "repo": "hull-amber",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-amber",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-amber",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-cobalt",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-cobalt",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-cobalt",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-jade",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-jade",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-jade",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
+     "form": "arm64",
+     "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/engine_runtime_cases.py",
+     "form": "amd64",
+     "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/engine_runtime_cases.py",
+     "form": "arm64",
+     "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-quartz",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-quartz",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-quartz",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-slate",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-slate",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
     },
     {
      "repo": "hull-slate",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false
@@ -1227,6 +1248,48 @@
      "owner": true
     },
     {
+     "repo": "hull-amber",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/systemd-sample.x86_64.Containerfile",
+     "form": "amd64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
      "repo": "hull-core",
      "path": "tests/mirror_rpm_runtime.py",
      "form": "amd64",
@@ -1246,6 +1309,48 @@
      "form": "arm64",
      "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
      "owner": true
+    },
+    {
+     "repo": "hull-amber",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-cobalt",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-jade",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-opal",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-quartz",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
+    },
+    {
+     "repo": "hull-slate",
+     "path": "tests/systemd-sample.aarch64.Containerfile",
+     "form": "arm64",
+     "pattern": "^FROM docker\\.io/rockylinux/rockylinux:9-ubi-init@(?P<pin>sha256:[0-9a-f]{64})$",
+     "owner": false
     },
     {
      "repo": "hull-core",

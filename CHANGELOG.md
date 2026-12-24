@@ -70,6 +70,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   containers have no default task limit, and how to limit one of them.
 - Advanced setup correctly explains shared state for profiles without shared
   directories.
+- **Image tools in the security guide.** `docs/security.md` no longer says
+  that the image installs no npm package, which was false for agents
+  installed with npm. It says that every npm package or agent CLI an image
+  installs comes from pinned inputs, and that every session sets `EDITOR`
+  and `VISUAL` to `nano`.
 
 ## [1.2.0]
 

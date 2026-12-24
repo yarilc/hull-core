@@ -880,6 +880,26 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 
 `git diff --check` and `python3 -I tools/legacy-names.py` passed. The change passed `openspec validate align-wrapper-specs --strict` at its active path, before the move; after it, the name is no longer an active change. The six dry runs `propagate.py ../hull-<w> hull-ref-22 HEAD` still list only the two `range` items of design D2, and mark the change archived. `python3 -I .github/scripts/privacy.py check --ref refs/heads/archive-align-wrapper-specs` passed.
 
+### Hosted CI after the push (2026-12-24)
+
+The user pushed the seven `main` branches at the merges of this change, with `hull-core` `main` at the archive merge. On 2026-12-24, `git ls-remote` over HTTPS showed each published `main` equal to the local one, and only `main` on each remote. Through the public GitHub API, `actions/workflows/ci.yml/runs?head_sha=<commit>`, `actions/runs/<id>` and `actions/runs/<id>/jobs` show one `CI` run per commit (`push` event). Each passed on attempt 1: its `verify` job completed with success, with all 12 steps passed and none skipped.
+
+| Repository | Commit | CI run | Completed (UTC) |
+| --- | --- | --- | --- |
+| `hull-core` | `92c4a7796f63` | [`51542901919`](https://github.com/yarilc/hull-core/actions/runs/51542901919) | 08:15:42 |
+| `hull-amber` | `e5c4a673a969` | [`51542876107`](https://github.com/yarilc/hull-amber/actions/runs/51542876107) | 08:18:40 |
+| `hull-cobalt` | `f96a17fa7bc4` | [`51542888614`](https://github.com/yarilc/hull-cobalt/actions/runs/51542888614) | 08:17:02 |
+| `hull-jade` | `a8932c701d97` | [`51542914895`](https://github.com/yarilc/hull-jade/actions/runs/51542914895) | 08:18:30 |
+| `hull-opal` | `d11c68e4c670` | [`51542927019`](https://github.com/yarilc/hull-opal/actions/runs/51542927019) | 08:19:04 |
+| `hull-quartz` | `085eef384597` | [`51542938455`](https://github.com/yarilc/hull-quartz/actions/runs/51542938455) | 08:18:28 |
+| `hull-slate` | `fd752ec2904c` | [`51542952604`](https://github.com/yarilc/hull-slate/actions/runs/51542952604) | 08:18:17 |
+
+The published `hull-core` `main` also carries the merges of `check-wrapper-spec-alignment`, which no earlier push had published. This resolves the push follow-up of this record and the hosted CI follow-up of "Change `check-wrapper-spec-alignment` (2026-12-23)".
+
+At the user's request, the 29 merged local branches were deleted after the push, each contained in the published `main`:
+- in `hull-core`, `align-wrapper-specs`, `align-wrapper-specs-reference`, `align-wrapper-specs-fixes`, `align-wrapper-specs-fixes-reference`, `align-wrapper-specs-warnings`, `align-wrapper-specs-warnings-reference`, `archive-align-wrapper-specs`, `check-wrapper-spec-alignment`, `check-wrapper-spec-alignment-fixes`, `check-wrapper-spec-alignment-tests` and `archive-check-wrapper-spec-alignment`;
+- in each wrapper, `align-wrapper-specs`, `align-wrapper-specs-fixes` and `align-wrapper-specs-warnings`.
+
 ## Change `check-wrapper-spec-alignment` (2026-12-23)
 
 The change adds the requirement manifest and comparison check for the

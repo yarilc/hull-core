@@ -14,7 +14,7 @@ Give every update check of the Hull family the same starting point. A reference 
 - **THEN** the inventory holds one input with seven locations, and the owner is `hull-core`
 
 #### Scenario: One release pinned in several forms
-- **WHEN** `network/guard-build.Containerfile` pins the Alpine 3.25.1 index digest, and `tests/test_runtime.py` pins its `amd64` and `arm64` children
+- **WHEN** `network/guard-build.Containerfile` pins the Alpine 3.25.1 index digest, and the shared `tests/engine_runtime_cases.py` pins its `amd64` and `arm64` children
 - **THEN** the inventory holds one input with these three locations, each pattern naming the form it reads
 
 #### Scenario: Shared file in the kits

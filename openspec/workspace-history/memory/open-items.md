@@ -36,14 +36,17 @@ Windows or macOS use or add no information: record "Open items review
    changes; the `tools/legacy-names.py` old-option citation fix is in that
    record.
 3. `share-runtime-cases` is merged locally into `hull-core` `main` with
-   `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit) and awaits
-   its archive before `hull-ref-23`. After each wrapper's `hull-ref-23`
+   `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit). Its
+   verification fixes merged as `8db9a08`, and it was archived the same day
+   (`3495eca`). After each wrapper's `hull-ref-23`
    adoption merges, a `hull-core` commit moves that wrapper's Alpine sample
    locations in `tools/update-inputs.json` from `tests/test_runtime.py` to
    `tests/engine_runtime_cases.py` and adds its copies of the two systemd
    recipe locations (`hull-opal` adds both kinds), so
    `python3 -I tools/update-check.py inventory` passes again.
    [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+   [Verification fixes](../../../docs/validation.md#verification-fixes-2026-12-24).
+   [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
 4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.

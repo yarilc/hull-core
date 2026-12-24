@@ -200,6 +200,59 @@ sha256 was checked after each revert:
     `naming_modules()` was bypassed.
   - It failed when both were removed together.
 
+The fixes merged into `main` as `8db9a08`.
+
+### Change archive (2026-12-24)
+
+Branch `archive-share-runtime-cases`, created from `main` `8db9a08`, synced
+the deltas into the main specs and moved the change to
+`openspec/changes/archive/2026-12-24-share-runtime-cases/` (`3495eca`).
+
+Before the sync, each MODIFIED block of the deltas was compared with its main
+requirement. Each one was the main text with only the change's edits, and
+kept every main scenario:
+- `reference-propagation` "Shared mechanics tests use a fixed fixture
+  profile";
+- `reference-propagation` "Checklist commands for each changed component";
+- `upstream-update-check` "One inventory of pinned inputs".
+
+The three ADDED requirements of `reference-propagation` were absent from main:
+- "Shared session engine runtime cases";
+- "Plan names the engine case migration";
+- "Runtime case map".
+
+After the sync, a block-by-block comparison found each of the six delta
+requirements identical in its main spec, and no delta section header in
+either spec.
+
+Selector output for the archive:
+
+```text
+14 changed paths since HEAD (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_parity
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate share-runtime-cases --strict
+  openspec validate reference-propagation --strict --type spec
+  openspec validate upstream-update-check --strict --type spec
+map sha256 66ebebee7b9e6b372c06999491f1481aa89a614cdd9c921aaedb522ea39763b9
+```
+
+| Check | Result |
+| --- | --- |
+| Unit tests | Two parallel sub-agents on a cheaper, faster model, each with its own script, scratch directory and log, on `3495eca`: `test_alignment`, 53 tests, OK; `test_parity`, 24 tests, OK. Both logs were read. |
+| Specs | `openspec validate --specs` passed 43 of 43 items. `openspec validate reference-propagation --strict --type spec` and `openspec validate upstream-update-check --strict --type spec` passed. |
+| Change | `openspec validate share-runtime-cases --strict` passed at the active path on `3b701c1`, the last commit before the move. After the move, the name is no longer an active change. |
+| Static checks | `git diff --check` on the archive commit, `python3 -I tools/legacy-names.py .` and `python3 -I .github/scripts/privacy.py check --ref refs/heads/archive-share-runtime-cases` passed. |
+| Dry runs | The six `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` runs exited 0 and left the wrappers clean. They mark the change archived, and print the migration lines of "3.2 Dry runs": two each for `hull-amber`, `hull-cobalt`, `hull-jade` and `hull-opal`, one each for `hull-quartz` and `hull-slate`. |
+
+The `hull-ref-23` sequence goes on in the shared memory's open items. Next
+comes the gate of design D8 of `check-wrapper-spec-alignment`, on the commit to
+tag. Each adoption is followed by the reference's inventory commit for that
+wrapper.
+
 ## Change `align-wrapper-specs` (2026-12-23)
 
 The change makes the reference product requirement texts agent-neutral, adds the shared behaviors the reference lacked, and aligns all six wrappers with the reference `main` that becomes `hull-ref-23`. It creates the missing product capabilities, declares the remaining wrapper departures in each wrapper's `openspec/reference-exceptions.json`, moves agent rules to the wrapper's own capability, removes restatements from those capabilities, and sets each product Purpose to the reference's with the wrapper's names. The reference specs, `docs/propagation.md` and `tests/windows/shim_tests.ps1` test labels changed; `tools/legacy-names.py` gained one citation fix. No tag is created.

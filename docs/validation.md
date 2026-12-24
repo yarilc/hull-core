@@ -1,5 +1,110 @@
 # Validation record
 
+## Change `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
+
+**Cause.** Since `hull-ref-13`, the launcher retains each mirror or provider
+session's traffic log under `<runtime>/netlog/<project key>/`. Five wrappers
+still asserted `self.assertFalse(list(self.runtime.iterdir()))` in their
+provider cleanup cases, so those cases failed when only the retained `netlog/`
+remained. This change copies `NetworkRuntime.sessions()` from `hull-core`
+unchanged into `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz` and
+`hull-slate`, uses it at the 11 cleanup sites, and records the results.
+`hull-opal` is untouched because it never lists the network runtime directory.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python
+3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1
+(`cgroupfs`) over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`). The five wrapper
+unit scripts ran in parallel through subagents on a cheaper, faster model; every
+log was read directly.
+
+### Wrapper commits and results
+
+| Wrapper | Base `main` | Fix commit | Record commit | Results |
+| --- | --- | --- | --- | --- |
+| `hull-amber` | `e5c4a67` | `3301b3b` | `8b64142` | Passed: source check and parity, D4 6/6, compiles, units 62 + 7 (6 skipped), hygiene, privacy. |
+| `hull-cobalt` | `f96a17f` | `96e1256` | `535d291` | Passed: source check and parity, D4 6/6, compiles, units 62 + 8 (7 skipped), hygiene, privacy. |
+| `hull-jade` | `9124c58` | `6ed3718` | `6062f0d` | Passed: source check and parity, D4 6/6, compiles, units 62 + 10 (9 skipped), hygiene, privacy. |
+| `hull-quartz` | `3979ef8` | `c9c283b` | `c2b2245` | Passed: source check and parity, D4 6/6, compiles, units 62 + 7 (6 skipped), hygiene, privacy. |
+| `hull-slate` | `fd752ec` | `a9286bd` | `1a3444a` | Passed: source check and parity, D4 6/6, compiles, units 62 + 7 (6 skipped), hygiene, privacy. |
+
+**`hull-opal`.** It remains on `main` at `d11c68e` with no branch and no edit.
+`source_check.py` found 0 `self.runtime.iterdir()` calls outside or inside
+`sessions()` and 0 `self.sessions()` calls, and its module has no `sessions()`
+method.
+
+**Source check (D3).** On the base commits, `source_check.py` found 3 stale
+calls outside `sessions()` in each of `hull-amber`, `hull-cobalt` and
+`hull-jade`, 1 in each of `hull-quartz` and `hull-slate`, in the methods design
+Context lists; `hull-opal` had none, and `hull-core` `main` (`9c7fb93`) had 0
+outside, 1 inside `sessions()` and 24 `self.sessions()` calls. On the five
+branches it found 0 outside, 1 inside, and 3, 3, 3, 1 and 1 `self.sessions()`
+calls in the same methods; `ast.dump()` parity with `hull-core` was `True` for
+each, and `hull-opal` still had none. `git grep -nF "runtime.iterdir()" -- tests/test_network_runtime.py`
+printed one line inside `sessions()` in each of the five and nothing in
+`hull-opal`.
+
+**Synthetic behavior check (D4).** The six cases passed for each of the five
+wrappers (empty runtime; only `netlog/<64 hex>/` with a log file; `netlog` plus
+`session.abcdef123456`; only `netlog-old`; two fresh calls equal; control sees
+`netlog`). Before the edit, a run on `hull-amber` exited 1 naming the missing
+`sessions` attribute.
+
+**Other checks (D5).** Host `compile(source, path, 'exec')` and the cached Rocky
+Linux 9 image `459155a169a0` (Python 3.9.25, `--network=none --read-only`) both
+printed `COMPILE_OK 5`. Each wrapper's host unit modules ran 62 tests, OK;
+`tests.test_network_runtime` ran 7, 8, 10, 7 and 7 tests with 6, 7, 9, 6 and 6
+skipped `requires real rootless engine`, and
+`test_checkout_installation_holds_every_qualified_file` passed in each.
+`legacy-names.py`, `git diff --check`, and each branch's `privacy.py check`
+passed. The branch records list the edited methods and base line numbers.
+
+### Selector output
+
+```text
+5 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate fix-wrapper-netlog-runtime-cleanup --strict
+map sha256 66ebebee7b9e6b372c06999491f1481aa89a614cdd9c921aaedb522ea39763b9
+```
+
+**Unavailable in the session.** The eight affected provider cases were not run:
+each needs three containers at once (runner, proxy and agent) and the wrapper's
+runtime, proxy and guard toolchain images, which the session engine lacks
+(design D6). They are:
+
+- `hull-amber`: `test_provider_uses_real_proxy_and_cleans_resources` and
+  `test_cli_permission_modes_and_optional_controls_both_state_modes`;
+- `hull-cobalt`: `test_provider_uses_real_proxy_and_cleans_resources` and
+  `test_cli_credentials_and_optional_controls_both_state_modes`;
+- `hull-jade`: `test_provider_uses_real_proxy_and_cleans_resources` and
+  `test_cli_permission_modes_api_key_and_optional_controls_both_state_modes`;
+- `hull-quartz`: `test_cli_credentials_and_optional_controls_both_state_modes`;
+- `hull-slate`:
+  `test_cli_credentials_permission_and_optional_controls_both_state_modes`.
+
+**Pending follow-up.** Run the full `bash tests/run-runtime.sh --network` mode
+through `tools/adoption-run.sh` on WSL and the macOS Podman Machine at the next
+product release, covering the eight cases above; check hosted CI in `hull-core`
+and the five wrappers after the user pushes. Each branch record lists the
+affected cases and the pending rerun.
+
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (12/12 tasks complete, `skip_specs: true`, all design
+decisions D1–D7 followed). Two parallel verification subagents on a cheaper,
+faster model independently re-ran all five wrapper unit suites (`test_reference_copy`,
+`test_alignment`, `test_agent_profile`, `test_network_runtime`: 69, 70, 72, 69
+and 69 tests OK), `ast.dump()` parity and zero-outside-`sessions()` checks,
+synthetic `sessions()` tests, `legacy-names.py`, `git diff --check`,
+`openspec validate fix-wrapper-netlog-runtime-cleanup --strict` and
+`privacy.py check` across all six branches; both logs were read directly and
+passed. The change moved to
+`openspec/changes/archive/2026-12-24-fix-wrapper-netlog-runtime-cleanup/` with
+no main-spec edits (`skip_specs: true`).
+
 ## Change `share-runtime-cases` (2026-12-24)
 
 The change shares the ten session engine runtime cases in

@@ -264,10 +264,10 @@ Each task verifies that:
 
 ## 12. Acceptance, record and memory of the fixes
 
-- [ ] 12.1 Create branch `align-wrapper-specs-fixes` in `hull-core` from `main` after the last wrapper merge of group 11. Run the six plans of design D2.
+- [x] 12.1 Create branch `align-wrapper-specs-fixes` in `hull-core` from `main` after the last wrapper merge of group 11. Run the six plans of design D2.
 
   Verify that each plan lists only the two `range` items of D2, and keep their `requirement work:` lines for the record.
-- [ ] 12.2 Write the subsection "Fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D11). It holds:
+- [x] 12.2 Write the subsection "Fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D11). It holds:
   - the findings and the decision list of 10.2;
   - the reference texts;
   - the tool fix, with both selector outputs of 10.7 and the departure of `90397ea` from D9;
@@ -279,10 +279,10 @@ Each task verifies that:
   Verify that:
   - the subsection names every own requirement removed, split or added, every exception reason edited, and every wrapper subsection;
   - `git diff --check` passes.
-- [ ] 12.3 Update the shared memory. `status.md` states that the fixes merged. In `open-items.md`, step 2 of "Next reference tag" names the fixes and their record.
+- [x] 12.3 Update the shared memory. `status.md` states that the fixes merged. In `open-items.md`, step 2 of "Next reference tag" names the fixes and their record.
 
   Verify that the memory names no person other than "the user" or "the operator", and holds no email, credential, token or account detail.
-- [ ] 12.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
+- [x] 12.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
 
   Verify that:
   - every selected check passes;

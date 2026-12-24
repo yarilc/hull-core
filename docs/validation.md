@@ -455,6 +455,249 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 
 `share-runtime-cases` follows; the tag gate of design D8 runs again on the commit to tag. `check specs` stays red against `hull-ref-22` until the `hull-ref-23` adoptions.
 
+### Fixes after verification (2026-12-24)
+
+The verification of 2026-12-23 found five problems: copies of product requirements under other titles in the own capabilities of `hull-opal`, `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate`; a scenario false for the wrappers in `container-launcher` "Transparent invocation and terminal handling"; the `network-egress` title "Runtime modes with an offline default" false for the wrappers; no own statement of the image entrypoint and home in `hull-amber` and `hull-jade`; and the unrecorded `tools/legacy-names.py` fix in commit `90397ea`, which departed from design D9. Branch `align-wrapper-specs-fixes-reference` carried the planning update, the reference texts and the tool fix into `main`; branch `align-wrapper-specs-fixes` carried the acceptance, this record and the shared memory.
+
+**Reference texts.**
+
+- `container-launcher` "Transparent invocation and terminal handling": the body states that the wrapper preserves stdin and allocates a TTY only when stdin and stdout are terminals; the "Shell invocation" scenario states that `--hull-shell` passes the remaining arguments and input to Bash unchanged and returns Bash's exit status; "Guarded pipeline and terminal" names signals and exit status.
+- `network-egress`: the requirement "Runtime modes with an offline default" is renamed "Runtime modes with a profile default". Its text is unchanged.
+- `wrapper-spec-alignment` "A wrapper's own capability holds only its agent's rules" forbids restatement under any title or wording and adds the scenarios "Restatement under another title" and "Same rule in several wrappers".
+- `container-launcher` "Approval bypass preference validation": a profile's approval-bypass variable accepts `0`, `1`, `true`, `false`, `yes`, `no` and empty, case-insensitively; other values fail first. Enabled affects only application approvals, never shell mode or qualification probes, and changes no mounts, forwarding, delegation or hardening. Help documents it.
+- `container-launcher` "Launch verification boundaries are documented": wrapper help explains the absolute Unix `CONTAINER_HOST` path beyond `/`, one-record launch verification with no terminator or one final LF, and extra records stopping startup; `docs/linux.md` states the endpoint rule.
+- `container-launcher` "Workspace-index container names": the prefix comes from the physical launch directory with sanitization and fallback; running and stopped containers are listed; the first candidate starts above the highest one-to-nine-digit decimal suffix; other suffixes are ignored; a listing failure stops startup.
+- `container-launcher` "Owned container identity evidence": a private creation record holds one full 64-character hexadecimal ID and at most one final LF; malformed, empty or extra records authorize no removal; removal targets only a verified owned ID, never a name; create diagnostics stay separate from the ID.
+- `container-launcher` "Interrupted creation reconciliation": a handled signal during creation cancels the client within the shutdown budget and recovers a container from the validated record, create output, then ownership label; it removes only that verified container, never starts or retries the application, reports unresolved creation, and claims no engine cancellation.
+- `network-egress` "Other provider upstreams need named profiles": provider mode admits only the selected profile's hosts; other upstreams, endpoints and gateways need separately named, approved profiles; a base profile cannot be extended in place; writable settings, keys and extensions add no hosts; browser callbacks open no port or host-network exception.
+- `shared-launcher` "Agent session settings win over toolchain variables": the launcher core applies the agent part's fixed session settings after toolchain and forwarded variables, so those settings keep their values; a toolchain recipe does not override them.
+
+**Decision list of 10.2.** Every requirement of the six wrappers' own capabilities has one decision: `agent rule` (kept), `restatement` (removed; the named product requirement applies), `split` (shared part removed; only the agent part stays), or `shared` (the reference adds the named requirement and the copy is removed).
+
+- **hull-opal**
+  - `rovo-dev-wrapper` "Rovo Dev command dispatch" — **agent rule**: Rovo Dev's own command dispatch (`acli rovodev`, explicit `run`, native `--yolo`) and argument forwarding are agent rules.
+  - `rovo-dev-wrapper` "Managed Rovo Dev approval preference" — **split**: The generic setup default, preference precedence and boolean validation are product rules; keep only Rovo Dev's `HULL_OPAL_YOLO` effect on its native approval flag. Product: `container-setup/Optional authority requires deliberate selection`; `container-setup/Persistent non-secret managed launch preferences`; `container-launcher/Approval bypass preference validation`.
+  - `rovo-dev-wrapper` "Scope of Rovo Dev YOLO mode" — **split**: The outer isolation and network boundary is a product rule; keep Rovo Dev's native permission-flag scope and tool permission behavior. Product: `container-isolation/Shell options do not weaken the network boundary`.
+  - `rovo-dev-wrapper` "Reproducible native CLI installation" — **agent rule**: The ACLI artifact, per-architecture checksums, clean image home and absent OpenSpec are Rovo Dev's image identity rules.
+  - `rovo-dev-wrapper` "Private Rovo Dev state" — **agent rule**: The `.rovodev`, `.config/acli` and executable `.local/share/acli` paths and options are Rovo Dev state rules.
+  - `rovo-dev-wrapper` "Skills integration" — **restatement**: Shared core owns the read-only global-skills opt-in and the workspace mount owns repository skills. Product: `storage-classes/Centralized read-only global skills opt-in`; `workspace-mounts/Default workspace mount`.
+  - `rovo-dev-wrapper` "Shared isolation boundary" — **restatement**: The shared isolation, hardening, budget and owned-cleanup rules are product requirements. Product: `container-isolation/Agent containers drop all capabilities and privilege gains`; `container-isolation/Read-only system and caller identity`; `container-launcher/Owned container lifecycle`.
+  - `rovo-dev-wrapper` "Restricted provider networking" — **agent rule**: The `rovodev-account` profile host list and destination policy are Rovo Dev's own provider rules.
+  - `rovo-dev-wrapper` "Diagnostic spike confidentiality" — **agent rule**: The Rovo Dev diagnostic spike and its confidentiality behavior belong to the wrapper's own tool.
+  - `rovo-dev-wrapper` "Static rendered management help" — **restatement**: Static rendered help, agent help text and side-effect-free help are product requirements. Product: `wrapper-help/Single rendered help source`; `wrapper-help/Help without prerequisites`; `shared-launcher/Static agent help text`; `container-launcher/Side effect free wrapper help`.
+  - `rovo-dev-wrapper` "Runtime image entrypoint and home" — **agent rule**: The `acli` image entrypoint, `/hull-home` and Rovo Dev config path are agent-specific image rules.
+- **hull-amber**
+  - `claude-wrapper` "Independent approvals" — **split**: The outer boundary and delegation refusal are product rules and preference validation is a shared behavior; keep only Claude's `HULL_AMBER_YOLO` flag and native-argument behavior. Product: `container-isolation/Shell options do not weaken the network boundary`; `container-launcher/Leftover delegation opt-in is refused`; `container-launcher/Approval bypass preference validation`.
+  - `claude-wrapper` "Separate Claude authentication profiles" — **split**: The rule that other upstreams and optional integrations need named profiles is shared; keep Claude's `anthropic-api`, `anthropic-account` hosts and credential rules. Product: `network-egress/Other provider upstreams need named profiles`; `network-egress/Exact destination enforcement outside the agent`.
+  - `claude-wrapper` "Authenticated account-profile reduction evidence" — **agent rule**: Claude's authenticated account-profile host-reduction validation workflow is an agent rule.
+- **hull-cobalt**
+  - `agent-authentication` "Desktop independent account login" — **agent rule**: Antigravity's remote account sign-in flow and setup integration are agent rules.
+  - `agent-authentication` "Persistent credentials and logout" — **agent rule**: Antigravity's token files, logout and earlier keyring behavior are agent rules.
+  - `agent-authentication` "Explicit API key forwarding" — **agent rule**: Antigravity's `GEMINI_API_KEY` and `modelProvider` behavior are agent rules.
+  - `agent-authentication` "Antigravity tools under the outer boundary" — **agent rule**: Antigravity's TUI, tools, language server and Bubblewrap sandbox are agent-specific components.
+  - `agent-authentication` "Separate Google account and Gemini API profiles" — **agent rule**: The `google-account` and `gemini-api` profile inventories and hosts are Antigravity's agent rules.
+  - `agent-authentication` "Other upstreams need named profiles" — **shared**: The rule that other upstreams need named protected profiles and writable settings cannot add hosts is shared behavior absent from the reference. Product: `network-egress/Other provider upstreams need named profiles`.
+  - `agent-authentication` "Measured Google account hosts" — **agent rule**: The measured Antigravity account host inventory is agent-specific.
+  - `agent-authentication` "Profile-scoped telemetry exception" — **agent rule**: Antigravity's `play.googleapis.com` telemetry exception is agent-specific.
+  - `agent-authentication` "Antigravity session settings from the agent part" — **split**: The ordering and forwarded-variable protection are shared rules; keep Antigravity's entrypoint, fixed settings, unset variable, YOLO argument and temporary-storage declaration. Product: `shared-launcher/Agent session settings win over toolchain variables`; `container-launcher/Extra variables forwarded by name`.
+  - `agent-authentication` "Antigravity session settings win over toolchain variables" — **shared**: The precedence of agent fixed settings over toolchain variables is shared behavior absent from the reference. Product: `shared-launcher/Agent session settings win over toolchain variables`.
+  - `container-session` "Explicit network mode admission" — **restatement**: The profile default mode, setup refusal and dedicated entry points are product requirements. Product: `network-egress/Runtime modes with a profile default`; `container-launcher/Missing offline installation directs to setup`.
+  - `container-session` "Session environment is fixed by the launcher" — **restatement**: The session environment forwarding rules are stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "Shell mode passes its arguments" — **restatement**: `--hull-shell` running Bash with the remaining arguments is stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`.
+  - `container-session` "Session name and init process" — **restatement**: `CONTAINER_NAME`, `--init` and stdin from `/dev/null` are stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Read-only engine queries are bounded" — **restatement**: The bounded read-only engine query rule is stated by the product requirement. Product: `container-launcher/Verified launch engine`.
+  - `container-session` "First-user setup guidance" — **restatement**: The first-user setup and migration documentation rules are stated by the product requirement. Product: `container-launcher/First-user setup and migration guidance`.
+  - `container-session` "Preserve Podman verification response boundaries" — **restatement**: The single-record response, terminator and CR rules are stated by the product requirement. Product: `container-launcher/Single-record launch verification response`.
+  - `container-session` "Document verification input boundaries" — **shared**: Documentation of the absolute Unix endpoint and one-record verification rules is shared behavior absent from the reference. Product: `container-launcher/Launch verification boundaries are documented`.
+  - `container-session` "Case-insensitive YOLO environment values" — **split**: Boolean validation, shell and probe exclusion, documentation and the boundary are shared rules; keep only `HULL_COBALT_YOLO` adding Antigravity's native approval flag and native-argument behavior. Product: `container-launcher/Approval bypass preference validation`; `container-isolation/Shell options do not weaken the network boundary`; `container-launcher/Leftover delegation opt-in is refused`.
+  - `container-session` "Official CLI and compatible Linux runtime" — **agent rule**: The official Antigravity CLI artifact, architecture and base compatibility are agent image rules.
+  - `container-session` "Complete documented toolset" — **agent rule**: Antigravity's image dependencies and absence of D-Bus/keyring are agent image rules.
+  - `container-session` "Image managed upgrades" — **agent rule**: Antigravity's automatic update disablement and rebuild checksum policy are agent image rules.
+  - `container-session` "Release artifact download honors the opt-in host CA" — **agent rule**: The Antigravity release artifact's build-CA trust and SHA-512 verification are agent image rules.
+- **hull-jade**
+  - `container-session` "Allocate directory-based names from all containers" — **shared**: Workspace-index enumeration from physical launch paths, stopped containers and bounded decimal suffixes is shared behavior absent from the reference. Product: `container-launcher/Workspace-index container names`.
+  - `container-session` "Reserve session names atomically" — **restatement**: Atomic workspace-index reservation, bounded collision retry and not replacing existing containers are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/A released name is created once more`; `container-launcher/Workspace-index container names`.
+  - `container-session` "Restrict cleanup to the owned container" — **restatement**: Owned-only cleanup, preserved status and cleanup failure reporting are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/Bounded session shutdown`; `container-launcher/Owned container identity evidence`.
+  - `container-session` "Forward handled signals with bounded shutdown" — **restatement**: Signal forwarding, the 20-second deadline, graceful exit allowance and signal statuses are stated by the product requirements. Product: `container-launcher/Bounded session shutdown`; `container-launcher/Signals reach the session once`.
+  - `container-session` "Preserve session exit status" — **restatement**: Propagating application exit status including 125 and preserving it through cleanup are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/Bounded session shutdown`.
+  - `container-session` "Select terminal mode from caller streams" — **restatement**: Forwarding stdin and allocating a TTY only when stdin and stdout are terminals are stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`.
+  - `container-session` "Document session behavior" — **restatement**: The documented session I/O, shutdown, first-user and qualification behavior is covered by the product documentation rules. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Shutdown prerequisite and user guidance`; `container-launcher/First-user setup and migration guidance`.
+  - `container-session` "Case-insensitive YOLO environment values" — **split**: Boolean validation, shell and probe exclusion, documentation and the boundary are shared rules; keep only `HULL_JADE_YOLO` adding `--yolo` and native-argument behavior. Product: `container-launcher/Approval bypass preference validation`; `container-isolation/Shell options do not weaken the network boundary`; `container-launcher/Leftover delegation opt-in is refused`.
+  - `container-session` "Bound interrupted container creation" — **shared**: Bounded creation-client cancellation and evidence-ordered recovery are shared behavior absent from the reference. Product: `container-launcher/Interrupted creation reconciliation`; `container-launcher/Bounded session shutdown`; `container-launcher/Owned container lifecycle`.
+  - `container-session` "Explicit network mode admission" — **restatement**: The profile default mode, setup refusal and dedicated entry points are product requirements. Product: `network-egress/Runtime modes with a profile default`; `container-launcher/Missing offline installation directs to setup`.
+  - `container-session` "Name collisions are confirmed by ownership" — **restatement**: Treating an own labeled container behind a failed create as owned and not a collision is stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Interrupted creation is recovered by ownership label" — **shared**: Recovering interrupted creation by the session ownership label is shared behavior captured with the creation-reconciliation rule. Product: `container-launcher/Interrupted creation reconciliation`.
+  - `container-session` "Session environment is fixed by the launcher" — **restatement**: The session environment forwarding rules are stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "Shell mode passes its arguments" — **restatement**: `--hull-shell` running Bash with the remaining arguments is stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`.
+  - `container-session` "Session name and init process" — **restatement**: `CONTAINER_NAME`, `--init` and stdin from `/dev/null` are stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Read-only engine queries are bounded" — **restatement**: The bounded read-only engine query rule is stated by the product requirement. Product: `container-launcher/Verified launch engine`.
+  - `container-session` "First-user setup guidance" — **restatement**: The first-user setup and migration documentation rules are stated by the product requirement. Product: `container-launcher/First-user setup and migration guidance`.
+  - `container-session` "Local or explicit same-host Unix execution" — **restatement**: Supported launch contexts and rejected endpoints are stated by the product requirement. Product: `container-launcher/Supported launch contexts`.
+  - `container-session` "Preserve Podman verification response boundaries" — **restatement**: The single-record response, terminator and CR rules are stated by the product requirement. Product: `container-launcher/Single-record launch verification response`.
+  - `container-session` "Document verification input boundaries" — **shared**: Documentation of the absolute Unix endpoint and one-record verification rules is shared behavior absent from the reference. Product: `container-launcher/Launch verification boundaries are documented`.
+  - `container-session` "Codex native sandbox under the outer boundary" — **agent rule**: Codex's protected sandbox overrides and embedded-mode arguments are agent rules.
+  - `container-session` "Separate OpenAI authentication profiles" — **split**: The rule that other upstreams need named profiles and browser callbacks publish no port is shared; keep OpenAI's profile hosts, credential and extension behavior. Product: `network-egress/Other provider upstreams need named profiles`; `network-egress/Exact destination enforcement outside the agent`.
+  - `container-session` "Protected Codex arguments by mode" — **agent rule**: Codex's mode-specific protected arguments and provider overrides are agent rules.
+- **hull-quartz**
+  - `container-session` "Atomic bounded name reservation" — **restatement**: Atomic workspace-index reservation, bounded collision retries, suffix enumeration and not replacing existing containers are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/A released name is created once more`; `container-launcher/Workspace-index container names`.
+  - `container-session` "Private owned container identity" — **shared**: The private creation record, validated owned ID and verified-ID-only destruction are shared behavior absent from the reference. Product: `container-launcher/Owned container identity evidence`.
+  - `container-session` "Input and exit-code transparency" — **restatement**: Stdin preservation, terminal selection, exit status including 125 and cleanup status behavior are stated by the product requirements. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Owned container lifecycle`; `container-launcher/Bounded session shutdown`.
+  - `container-session` "First-signal bounded attached shutdown" — **restatement**: Signal forwarding, the first-signal status, 20-second deadline and bounded cleanup are stated by the product requirements. Product: `container-launcher/Bounded session shutdown`; `container-launcher/Signals reach the session once`.
+  - `container-session` "Interrupted creation has finite reconciliation" — **shared**: Bounded creation-client termination and evidence-ordered owned recovery are shared behavior absent from the reference. Product: `container-launcher/Interrupted creation reconciliation`; `container-launcher/Bounded session shutdown`; `container-launcher/Owned container lifecycle`.
+  - `container-session` "Explicit network mode admission" — **restatement**: The profile default mode, setup refusal and dedicated entry points are product requirements. Product: `network-egress/Runtime modes with a profile default`; `container-launcher/Missing offline installation directs to setup`.
+  - `container-session` "Name collisions are confirmed by ownership" — **restatement**: Treating an own labeled container behind a failed create as owned and not a collision is stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Interrupted creation is recovered by ownership label" — **shared**: Recovering interrupted creation by the session ownership label is shared behavior captured with the creation-reconciliation rule. Product: `container-launcher/Interrupted creation reconciliation`.
+  - `container-session` "Session environment is fixed by the launcher" — **restatement**: The session environment forwarding rules are stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "Session name and init process" — **restatement**: `CONTAINER_NAME`, `--init` and stdin from `/dev/null` are stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Read-only engine queries are bounded" — **restatement**: The bounded read-only engine query rule is stated by the product requirement. Product: `container-launcher/Verified launch engine`.
+  - `container-session` "First-user setup guidance" — **restatement**: The first-user setup and migration documentation rules are stated by the product requirement. Product: `container-launcher/First-user setup and migration guidance`.
+  - `container-session` "Dedicated container home" — **restatement**: The per-session `/hull-home`, state, guest-cache, global-skills and temporary-storage rules are stated by the product requirements. Product: `persistent-state/Shared state by default`; `persistent-state/Explicit isolated application home`; `persistent-state/Read-only state`; `storage-classes/Project- and state-scoped agent-writable guest cache`; `storage-classes/Centralized read-only global skills opt-in`; `container-isolation/Ephemeral constrained temporary storage`.
+  - `container-session` "Provider credentials follow the selected provider" — **agent rule**: Pi's `HULL_QUARTZ_PROVIDER` selection, provider variable sets and pinned CLI metadata are agent rules.
+  - `container-session` "Exposure controls are documented" — **split**: Side-effect-free help and provider-host documentation are product rules; keep Pi's own provider, extra-variable, opt-in and catalog documentation and desktop forwarding. Product: `container-launcher/Side effect free wrapper help`; `network-egress/Provider access for remote inference`.
+  - `container-session` "Pi has no approval layer to bypass" — **split**: Boolean validation, shell and probe exclusion and boundary behavior are shared rules; keep Pi's no-approval-layer notice, unchanged engine arguments and documentation rule. Product: `container-launcher/Approval bypass preference validation`; `container-isolation/Shell options do not weaken the network boundary`.
+  - `container-session` "Pi tools and extensions under the outer boundary" — **agent rule**: Pi's TUI, tools, extensions and skills under the guard are agent-specific components.
+  - `container-session` "Unified Pi provider profile" — **agent rule**: Pi's single `pi` provider profile and host inventory are agent rules.
+  - `container-session` "Other upstreams need named profiles" — **shared**: The rule that other upstreams need named protected profiles and writable settings cannot add hosts is shared behavior absent from the reference. Product: `network-egress/Other provider upstreams need named profiles`.
+  - `container-session` "Image with the common toolset" — **agent rule**: Pi's runtime image, common toolset and `pi` entrypoint are agent image rules.
+  - `container-session` "Pi session settings from the agent part" — **split**: Ordering, forwarded-variable protection and precedence are shared rules; keep Pi's `.version`, `PI_VERSION` and `PI_OFFLINE`/`PI_SKIP_VERSION_CHECK`/`PI_TELEMETRY` settings. Product: `shared-launcher/Agent session settings win over toolchain variables`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "Pi session settings win over toolchain variables" — **shared**: The precedence of agent fixed settings over toolchain variables is shared behavior absent from the reference. Product: `shared-launcher/Agent session settings win over toolchain variables`.
+- **hull-slate**
+  - `container-session` "Checked bounded name reservation" — **restatement**: Atomic workspace-index reservation, bounded collision retries, suffix enumeration and not replacing existing containers are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/A released name is created once more`; `container-launcher/Workspace-index container names`.
+  - `container-session` "Owned identity and creation diagnostics" — **shared**: The private creation record, validated owned ID and create-diagnostic capture are shared behavior absent from the reference. Product: `container-launcher/Owned container identity evidence`.
+  - `container-session` "Input and terminal attachment" — **restatement**: Forwarding stdin, allocating a TTY only when stdin and stdout are terminals and preserving EOF are stated by the product requirement. Product: `container-launcher/Transparent invocation and terminal handling`.
+  - `container-session` "Application and interruption statuses" — **restatement**: Application exit status including 125, signal forwarding, statuses and cleanup preservation are stated by the product requirements. Product: `container-launcher/Owned container lifecycle`; `container-launcher/Bounded session shutdown`; `container-launcher/Signals reach the session once`.
+  - `container-session` "Bounded owned shutdown and reconciliation" — **restatement**: The 20-second shutdown budget, bounded calls, recovery and unresolved reporting are stated by the product requirements. Product: `container-launcher/Bounded session shutdown`; `container-launcher/Owned container lifecycle`; `container-launcher/Interrupted creation reconciliation`.
+  - `container-session` "Common label namespace" — **agent rule**: OpenCode's `io.hull-slate.session` label, absent other labels and rejection of earlier `io.opencode.*` labels are agent-specific label rules.
+  - `container-session` "Explicit network mode admission" — **restatement**: The profile default mode, setup refusal and dedicated entry points are product requirements. Product: `network-egress/Runtime modes with a profile default`; `container-launcher/Missing offline installation directs to setup`.
+  - `container-session` "Name collisions are confirmed by ownership" — **restatement**: Treating an own labeled container behind a failed create as owned and not a collision is stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Session name and init process" — **restatement**: `CONTAINER_NAME`, `--init` and stdin from `/dev/null` are stated by the product requirement. Product: `container-launcher/Owned container lifecycle`.
+  - `container-session` "Read-only engine queries are bounded" — **restatement**: The bounded read-only engine query rule is stated by the product requirement. Product: `container-launcher/Verified launch engine`.
+  - `container-session` "First-user setup guidance" — **restatement**: The first-user setup and migration documentation rules are stated by the product requirement. Product: `container-launcher/First-user setup and migration guidance`.
+  - `container-session` "Consistent effective HOME and XDG layout" — **split**: Shared home, state, cache, scratch and temporary-storage behavior are product rules; keep OpenCode's four XDG bases, fixed host OpenCode directories and `HULL_SLATE_CONFIG_DIR` layout. Product: `persistent-state/Shared state by default`; `persistent-state/Explicit isolated application home`; `persistent-state/Read-only state`; `storage-classes/Project- and state-scoped agent-writable guest cache`; `container-isolation/Ephemeral constrained temporary storage`.
+  - `container-session` "Physical bind paths and integration boundaries" — **split**: Physical workspace and state bind sources and the current directory are product rules; keep OpenCode's host-writable directories and opted-in integrations. Product: `workspace-mounts/Default workspace mount`; `workspace-mounts/Launch directory is the working directory`; `persistent-state/Resolved state paths and isolation scope`.
+  - `container-session` "Explicit environment allowlist without credential arguments" — **split**: Generic environment, proxy, identity and extra-variable allowlist rules are product rules; keep OpenCode's native variables, selected provider credential and by-name forwarding. Product: `container-launcher/Transparent invocation and terminal handling`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "Optional integrations require exact opt-in" — **split**: The shared `.agents` opt-in is a product rule; keep OpenCode's `/etc/opencode` system-config exact opt-in and missing-directory refusal. Product: `storage-classes/Centralized read-only global skills opt-in`.
+  - `container-session` "Provider credentials follow the selected provider" — **agent rule**: OpenCode's `HULL_SLATE_PROVIDER` selection, provider variable sets and pinned CLI metadata are agent rules; the first record's Pi wording was a copy error.
+  - `container-session` "Exposure controls are documented" — **split**: Side-effect-free help and provider-host documentation are product rules; keep OpenCode's own provider, extra-variable, opt-in, package and Windows documentation. Product: `container-launcher/Side effect free wrapper help`; `network-egress/Provider access for remote inference`.
+  - `container-session` "YOLO switch" — **split**: Boolean validation, shell and probe exclusion and the rule that the switch changes no mounts, forwarding, delegation or hardening are shared; keep OpenCode's permission configuration and host-config conflict rule. Product: `container-launcher/Approval bypass preference validation`; `container-isolation/Shell options do not weaken the network boundary`.
+  - `container-session` "OpenCode local services and tools under the outer boundary" — **agent rule**: OpenTUI, the local OpenCode server, LSP, plugins and local MCP servers are agent-specific components.
+  - `container-session` "Separate OpenCode provider profiles" — **agent rule**: OpenCode's `opencode` provider profile and host inventory are agent rules.
+  - `container-session` "Other upstreams need named profiles" — **shared**: The rule that other upstreams need named protected profiles and writable settings cannot add hosts is shared behavior absent from the reference. Product: `network-egress/Other provider upstreams need named profiles`.
+  - `container-session` "Generic image with the common toolset" — **agent rule**: OpenCode's generic runtime image, toolset and `opencode` entrypoint are agent image rules.
+  - `container-session` "OpenCode XDG bases from the agent part" — **agent rule**: OpenCode's fixed XDG bases and the reserved variable names are agent rules.
+  - `container-session` "OpenCode restricted settings from the agent part" — **split**: Agent-setting precedence and skipped forwarded names are shared rules; keep OpenCode's `OPENCODE_DISABLE_*` values and absence of removed v1 switches. Product: `shared-launcher/Agent session settings win over toolchain variables`; `container-launcher/Extra variables forwarded by name`.
+  - `container-session` "OpenCode native variables from the agent part" — **agent rule**: OpenCode's native variable allowlist, removed v1 names and unrestricted-only switches are agent rules.
+  - `container-session` "OpenCode standalone server mode from the agent part" — **agent rule**: OpenCode's `--standalone` argument selection is an agent rule.
+
+**Own entrypoint requirements.** `hull-opal` already had `rovo-dev-wrapper` "Runtime image entrypoint and home"; it was reviewed and its exception reason names it. The same requirement was added to `hull-amber` `claude-wrapper`, `hull-cobalt` `container-session`, `hull-jade` `container-session`, `hull-quartz` `container-session` and `hull-slate` `container-session`, each stating its `Containerfile` entrypoint, `/hull-home` and profile configuration path.
+
+**Exception reasons edited.** In every wrapper, `container-launcher` "Offline is the default runtime mode" names "Runtime modes with a profile default"; `runtime-image` "The runtime image starts Bash" names the wrapper's "Runtime image entrypoint and home" requirement.
+
+**Tool fix.** `tools/legacy-names.py` narrows the old-option citation to `an operator runs \`hull-`; `tests/test_legacy_names.py` gains `test_container_launcher_citation_matches_wrapper_scenario_and_reports_another_line`, which cites a wrapper-named scenario line and reports another line of the same spec naming `--container-setup`. Commit `90397ea` stays in history; it edited `tools/legacy-names.py` on `main` outside a branch and before a task record, a departure from design D9 recorded here.
+
+Selector output for the reference branch (`10.7`), with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```
+14 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_legacy_names test_parity
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_legacy_names.py tools/legacy-names.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+  openspec validate container-launcher --strict --type spec
+  openspec validate network-egress --strict --type spec
+  openspec validate shared-launcher --strict --type spec
+  openspec validate wrapper-spec-alignment --strict --type spec
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+Selector output for commit `90397ea` (`10.7`), with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```
+1 changed path since 6b5eb05 to 90397ea, tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_legacy_names
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tools/legacy-names.py
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+The reference branch ran `python3 -B tools/parallel_tests.py test_alignment test_legacy_names test_parity` (84 tests OK), and the Python 3.9.25 Rocky Linux 9 image compiled `tests/test_legacy_names.py` and `tools/legacy-names.py` with `COMPILE_OK`. The `90397ea` selector's unit command `python3 -B tools/parallel_tests.py test_legacy_names` passed (9 tests OK), and Python 3.9.25 compiled that commit's `tools/legacy-names.py` with `COMPILE_OK`. The per-spec `--strict --type spec` checks for `container-launcher` and `network-egress` exit 1 on `main` and on the branch alike for pre-existing long-requirement warnings; `openspec validate --specs` passes 43 specs, `openspec validate align-wrapper-specs --strict` is valid, and the archive dry run in a disposable clone reported `specsUpdated: false`.
+
+**Wrapper summaries.** Each wrapper branch `align-wrapper-specs-fixes` merged locally into its `main`; its record links follow.
+- `hull-opal`: 3 restatements removed, 0 shared-behavior copies removed, 2 splits, 6 agent rules kept; [subsection](https://github.com/yarilc/hull-opal/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+- `hull-amber`: 0 restatements removed, 0 shared-behavior copies removed, 2 splits, 1 agent rules kept; [subsection](https://github.com/yarilc/hull-amber/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+- `hull-cobalt`: 7 restatements removed, 3 shared-behavior copies removed, 2 splits, 11 agent rules kept; [subsection](https://github.com/yarilc/hull-cobalt/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+- `hull-jade`: 15 restatements removed, 4 shared-behavior copies removed, 2 splits, 2 agent rules kept; [subsection](https://github.com/yarilc/hull-jade/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+- `hull-quartz`: 10 restatements removed, 5 shared-behavior copies removed, 3 splits, 4 agent rules kept; [subsection](https://github.com/yarilc/hull-quartz/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+- `hull-slate`: 9 restatements removed, 2 shared-behavior copies removed, 7 splits, 8 agent rules kept; [subsection](https://github.com/yarilc/hull-slate/blob/main/docs/validation.md#fixes-after-verification-2026-12-24).
+
+**Final acceptance plans.** On `main` after the last wrapper merge, every plan lists only the two `range` items of design D2:
+
+- `hull-opal`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: different (range)
+  ```
+- `hull-amber`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+  ```
+- `hull-cobalt`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+  ```
+- `hull-jade`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+  ```
+- `hull-quartz`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+  ```
+- `hull-slate`:
+  ```
+  requirement work: 2
+    session-container-engine: Nested containers have no default task limit: missing (range)
+    session-container-engine: Nested engine defaults and PID-namespace-safe reconciliation: missing (range)
+  ```
+
+**Checks.**
+
+- `git diff --check`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py` and `python3 -I tools/legacy-names.py <wrapper>` for all six wrappers: passed.
+- `openspec validate --specs`: 43 passed, 0 failed. `openspec validate align-wrapper-specs --strict`: valid. The per-spec `--strict --type spec` baseline on `main` fails on the same pre-existing long-requirement warnings as the branch.
+- `python3 -B tools/parallel_tests.py test_alignment test_legacy_names test_parity`: 84 tests OK. `python3 -B tools/parallel_tests.py test_legacy_names` for `90397ea`: 9 tests OK. Python 3.9.25 in Rocky Linux 9 compiled the selected files with `COMPILE_OK`.
+- `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes-reference` and `refs/heads/align-wrapper-specs-fixes`: passed; each wrapper branch passed its privacy check.
+- Selector checks for this branch (`12.4`), with `map sha256` `a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e`:
+
+```
+5 changed paths since main (working tree), tier default
+Checks:
+  git diff --check
+  python3 -I tools/legacy-names.py
+  openspec validate align-wrapper-specs --strict
+map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
+```
+
+- The selected branch checks passed: `git diff --check`, `python3 -I tools/legacy-names.py` and `openspec validate align-wrapper-specs --strict` (valid); the branch privacy check passed. The archive verification on the reference branch reported `specsUpdated: false` (the change's deltas are already synced). All six wrapper repositories and `hull-core` are clean on `main` after the local merges; `.scratch/align-wrapper-specs/` is removed.
+
+
 ## Change `check-wrapper-spec-alignment` (2026-12-23)
 
 The change adds the requirement manifest and comparison check for the

@@ -7,6 +7,7 @@ launcher core run every wrapper; ``agent/launcher.sh`` and the agent image stay
 per agent and must agree with the profile.
 """
 from pathlib import Path
+import ast
 import re
 import json
 import shutil
@@ -23,7 +24,7 @@ import spec_alignment
 
 SHARED_DIRECTORIES = ('.github', 'network', 'setup', 'launcher')
 SHARED_TESTS = (
-    'tests/sandbox_profile.py', 'tests/test_alignment.py', 'tests/spec_alignment.py', 'tests/test_agent_profile.py',
+    'tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/test_alignment.py', 'tests/spec_alignment.py', 'tests/test_agent_profile.py',
     'tests/test_network_policy.py', 'tests/test_mux.py', 'tests/test_tls_client_hello.py',
     'tests/test_tls_proxy.py', 'tests/test_platform.py', 'tests/test_qualification.py',
     'tests/test_guard.py', 'tests/test_setup.py', 'tests/test_network_feasibility.py',
@@ -50,6 +51,7 @@ SHARED_TESTS = (
     'tests/test_launcher.py', 'tests/test_windows_bootstrap.py', 'tests/test_windows_enter.py',
     'tests/test_macos_launcher.py', 'tests/test_release_packaging.py',
     'tests/windows/shim_tests.ps1',
+    'tests/systemd-sample.x86_64.Containerfile', 'tests/systemd-sample.aarch64.Containerfile',
 )
 FIXTURE_FILES = 'tests/fixtures/'
 MANIFEST_FILE = 'openspec/reference-requirements.json'
@@ -118,8 +120,8 @@ def violations(root, identifiers):
 # Shared tests that may read the checkout's own profile: the profile view
 # itself, the checkout checks, and the qualification gate run through the
 # checkout's wrapper. Every other shared test uses the fixture profile.
-REAL_READERS = ('tests/sandbox_profile.py', 'tests/test_alignment.py', 'tests/test_agent_profile.py',
-                'tests/test_qualification.py')
+REAL_READERS = ('tests/sandbox_profile.py', 'tests/engine_runtime_cases.py', 'tests/test_alignment.py',
+                'tests/test_agent_profile.py', 'tests/test_qualification.py')
 REAL_NAMES = re.compile(r'\bREAL_(?:ROOT|PROFILE|WRAPPER|POLICY_FILE)\b|\breal_env\b')
 NEUTRAL_NAME = re.compile(r'\bHULL_[A-Z0-9_]+')
 
@@ -127,6 +129,26 @@ NEUTRAL_NAME = re.compile(r'\bHULL_[A-Z0-9_]+')
 def real_profile_readers(root):
     return [name for name in SHARED_TESTS if name.endswith('.py') and name not in REAL_READERS
             and REAL_NAMES.search((root / name).read_text())]
+
+
+def engine_runtime_case_problems(root):
+    """The checkout's test_runtime.py imports the shared engine cases and defines none."""
+    name = 'tests/test_runtime.py'
+    path = root / name
+    try:
+        tree = ast.parse(path.read_text())
+    except (OSError, SyntaxError) as error:
+        return [f'{name}: cannot read the shared engine cases import: {error}']
+    problems = []
+    imported = any(isinstance(node, ast.ImportFrom) and node.level == 0
+                   and node.module == 'engine_runtime_cases'
+                   and any(alias.name == 'SessionEngineTests' and alias.asname is None for alias in node.names)
+                   for node in tree.body)
+    if not imported:
+        problems.append(f'{name} must import SessionEngineTests from engine_runtime_cases')
+    if any(isinstance(node, ast.ClassDef) and node.name == 'SessionEngineTests' for node in ast.walk(tree)):
+        problems.append(f'{name} must not define its own SessionEngineTests; import the shared class')
+    return problems
 
 
 def neutral_collisions(root, prefix):
@@ -445,6 +467,28 @@ class SharedComponentAlignment(unittest.TestCase):
 
     def test_shared_tests_do_not_read_the_checkout_profile(self):
         self.assertEqual(real_profile_readers(ROOT), [])
+
+    def test_checkout_imports_the_shared_engine_cases(self):
+        self.assertEqual(engine_runtime_case_problems(ROOT), [])
+
+    def test_checkout_engine_case_definition_is_detected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory)
+            (copy / 'tests').mkdir()
+            original = (ROOT / 'tests/test_runtime.py').read_text()
+            target = copy / 'tests/test_runtime.py'
+            target.write_text(original)
+            self.assertEqual(engine_runtime_case_problems(copy), [])
+            import_line = 'from engine_runtime_cases import SessionEngineTests'
+            self.assertIn(import_line, original)
+            target.write_text(original.replace(import_line, '# removed', 1))
+            problems = engine_runtime_case_problems(copy)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn('tests/test_runtime.py', problems[0])
+            target.write_text(original + '\nclass SessionEngineTests(unittest.TestCase):\n    pass\n')
+            problems = engine_runtime_case_problems(copy)
+            self.assertEqual(len(problems), 1, problems)
+            self.assertIn('tests/test_runtime.py', problems[0])
 
     def test_checkout_profile_reader_is_detected(self):
         with tempfile.TemporaryDirectory() as directory:

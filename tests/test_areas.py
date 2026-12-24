@@ -389,6 +389,13 @@ class Scenarios(unittest.TestCase):
         self.assertEqual(selection['selections'], [])
         self.assertTrue(selection['whole_discovery'])
 
+    def test_shared_engine_cases_change(self):
+        selection = self.select(['tests/engine_runtime_cases.py'])
+        self.assertEqual(selection['unit'], ['test_runtime', 'test_update_check'])
+        self.assertEqual(selection['modes'], [''])
+        self.assertEqual(selection['selections'], [])
+        self.assertEqual(selection['prepare'], ['engine'])
+
     def test_new_top_level_file(self):
         selection = self.select(['NEWS.md'])
         self.assertEqual(selection['unmapped'], ['NEWS.md'])

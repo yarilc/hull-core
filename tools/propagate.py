@@ -753,10 +753,31 @@ def migration_notes(target):
             notes.append(f'{name} still describes a FUSE device for the session engine: name the TUN device and no '
                          f'FUSE device, as the reference\'s network contract does (docs/propagation.md, '
                          f'"{NATIVE_OVERLAY_SECTION}")')
+    runtime = target / 'tests/test_runtime.py'
+    if runtime.is_file():
+        try:
+            tree = ast.parse(runtime.read_text(errors='replace'))
+            imported = any(isinstance(node, ast.ImportFrom) and node.level == 0
+                           and node.module == 'engine_runtime_cases'
+                           and any(alias.name == 'SessionEngineTests' and alias.asname is None
+                                   for alias in node.names)
+                           for node in tree.body)
+            defined = any(isinstance(node, ast.ClassDef) and node.name == 'SessionEngineTests'
+                          for node in ast.walk(tree))
+        except SyntaxError:
+            imported, defined = False, False
+        if not imported or defined:
+            notes.append('tests/test_runtime.py: replace the own SessionEngineTests, and the helpers and sample '
+                         'pins that only it used, with from engine_runtime_cases import SessionEngineTests '
+                         '(docs/propagation.md, "First adoption with the shared engine cases")')
     runner = target / RUNNER
     if not runner.is_file():
         return notes
     text = runner.read_text(errors='replace')
+    if not all(name in text for name in ('HULL_TEST_ENGINE_SAMPLE', 'HULL_TEST_SYSTEMD_SAMPLE')):
+        notes.append(f'{RUNNER}: pass HULL_TEST_ENGINE_SAMPLE and HULL_TEST_SYSTEMD_SAMPLE to the runner '
+                     'container, as the reference\'s runner does (docs/propagation.md, "First adoption with '
+                     'the shared engine cases")')
     if '--shared' in runner_modes(target):
         notes.append(f'{RUNNER} still offers --shared: remove it, the checklist no longer names it')
     # The first pattern= of the --wrapper branch: on its line (case) or within the next three (if).

@@ -132,8 +132,9 @@ These files are per wrapper:
 
 Shared tests exercise the shared modules only with the fixture profiles; a
 shared test must not read this checkout's profile, except the checkout checks
-in `test_agent_profile.py`/`test_alignment.py` and the qualification gate run
-through the real wrapper in `test_qualification.py`.
+in `test_agent_profile.py`/`test_alignment.py`, the qualification gate run
+through the real wrapper in `test_qualification.py`, and the shared session
+engine runtime cases in `tests/engine_runtime_cases.py`.
 
 When a shared component needs a new agent-specific value, extend the profile
 schema in `network/agent_profile.py` here first. Then tag the result when its

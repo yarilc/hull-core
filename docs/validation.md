@@ -1,5 +1,120 @@
 # Validation record
 
+## Tag `hull-ref-23` (2026-12-24)
+
+`hull-ref-23` tags the shared work merged into `hull-core` `main` since
+`hull-ref-22` (`439f740`), starting from `main` `3f5ae01` on branch
+`release-hull-ref-23`. It carries:
+
+- `align-nested-task-limit` (`launcher/engine/containers.conf`,
+  `tests/test_engine.py`, `session-container-engine` spec);
+- `drop-unguarded-vsock-control` (`tests/test_guard.py`, `release-cycles` spec);
+- `check-wrapper-spec-alignment` (`tests/spec_alignment.py`,
+  `tests/test_alignment.py`, `tools/spec-classes.json`, `tools/propagate.py`,
+  `tools/parity.py`);
+- `align-wrapper-specs` (agent-neutral reference product specs and
+  `tools/legacy-names.py` citation fix);
+- `share-runtime-cases` (`tests/engine_runtime_cases.py`,
+  `tests/systemd-sample.{x86_64,aarch64}.Containerfile`);
+- `polish-align-wrapper-specs-followups` (`docs/templates/security.md.tmpl`,
+  `docs/security.md`, `tests/fake_podman.py`, `tests/test_launcher.py`,
+  `tests/test_render_docs.py`);
+- `share-common-runtime-tests` (`tests/common_runtime_cases.py`,
+  `tests/test_runtime.py`, `tests/test_alignment.py`, `tools/propagate.py`,
+  `tools/test-areas.json`).
+
+No active OpenSpec change exists under `openspec/changes/`. The branch adds
+this record, updates the tag list in `docs/propagation.md` (`hull-ref-1` to
+`hull-ref-23`), and updates the reference cell of `docs/network-contract.md`
+to `Reference (hull-ref-23, shared launcher core)`. None of those three
+files is in the wrappers' copied shared inventory.
+
+**Pre-tag gates.**
+- `hull-ref-12` peels to `48fa126e3ee389b7012e8659591aa3aa975ce750` both
+  locally and on `origin` (checked over HTTPS with `git ls-remote`).
+- `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` exited 0 for
+  all six wrappers, left every wrapper clean, reported **zero** `before`
+  requirement work, listed only the two `range` items of
+  `align-nested-task-limit` (`missing (range)` in five wrappers; second item
+  `different (range)` in `hull-opal`), printed `rendered docs: README.md,
+  docs/security.md, docs/toolchains.md`, and printed the `SessionEngineTests`,
+  `CommonRuntimeTests` and (where absent) `tests/run-runtime.sh` migration
+  lines.
+
+**Session.** Linux `aarch64`, host Python 3.11.2, workspace on `virtiofs`,
+rootless Podman server over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`) with
+cached `localhost/powershell:1.1.0`, `localhost/docgen:1.1.0`,
+`localhost/al2023-systemd:1.1.0` and Rocky Linux 9 `459155a169a0` (no registry
+access; `localhost/hull-core:latest` and the guard toolchain image absent in
+this session's engine). Two parallel subagents on a cheaper, faster model ran
+all 44 unit test modules in five groups (two workers per group, separate
+scratch directories and logs); every log was read directly.
+
+### Selector output (`--tag hull-ref-22`)
+
+```text
+114 changed paths since hull-ref-22 (working tree), tier tag
+Images:
+  localhost/hull-core:latest
+  localhost/hull-core-guard-toolchain:development
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py
+Lint:
+  bash tools/powershell.sh .
+  compile with Python 3.9 (Rocky 9 image): tests/common_runtime_cases.py tests/engine_runtime_cases.py tests/fake_podman.py tests/spec_alignment.py tests/test_alignment.py tests/test_areas.py tests/test_engine.py tests/test_guard.py tests/test_launcher.py tests/test_legacy_names.py tests/test_parity.py tests/test_propagate.py tests/test_render_docs.py tests/test_runtime.py tools/legacy-names.py tools/parity.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate container-isolation --strict --type spec
+  openspec validate container-launcher --strict --type spec
+  openspec validate container-setup --strict --type spec
+  openspec validate family-alignment --strict --type spec
+  openspec validate host-ca-trust --strict --type spec
+  openspec validate macos-launcher --strict --type spec
+  openspec validate network-egress --strict --type spec
+  openspec validate persistent-state --strict --type spec
+  openspec validate provider-mode-guidance --strict --type spec
+  openspec validate reference-propagation --strict --type spec
+  openspec validate release-cycles --strict --type spec
+  openspec validate runtime-image --strict --type spec
+  openspec validate session-container-engine --strict --type spec
+  openspec validate shared-launcher --strict --type spec
+  openspec validate toolchain-library --strict --type spec
+  openspec validate toolchain-state --strict --type spec
+  openspec validate upstream-update-check --strict --type spec
+  openspec validate windows-launcher --strict --type spec
+  openspec validate workspace-mounts --strict --type spec
+  openspec validate wrapper-spec-alignment --strict --type spec
+Runner modes:
+  bash tests/run-runtime.sh --qualification
+  bash tests/run-runtime.sh --wrapper
+  bash tests/run-runtime.sh
+  bash tests/run-runtime.sh --guard
+  bash tests/run-runtime.sh --network
+Manual:
+  on a Windows host, from hull-core: .\tools\windows-validate.ps1 -Checkout <the Windows checkout>, on Windows PowerShell 5.1
+map sha256 cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b
+```
+
+### Gate results
+
+| Check | Result |
+| --- | --- |
+| Full unit suite (44 modules, host Python 3.11.2) | 1,374 tests: 1,262 passed, 105 skipped, 5 failures, 2 errors. Group A1 (`test_alignment`, `test_render_docs`): 70 OK. Group A2 (`test_launcher`): 176 tests, 4 subtest failures (2 cases: `test_process_rlimit_step_wraps_the_entry_program` and `test_selinux_launch_labels_only_the_directories_it_creates`), 1 skipped. Group A3 (19 modules): 440 OK (56 skipped). Group B1 (12 modules): 426 OK (46 skipped). Group B2 (10 modules): 262 tests, 1 failure (`test_selinux_smoke_labels_only_its_disposable_workspace`) and 2 `EBADF` errors (`test_legacy_dispatcher_fails_closed_until_atomically_upgraded`, `test_unrelated_command_and_interrupted_update_leave_previous_release`) in `test_setup`, 2 skipped. Every failure and error is a known session-environment failure reproduced on `main` (see `polish-align-wrapper-specs-followups` and `Tag hull-ref-22`); zero regressions. |
+| `tools/powershell.sh .` (`localhost/powershell:1.1.0`) | PSScriptAnalyzer reported no findings; 78 shim cases, 0 failed. |
+| Python 3.9.25 (Rocky Linux 9 image `459155a169a0`) | All 17 selected Python files compiled cleanly (`PY39_COMPILE_OK 17`). |
+| Static checks | `git diff --check`, `git diff --check hull-ref-22 HEAD`, `tools/parity.py check block section` (`block`, `section`, `claude` aligned), `tools/render_docs.py --check`, `tools/legacy-names.py` and `tools/update-check.py inventory` all exited 0. |
+| OpenSpec specs | `openspec validate --specs`: 43 passed, 0 failed. Of the 20 selected specs, 10 passed `--strict --type spec` outright (`family-alignment`, `provider-mode-guidance`, `reference-propagation`, `release-cycles`, `runtime-image`, `shared-launcher`, `toolchain-state`, `upstream-update-check`, `workspace-mounts`, `wrapper-spec-alignment`) and the remaining 10 reported `errors=0` with only pre-existing >500-character requirement warnings. |
+| Runner modes (`--qualification`, `--wrapper`, default, `--guard`, `--network`) | Unavailable in this tagging session's engine (`localhost/hull-core:latest` and `localhost/hull-core-guard-toolchain:development` are absent and this engine lacks registry access). Real-engine 2-container coverage of `CommonRuntimeTests` (19 cases OK, 1 skipped), `RuntimeTests` (3 image cases OK) and `--wrapper` (183 tests, only the two known session SELinux subtests failed) ran in the change sessions for `share-common-runtime-tests`, `polish-align-wrapper-specs-followups` and `share-runtime-cases`; full modes and Windows PowerShell 5.1 remain pending for the next product release's WSL, Windows and macOS host runs. |
+
+No check that ran failed because of the changes since `hull-ref-22`. Annotated
+tag `hull-ref-23` goes on the `--no-ff` merge of `release-hull-ref-23` into
+`main`.
+
 ## Change `share-common-runtime-tests` (2026-12-24)
 
 The change moves the common runtime cases into `tests/common_runtime_cases.py`

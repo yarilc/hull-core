@@ -176,6 +176,23 @@ Updated: 2026-12-24
   branches remain pending; the eight affected provider cases rerun during the
   next product release's `tools/adoption-run.sh` host runs.
   [Change record](../../../docs/validation.md#change-fix-wrapper-netlog-runtime-cleanup-2026-12-24).
+- **`align-wrapper-specs` follow-ups:** `polish-align-wrapper-specs-followups`
+  (`skip_specs: true`) was verified with `openspec-verify-change`, archived
+  (`28dc2c9`) and merged locally with `--no-ff` on 2026-12-24 into `hull-core`
+  (`c4ed373`), `hull-cobalt` (`ae3ae82`), `hull-jade` (`857e4a2`) and
+  `hull-slate` (`d52a0f6`); `hull-amber`, `hull-opal` and `hull-quartz` stayed
+  untouched. `hull-core` corrects `docs/templates/security.md.tmpl` (and
+  re-renders `docs/security.md` with a `CHANGELOG.md` entry and a 7-checkout
+  verification test in `tests/test_render_docs.py`), adds `FAKE_NAME_LABELS`
+  and `test_container_under_a_pre_rename_prefix_is_left_untouched` in
+  `tests/fake_podman.py` / `tests/test_launcher.py` (with `docs/launcher-contract.md`
+  updated), renames the `container-session` YOLO titles in `hull-cobalt`
+  ("Antigravity YOLO flag") and `hull-jade` ("Codex YOLO flag"), and removes
+  stale service-socket and delegation wording in `hull-slate`
+  `container-session`. Every wrapper will render the fixed `docs/security.md`
+  when adopting `hull-ref-23`. User push, hosted CI and deletion of the four
+  merged branches remain pending.
+  [Change record](../../../docs/validation.md#change-polish-align-wrapper-specs-followups-2026-12-24).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

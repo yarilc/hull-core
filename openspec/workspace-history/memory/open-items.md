@@ -51,11 +51,13 @@ Windows or macOS use or add no information: record "Open items review
    [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
    [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
 4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
-   `share-runtime-cases`, `align-nested-task-limit` and
-   `drop-unguarded-vsock-control`.
-5. Each wrapper's adoption writes its `openspec/reference-requirements.json`
-   manifest, and `tests/test_alignment.py` turns the spec check on green in
-   wrapper CI.
+   `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
+   `align-nested-task-limit` and `drop-unguarded-vsock-control` (plus any
+   shared `RuntimeTests` change landed before tagging). Each wrapper's
+   `hull-ref-23` adoption renders the corrected `docs/security.md` tool
+   sentence (with its own `CHANGELOG.md` entry), writes its
+   `openspec/reference-requirements.json` manifest, and `tests/test_alignment.py`
+   turns the spec check on green in wrapper CI.
 
 ## Host runs of the next product release
 
@@ -121,3 +123,11 @@ record.
   judges and moves the shared cases before the next product release; no case
   moves in `share-runtime-cases`. Record:
   [Change `share-runtime-cases`](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+- **Low-priority polish deferred from `polish-align-wrapper-specs-followups`**:
+  drop redundant `ENV EDITOR=nano` / `VISUAL=nano` lines from the four
+  `Containerfile`s (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-opal`) and
+  corresponding `AGENTS.md` sentences at the next routine image maintenance
+  rebuild; review `hull-slate` `container-session` "Physical bind paths and
+  integration boundaries" against the four storage classes (guest cache and
+  scratch) and its generic "YOLO switch" title. Record:
+  [Change `polish-align-wrapper-specs-followups`](../../../docs/validation.md#change-polish-align-wrapper-specs-followups-2026-12-24).

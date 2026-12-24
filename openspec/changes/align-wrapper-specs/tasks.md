@@ -355,7 +355,7 @@ Each task verifies that:
 
 ## 15. Acceptance, record and memory of the warning fixes
 
-- [ ] 15.1 Create branch `align-wrapper-specs-warnings` in `hull-core` from `main` after the last wrapper merge of group 14. Run the six plans of design D2.
+- [x] 15.1 Create branch `align-wrapper-specs-warnings` in `hull-core` from `main` after the last wrapper merge of group 14. Run the six plans of design D2.
 
   Verify that each plan lists only the two `range` items of D2, and keep their `requirement work:` lines for the record.
 - [ ] 15.2 Write the subsection "Warning fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D12). It holds:

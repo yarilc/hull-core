@@ -173,6 +173,28 @@ default mode on WSL or the macOS Podman Machine, and in each wrapper's
 six wrapper adoptions take the shared module and follow "First adoption with
 the shared runtime cases" in `docs/propagation.md`.
 
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (26/26 tasks complete; `proposal.md`, `design.md`,
+`specs/reference-propagation/spec.md` and `.openspec.yaml` untouched since
+`70975c6`; 25 `CommonRuntimeTests` methods and 3 `RuntimeTests` image methods;
+74 runtime case map rows; zero agent or `hull-core` literals in
+`tests/common_runtime_cases.py`). Two parallel verification subagents on a
+cheaper, faster model independently re-ran `test_alignment` (55 OK),
+`test_propagate test_areas test_parity` (125 OK, 1 skipped),
+`test_adoption_run test_release_run test_runtime test_update_check` (104 OK, 38
+skipped), host and Rocky Linux 9 Python 3.9.25 compilation (`COMPILE_OK 6`),
+all six `propagate.py` dry runs, `render_docs.py --check`, `legacy-names.py`,
+`parity.py check block section`, `update-check.py inventory`,
+`openspec validate share-common-runtime-tests --strict` and `privacy.py check`;
+every log was read directly. The five `reference-propagation` deltas (two ADDED,
+three MODIFIED preserving all existing scenarios) synced into
+`openspec/specs/reference-propagation/spec.md` with block-by-block parity,
+passing `openspec validate reference-propagation --strict --type spec` and
+`openspec validate --specs` (43/43), and the change moved to
+`openspec/changes/archive/2026-12-24-share-common-runtime-tests/`.
+
 ## Change `polish-align-wrapper-specs-followups` (2026-12-24)
 
 **Cause and scope.** The follow-ups from the archive verification of

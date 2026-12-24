@@ -35,15 +35,21 @@ Windows or macOS use or add no information: record "Open items review
    remains open except `hull-jade`'s missing `nano`, recorded under Candidate
    changes; the `tools/legacy-names.py` old-option citation fix is in that
    record.
-3. `hull-ref-23` carries `check-wrapper-spec-alignment`,
+3. `share-runtime-cases` is merged locally into `hull-core` `main` with
+   `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit) and awaits
+   its archive before `hull-ref-23`. After each wrapper's `hull-ref-23`
+   adoption merges, a `hull-core` commit moves that wrapper's Alpine sample
+   locations in `tools/update-inputs.json` from `tests/test_runtime.py` to
+   `tests/engine_runtime_cases.py` and adds its copies of the two systemd
+   recipe locations (`hull-opal` adds both kinds), so
+   `python3 -I tools/update-check.py inventory` passes again.
+   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.
-4. Each wrapper's adoption writes its `openspec/reference-requirements.json`
+5. Each wrapper's adoption writes its `openspec/reference-requirements.json`
    manifest, and `tests/test_alignment.py` turns the spec check on green in
    wrapper CI.
-
-`share-runtime-cases` follows. Record:
-[Change `check-wrapper-spec-alignment`](../../../docs/validation.md#change-check-wrapper-spec-alignment-2026-12-23).
 
 ## Host runs of the next product release
 
@@ -100,3 +106,10 @@ record.
   maintenance change adds `nano` to the image recipe and removes the
   exception. Record:
   [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
+- **Shared `RuntimeTests` cases** (`hull-core`): the 74 `RuntimeTests` case
+  names across the seven repositories are classified in
+  [the runtime case map](../../../docs/launcher-test-map.md#runtime-cases)
+  (28 `shared`, 29 `shared (profile)`, 8 `image`, 9 `agent`). A later change
+  judges and moves the shared cases before the next product release; no case
+  moves in `share-runtime-cases`. Record:
+  [Change `share-runtime-cases`](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).

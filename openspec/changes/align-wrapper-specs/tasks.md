@@ -232,7 +232,7 @@ Each wrapper group follows the same four steps, A to D:
   - `openspec validate --specs` passes for all 43 specs;
   - each synced block equals its delta, and untouched blocks and their order are unchanged, by a script that rebuilds the main specs;
   - an archive of the change in a disposable clone under the scratch directory reports the specs already in sync.
-- [ ] 10.7 Run what `python3 -I tools/select-tests.py main` prints for the branch, and what `python3 -I tools/select-tests.py 6b5eb05 90397ea` prints for commit `90397ea`, its manual Python 3.9 compile included. Keep both outputs with their `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes-reference`. Commit, and merge into `main`.
+- [x] 10.7 Run what `python3 -I tools/select-tests.py main` prints for the branch, and what `python3 -I tools/select-tests.py 6b5eb05 90397ea` prints for commit `90397ea`, its manual Python 3.9 compile included. Keep both outputs with their `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes-reference`. Commit, and merge into `main`.
 
   Verify that:
   - every selected check and the privacy check pass;

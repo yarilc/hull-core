@@ -317,7 +317,7 @@ Each task verifies that:
   - `test_legacy_names` passes on the branch;
   - in a disposable clone under the scratch directory, the case fails with the `tools/legacy-names.py` of `90397ea`;
   - `python3 -I tools/legacy-names.py` passes in `hull-core` and on each of the six wrappers.
-- [ ] 13.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
+- [x] 13.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
 
   Verify that:
   - `openspec validate --specs` passes for all 43 specs;

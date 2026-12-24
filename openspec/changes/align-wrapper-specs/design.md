@@ -135,7 +135,7 @@ Each `extra` in a product capability is:
 - **left to the reference** when it states a shared behavior that the reference lacks. Group 2 adds it, and the wrapper takes the reference's text.
 
 In the wrapper's own capabilities:
-- a requirement that restates a product requirement is removed, and the product text applies;
+- a requirement that restates a product requirement is removed, and the product text applies. A restatement is judged by the behavior it states, not by its title or digest (D11);
 - a capability left with no requirement is deleted;
 - the remaining text keeps the wrapper's wording, because the check does not compare it.
 
@@ -209,6 +209,53 @@ The wrapper groups are independent once group 2 has merged. Separate sessions or
 - **Search in `hull-core`.** `docs/` and `tests/` are searched for each renamed reference title, for example in `docs/launcher-test-map.md`.
 - **Final acceptance.** All six plans run on `main` after the last wrapper merges. The record keeps their `requirement work:` lines.
 
+### D11. Fixes after the verification of 2026-12-23
+
+The verification of 2026-12-23 found that the merged work misses part of this change's own rules. The user asked to add the fixes of its critical and warning findings to this change (2026-12-23).
+
+**Findings.**
+- **Copies under other titles.** Own capabilities still restate product requirements. Step C removed only the requirements that have a product requirement's title or digest, so copies stay in `container-session` of `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate`, and in `rovo-dev-wrapper` of `hull-opal`. Examples:
+  - `hull-jade`'s "Session name and init process" repeats the `--init` and `CONTAINER_NAME` scenario of `container-launcher` "Owned container lifecycle";
+  - "First-user setup guidance", which `hull-amber` deleted as superseded, stays in four wrappers.
+- **A scenario false for the wrappers.** `container-launcher` "Transparent invocation and terminal handling" has the scenario "Shell invocation", which holds only where the application is Bash: with and without `--hull-shell`, an agent wrapper runs different programs. The body also lost the TTY rule, and the bootstrap's scenario lost signals and exit status.
+- **A title false for the wrappers.** The `network-egress` title "Runtime modes with an offline default" is false for every wrapper. Each profile declares authentication methods, so its default is `provider` (`default_mode` in `launcher/core.sh`).
+- **Entrypoints not stated.** `hull-amber`'s exception for `runtime-image` "The runtime image starts Bash" says that `claude-wrapper` states the image entrypoint, and it does not. `hull-amber` and `hull-jade` state their entrypoint nowhere, against the scenario "Behavior only the reference has".
+- **An unrecorded tool fix.** Commit `90397ea` changed `tools/legacy-names.py` on `main`, outside a branch, and its selector output is not recorded. Its citation matches any line of `container-launcher` that contains `` --container-setup` ``, and no test covers a wrapper's form.
+
+**Restatement test.** An own requirement restates a product requirement when a product requirement states the same behavior, whatever the title or the wording. A behavior that `launcher/`, `network/` or `setup/` implements is shared, so a requirement that states only such behavior is never an agent rule. Each own requirement of the six wrappers gets one decision, with its reason:
+- **agent rule**: it stays;
+- **restatement**: it is removed, and the decision names the product requirement that applies;
+- **split**: the shared part is removed, the agent's part stays as a requirement of its own, and the decision names the product requirement;
+- **shared behavior the reference lacks**: the reference adds it (D3, D5), each wrapper takes the reference's text, and the copies are removed.
+
+A title or a rule found in two or more wrappers' own capabilities is a shared-behavior candidate. It stays an agent rule only with the agent fact that makes it so. A session script under the scratch directory orders the review: for each own requirement it prints the product requirements with the most tokens in common, and it lists the titles that repeat across wrappers. Each requirement is still reviewed and decided by hand.
+
+**Reference texts.**
+- "Shell invocation" states what `--hull-shell` does in every wrapper: Bash receives the remaining arguments and input unchanged, and the wrapper returns Bash's exit status. The equivalence with an invocation without `--hull-shell` stays in `shared-launcher` "Common launcher interface", for a profile whose command is a shell.
+- The body of "Transparent invocation and terminal handling" states the TTY rule again, and "Guarded pipeline and terminal" names signals and exit status again.
+- "Runtime modes with an offline default" is renamed to "Runtime modes with a profile default".
+- `wrapper-spec-alignment` "A wrapper's own capability holds only its agent's rules" states that a restatement counts under any title or wording, with two scenarios.
+
+These texts reach `main` before any wrapper takes them, through the steps of group 2, and are synced early. Each wrapper takes them, so the plans again list only the two `range` items of D2.
+
+**Entrypoints.** Each wrapper's own capability states its image's entrypoint and home, as its `Containerfile` and profile set them. The new statements are `claude` in `hull-amber`'s `claude-wrapper` and `codex` in `hull-jade`'s `container-session`. The reason of each `runtime-image` "The runtime image starts Bash" entry names the requirement that states the entrypoint.
+
+**`tools/legacy-names.py`.**
+- The old-option citation is narrowed to `` an operator runs `hull- ``. That text matches the scenario line of "Old option names have no special meaning" in the reference and in every wrapper, so the citation "receives `--container-setup` as its argument" is needed again.
+- `tests/test_legacy_names.py` gains a case: a wrapper-named scenario line is cited, and another line of the same spec that names `--container-setup` is reported.
+- The fix goes on a branch. The record keeps the selector output of `90397ea` and of the fix, with the manual Python 3.9 compile that the selector lists.
+- `90397ea` stays in the history, and the record names its departure from D9.
+
+**Branches and records.**
+- **`hull-core`.**
+  - Branch `align-wrapper-specs-fixes-reference` carries the planning update, the reference texts and the tool fix. It merges before any wrapper starts.
+  - Branch `align-wrapper-specs-fixes` carries the acceptance, the record and the shared memory.
+- **Wrappers.** Each wrapper works on branch `align-wrapper-specs-fixes`.
+  - Its record "Spec alignment with the reference (2026-12-23)" gains a subsection "Fixes after verification (<date>)".
+  - The subsection lists the decisions applied, the requirements removed, split or added, the exception reasons edited, the entrypoint requirement and the checks.
+- **Checkboxes.** The checkbox rules of D9 hold.
+- **`hull-core` record.** The record "Change `align-wrapper-specs` (2026-12-23)" gains the same subsection. It holds the findings, the decision list, the texts, the tool fix, a summary of each wrapper, the final plans and the checks. The earlier summaries stay as written, and the subsection names what supersedes them.
+
 ## Risks / Trade-offs
 
 - [A wrong neutral text spreads to six wrappers] → The survey of group 1 reads all six wrappers before any text is written. The texts merge in `hull-core` before any wrapper copies them, and the change's verification reviews them once.
@@ -217,3 +264,4 @@ The wrapper groups are independent once group 2 has merged. Separate sessions or
 - [`check specs` stays red against `hull-ref-22` until the adoptions] → No automatic step runs it. `docs/propagation.md` and the shared memory state it. The plans are the measure until then.
 - [Hundreds of hand edits hide mistakes] → The plan is mechanical and lists every remaining item. Each record lists every exception, deletion and move, and the verification can sample them.
 - [The work spans many sessions] → Each wrapper group closes on its own, with its checks, record and merge. The shared memory names the groups that are still open.
+- [A check that compares titles and digests misses a copy, as step C's did] → The fixes judge each own requirement by its behavior (D11). The screening script only orders the review, each decision carries its reason, and the record keeps the list.

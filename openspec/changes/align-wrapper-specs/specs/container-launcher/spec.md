@@ -95,7 +95,7 @@ Different effective settings SHALL require new qualification evidence before app
 - **THEN** the previous report does not qualify the new enforcement configuration and startup requires a new successful gate
 
 ### Requirement: Transparent invocation and terminal handling
-The wrapper SHALL start the session's application with the selected mounts and identity, forward its arguments preserving order, spaces and empty values, and enter the protected bootstrap in restricted modes before untrusted initialization. `--hull-shell` SHALL start Bash with the remaining arguments in every mode. The session SHALL receive `USER`, `EDITOR=nano`, `VISUAL=nano`, and locale, terminal, permitted proxy and credential variables by name as the scenarios describe.
+The wrapper SHALL start the session's application with the selected mounts and identity, forward its arguments preserving order, spaces and empty values, and enter the protected bootstrap in restricted modes before untrusted initialization. `--hull-shell` SHALL start Bash with the remaining arguments in every mode. It SHALL preserve stdin and allocate a TTY only when stdin and stdout are terminals. The session SHALL receive `USER`, `EDITOR=nano`, `VISUAL=nano` and the scenarios' variables.
 
 #### Scenario: Pipeline invocation
 - **WHEN** the wrapper is invoked with redirected stdin and session arguments containing spaces or empty values
@@ -106,8 +106,8 @@ The wrapper SHALL start the session's application with the selected mounts and i
 - **THEN** the wrapper allocates a TTY and forwards an existing `TERM` by name
 
 #### Scenario: Shell invocation
-- **WHEN** the same arguments and input are passed with and without `--hull-shell`
-- **THEN** the session application receives the same arguments and input and the exit status is the same
+- **WHEN** the wrapper is invoked with `--hull-shell`, arguments and input
+- **THEN** Bash receives the remaining arguments and input unchanged, and the wrapper returns Bash's exit status
 
 #### Scenario: Bootstrap rejects preparation
 - **WHEN** restricted-mode bootstrap validation or confinement fails
@@ -121,7 +121,7 @@ The wrapper SHALL start the session's application with the selected mounts and i
 
 #### Scenario: Guarded pipeline and terminal
 - **WHEN** a supported restricted session receives piped input or an interactive terminal
-- **THEN** the bootstrap preserves empty/spaced arguments and input/terminal behavior
+- **THEN** the bootstrap preserves empty/spaced arguments, input/terminal behavior, signals and exit status
 - **AND** bootstrap diagnostics do not contaminate session stdout
 
 #### Scenario: Locale and proxy forwarding

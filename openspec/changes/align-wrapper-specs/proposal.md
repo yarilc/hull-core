@@ -42,7 +42,15 @@ These neutral texts reach `main` before any tag. So, on 2026-12-23, the user cho
 - **Acceptance.** On `hull-core` `main`, each wrapper's dry-run plan from its pinned tag lists no `before` item. Its only `range` items come from other changes; today they are the two `session-container-engine` requirements, whose code arrives with the adoption. `python3 -I tools/parity.py check specs` measures against the pinned `hull-ref-22`, so it stays red until each wrapper adopts `hull-ref-23`. `docs/propagation.md` says so.
 - **Tag gate.** A new tag is created only when no wrapper's plan to it lists a `before` item. `docs/propagation.md` adds the step to the tag procedure, which checks again before `hull-ref-23`.
 - **Two family rules.** Reference product texts hold for every wrapper. A wrapper's own capability holds only its agent's rules.
-- **No code and no tag.** No shared file, script, image or test changes. `hull-ref-23` follows as planned. It carries this change, `share-runtime-cases`, `check-wrapper-spec-alignment`, `align-nested-task-limit` and `drop-unguarded-vsock-control`.
+- **Fixes after verification.** The verification of 2026-12-23 found five problems:
+  - copies of product requirements under other titles in five wrappers' own capabilities;
+  - a scenario that is false for the wrappers;
+  - a title that is false for the wrappers;
+  - no statement of the image entrypoint in two wrappers;
+  - an unrecorded tool fix.
+
+  The change removes the copies and adds to the reference any shared behavior they reveal. It corrects the two texts, states each wrapper's entrypoint, narrows the `tools/legacy-names.py` citation with a test, and records the fixes (design D11).
+- **No product code and no tag.** No launcher, network, setup, image, profile or CI file changes. Only two code changes are made: the `tools/legacy-names.py` old-option citation, with its test, and the test labels of the shared `tests/windows/shim_tests.ps1`, renamed with their requirement. `hull-ref-23` follows as planned. It carries this change, `share-runtime-cases`, `check-wrapper-spec-alignment`, `align-nested-task-limit` and `drop-unguarded-vsock-control`.
 
 ## Capabilities
 
@@ -54,7 +62,7 @@ None.
 
 - `wrapper-spec-alignment`: adds "Reference product texts hold for every wrapper" and "A wrapper's own capability holds only its agent's rules".
 - `reference-propagation`: adds "A new tag leaves the wrappers no older requirement work".
-- The product capabilities with neutral texts or added shared behaviors: `container-isolation`, `container-launcher`, `container-setup`, `macos-launcher`, `network-egress`, `persistent-state`, `provider-mode-guidance`, `runtime-image`, `shared-launcher`, `toolchain-library`, `toolchain-state`, `windows-launcher` and `workspace-mounts`.
+- The product capabilities with neutral texts or added shared behaviors: `container-isolation`, `container-launcher`, `container-setup`, `macos-launcher`, `network-egress`, `persistent-state`, `provider-mode-guidance`, `runtime-image`, `shared-launcher`, `toolchain-library`, `toolchain-state`, `windows-launcher` and `workspace-mounts`. The fixes may add to this list any product capability that receives a shared behavior (design D11).
 
 ## Impact
 
@@ -63,7 +71,9 @@ None.
   - direct Purpose edits in `openspec/specs/`;
   - `docs/propagation.md`, for the tag step and the state of `check specs`;
   - `docs/validation.md`, for the change record;
-  - the shared memory, for the sequence and the state.
+  - the shared memory, for the sequence and the state;
+  - `tools/legacy-names.py` and `tests/test_legacy_names.py`, for the old-option citation;
+  - `tests/windows/shim_tests.ps1` and the documents that name a renamed requirement.
 - **Wrappers.** Each of the six wrappers changes:
   - `openspec/specs/`, both product capabilities and its own;
   - `openspec/reference-exceptions.json`, where needed;
@@ -71,7 +81,7 @@ None.
   - any document or test that names a changed requirement.
 
   The work happens on one branch per wrapper, merged locally.
-- **Untouched:** shared files, launchers, images, profiles and CI. The manifest `openspec/reference-requirements.json` waits for the `hull-ref-23` adoption, whose `--apply` writes it.
+- **Untouched:** launchers, network and setup code, images, profiles and CI. Among the shared files, only the test labels of `tests/windows/shim_tests.ps1` change. The manifest `openspec/reference-requirements.json` waits for the `hull-ref-23` adoption, whose `--apply` writes it.
 - **Out of scope:**
   - `share-runtime-cases`;
   - the `hull-ref-23` tag and its adoptions;

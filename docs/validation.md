@@ -111,6 +111,26 @@ hosted CI after the user pushes. The out-of-scope candidates remain:
 `ENV EDITOR`/`VISUAL` in four `Containerfile`s, `hull-slate`'s broader
 host-writable list, and `hull-slate`'s generic "YOLO switch" title.
 
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (22/22 tasks complete, `skip_specs: true`, `proposal.md` and
+`design.md` untouched since `4f84b70`, all design decisions D1–D8 followed). Two
+parallel verification subagents on a cheaper, faster model independently re-ran
+`test_render_docs` + `test_alignment` (68 tests OK), `LauncherCreationTests`
+(`test_container_under_a_pre_rename_prefix_is_left_untouched` OK; only the known
+session-caused `test_process_rlimit_step_wraps_the_entry_program` failed as on
+`main`), `test_wrapper` (7 tests OK), `tests.test_alignment` in `hull-cobalt`,
+`hull-jade` and `hull-slate` (30 tests OK each), `openspec validate --specs`
+(24/23/23 passed) and strict `container-session` validation, `render_docs.py
+--check`, `legacy-names.py`, `git diff --check`, all six `propagate.py` dry runs
+(`rendered docs: README.md, docs/security.md, docs/toolchains.md`, unchanged
+`requirement work: 2`), `privacy.py check` across all four branches, and host +
+Rocky Linux 9 Python 3.9.25 compilation (`COMPILE_OK 3`); every log was read
+directly. The change moved to
+`openspec/changes/archive/2026-12-24-polish-align-wrapper-specs-followups/` with
+no `hull-core` main-spec edits (`skip_specs: true`).
+
 ## Change `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
 
 **Cause.** Since `hull-ref-13`, the launcher retains each mirror or provider

@@ -13,7 +13,13 @@ Updated: 2026-12-24
   `tools/update-check.py` and the inventory `tools/update-inputs.json` (41
   inputs of the 17 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
-- **Reference release:** `hull-ref-22` (annotated tag on the merge `439f740`,
+- **Reference release:** `hull-ref-23` (annotated tag on the merge `b9ec8a27`,
+  2026-12-24) carries `check-wrapper-spec-alignment`, `align-wrapper-specs`,
+  `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
+  `share-common-runtime-tests`, `align-nested-task-limit` and
+  `drop-unguarded-vsock-control`. It awaits wrapper adoptions, user push and
+  hosted CI. Record: `hull-core` `docs/validation.md`, "Tag `hull-ref-23`
+  (2026-12-24)". Before it, `hull-ref-22` (annotated tag on the merge `439f740`,
   2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
   The user pushed it on 2026-12-23. All six wrappers adopted it on
   2026-12-23, with the family parity sync; the user pushed the seven `main`

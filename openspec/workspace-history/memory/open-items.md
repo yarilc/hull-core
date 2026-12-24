@@ -50,16 +50,21 @@ Windows or macOS use or add no information: record "Open items review
    [Verification fixes](../../../docs/validation.md#verification-fixes-2026-12-24).
    [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
    [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
-4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
+4. `hull-ref-23` is tagged locally on `hull-core` `main` (`b9ec8a27`,
+   2026-12-24; annotated tag, privacy check passed) carrying
+   `check-wrapper-spec-alignment`, `align-wrapper-specs`,
    `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
    `share-common-runtime-tests`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`. Each wrapper's `hull-ref-23` adoption
    imports both `SessionEngineTests` and `CommonRuntimeTests` (removing
    dropped shared cases per `docs/launcher-test-map.md#runtime-cases`),
-   renders the corrected `docs/security.md` tool sentence (with its own
-   `CHANGELOG.md` entry), writes its `openspec/reference-requirements.json`
-   manifest, and `tests/test_alignment.py` turns the spec check on green in
-   wrapper CI.
+   transcribes the two `align-nested-task-limit` requirements into
+   `session-container-engine`, renders the corrected `docs/security.md` tool
+   sentence (with its own `CHANGELOG.md` entry), writes its
+   `openspec/reference-requirements.json` manifest, and turns the spec check on
+   green in `tests/test_alignment.py`. Adoptions, reference inventory update,
+   family parity sync, user push and hosted CI remain pending.
+   [Tag record](../../../docs/validation.md#tag-hull-ref-23-2026-12-24).
 
 ## Host runs of the next product release
 

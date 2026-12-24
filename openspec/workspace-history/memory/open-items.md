@@ -84,9 +84,13 @@ record.
   reference, on WSL or the macOS Podman Machine. It covers the
   `hull-ref-21` adoptions' unavailable cases:
   `SessionEngineTests`, the full `--setup-runtime`, `--qualification` and
-  `--network`, and the `RuntimeTests` cases that need three containers. They cover the `hull-opal` qualification and network modes
-  against its current Rovo Dev policy and the `hull-cobalt` cases of
-  "Antigravity CLI update (2026-12-20)".
+  `--network`, and the `RuntimeTests` cases that need three containers. They
+  cover the `hull-opal` qualification and network modes against its current
+  Rovo Dev policy, the `hull-cobalt` cases of "Antigravity CLI update
+  (2026-12-20)", and the eight updated provider cleanup cases of
+  [Change `fix-wrapper-netlog-runtime-cleanup`](../../../docs/validation.md#change-fix-wrapper-netlog-runtime-cleanup-2026-12-24)
+  across `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz` and
+  `hull-slate`.
 - Windows: `tools/windows-validate.ps1` on Windows PowerShell 5.1 from `main`
   (the Node.js 24.24.0 recipe and the renamed `tests/windows/shim_tests.ps1`
   labels). For `hull-quartz`, refresh a managed Windows installation to confirm
@@ -117,10 +121,3 @@ record.
   judges and moves the shared cases before the next product release; no case
   moves in `share-runtime-cases`. Record:
   [Change `share-runtime-cases`](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
-- **`hull-quartz` `netlog` cleanup test** (`hull-quartz`):
-  `test_cli_credentials_and_optional_controls_both_state_modes` fails at its
-  final `self.assertFalse(list(self.runtime.iterdir()))` check because the
-  launcher retains provider traffic logs in `<runtime>/netlog/`. Update the
-  pre-existing expectation and rerun the case on a host that permits the full
-  `--network` mode. Record: `hull-quartz` `docs/validation.md`, "Change:
-  `fix-quartz-fd-warning` (2026-12-24)".

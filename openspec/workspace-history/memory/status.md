@@ -164,6 +164,18 @@ Updated: 2026-12-24
   bare `bwrap` check.
   Record: `hull-jade` `docs/validation.md`, "Change: `add-jade-nano-editor`
   (2026-12-24)".
+- **Wrapper netlog cleanup checks:** `fix-wrapper-netlog-runtime-cleanup`
+  (`skip_specs: true`) was verified with `openspec-verify-change`, archived
+  (`b8108f7`) and merged locally with `--no-ff` on 2026-12-24 into `hull-core`
+  (`3d1bcf2`), `hull-amber` (`a10c33b`), `hull-cobalt` (`d7e80ab`),
+  `hull-jade` (`27292a0`), `hull-quartz` (`29ef2c3`) and `hull-slate`
+  (`229fe14`); `hull-opal` stayed untouched on `main` (`d11c68e`). Each of the
+  five wrappers' `tests/test_network_runtime.py` now defines `hull-core`'s
+  `sessions()` helper (ignoring `netlog/`) and uses it across all 11 cleanup
+  sites. No tag is needed. User push, hosted CI and deletion of the six merged
+  branches remain pending; the eight affected provider cases rerun during the
+  next product release's `tools/adoption-run.sh` host runs.
+  [Change record](../../../docs/validation.md#change-fix-wrapper-netlog-runtime-cleanup-2026-12-24).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

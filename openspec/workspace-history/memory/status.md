@@ -105,11 +105,13 @@ Updated: 2026-12-24
   `hull-jade`'s missing `nano` omitted with an open item. All six final
   dry-run plans contain only the two `range` items of
   `align-nested-task-limit`; `check specs` stays red against `hull-ref-22`
-  until each wrapper adopts `hull-ref-23`. No tag is created; the tag gate of
-  `docs/propagation.md` runs again on the commit to tag.
+  until each wrapper adopts `hull-ref-23`. The change was archived on
+  2026-12-24, with its deltas already synced. No tag is created; the tag gate
+  of `docs/propagation.md` runs again on the commit to tag.
   [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
   [Fixes after verification](../../../docs/validation.md#fixes-after-verification-2026-12-24).
   [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
+  [Archive](../../../docs/validation.md#archive-2026-12-24).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

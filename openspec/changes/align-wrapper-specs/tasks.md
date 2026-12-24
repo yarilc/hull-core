@@ -308,7 +308,7 @@ Each task verifies that:
   - `openspec validate align-wrapper-specs --strict --no-interactive` passes, and each requirement body is at most 500 characters;
   - each new or changed text is true for the reference, read against its `Containerfile` and, for the label, against `launcher/core.sh` at session creation and in `recover_container`;
   - the image check finds each new or changed `runtime-image` text true for all seven images.
-- [ ] 13.4 Search `hull-core` for "The runtime image sets the default editor" and "The runtime image starts Bash", outside `openspec/changes/archive/` and `docs/validation.md`. Update each reference whose meaning changed.
+- [x] 13.4 Search `hull-core` for "The runtime image sets the default editor" and "The runtime image starts Bash", outside `openspec/changes/archive/` and `docs/validation.md`. Update each reference whose meaning changed.
 
   Verify that the search finds the removed title only in this change's `REMOVED` delta and in `docs/validation.md`.
 - [ ] 13.5 In the case `test_container_launcher_citation_matches_wrapper_scenario_and_reports_another_line` of `tests/test_legacy_names.py`, name the old option in backticks on the line that the case expects reported.

@@ -121,26 +121,32 @@ Updated: 2026-12-24
 - **Shared engine cases:** `share-runtime-cases` was merged locally into
   `hull-core` `main` with `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`,
   memory commit). Its verification fixes merged as `8db9a08`, and it was
-  archived the same day (`3495eca`); it awaits `hull-ref-23`. It shares `SessionEngineTests` in
-  `tests/engine_runtime_cases.py`, adds the checkout check and migration
-  lines, moves the `hull-core` sample pins and maps the 74 `RuntimeTests`
-  cases. No wrapper is edited. `SessionEngineTests` host runs and the
-  reference inventory commits after each `hull-ref-23` adoption remain in
-  `open-items.md`.
+  archived the same day (`3495eca`, merged as `19f6377`); it awaits
+  `hull-ref-23`. The user pushed `hull-core` `main` at `19f6377` the same day,
+  and hosted CI passed (run `51604904528`); the merged local branches were
+  deleted. It shares `SessionEngineTests` in `tests/engine_runtime_cases.py`,
+  adds the checkout check and migration lines, moves the `hull-core` sample
+  pins and maps the 74 `RuntimeTests` cases. No wrapper is edited.
+  `SessionEngineTests` host runs and the reference inventory commits after each
+  `hull-ref-23` adoption remain in `open-items.md`.
   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
   [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
+  [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
 - **`hull-quartz` fd warning:** `fix-quartz-fd-warning` was merged locally
   into `hull-quartz` `main` with `--no-ff` on 2026-12-24 (`baf1728`, from
   `085eef3`). The runtime image installs Debian `fd-find` and exposes
   `/usr/bin/fdfind` as `/usr/local/bin/fd`, so restricted Pi sessions no
   longer warn that `fd` is missing. It was archived on `main` the same day
-  (`076c413`), syncing "Pi finds fd in the image" into `container-session`;
-  the merged branch is still present. Its validation records a pre-existing
+  (`076c413`), syncing "Pi finds fd in the image" into `container-session`. The
+  user pushed `hull-quartz` `main` at `076c413` the same day, and hosted CI
+  passed (run `51604936486`); the merged local branch was deleted. Its
+  validation records a pre-existing
   `test_cli_credentials_and_optional_controls_both_state_modes` cleanup
-  assertion failure for retained `netlog` and unavailable `SessionEngineTests`
-  (`newuidmap`). The user push and hosted CI remain pending; the next host
-  runs cover `SessionEngineTests` and the full `--network` mode.
-  Record: `hull-quartz` `docs/validation.md`, "Change `fix-quartz-fd-warning`
+  assertion failure for retained `netlog` (tracked in `open-items.md`) and
+  unavailable `SessionEngineTests` (`newuidmap`); the next host runs cover
+  `SessionEngineTests`, the full `--network` mode and a managed Windows
+  refresh.
+  Record: `hull-quartz` `docs/validation.md`, "Change: `fix-quartz-fd-warning`
   (2026-12-24)".
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
@@ -153,8 +159,9 @@ Updated: 2026-12-24
   which ran a test the wrapper does not define, was merged into
   `hull-opal` `main` at `38e475a` on 2026-12-23. The user pushed it the same
   day with `hull-core` `main` at `3478408`, and hosted CI passed (runs
-  `51364178603` and `51364148779`); the merged branch was deleted. No tag is
-  needed. The CI record `49db041` in `hull-opal` awaits the user's push.
+  `51364178603` and `51364148779`); the merged branch was deleted. Its CI
+  record `49db041` was pushed on 2026-12-23 and is contained in the published
+  `main` (`d11c68e`). No tag is needed.
   Record: "Nested systemd guide (2026-12-23)" in `hull-opal`.
 - **Product release:** the seven Hull products are at version 1.2.0, published
   on 2026-12-21 on `hull-ref-20`, with the runtime base on Node.js 24.24.0

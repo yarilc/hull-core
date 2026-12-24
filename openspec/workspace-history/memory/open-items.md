@@ -35,10 +35,12 @@ Windows or macOS use or add no information: record "Open items review
    remains open except `hull-jade`'s missing `nano`, recorded under Candidate
    changes; the `tools/legacy-names.py` old-option citation fix is in that
    record.
-3. `share-runtime-cases` is merged locally into `hull-core` `main` with
+3. `share-runtime-cases` is merged into `hull-core` `main` with
    `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit). Its
    verification fixes merged as `8db9a08`, and it was archived the same day
-   (`3495eca`). After each wrapper's `hull-ref-23`
+   (`3495eca`, merged as `19f6377`). The user pushed `hull-core` `main` at
+   `19f6377` the same day, and hosted CI passed. After each wrapper's
+   `hull-ref-23`
    adoption merges, a `hull-core` commit moves that wrapper's Alpine sample
    locations in `tools/update-inputs.json` from `tests/test_runtime.py` to
    `tests/engine_runtime_cases.py` and adds its copies of the two systemd
@@ -47,6 +49,7 @@ Windows or macOS use or add no information: record "Open items review
    [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
    [Verification fixes](../../../docs/validation.md#verification-fixes-2026-12-24).
    [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
+   [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
 4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `align-nested-task-limit` and
    `drop-unguarded-vsock-control`.
@@ -85,7 +88,10 @@ record.
   against its current Rovo Dev policy and the `hull-cobalt` cases of
   "Antigravity CLI update (2026-12-20)".
 - Windows: `tools/windows-validate.ps1` on Windows PowerShell 5.1 from `main`
-  (the Node.js 24.24.0 recipe).
+  (the Node.js 24.24.0 recipe and the renamed `tests/windows/shim_tests.ps1`
+  labels). For `hull-quartz`, refresh a managed Windows installation to confirm
+  warning-free provider startup (`hull-quartz` `docs/validation.md`, "Change:
+  `fix-quartz-fd-warning` (2026-12-24)").
 - Mac: the Apple Silicon checklist, and the candidate self-check and
   published-release verifier for the seven products (`verify-archives-on-macos`).
 - Engine sessions on Windows and on the Mac (`always-start-session-engine`),
@@ -116,3 +122,10 @@ record.
   judges and moves the shared cases before the next product release; no case
   moves in `share-runtime-cases`. Record:
   [Change `share-runtime-cases`](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+- **`hull-quartz` `netlog` cleanup test** (`hull-quartz`):
+  `test_cli_credentials_and_optional_controls_both_state_modes` fails at its
+  final `self.assertFalse(list(self.runtime.iterdir()))` check because the
+  launcher retains provider traffic logs in `<runtime>/netlog/`. Update the
+  pre-existing expectation and rerun the case on a host that permits the full
+  `--network` mode. Record: `hull-quartz` `docs/validation.md`, "Change:
+  `fix-quartz-fd-warning` (2026-12-24)".

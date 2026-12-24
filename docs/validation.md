@@ -253,6 +253,31 @@ comes the gate of design D8 of `check-wrapper-spec-alignment`, on the commit to
 tag. Each adoption is followed by the reference's inventory commit for that
 wrapper.
 
+### Hosted CI after the archive push (2026-12-24)
+
+The user pushed `hull-core` `main` at the archive merge `19f6377`
+(`19f63770cb67bb2868a3e1b316a1e2596d779a65`) and `hull-quartz` `main` at the
+`fix-quartz-fd-warning` archive `076c413`
+(`076c4135883ec0fccc69046c4047f31fd7916467`). On 2026-12-24, `git ls-remote`
+over HTTPS showed each published `main` equal to the local one, and `main` as
+the only published branch on each remote. Through the public GitHub API,
+`actions/workflows/ci.yml/runs?head_sha=<commit>` and `actions/runs/<id>/jobs`
+show one `CI` run per commit (`push` event). Each passed on attempt 1: its
+`verify` job completed with success, with all 12 steps passed and none skipped.
+
+| Repository | Commit | CI run | Completed (UTC) |
+| --- | --- | --- | --- |
+| `hull-core` | `19f63770cb67` | [`51604904528`](https://github.com/yarilc/hull-core/actions/runs/51604904528) | 14:33:38 |
+| `hull-quartz` | `076c4135883e` | [`51604936486`](https://github.com/yarilc/hull-quartz/actions/runs/51604936486) | 14:36:53 |
+
+This resolves the archive and hosted CI follow-up of `share-runtime-cases` and
+the push and hosted CI follow-up of `hull-quartz`'s `fix-quartz-fd-warning`.
+
+At the user's request, the four merged local branches were deleted after the
+runs passed: `share-runtime-cases`, `share-runtime-cases-fixes` and
+`archive-share-runtime-cases` in `hull-core`, and `fix-quartz-fd-warning` in
+`hull-quartz`.
+
 ## Change `align-wrapper-specs` (2026-12-23)
 
 The change makes the reference product requirement texts agent-neutral, adds the shared behaviors the reference lacked, and aligns all six wrappers with the reference `main` that becomes `hull-ref-23`. It creates the missing product capabilities, declares the remaining wrapper departures in each wrapper's `openspec/reference-exceptions.json`, moves agent rules to the wrapper's own capability, removes restatements from those capabilities, and sets each product Purpose to the reference's with the wrapper's names. The reference specs, `docs/propagation.md` and `tests/windows/shim_tests.ps1` test labels changed; `tools/legacy-names.py` gained one citation fix. No tag is created.

@@ -17,9 +17,20 @@ Updated: 2026-12-24
   2026-12-24) carries `check-wrapper-spec-alignment`, `align-wrapper-specs`,
   `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
   `share-common-runtime-tests`, `align-nested-task-limit` and
-  `drop-unguarded-vsock-control`. It awaits wrapper adoptions, user push and
-  hosted CI. Record: `hull-core` `docs/validation.md`, "Tag `hull-ref-23`
-  (2026-12-24)". Before it, `hull-ref-22` (annotated tag on the merge `439f740`,
+  `drop-unguarded-vsock-control`. All six wrappers adopted `hull-ref-23` on
+  2026-12-24 (`hull-amber` record `11c9f47` / merge `bbff350`, `hull-cobalt`
+  record `71a72ea` / merge `4afcc60`, `hull-jade` record `e09eb11` / merge
+  `e7f8f43`, `hull-opal` record `fe05001` / merge `4e7331a`, `hull-quartz`
+  record `70d9008` / merge `81eac11`, `hull-slate` record `94f25c5` / merge
+  `11dc4b5`), the pin inventory (`tools/update-inputs.json`) was updated with
+  zero gaps and zero differing copies (`tools/update-check.py inventory`), and
+  family parity was synchronized across all seven products with
+  `tools/parity.py check` reporting `table`, `block`, `section`, `specs` and
+  `claude` all aligned. User push of the seven `main` branches and tag
+  `hull-ref-23`, hosted CI verification and merged-branch cleanup remain
+  pending. Record: `hull-core` `docs/validation.md`, "Tag `hull-ref-23`
+  (2026-12-24)", and each wrapper's "Adoption of `hull-ref-23`: 2026-12-24".
+  Before it, `hull-ref-22` (annotated tag on the merge `439f740`,
   2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
   The user pushed it on 2026-12-23. All six wrappers adopted it on
   2026-12-23, with the family parity sync; the user pushed the seven `main`
@@ -33,10 +44,17 @@ Updated: 2026-12-24
   `docs/validation.md`, "Release `hull-ref-21` (2026-12-22)". `hull-ref-20`
   (`1c28598`, 2026-12-19) is published; its record is "Release
   `hull-ref-20`".
-- **Wrappers:** all six adopted `hull-ref-22` on 2026-12-23 ("Adoption of
-  `hull-ref-22`"). The user pushed their `main` the same day, and hosted CI
-  passed at each published commit: `hull-core` `docs/validation.md`, "Tag
-  `hull-ref-22`", "Adoption push".
+- **Wrappers:** all six adopted `hull-ref-23` on 2026-12-24 ("Adoption of
+  `hull-ref-23`: 2026-12-24"), migrating `tests/test_runtime.py` to import both
+  `SessionEngineTests` and `CommonRuntimeTests`, transcribing
+  `align-nested-task-limit` into `session-container-engine`, writing
+  `openspec/reference-requirements.json` with `tests/test_alignment.py` spec
+  checks green, rendering the updated `docs/security.md` and
+  `docs/toolchains.md`, and synchronizing family parity (awaiting user push
+  and hosted CI). Before it, all six adopted `hull-ref-22` on 2026-12-23
+  ("Adoption of `hull-ref-22`"). The user pushed their `main` the same day,
+  and hosted CI passed at each published commit: `hull-core` `docs/validation.md`,
+  "Tag `hull-ref-22`", "Adoption push".
   Before, all six adopted `hull-ref-21` on 2026-12-22, with the family
   parity sync. Each record is "Adoption of `hull-ref-21`" in the wrapper's
   `docs/validation.md`. The user pushed the tag, `hull-core` `main`

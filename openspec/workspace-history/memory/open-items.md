@@ -8,63 +8,26 @@ The user reviewed every item on 2026-12-22 and dropped those that serve no
 Windows or macOS use or add no information: record "Open items review
 (2026-12-22)" in `hull-core` `docs/validation.md`.
 
-## Next reference tag
+## Pending operator publication (`hull-ref-23` cycle)
 
-`hull-ref-23` follows `align-wrapper-specs`, which the user decided on 2026-12-23
-("Change `check-wrapper-spec-alignment`"). The sequence (design D9):
-1. `check-wrapper-spec-alignment` merged and was archived on 2026-12-23;
-   `python3 -I tools/parity.py check specs` recorded each wrapper's baseline
-   against `hull-ref-22`.
-2. `align-wrapper-specs` is merged locally in `hull-core` and the six wrappers
-   on 2026-12-23: each wrapper is aligned with the reference's `main` (the
-   candidate for `hull-ref-23`), its exception file is written, and the
-   missing capabilities and requirements are added. Its fixes after
-   verification merged locally in all seven repositories on 2026-12-24; its
-   warning fixes of 2026-12-24 add the image home/toolset and ownership-label
-   requirements, remove the default-editor requirement, narrow the wrapper
-   entrypoints and remove the remaining restatements. The change was archived
-   on 2026-12-24, and the user pushed the seven `main` branches the same day;
-   hosted CI passed.
-   [Change record](../../../docs/validation.md#change-align-wrapper-specs-2026-12-23).
-   [Fixes after verification](../../../docs/validation.md#fixes-after-verification-2026-12-24).
-   [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
-   [Archive](../../../docs/validation.md#archive-2026-12-24).
-   The gate of design D8 runs again on the commit to tag. `check specs` stays
-   red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
-   `--apply` writes the manifest. No defect found by the wrapper groups
-   remains open (`hull-jade`'s missing `nano` closed in
-   `add-jade-nano-editor`); the `tools/legacy-names.py` old-option citation
-   fix is in that record.
-3. `share-runtime-cases` is merged into `hull-core` `main` with
-   `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit). Its
-   verification fixes merged as `8db9a08`, and it was archived the same day
-   (`3495eca`, merged as `19f6377`). The user pushed `hull-core` `main` at
-   `19f6377` the same day, and hosted CI passed. After each wrapper's
-   `hull-ref-23`
-   adoption merges, a `hull-core` commit moves that wrapper's Alpine sample
-   locations in `tools/update-inputs.json` from `tests/test_runtime.py` to
-   `tests/engine_runtime_cases.py` and adds its copies of the two systemd
-   recipe locations (`hull-opal` adds both kinds), so
-   `python3 -I tools/update-check.py inventory` passes again.
-   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
-   [Verification fixes](../../../docs/validation.md#verification-fixes-2026-12-24).
-   [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
-   [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
-4. `hull-ref-23` is tagged locally on `hull-core` `main` (`b9ec8a27`,
-   2026-12-24; annotated tag, privacy check passed) carrying
-   `check-wrapper-spec-alignment`, `align-wrapper-specs`,
-   `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
-   `share-common-runtime-tests`, `align-nested-task-limit` and
-   `drop-unguarded-vsock-control`. Each wrapper's `hull-ref-23` adoption
-   imports both `SessionEngineTests` and `CommonRuntimeTests` (removing
-   dropped shared cases per `docs/launcher-test-map.md#runtime-cases`),
-   transcribes the two `align-nested-task-limit` requirements into
-   `session-container-engine`, renders the corrected `docs/security.md` tool
-   sentence (with its own `CHANGELOG.md` entry), writes its
-   `openspec/reference-requirements.json` manifest, and turns the spec check on
-   green in `tests/test_alignment.py`. Adoptions, reference inventory update,
-   family parity sync, user push and hosted CI remain pending.
-   [Tag record](../../../docs/validation.md#tag-hull-ref-23-2026-12-24).
+`hull-ref-23` (`b9ec8a27`, annotated tag) and all six wrapper adoptions,
+reference pin inventory updates (`tools/update-inputs.json`, `update-check.py
+inventory` clean) and family parity synchronization (`tools/parity.py check`:
+`table`, `block`, `section`, `specs` and `claude` all aligned) are complete
+and merged locally into `main` across all seven products on 2026-12-24.
+[Tag record](../../../docs/validation.md#tag-hull-ref-23-2026-12-24).
+
+- Push local `main` in all seven products (`hull-core`, `hull-amber`,
+  `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, `hull-slate`) and
+  the annotated tag `hull-ref-23` in `hull-core`.
+- Verify hosted CI (`verify`) on each pushed `main` commit and record the
+  results.
+- Delete the merged local branches once pushed and verified (`hull-core`:
+  `fix-wrapper-netlog-runtime-cleanup`, `polish-align-wrapper-specs-followups`,
+  `share-common-runtime-tests`, `release-hull-ref-23`; wrappers:
+  `adopt-hull-ref-23`, `fix-wrapper-netlog-runtime-cleanup`, plus
+  `polish-align-wrapper-specs-followups` in `hull-cobalt`/`hull-jade`/`hull-slate`
+  and `add-jade-nano-editor` in `hull-jade`).
 
 ## Host runs of the next product release
 
@@ -121,8 +84,13 @@ record.
 ## Candidate changes
 
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
-  Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
-  later change evaluates the move.
+  Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`).
+  Read-only check (2026-12-24): Atlassian shipped `twg` GA and introduced a
+  unified Rovo CLI (`rovo`, currently Beta, bundling `twg`) as the direct
+  successor to `acli rovodev`, while `acli` stays supported with no EOL date.
+  Under the update admission policy (no Beta admissions), `hull-opal` remains
+  on `acli` `1.3.43-stable` until `rovo` reaches stable GA and a dedicated
+  change evaluates the move.
 - **Low-priority polish deferred from `polish-align-wrapper-specs-followups`**:
   drop redundant `ENV EDITOR=nano` / `VISUAL=nano` lines from the four
   `Containerfile`s (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-opal`) and

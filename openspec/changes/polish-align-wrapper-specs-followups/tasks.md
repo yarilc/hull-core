@@ -21,7 +21,7 @@ co-author trailer.
 
 ## 1. Preparation
 
-- [ ] 1.1 Check the starting state, then create the branches (design D8):
+- [x] 1.1 Check the starting state, then create the branches (design D8):
   - `hull-core` is on `main` at `8b04148`, and `git status --short` lists
     only `openspec/changes/polish-align-wrapper-specs-followups/`;
   - `hull-cobalt` `d7e80ab`, `hull-jade` `27292a0` and `hull-slate`
@@ -36,13 +36,13 @@ co-author trailer.
 
   Verify that `git branch --show-current` prints the new branch in the four
   repositories and `main` in the other three.
-- [ ] 1.2 In `hull-core`, commit the planning artifacts as "Propose
+- [x] 1.2 In `hull-core`, commit the planning artifacts as "Propose
   polish-align-wrapper-specs-followups".
 
   Verify that `git show --stat --format= HEAD` lists only `.openspec.yaml`,
   `proposal.md`, `design.md` and `tasks.md` of the change, and that
   `git status --short` is empty.
-- [ ] 1.3 Read the Coordinator's decision on the `--wrapper` runner mode
+- [x] 1.3 Read the Coordinator's decision on the `--wrapper` runner mode
   (design D7) in the assignment. If it names an unrestricted session, check
   that the session reaches the network before group 5. If it names none,
   plan to record the mode as unavailable.
@@ -52,7 +52,7 @@ co-author trailer.
 
 ## 2. Security guide
 
-- [ ] 2.1 In `docs/templates/security.md.tmpl`, replace the tool paragraph of
+- [x] 2.1 In `docs/templates/security.md.tmpl`, replace the tool paragraph of
   "Included Tools & Image Pinning" with the text of design D1, on one source
   line. Then run `python3 -I tools/render_docs.py` to re-render `hull-core`'s
   documents.
@@ -63,7 +63,7 @@ co-author trailer.
   - `python3 -I tools/render_docs.py --check` passes;
   - `git grep -n "no npm package" -- docs/templates docs/security.md` prints
     nothing.
-- [ ] 2.2 In `tests/test_render_docs.py`, add
+- [x] 2.2 In `tests/test_render_docs.py`, add
   `test_security_tool_sentence_holds_for_every_image` to the reference-only
   tests, with the three checks of design D2 and one subtest per checkout.
   Add no import that the module lacks, other than from the standard library.
@@ -76,7 +76,7 @@ co-author trailer.
   - with the siblings hidden, in a disposable clone of the branch at
     `<scratch>/alone/hull-core` with no checkout beside it, the case runs
     only the `hull-core` subtest and passes.
-- [ ] 2.3 Run mutations 1 to 4 of design D7 in a disposable clone of the
+- [x] 2.3 Run mutations 1 to 4 of design D7 in a disposable clone of the
   branch with the edits of 2.1 and 2.2, at `<scratch>/mutation/hull-core`,
   with symbolic links beside it to the six wrapper checkouts. Apply each
   mutation alone, run
@@ -88,7 +88,7 @@ co-author trailer.
   each reset. If Git in a clone on `virtiofs` reports a missing
   configuration, list `<clone>/.git` and run it again (shared memory, "Git
   clone on `virtiofs`").
-- [ ] 2.4 In `CHANGELOG.md`, add the entry of design D8 under
+- [x] 2.4 In `CHANGELOG.md`, add the entry of design D8 under
   `[Unreleased]` `### Fixed`, after the existing entries. Commit the
   template, `docs/security.md`, `tests/test_render_docs.py` and
   `CHANGELOG.md` as "Make the security guide's tool list true for every
@@ -100,7 +100,7 @@ co-author trailer.
 
 ## 3. Ownership label test
 
-- [ ] 3.1 In `tests/fake_podman.py`, add `FAKE_NAME_LABELS` as design D6
+- [x] 3.1 In `tests/fake_podman.py`, add `FAKE_NAME_LABELS` as design D6
   states. Parse it with string methods only, because the fake imports only
   `os`, `sys` and `time` at start. Read the key from the format argument
   `{{index .Config.Labels "<key>"}}`. Place the branch after the
@@ -111,7 +111,7 @@ co-author trailer.
   that `python3 -B tools/parallel_tests.py -k LauncherCreation
   test_launcher`, with the environment of 3.2, still passes before 3.2.
   Log: `<scratch>/logs/fake-labels.log`.
-- [ ] 3.2 In `tests/test_launcher.py` `LauncherCreationTests`, add
+- [x] 3.2 In `tests/test_launcher.py` `LauncherCreationTests`, add
   `test_container_under_a_pre_rename_prefix_is_left_untouched` after
   `test_existing_names_and_collision_retry`, with the two subtests and the
   label assertion of design D6. Use `created_names()`, `calls()` and the
@@ -121,14 +121,14 @@ co-author trailer.
   `HULL_TEST_TMPDIR` under `<scratch>`, that
   `python3 -B tools/parallel_tests.py -k LauncherCreation test_launcher`
   passes. Log: `<scratch>/logs/launcher-creation.log`.
-- [ ] 3.3 Run mutations 5 to 7 of design D7 in the mutation clone of 2.3,
+- [x] 3.3 Run mutations 5 to 7 of design D7 in the mutation clone of 2.3,
   reset to the branch with the edits of 3.1 and 3.2. Apply each mutation
   alone, run the command of 3.2, and reset the clone before the next one.
 
   Verify in `<scratch>/logs/mutations-launcher.log` that each mutation
   fails the subtests that design D7 names, and that the clone passes again
   after each reset.
-- [ ] 3.4 In `docs/launcher-contract.md`, add the new case to the phase 6
+- [x] 3.4 In `docs/launcher-contract.md`, add the new case to the phase 6
   "Covering tests" paragraph, after the released-name cases (design D6).
   Commit `tests/fake_podman.py`, `tests/test_launcher.py` and
   `docs/launcher-contract.md` as "Test a container under a pre-rename
@@ -140,7 +140,7 @@ co-author trailer.
 
 ## 4. Wrapper spec wording
 
-- [ ] 4.1 In `hull-cobalt` and `hull-jade`, on their branches, change only
+- [x] 4.1 In `hull-cobalt` and `hull-jade`, on their branches, change only
   the title line of `openspec/specs/container-session/spec.md` line 9 to the
   title of design D3. Commit the file alone as "Name the agent flag in the
   YOLO requirement title".
@@ -152,7 +152,7 @@ co-author trailer.
   - `openspec validate container-session --type spec --strict` passes;
   - `git grep -n "Case-insensitive YOLO environment values" -- openspec`
     prints nothing.
-- [ ] 4.2 In `hull-slate`, on its branch, change only lines 29 and 114 of
+- [x] 4.2 In `hull-slate`, on its branch, change only lines 29 and 114 of
   `openspec/specs/container-session/spec.md` as design D4 states. Commit the
   file alone as "Remove delegation remnants from container-session".
 
@@ -163,7 +163,7 @@ co-author trailer.
     the `requirements[0]` warning of design Context;
   - `grep -n -i "service socket\|delegation"
     openspec/specs/container-session/spec.md` prints nothing.
-- [ ] 4.3 Prepare one script per wrapper,
+- [x] 4.3 Prepare one script per wrapper,
   `<scratch>/scripts/units-<wrapper>.sh`. Each script:
   - sets the working directory to the wrapper's checkout;
   - sets a `PATH` without `/usr/local/bin`;
@@ -181,7 +181,7 @@ co-author trailer.
   command on the base commit in a `git worktree` under `<scratch>`. Record a
   failure that both commits share as caused by the session. Fix a failure
   that only the branch has.
-- [ ] 4.4 In each of the three wrappers, add the record of design D8 at the
+- [x] 4.4 In each of the three wrappers, add the record of design D8 at the
   top of `docs/validation.md`, with the date of the run, naming the commit
   of 4.1 or 4.2 and the results of 4.1 to 4.3. Commit `docs/validation.md`
   alone as "Record the polish-align-wrapper-specs-followups change".
@@ -197,13 +197,13 @@ co-author trailer.
 
 ## 5. `hull-core` integration and record
 
-- [ ] 5.1 In `hull-core`, run `python3 -I tools/select-tests.py main` and
+- [x] 5.1 In `hull-core`, run `python3 -I tools/select-tests.py main` and
   save its output and `map sha256` in `<scratch>/logs/select.log`.
 
   Verify that it prints the modules, the `--wrapper` mode, the checks and
   the three Python 3.9 files of design Context. Run every item it prints in
   5.2 to 5.4. If it prints more, run that too, and note why in the record.
-- [ ] 5.2 Prepare one script per group, each with its own log under
+- [x] 5.2 Prepare one script per group, each with its own log under
   `<scratch>/logs/`, a `PATH` without `/usr/local/bin`, `timeout 590` and a
   new `0700` `HULL_TEST_TMPDIR` under `<scratch>`. Each script runs
   `python3 -B tools/parallel_tests.py` with its modules:
@@ -222,7 +222,7 @@ co-author trailer.
   same script on `main` (`8b04148`) in a `git worktree` under `<native>`.
   Record a failure that both commits share as caused by the session, with
   both results. Fix a failure that only the branch has.
-- [ ] 5.3 Run the `--wrapper` mode as 1.3 decided:
+- [x] 5.3 Run the `--wrapper` mode as 1.3 decided:
   - in an unrestricted session, build `localhost/hull-core:latest` as
     "Runner modes" in the shared memory's `session-environment.md`
     describes, then run `bash tests/run-runtime.sh --wrapper`, with no other
@@ -231,7 +231,7 @@ co-author trailer.
     reason of design D7.
 
   Verify that the log shows the result, or that the reason is noted.
-- [ ] 5.4 Run the other checks of design D7:
+- [x] 5.4 Run the other checks of design D7:
   - compile `tests/fake_podman.py`, `tests/test_launcher.py` and
     `tests/test_render_docs.py` in memory with
     `compile(source, path, 'exec')`, with the host `python3 -I` and in the
@@ -248,7 +248,7 @@ co-author trailer.
   Verify that both compilations print `COMPILE_OK 3` and exit 0, that every
   check passes, and that the dry runs print the `requirement work` and
   `rendered docs` lines that design D5 states.
-- [ ] 5.5 Add the record of design D8 at the top of `docs/validation.md`,
+- [x] 5.5 Add the record of design D8 at the top of `docs/validation.md`,
   and the pointer line in "Change `align-wrapper-specs` (2026-12-23)",
   section "Archive (2026-12-24)". Take every result from the logs of groups
   2 to 5. Check the boxes of groups 1 to 5.5 in `tasks.md`. Commit

@@ -120,14 +120,15 @@ Updated: 2026-12-24
   [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-push-2026-12-24).
 - **Shared engine cases:** `share-runtime-cases` was merged locally into
   `hull-core` `main` with `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`,
-  memory commit), then awaits the next `hull-ref-*`; its archive must come
-  before `hull-ref-23`. It shares `SessionEngineTests` in
+  memory commit). Its verification fixes merged as `8db9a08`, and it was
+  archived the same day (`3495eca`); it awaits `hull-ref-23`. It shares `SessionEngineTests` in
   `tests/engine_runtime_cases.py`, adds the checkout check and migration
   lines, moves the `hull-core` sample pins and maps the 74 `RuntimeTests`
   cases. No wrapper is edited. `SessionEngineTests` host runs and the
   reference inventory commits after each `hull-ref-23` adoption remain in
   `open-items.md`.
   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+  [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
 - **`hull-quartz` fd warning:** `fix-quartz-fd-warning` was merged locally
   into `hull-quartz` `main` with `--no-ff` on 2026-12-24 (`baf1728`, from
   `085eef3`). The runtime image installs Debian `fd-find` and exposes

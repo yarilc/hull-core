@@ -259,7 +259,7 @@ Each task verifies that:
 - [x] 11.2 `hull-amber`: the reference texts, and a `claude-wrapper` requirement for the `claude` entrypoint and home, which the corrected exception reason names.
 - [x] 11.3 `hull-cobalt`: `container-session` and `agent-authentication`, for example "First-user setup guidance" and "Session name and init process".
 - [x] 11.4 `hull-jade`: `container-session`, for example "Session name and init process", "Reserve session names atomically" and "Preserve session exit status", and a requirement for the `codex` entrypoint and home.
-- [ ] 11.5 `hull-quartz`: `container-session`, for example "Name collisions are confirmed by ownership" and "Interrupted creation is recovered by ownership label".
+- [x] 11.5 `hull-quartz`: `container-session`, for example "Name collisions are confirmed by ownership" and "Interrupted creation is recovered by ownership label".
 - [ ] 11.6 `hull-slate`: `container-session`, for example "Explicit network mode admission", "Read-only engine queries are bounded", and "Provider credentials follow the selected provider", whose move reason in the first record names Pi.
 
 ## 12. Acceptance, record and memory of the fixes

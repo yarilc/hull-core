@@ -128,6 +128,17 @@ Updated: 2026-12-24
   reference inventory commits after each `hull-ref-23` adoption remain in
   `open-items.md`.
   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
+- **`hull-quartz` fd warning:** `fix-quartz-fd-warning` was merged locally
+  into `hull-quartz` `main` with `--no-ff` on 2026-12-24 (`baf1728`, from
+  `085eef3`). The runtime image installs Debian `fd-find` and exposes
+  `/usr/bin/fdfind` as `/usr/local/bin/fd`, so restricted Pi sessions no
+  longer warn that `fd` is missing. Its validation records a pre-existing
+  `test_cli_credentials_and_optional_controls_both_state_modes` cleanup
+  assertion failure for retained `netlog` and unavailable `SessionEngineTests`
+  (`newuidmap`). The user push and hosted CI remain pending; the next host
+  runs cover `SessionEngineTests` and the full `--network` mode.
+  Record: `hull-quartz` `docs/validation.md`, "Change `fix-quartz-fd-warning`
+  (2026-12-24)".
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

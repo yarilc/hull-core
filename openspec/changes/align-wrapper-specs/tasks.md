@@ -294,7 +294,7 @@ Each task verifies that:
 
 ## 13. Warning fixes in `hull-core` (design D12)
 
-- [ ] 13.1 Create branch `align-wrapper-specs-warnings-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
+- [x] 13.1 Create branch `align-wrapper-specs-warnings-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
 
   Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
 - [ ] 13.2 Run the image check of design D12 on the seven `Containerfile`s, and keep its output under the scratch directory. A mismatch that D12 does not name gets a text or an exception, decided as in D4.

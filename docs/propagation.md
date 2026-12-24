@@ -1055,6 +1055,24 @@ wrapper's copies of the two systemd recipe locations. For `hull-opal`, which
 has neither today, the commit adds both kinds of locations. Then
 `python3 -I tools/update-check.py inventory` passes again for that wrapper.
 
+### First adoption with the shared runtime cases
+
+The release that shares the common runtime cases
+(`share-common-runtime-tests`) adds `tests/common_runtime_cases.py` to the
+shared set. The adoption edits the wrapper's own `tests/test_runtime.py`:
+
+- add the shared import on its own line:
+  `from common_runtime_cases import CommonRuntimeTests  # noqa: F401  (shared runtime cases)`;
+- remove every `RuntimeTests` case whose row in
+  `docs/launcher-test-map.md`, section "Runtime cases", says `dropped`, and
+  the helpers that only those cases used;
+- keep the `kept` cases and the kept parts of `split` cases, as the map lists
+  them, including the wrapper's image and agent cases.
+
+The plan prints a `migration:` line while the import is missing or the wrapper
+defines its own `CommonRuntimeTests`. The checklist names the full default
+runtime mode, so the shared cases run against the wrapper's own image.
+
 ## 3. Verify and record
 
 Review `git diff` in the wrapper, and the `review:` lines of the plan.

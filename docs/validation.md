@@ -1,5 +1,200 @@
 # Validation record
 
+## Change `share-common-runtime-tests` (2026-12-24)
+
+The change moves the common runtime cases into `tests/common_runtime_cases.py`
+(`CommonRuntimeTests`), imported by each product's `tests/test_runtime.py`,
+and updates the alignment check, the migration plan, the selector area, the
+runtime case map, the adoption guide and the shared agent instructions. No
+wrapper checkout is edited and no tag is created. Branch
+`share-common-runtime-tests` starts from `main` `4951b49`.
+
+**Commits.**
+
+- `70975c6` **Propose share-common-runtime-tests**: planning artifacts (task 1.2).
+- `8ac5be2` **Share the common runtime cases**: `tests/common_runtime_cases.py`,
+  `tests/test_runtime.py` and `tests/test_alignment.py` (task 3.4).
+- `9530a23` **Name the common runtime case migration in the plan**:
+  `tools/propagate.py`, `tools/test-areas.json`, `tests/test_propagate.py`
+  and `tests/test_areas.py` (task 4.3).
+- `92e81ed` **Document the shared runtime cases**:
+  `docs/launcher-test-map.md`, `docs/propagation.md` and `AGENTS.md` (task 5.3).
+- This record and the task check-off follow.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python
+3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1
+over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`), `/hull-scratch` on native
+`xfs`. Unit scripts ran in parallel through subagents on a cheaper, faster
+model; every log was read directly.
+
+### Inventory and comparison
+
+Measured at the heads of the change: `hull-core` `4951b49`; `hull-amber`
+`a10c33b`; `hull-cobalt` `ae3ae82`; `hull-jade` `857e4a2`; `hull-slate`
+`d52a0f6`; `hull-quartz` `29ef2c3`; `hull-opal` `d11c68e`.
+
+`inventory.py` found 74 distinct `RuntimeTests` case names: S `hull-core` 22,
+C `hull-amber` 19, X `hull-jade` 17, A `hull-cobalt` 21, O `hull-slate` 23,
+P `hull-quartz` 19 and R `hull-opal` 8. `compare.py` produced 53 sections for
+the `dropped` or `split` rows of design D5, comparing normalized
+`ast.unparse()` texts against the shared/reference case or the first wrapper
+copy. Outcomes match the map in `docs/launcher-test-map.md`:
+
+| Difference | Repositories | Shared case / outcome |
+| --- | --- | --- |
+| Image `DOCKER_HOST` default cleared too | A | `test_image_environment_defaults_are_cleared_and_delegation_is_refused` |
+| Full `/tmp` fails with `ENOSPC` | X | `test_explicit_temporary_mounts_and_lifecycle` |
+| Shared-state `/hull-home` is not tmpfs, mode 0700, follows profile `exec_tmp`, ephemeral contents | C, X | `test_explicit_temporary_mounts_and_lifecycle` |
+| `/run` is not writable by the session user | C, X | `test_explicit_temporary_mounts_and_lifecycle` |
+| Each `shared_dirs` entry persists in host state and is readable next session | O, R | `test_mount_boundary_identity_and_persistence` |
+| Host `~/.gitconfig` is never mounted | P | `test_mount_boundary_identity_and_persistence` |
+| Image home is clean around shared directories | R | `test_shared_state_ephemeral_home_ignores_image_layer_leftovers` |
+| Application receives the forwarded signal (receipt before exit) | X, O, P | `test_bounded_signal_shutdown_preserves_other_session` |
+| `--hull-shell -c` argument boundaries | R, S | `test_nonterminal_input_exit_status_and_pty` |
+| Profile `cache_dirs` are warm/executable as declared and `scratch_dirs` are per-session, absent from host state | O, R | `test_profile_cache_and_scratch_directories` |
+| Containerized caller through a remapped Unix launch socket, no socket/`CONTAINER_HOST`/`DOCKER_HOST`, ownership kept | X, O, P | `test_containerized_caller_with_remapped_socket` |
+| Ownership-label-only session container and cleanup | O | `test_session_carries_only_the_ownership_label` |
+| Concurrent reservation beside a stopped `-08` container | X, O, P | `test_concurrent_reservation_with_stopped_container` |
+| Toolchain rejects `config_dir_env` and the first full `protected_env` name; session keeps the launcher's value | A (generalized) | `test_toolchain_cannot_set_agent_variables` |
+
+Kept in the wrapper: `AGY_CLI_DISABLE_AUTO_UPDATE=true` and its native
+settings check (A, because `Profile` does not expose `AGENT_SESSION_ENV`), the
+image tool/version smoke cases (P), the `.claude` refusal, provider forwarding,
+XDG bases and image smoke (O), and existing agent CLI/login/approval
+assertions in kept rows (A, O, P, R). Dropped: harness and naming differences
+(agent-named state roots/projects, wrapper helper methods, local temporary
+paths, alternate build/commit helpers and wording), duplicate assertions
+covered by another shared case, and agent-only smoke commands retained by kept
+wrapper cases or image smoke scripts. The full comparison is in
+`<scratch>/logs/compare.log` and `<scratch>/logs/outcomes.md`.
+
+### Selector output
+
+```text
+15 changed paths since main (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_areas test_parity test_propagate test_release_run test_runtime test_update_check
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/common_runtime_cases.py tests/test_alignment.py tests/test_areas.py tests/test_propagate.py tests/test_runtime.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate share-common-runtime-tests --strict
+Runner modes:
+  bash tests/run-runtime.sh
+map sha256 cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b
+```
+
+### Unit, compilation, clone and dry-run results
+
+| Check | Result |
+| --- | --- |
+| `test_alignment` | 55 tests, OK, in 17.390 s with 4 workers. |
+| `test_propagate`, `test_areas`, `test_parity` | 125 tests, OK (1 skipped), in 34.286 s with 4 workers. |
+| `test_adoption_run`, `test_release_run`, `test_runtime`, `test_update_check` | 104 tests, OK (38 skipped), in 44.398 s with 4 workers. Without `HULL_RUNTIME_TESTS`, `test_runtime` imports both shared modules and skips its 38 cases. |
+| Python compilation | `host python3 -I` and cached Rocky Linux 9 image `459155a169a0` (Python 3.9, `--network=none --read-only`, each file mounted read-only) both printed `COMPILE_OK 6` for the six changed Python files. |
+| Disposable wrapper clones | Each clone at the head of task 1.1 received `tests/common_runtime_cases.py`, `tests/engine_runtime_cases.py`, `tests/sandbox_profile.py`, `tests/spec_alignment.py`, the new `tests/test_alignment.py` and both systemd recipes, and replaced its own `SessionEngineTests` with the shared imports. `resolve.py` (`python3 -B -I`) matched every profile and test constant: entry script, variable names, label, image, configuration paths, temporary storage choice and cache/scratch directories. |
+| Clone discovery | On host Python 3.11 the literal `python3 -I -m unittest tests.test_runtime` cannot import top-level `tests` because `-I` removes the working directory from `sys.path`; isolated discovery (`-I -m unittest discover -s tests -p test_runtime.py`) ran and skipped every case: `hull-amber` 54, `hull-cobalt` 56, `hull-jade` 52, `hull-opal` 43, `hull-quartz` 54, `hull-slate` 58. |
+| Clone alignment checkout tests | In each migrated clone both passed (2 tests, OK). In each unedited clone both failed (2 failures) naming `tests/test_runtime.py` with the engine and common import messages. |
+| Dry runs | All six `tools/propagate.py ../hull-<w> hull-ref-22 HEAD` runs exited 0, printed the D8 common migration line, and left every wrapper checkout clean. `requirement work` stayed `2`: both lines are `missing (range)` except the second is `different (range)` in `hull-opal` only. |
+| Static checks | `git diff --check main HEAD`, `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, `python3 -I tools/parity.py check block section` (`block`, `section`, `claude` aligned), `python3 -I tools/update-check.py inventory` and `openspec validate share-common-runtime-tests --strict` all exited 0. |
+
+### Mutations
+
+- Removing the import check of the shared alignment rule failed
+  `test_checkout_common_runtime_case_definition_is_detected` and
+  `test_checkout_engine_case_definition_is_detected`; reset passed.
+- Removing the own-class check failed the same two tests; reset passed.
+- Removing the import test of the migration rule failed
+  `test_common_case_migration_agrees_with_the_alignment_check`,
+  `test_common_runtime_case_migration_notes`,
+  `test_engine_case_migration_agrees_with_the_alignment_check` and
+  `test_engine_case_migration_notes`; reset passed.
+- Removing the class test of the migration rule failed the common agreement
+  test, `test_common_runtime_case_migration_notes` and the engine agreement
+  test; reset passed.
+- Removing the mode of the `common-runtime-cases` area failed
+  `test_shared_common_runtime_cases_change`; reset passed.
+
+### Real-engine results and unavailable checks
+
+`localhost/hull-core:latest` was present in the session engine with image ID
+`d4e7d9f256b4c593829eb44254679a7c48f6917219c86d7c5c37199c6cef76ec` and label
+`build-inputs-hash=f584715399388308749fd4f4a22513f086d3a741b538322b177f66647356d5e5`
+for the unchanged `Containerfile`. A scratch copy of `tests/run-runtime.sh`
+under `.scratch/share-common-runtime-tests/` used `--user 1000:1000` and
+`project_root` set to the checkout; the running-container monitor stayed at or
+below two for every selection.
+
+- `CommonRuntimeTests` selection: 19 cases ran in 27.968 s, OK with 1 skipped
+  (monitor maximum 2 running containers). The skip was
+  `test_profile_cache_and_scratch_directories`:
+  `the profile declares no cache_dirs or scratch_dirs`.
+- `RuntimeTests` selection: in this class `-k RuntimeTests` also matches
+  `CommonRuntimeTests` by substring, so the safe shared cases above were run
+  separately and the qualified selection ran the three own image cases
+  (`test_bash_arguments_and_status_without_tty`,
+  `test_build_context_excludes_sensitive_and_unrelated_files` and
+  `test_image_smoke_both_state_modes`): 3 tests, OK in 2.022 s (monitor maximum
+  1).
+- Six `CommonRuntimeTests` cases were unavailable in the session:
+  `test_process_rlimit_counts_per_container` (three containers: runner, crowd
+  and session), `test_toolchain_library_sources_environment_and_read_only_mount`
+  (excluded as a three-container case under the Task 6.6 limit),
+  `test_exit_code_and_concurrent_sessions`,
+  `test_bounded_signal_shutdown_preserves_other_session` and
+  `test_concurrent_reservation_with_stopped_container` (three containers:
+  runner and two concurrent sessions), and
+  `test_containerized_caller_with_remapped_socket` (a Unix launch service and
+  three containers: runner, caller and nested session).
+- `SessionEngineTests` (10 cases) stayed unavailable because the session
+  cannot start a nested rootless engine (`newuidmap`). The full default runner
+  mode was therefore not run in one process.
+
+The real-engine run found and fixed two gaps in `tests/common_runtime_cases.py`
+before the final run: the mount-boundary follow-up check left its configuration
+placeholder unreplaced, and the containerized-caller command omitted the
+profile configuration variable and `ENGINE=0`. The concurrent-reservation case
+also prepares its host guest directories once before starting two sessions so
+only container reservation is concurrent. All three fixes are in the task 3.4
+commit; `test_containerized_caller_with_remapped_socket` and
+`test_concurrent_reservation_with_stopped_container` remain to be exercised on
+a host with the required capacity during wrapper adoption.
+
+### Follow-up
+
+Run `SessionEngineTests`, the six unavailable runtime cases and the full
+default mode on WSL or the macOS Podman Machine, and in each wrapper's
+`tools/adoption-run.sh` for the next release after this change merges. The
+six wrapper adoptions take the shared module and follow "First adoption with
+the shared runtime cases" in `docs/propagation.md`.
+
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (26/26 tasks complete; `proposal.md`, `design.md`,
+`specs/reference-propagation/spec.md` and `.openspec.yaml` untouched since
+`70975c6`; 25 `CommonRuntimeTests` methods and 3 `RuntimeTests` image methods;
+74 runtime case map rows; zero agent or `hull-core` literals in
+`tests/common_runtime_cases.py`). Two parallel verification subagents on a
+cheaper, faster model independently re-ran `test_alignment` (55 OK),
+`test_propagate test_areas test_parity` (125 OK, 1 skipped),
+`test_adoption_run test_release_run test_runtime test_update_check` (104 OK, 38
+skipped), host and Rocky Linux 9 Python 3.9.25 compilation (`COMPILE_OK 6`),
+all six `propagate.py` dry runs, `render_docs.py --check`, `legacy-names.py`,
+`parity.py check block section`, `update-check.py inventory`,
+`openspec validate share-common-runtime-tests --strict` and `privacy.py check`;
+every log was read directly. The five `reference-propagation` deltas (two ADDED,
+three MODIFIED preserving all existing scenarios) synced into
+`openspec/specs/reference-propagation/spec.md` with block-by-block parity,
+passing `openspec validate reference-propagation --strict --type spec` and
+`openspec validate --specs` (43/43), and the change moved to
+`openspec/changes/archive/2026-12-24-share-common-runtime-tests/`.
+
 ## Change `polish-align-wrapper-specs-followups` (2026-12-24)
 
 **Cause and scope.** The follow-ups from the archive verification of

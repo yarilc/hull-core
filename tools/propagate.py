@@ -759,19 +759,30 @@ def migration_notes(target):
     if runtime.is_file():
         try:
             tree = ast.parse(runtime.read_text(errors='replace'))
-            imported = any(isinstance(node, ast.ImportFrom) and node.level == 0
-                           and node.module == 'engine_runtime_cases'
-                           and any(alias.name == 'SessionEngineTests' and alias.asname is None
-                                   for alias in node.names)
-                           for node in tree.body)
-            defined = any(isinstance(node, ast.ClassDef) and node.name == 'SessionEngineTests'
-                          for node in ast.walk(tree))
         except SyntaxError:
-            imported, defined = False, False
-        if not imported or defined:
-            notes.append('tests/test_runtime.py: replace the own SessionEngineTests, and the helpers and sample '
-                         'pins that only it used, with from engine_runtime_cases import SessionEngineTests '
-                         '(docs/propagation.md, "First adoption with the shared engine cases")')
+            tree = None
+        for module, class_name, message in (
+            ('engine_runtime_cases', 'SessionEngineTests',
+             'tests/test_runtime.py: replace the own SessionEngineTests, and the helpers and sample '
+             'pins that only it used, with from engine_runtime_cases import SessionEngineTests '
+             '(docs/propagation.md, "First adoption with the shared engine cases")'),
+            ('common_runtime_cases', 'CommonRuntimeTests',
+             'tests/test_runtime.py: import CommonRuntimeTests with from common_runtime_cases import '
+             'CommonRuntimeTests, remove the cases that the runtime case map marks as dropped, and '
+             'keep the image and agent cases (docs/propagation.md, "First adoption with the shared '
+             'runtime cases")'),
+        ):
+            imported = False
+            defined = False
+            if tree is not None:
+                imported = any(isinstance(node, ast.ImportFrom) and node.level == 0
+                               and node.module == module
+                               and any(alias.name == class_name and alias.asname is None for alias in node.names)
+                               for node in tree.body)
+                defined = any(isinstance(node, ast.ClassDef) and node.name == class_name
+                              for node in ast.walk(tree))
+            if not imported or defined:
+                notes.append(message)
     runner = target / RUNNER
     if not runner.is_file():
         return notes

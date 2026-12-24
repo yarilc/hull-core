@@ -1,5 +1,136 @@
 # Validation record
 
+## Change `polish-align-wrapper-specs-followups` (2026-12-24)
+
+**Cause and scope.** The follow-ups from the archive verification of
+`align-wrapper-specs` made a shared document or requirement say something false
+or incomplete. This change corrects the security guide's tool sentence for every
+image, renames two wrapper-owned `container-session` requirement titles, removes
+the stale service-socket and delegation wording in `hull-slate`, and adds a
+dedicated launcher test for a container under a pre-rename prefix. `hull-core`
+main specs are untouched (`skip_specs: true`); `hull-amber`, `hull-opal` and
+`hull-quartz` are untouched.
+
+**Commits and edits.**
+
+- `b027c46` **Make the security guide's tool list true for every image**:
+  `docs/templates/security.md.tmpl`, `docs/security.md`, `tests/test_render_docs.py`
+  and `CHANGELOG.md`. The new reference-only case
+  `test_security_tool_sentence_holds_for_every_image` checks the rendered
+  sentence against each checkout's `Containerfile` and the shared launcher.
+- `703ec1a` **Test a container under a pre-rename prefix**:
+  `tests/test_launcher.py`, `tests/fake_podman.py` and `docs/launcher-contract.md`.
+  `FAKE_NAME_LABELS` models a colliding container with labels only under a
+  synthetic prior namespace; both subtests assert that `my-project-1` is created
+  with one `io.fixture-shell.session=<token>` label and that `my-project-0` is
+  never removed, stopped or started.
+- Wrapper spec commits and records are listed below.
+
+**Session.** Linux `aarch64`, kernel `7.2.11-300.fc45.aarch64`, host Python
+3.11.2, workspace on `virtiofs`, rootless Podman server 6.2.1 with client 4.3.1
+(`cgroupfs`) over TCP (`CONTAINER_HOST=tcp://127.0.0.1:2375`). Unit scripts ran
+in parallel through subagents on a cheaper, faster model; every log was read
+directly.
+
+### Wrapper commits and results
+
+| Wrapper | Base `main` | Fix commit | Record commit | Results |
+| --- | --- | --- | --- | --- |
+| `hull-cobalt` | `d7e80ab` | `43b469f` | `b1a82cb` | Title line only; `openspec validate --specs` 24 passed; strict `container-session` valid; `tests.test_alignment` 30 tests OK; legacy, diff, privacy passed. |
+| `hull-jade` | `27292a0` | `9b03272` | `c5003ca` | Title line only; `openspec validate --specs` 23 passed; strict `container-session` valid; `tests.test_alignment` 30 tests OK; legacy, diff, privacy passed. |
+| `hull-slate` | `229fe14` | `ab021b1` | `072e2b2` | Lines 29 and 114 only; `openspec validate --specs` 23 passed; strict `container-session` reports only the existing `requirements[0]` warning; `tests.test_alignment` 30 tests OK; legacy, diff, privacy passed. |
+
+### Selector output
+
+```text
+11 changed paths since main (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_propagate test_release_packaging test_render_docs test_setup test_update_check test_verify_published_release test_wrapper
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/fake_podman.py tests/test_launcher.py tests/test_render_docs.py
+Checks:
+  git diff --check
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate polish-align-wrapper-specs-followups --strict
+Runner modes:
+  bash tests/run-runtime.sh --wrapper
+map sha256 66ebebee7b9e6b372c06999491f1481aa89a614cdd9c921aaedb522ea39763b9
+```
+
+### Unit, compilation and check results
+
+| Check | Result |
+| --- | --- |
+| `test_wrapper` | 7 tests, OK. |
+| `test_render_docs` and `test_alignment` | 68 tests, OK. |
+| `test_launcher` | Branch: 176 tests, 5 failures, 1 skipped. `main` `8b04148` worktree: 175 tests, 5 failures, 1 skipped. The same three cases failed on both: `test_process_rlimit_step_wraps_the_entry_program` (both layouts), `test_private_existing_configuration_and_wrong_owner` and `test_selinux_launch_labels_only_the_directories_it_creates` (both layouts); recorded as caused by the session. |
+| `test_macos_launcher`, `test_propagate`, `test_release_packaging`, `test_setup`, `test_update_check`, `test_verify_published_release` | Branch and `main` worktree: 325 tests, 5 failures, 2 errors, 1 unfinished. The same failures occurred on both: in `test_setup`, `test_existing_protected_installation_root_does_not_require_private_mode`, `test_existing_shared_directory_permissions_are_preserved`, `test_paths_reject_writable_ancestors_overlap_and_escaped_state`, `test_private_creation_preserves_umask_and_existing_permissions`, `test_selinux_smoke_labels_only_its_disposable_workspace` (`selinux=True`), errors in `test_legacy_dispatcher_fails_closed_until_atomically_upgraded` and `test_unrelated_command_and_interrupted_update_leave_previous_release`; unfinished `test_guest_consume_admits_virtiofs_host_state_and_rejects_control_or_sibling_overlaps`. Recorded as caused by the session. |
+| Compilation, host and Python 3.9 | `host python3 -I` and cached Rocky Linux 9 image `459155a169a0` (Python 3.9.25, `--network=none --read-only`) both printed `COMPILE_OK 3` for `tests/fake_podman.py`, `tests/test_launcher.py` and `tests/test_render_docs.py`. |
+| Static checks | `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, `git diff --check main HEAD` and `openspec validate polish-align-wrapper-specs-followups --strict` passed. |
+| `--wrapper` mode | Built `localhost/hull-core:latest` with `podman build --pull=never --format docker`, the `build-ca` secret and label `build-inputs-hash=f584715399388308749fd4f4a22513f086d3a741b538322b177f66647356d5e5`: image `d4e7d9f256b4c593829eb44254679a7c48f6917219c86d7c5c37199c6cef76ec`, `linux/arm64`. A scratch copy of `tests/run-runtime.sh` using `--user 1000:1000` and the checkout root ran 183 tests: 2 failures, 1 skipped. Both failures are `test_selinux_launch_labels_only_the_directories_it_creates` subtests, which also fail in the host unit run on branch and `main`; recorded as caused by the session. |
+
+### Mutations
+
+- **1:** template restored "(no npm package is installed)"; the new test failed
+  only for `hull-amber`, `hull-jade` and `hull-quartz`; reset passed.
+- **2:** template added `` `zsh` `` to the tool list; the new test failed for all
+  seven checkouts on unknown tool `zsh`; reset passed.
+- **3:** template added `` `zsh` `` and the test map gained `zsh` -> `zsh`; the
+  new test failed for all seven checkouts on the missing package; reset passed.
+- **4:** `launcher/core.sh` dropped `--env "VISUAL=nano"`; the new test failed for
+  all seven checkouts on the editor check; reset passed.
+- **5:** `launcher/core.sh` treated an empty ownership label as its own; the
+  `behind a failed create` subtest failed; reset passed.
+- **6:** `launcher/core.sh` skipped the listing loop; the `listed` subtest
+  failed; reset passed.
+- **7:** `launcher/core.sh` added a second `io.<ns>.*` label to the agent create;
+  both subtests failed the label assertion; reset passed.
+
+### Dry runs at `main` and at the branch
+
+At `main` (`8b04148`) all six `python3 -I tools/propagate.py ../hull-<w> hull-ref-22 main`
+runs exited 0, left the wrappers clean, printed `requirement work: 2` with
+`Nested containers have no default task limit: missing (range)` for all six and
+`Nested engine defaults and PID-namespace-safe reconciliation: missing (range)`
+for five wrappers (`different (range)` in `hull-opal`), and
+`rendered docs: README.md, docs/toolchains.md`.
+
+At the branch (`703ec1a`) all six `python3 -I tools/propagate.py ../hull-<w> hull-ref-22 HEAD`
+runs exited 0, left the wrappers clean, printed the same `requirement work: 2`
+lines, and printed `rendered docs: README.md, docs/security.md, docs/toolchains.md`
+for all six wrappers.
+
+**Unavailable checks and follow-up.** The session-caused failures above were
+reproduced on `main` `8b04148` and are not regressions of this change. At each
+wrapper's `hull-ref-23` adoption, its checklist renders the new `docs/security.md`
+text; no reference tag or `tools/update-inputs.json` change is made here. Check
+hosted CI after the user pushes. The out-of-scope candidates remain:
+`ENV EDITOR`/`VISUAL` in four `Containerfile`s, `hull-slate`'s broader
+host-writable list, and `hull-slate`'s generic "YOLO switch" title.
+
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (22/22 tasks complete, `skip_specs: true`, `proposal.md` and
+`design.md` untouched since `4f84b70`, all design decisions D1–D8 followed). Two
+parallel verification subagents on a cheaper, faster model independently re-ran
+`test_render_docs` + `test_alignment` (68 tests OK), `LauncherCreationTests`
+(`test_container_under_a_pre_rename_prefix_is_left_untouched` OK; only the known
+session-caused `test_process_rlimit_step_wraps_the_entry_program` failed as on
+`main`), `test_wrapper` (7 tests OK), `tests.test_alignment` in `hull-cobalt`,
+`hull-jade` and `hull-slate` (30 tests OK each), `openspec validate --specs`
+(24/23/23 passed) and strict `container-session` validation, `render_docs.py
+--check`, `legacy-names.py`, `git diff --check`, all six `propagate.py` dry runs
+(`rendered docs: README.md, docs/security.md, docs/toolchains.md`, unchanged
+`requirement work: 2`), `privacy.py check` across all four branches, and host +
+Rocky Linux 9 Python 3.9.25 compilation (`COMPILE_OK 3`); every log was read
+directly. The change moved to
+`openspec/changes/archive/2026-12-24-polish-align-wrapper-specs-followups/` with
+no `hull-core` main-spec edits (`skip_specs: true`).
+
 ## Change `fix-wrapper-netlog-runtime-cleanup` (2026-12-24)
 
 **Cause.** Since `hull-ref-13`, the launcher retains each mirror or provider
@@ -1262,6 +1393,8 @@ map sha256 a3a9fa90459f7daf7faf3b5e820a1dd64cc5c3b0e0d3088e85183a48e19fcf9e
 ```
 
 `git diff --check` and `python3 -I tools/legacy-names.py` passed. The change passed `openspec validate align-wrapper-specs --strict` at its active path, before the move; after it, the name is no longer an active change. The six dry runs `propagate.py ../hull-<w> hull-ref-22 HEAD` still list only the two `range` items of design D2, and mark the change archived. `python3 -I .github/scripts/privacy.py check --ref refs/heads/archive-align-wrapper-specs` passed.
+
+The four suggestions above were addressed by `polish-align-wrapper-specs-followups`; see the record `## Change \`polish-align-wrapper-specs-followups\` (2026-12-24)` at the top of this record.
 
 ### Hosted CI after the push (2026-12-24)
 

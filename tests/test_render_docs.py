@@ -14,6 +14,7 @@ TOOL = ROOT / 'tools/render_docs.py'
 
 LINK_RE = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
 HEADING_RE = re.compile(r'^#{1,6}\s+(.*)$', re.M)
+TOOL_PACKAGES = {'bwrap': 'bubblewrap', 'rg': 'ripgrep', 'nano': 'nano', 'jq': 'jq'}
 
 
 def load_tool():
@@ -69,6 +70,42 @@ class RenderDocsTests(unittest.TestCase):
                 if pattern.search(line):
                     hits.append(f'{name}:{lineno}: {line}')
         self.assertEqual([], hits)
+
+    def test_security_tool_sentence_holds_for_every_image(self):
+        checkouts = [ROOT]
+        for profile_path in sorted(ROOT.parent.glob('*/' + self.ap.PROFILE)):
+            repo = profile_path.parent.parent
+            if repo.resolve() != ROOT.resolve() and (repo / 'Containerfile').is_file():
+                checkouts.append(repo)
+        for repo in checkouts:
+            with self.subTest(checkout=repo.name):
+                _, profile, notes = self.tool.load_target_inputs(repo)
+                rendered = self.tool.render_all(
+                    self.templates, profile, notes=notes, reference_tag='hull-ref-50',
+                    is_reference=repo.resolve() == ROOT.resolve(),
+                )
+                security = rendered['docs/security.md']
+                heading = '## Included Tools & Image Pinning\n'
+                self.assertIn(heading, security)
+                section = security.split(heading, 1)[1].split('\n## ', 1)[0]
+
+                containerfile = (repo / 'Containerfile').read_text(encoding='utf-8')
+                if 'no npm package' in section:
+                    self.assertNotIn('npm install', containerfile)
+
+                self.assertIn('install --no-install-recommends -y', containerfile)
+                apt_step = containerfile.split('install --no-install-recommends -y', 1)[1].split('&&', 1)[0]
+                container_packages = set(apt_step.replace('\\', ' ').split())
+                match = re.search(r'\bbundles\b(.*?)\binstalled from\b', section, re.S)
+                self.assertIsNotNone(match)
+                for tool in re.findall(r'`([^`]+)`', match.group(1)):
+                    self.assertIn(tool, TOOL_PACKAGES, f'unknown tool {tool}')
+                    self.assertIn(TOOL_PACKAGES[tool], container_packages)
+
+                if 'EDITOR' in section or 'VISUAL' in section:
+                    launcher = (ROOT / 'launcher/core.sh').read_text(encoding='utf-8')
+                    self.assertIn('--env "EDITOR=nano"', launcher)
+                    self.assertIn('--env "VISUAL=nano"', launcher)
 
     def test_reference_docs_match_templates_check(self):
         code, _, err = run_quiet(self.tool, ['--check', '--target', str(ROOT), '--templates', str(ROOT)])

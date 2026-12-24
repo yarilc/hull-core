@@ -88,13 +88,13 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
   Verify that:
   - the pull script's `alpine=$(sed …)` line prints the `x86_64` and the `aarch64` digest from a scratch copy of the module;
   - `render_docs.py --check`, `legacy-names.py`, `git diff --check` and `python3 -I tools/parity.py check block section` pass.
-- [ ] 4.3 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Run the runner modes as design D10 describes: in an unrestricted session when the user grants one, with the selections that fit two containers. Keep `-k SessionEngineTests` as unavailable in the session (`newuidmap`). Commit with the co-author trailer.
+- [x] 4.3 Run what `python3 -I tools/select-tests.py` prints for the branch's changes, with unit modules through `tools/parallel_tests.py`. Keep the output and its `map sha256`. Run the runner modes as design D10 describes: in an unrestricted session when the user grants one, with the selections that fit two containers. Keep `-k SessionEngineTests` as unavailable in the session (`newuidmap`). Commit with the co-author trailer.
 
   Verify that:
   - every printed check passes, or is kept as unavailable in the session with its reason;
   - `openspec validate share-runtime-cases --strict` passes;
   - `python3 -I .github/scripts/privacy.py check --ref refs/heads/share-runtime-cases` passes.
-- [ ] 4.4 In `docs/validation.md`, add "Change `share-runtime-cases` (<date>)" with:
+- [x] 4.4 In `docs/validation.md`, add "Change `share-runtime-cases` (<date>)" with:
   - the selector output with its `map sha256`, and the results;
   - the 1.2 differences, the 3.2 dry runs, the 3.3 clone results and the mutation results;
   - the checks unavailable in the session;

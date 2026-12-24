@@ -1,5 +1,124 @@
 # Validation record
 
+## Change `share-runtime-cases` (2026-12-24)
+
+The change shares the ten session engine runtime cases in
+`tests/engine_runtime_cases.py`, where each product's `tests/test_runtime.py`
+imports `SessionEngineTests`. It also moves the helpers and sample pins, adds
+the checkout check, the adoption migration lines, the `engine-runtime-cases`
+selection area, the `hull-core` pin inventory move, the runtime case map and
+the adoption and release documentation. No wrapper is edited and no tag is
+created.
+
+### Selector output
+
+```text
+12 changed paths since HEAD (working tree), tier default
+Images:
+  localhost/hull-core:latest
+Prepare:
+  podman build --pull=never --tag localhost/hull-core-engine:latest launcher/engine
+Unit tests:
+  python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_areas test_parity test_propagate test_release_run test_runtime test_update_check
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/engine_runtime_cases.py tests/test_alignment.py tests/test_areas.py tests/test_propagate.py tests/test_runtime.py tools/propagate.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate share-runtime-cases --strict
+Runner modes:
+  bash tests/run-runtime.sh
+map sha256 66ebebee7b9e6b372c06999491f1481aa89a614cdd9c921aaedb522ea39763b9
+```
+
+| Check | Result |
+| --- | --- |
+| Unit tests | `python3 -B tools/parallel_tests.py test_adoption_run test_alignment test_areas test_parity test_propagate test_release_run test_runtime test_update_check`: 270 tests, 33 skipped, OK. |
+| Python 3.9 compilation | The six listed files compiled in cached Rocky Linux 9 image `459155a169a0` (Python 3.9.25) with `--network=none`. |
+| Images and engine preparation | In the unrestricted session, `localhost/hull-core:latest` built with `--secret id=build-ca,src=/hull-home/ca/bundle.pem` and label `build-inputs-hash=f584715399388308749fd4f4a22513f086d3a741b538322b177f66647356d5e5` (`85c9aee43483`). The quay engine base was pulled and `localhost/hull-core-engine:latest` built (`769f536a90bc`). |
+| Static checks | `git diff --check`, `python3 -I tools/parity.py check block section` (`block`, `section`, `claude` aligned), `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py .` and `openspec validate share-runtime-cases --strict` passed. |
+| Runner modes | A scratch copy of `tests/run-runtime.sh` under `.scratch/share-runtime-cases/4.3/` used `--user 1000:1000` and `project_root` set to the checkout, because the session UID 501 cannot write the engine-owned test volume. It ran the 18 `RuntimeTests` cases that fit two containers: 18 tests, OK in 26.579 s. The full default mode was not run in one process because four cases need three containers at once and `SessionEngineTests` cannot start in a session. |
+| Commit | `fd55357` on `share-runtime-cases`; `python3 -I .github/scripts/privacy.py check --ref refs/heads/share-runtime-cases` passed. |
+
+### 1.2 Wrapper differences and D4 outcomes
+
+| Wrappers | Difference | Outcome |
+| --- | --- | --- |
+| `hull-amber`, `hull-cobalt`, `hull-jade` | Six cases missing; `hull-quartz` and `hull-slate` four missing; `hull-opal` no class (all ten missing) | Filled by importing the shared class. |
+| `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate` | Workspace root from `HULL_TEST_STATE_ROOT`, `CODEX_TEST_ROOT` or `PI_TEST_ROOT`; `parents=True, exist_ok=True` | Neutral `HULL_TEST_STATE_ROOT` fallback and `parents=True` folded in; agent-named root variables dropped. |
+| `hull-quartz`, `hull-slate` | Resolved temporary base path; `hull-quartz` also resolved `self.native` | Folded in. |
+| `hull-cobalt`, `hull-quartz`, `hull-slate` | `test ! -S /run/podman/podman.sock` assertion | Folded in. |
+| `hull-cobalt`, `hull-quartz`, `hull-slate` | Graceful stop helpers (`terminate`, `wait(timeout=25)`, `kill`, `communicate`) and `select` readiness wait | Folded in. |
+| `hull-quartz` | `bash <entry>` invocation; `env=self.env` on `podman ps` and cgroup `podman exec` listings; `XDG_RUNTIME_DIR` forwarding | Folded in. |
+| `hull-amber`, `hull-cobalt`, `hull-jade` | Older `add_image()` without `image_id` | Dropped; reference signature kept. |
+| `hull-quartz`, `hull-slate` | Systemd case skipped unless `HULL_TEST_SYSTEMD_SAMPLE`; older cgroup case without `NESTED_DEFAULT_PIDS` and `align-nested-task-limit` assertion | Dropped; shared `systemd_sample()` and reference assertions kept. |
+| `hull-cobalt`, `hull-quartz`, `hull-slate` | Project named from `self.base.name`; older skip message and comments | Dropped. |
+| All five with helpers | `start_crowd` prefixes `claude-`, `antigravity-`, `codex-`, `pi-`, `opencode-` | Dropped; neutral `hull-test-crowd-` name kept. |
+
+### 3.2 Dry runs
+
+The six `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD` dry runs exited 0. `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate` and `hull-opal` each print the `tests/test_runtime.py` migration line; `hull-opal` also prints the `tests/run-runtime.sh` line, and so do `hull-amber`, `hull-cobalt` and `hull-jade`, whose runners forward only `HULL_TEST_ENGINE_SAMPLE` and lack `HULL_TEST_SYSTEMD_SAMPLE` (design D8 requires both names). `hull-quartz`'s direct run was refused because an unrelated untracked `openspec/changes/fix-quartz-fd-warning/` existed in that checkout; it was left untouched and the dry run ran on a clean local clone at its `main` (`085eef3`). Apart from the migration lines and the checklist map `sha256` (changed by task 2.1 from `a3a9fa…` to `66ebeb…`), every plan equals its 1.1 output.
+
+### 3.3 Disposable wrapper clones
+
+Six clones received the module, both systemd recipes, the new
+`tests/test_alignment.py` and the import replacing the class (added in
+`hull-opal`); each clone also received `tests/spec_alignment.py` so the new
+alignment module imported. Results:
+
+| Wrapper | Isolated import (`test_runtime.py`) | `-k SessionEngineTests` | D7 check (clone / unedited) | Resolved constants |
+| --- | --- | --- | --- | --- |
+| `hull-amber` | 29 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-amber-engine:latest in the engine first` | passed / 2 problems | equal |
+| `hull-cobalt` | 31 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-cobalt-engine:latest in the engine first` | passed / 2 problems | equal |
+| `hull-jade` | 27 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-jade-engine:latest in the engine first` | passed / 2 problems | equal |
+| `hull-quartz` | 29 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-quartz-engine:latest in the engine first` | passed / 2 problems | equal |
+| `hull-slate` | 33 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-slate-engine:latest in the engine first` | passed / 2 problems | equal |
+| `hull-opal` | 18 tests skipped, OK | skipped in `setUpClass`: `prepare localhost/hull-opal-engine:latest in the engine first` | passed / 1 problem | equal (`ENGINE_IMAGE` derived like the profile) |
+
+On host Python 3.11 the literal `python3 -I -m unittest tests.test_runtime`
+cannot import the top-level `tests` name because `-I` removes the working
+directory from `sys.path`; isolated discovery (`-I -m unittest discover -s tests
+-p test_runtime.py`) ran all the tests above. The unedited wrapper checkouts
+failed naming `tests/test_runtime.py`; the clones were removed after the
+checks.
+
+### Mutations
+
+- Removing the D7 import rule (accepting a missing import) failed
+  `test_checkout_engine_case_definition_is_detected` with `0 != 1`; restored.
+  Accepting a class of its own failed the same test with `0 != 1`; restored,
+  sha256 restored and the test passed.
+- Removing the runtime migration rule failed
+  `test_engine_case_migration_notes` with `0 != 1`; removing the runner
+  migration rule failed the same test with `0 != 1`; both were restored, the
+  file sha256 matched, and the test passed.
+
+### Unavailable in the session and pending follow-up
+
+- `bash tests/run-runtime.sh` in full was unavailable: the four
+  `RuntimeTests` cases `test_process_rlimit_counts_per_container`,
+  `test_toolchain_library_sources_environment_and_read_only_mount`,
+  `test_exit_code_and_concurrent_sessions` and
+  `test_bounded_signal_shutdown_preserves_other_session` need three containers
+  at once (runner, session and crowd/second session), and `SessionEngineTests`
+  plus `-k SessionEngineTests` stay unavailable because the session cannot
+  start a nested rootless engine (`newuidmap`). The moved `engine_budgets()`
+  helper returned `([], 'rlimit')` and `start_crowd()` created and cleaned a
+  150-process crowd container inside the runner with two containers total;
+  `test_process_rlimit_counts_per_container` itself was kept unavailable for
+  the three-container reason.
+- Pending after closure: `SessionEngineTests` run with the full modes of the
+  next product release's host runs on WSL and on the macOS Podman Machine, and
+  with each wrapper's `tools/adoption-run.sh` for `hull-ref-23`. After each
+  `hull-ref-23` adoption merges, a `hull-core` commit performs the reference
+  inventory update: move that wrapper's Alpine sample locations in
+  `tools/update-inputs.json` from `tests/test_runtime.py` to
+  `tests/engine_runtime_cases.py` and add its copies of the two systemd recipe
+  locations (`hull-opal` adds both kinds). Archive this change before
+  `hull-ref-23`, then check hosted CI after the user pushes `main`.
+
 ## Change `align-wrapper-specs` (2026-12-23)
 
 The change makes the reference product requirement texts agent-neutral, adds the shared behaviors the reference lacked, and aligns all six wrappers with the reference `main` that becomes `hull-ref-23`. It creates the missing product capabilities, declares the remaining wrapper departures in each wrapper's `openspec/reference-exceptions.json`, moves agent rules to the wrapper's own capability, removes restatements from those capabilities, and sets each product Purpose to the reference's with the wrapper's names. The reference specs, `docs/propagation.md` and `tests/windows/shim_tests.ps1` test labels changed; `tools/legacy-names.py` gained one citation fix. No tag is created.

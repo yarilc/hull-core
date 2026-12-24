@@ -348,7 +348,7 @@ Each task verifies that:
 
 - [x] 14.1 `hull-opal`: "Private Rovo Dev state", and "Runtime image entrypoint" with `acli` and `HULL_OPAL_CONFIG_DIR`.
 - [x] 14.2 `hull-amber`: "Runtime image entrypoint" with `claude` and `CLAUDE_CONFIG_DIR`.
-- [ ] 14.3 `hull-cobalt`: "Complete documented toolset", and "Runtime image entrypoint" with `/usr/local/bin/hull-cobalt-entrypoint` only.
+- [x] 14.3 `hull-cobalt`: "Complete documented toolset", and "Runtime image entrypoint" with `/usr/local/bin/hull-cobalt-entrypoint` only.
 - [ ] 14.4 `hull-jade`: "Runtime image entrypoint" with `codex` and `CODEX_HOME`, and the `omitted` entry for `runtime-image` "A terminal editor is available in the runtime image", whose reason states that the image does not install `nano`.
 - [ ] 14.5 `hull-quartz`: "Image with the common toolset", and "Runtime image entrypoint" with `pi` only.
 - [ ] 14.6 `hull-slate`: "Generic image with the common toolset", the removal of "Common label namespace", and "Runtime image entrypoint" with `opencode` only.

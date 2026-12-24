@@ -101,13 +101,13 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
   - the pending follow-up, including the reference's inventory commit after each `hull-ref-23` adoption.
 
   Verify that `git diff --check`, `legacy-names.py` and `privacy.py staged` pass.
-- [ ] 4.5 Update the shared memory:
+- [x] 4.5 Update the shared memory:
   - `open-items.md`: the `hull-ref-23` sequence, with this change merged, its archive and the inventory commit after each adoption; and the candidate change that shares the `RuntimeTests` cases, citing the map;
   - `status.md`: the `hull-core` line;
   - `README.md`: the `Updated:` lines.
 
   Merge the branch into `main` with `--no-ff`. Verify that each entry names its record, that `privacy.py check --ref refs/heads/main` passes, and that `git status` is clean.
-- [ ] 4.6 Check the contents of `.scratch/share-runtime-cases/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that the six wrappers are clean.
+- [x] 4.6 Check the contents of `.scratch/share-runtime-cases/`, then remove it. Verify that the directory no longer exists, that `git worktree list` shows only the main checkout, and that the six wrappers are clean.
 
 ## Workflow follow-up
 

@@ -75,6 +75,9 @@ elif [[ "${1:-}" == --network ]]; then
 elif [[ "${1:-}" == --guard || "${1:-}" == --guard-idle ]]; then
     pattern=g
 fi
+for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
+    [[ -z "${!name:-}" ]] || sample_environment+=(--env "$name=${!name}")
+done
 """
 PROFILE_WITH_IMAGES = ('{"name": "hull-quartz", "display_name": "Pi", '
                        '"images": {"agent": "localhost/pi", "toolchain": "localhost/pi-guard-toolchain"}}\n')
@@ -82,6 +85,8 @@ ENGINE_TESTS = {'tests/test_runtime.py': 'class SessionEngineTests(unittest.Test
                 'tests/test_network_runtime.py': ('class NetworkRuntime:\n'
                                                   '    def test_offline_session_engine_has_no_external_path(self):\n'
                                                   '        pass\n')}
+ENGINE_IMPORT_TESTS = dict(ENGINE_TESTS, **{'tests/test_runtime.py': (
+    'from engine_runtime_cases import SessionEngineTests  # noqa: F401  (shared session engine cases)\n')})
 RUNNER = """case "${1:-}" in
     --wrapper) pattern=test_wrapper.py ;;
     --shared) pattern='' ;;
@@ -89,6 +94,9 @@ RUNNER = """case "${1:-}" in
     --guard|--guard-idle) pattern=test_guard.py ;;
     --network) pattern=test_network_runtime.py ;;
 esac
+for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do
+    [[ -z "${!name:-}" ]] || sample_environment+=(--env "$name=${!name}")
+done
 """
 
 
@@ -549,18 +557,19 @@ class Propagation(unittest.TestCase):
             'bash tests/run-runtime.sh', 'bash tests/run-runtime.sh --network'])
 
     def test_engine_inputs_select_the_engine_cases(self):
-        tool = self.claude_like(ENGINE_TESTS)
-        for changed in (['setup/engine.py'], ['launcher/engine/start.sh']):
-            with self.subTest(changed=changed):
-                entries = tool.checklist(self.target, changed)
-                self.assertIn(tool.Entry('prepare', 'engine', 'podman build --pull=never --tag '
-                                         'localhost/pi-engine:latest launcher/engine'), entries)
-                self.assertIn(tool.Entry('mode', 'runtime-engine', 'bash tests/run-runtime.sh -k SessionEngineTests'),
-                              entries)
-                self.assertIn(tool.Entry('mode', 'network-engine', 'bash tests/run-runtime.sh --network '
-                                         '-k test_offline_session_engine_has_no_external_path'), entries)
-                self.assertNotIn('runtime', self.names(entries))
-                self.assertNotIn('network', self.names(entries))
+        for name, fixture in (('class', ENGINE_TESTS), ('import', ENGINE_IMPORT_TESTS)):
+            tool = self.claude_like(fixture)
+            for changed in (['setup/engine.py'], ['launcher/engine/start.sh']):
+                with self.subTest(fixture=name, changed=changed):
+                    entries = tool.checklist(self.target, changed)
+                    self.assertIn(tool.Entry('prepare', 'engine', 'podman build --pull=never --tag '
+                                             'localhost/pi-engine:latest launcher/engine'), entries)
+                    self.assertIn(tool.Entry('mode', 'runtime-engine',
+                                             'bash tests/run-runtime.sh -k SessionEngineTests'), entries)
+                    self.assertIn(tool.Entry('mode', 'network-engine', 'bash tests/run-runtime.sh --network '
+                                             '-k test_offline_session_engine_has_no_external_path'), entries)
+                    self.assertNotIn('runtime', self.names(entries))
+                    self.assertNotIn('network', self.names(entries))
 
     def test_engine_inputs_without_the_cases_select_the_full_modes(self):
         tool = self.claude_like()
@@ -605,7 +614,8 @@ class Propagation(unittest.TestCase):
         # As in Codex's runner: --wrapper's branch comes right before --shared's.
         runner = ('case "${1:-}" in\n    --wrapper) pattern=\'test_[lw][ar][au]*.py\' ;;\n'
                   "    --shared) pattern='' ;;\n    --mux) pattern=test_mux.py ;;\n"
-                  '    --guard) pattern=test_guard.py ;;\n    --network) pattern=n ;;\nesac\n')
+                  '    --guard) pattern=test_guard.py ;;\n    --network) pattern=n ;;\nesac\n'
+                  'for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do :; done\n')
         tool = self.claude_like({'tests/run-runtime.sh': runner})
         self.assertEqual(self.names(tool.checklist(self.target, ['network/mux.py'])), ['unit', 'runtime', 'network'])
         self.assertEqual(tool.migration_notes(self.target), [
@@ -614,8 +624,44 @@ class Propagation(unittest.TestCase):
             'run tests/test_wrapper.py only'])
         # A runner already narrowed has nothing left to migrate.
         (self.target / 'tests/run-runtime.sh').write_text(
-            'if [[ "${1:-}" == --wrapper ]]; then\n    project_mode=ro\n    pattern=test_wrapper.py\nfi\n')
+            'if [[ "${1:-}" == --wrapper ]]; then\n    project_mode=ro\n    pattern=test_wrapper.py\nfi\n'
+            'for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do :; done\n')
         self.assertEqual(tool.migration_notes(self.target), [])
+
+    def test_engine_case_migration_notes(self):
+        tool = load_tool(self.areas_map)
+        import_line = 'from engine_runtime_cases import SessionEngineTests  # noqa: F401  (shared session engine cases)\n'
+        migrated_runner = (
+            'for name in HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE; do\n'
+            '    :\n'
+            'done\n')
+        marker = 'tests/'
+        write(self.target, {
+            'tests/test_runtime.py': 'class SessionEngineTests(unittest.TestCase):\n    pass\n',
+            'tests/run-runtime.sh': migrated_runner})
+        notes = tool.migration_notes(self.target)
+        runtime_notes = [note for note in notes if note.startswith(marker + 'test_runtime.py:')]
+        self.assertEqual(len(runtime_notes), 1, notes)
+        self.assertIn('from engine_runtime_cases import SessionEngineTests', runtime_notes[0])
+        self.assertFalse([note for note in notes if note.startswith(marker + 'run-runtime.sh:')])
+        write(self.target, {
+            'tests/test_runtime.py': '# no engine cases\n',
+            'tests/run-runtime.sh': 'podman run --rm <image>\n'})
+        notes = tool.migration_notes(self.target)
+        self.assertEqual(len([note for note in notes if note.startswith(marker + 'test_runtime.py:')]), 1, notes)
+        runner_notes = [note for note in notes if note.startswith(marker + 'run-runtime.sh:')]
+        self.assertEqual(len(runner_notes), 1, notes)
+        self.assertIn('HULL_TEST_ENGINE_SAMPLE', runner_notes[0])
+        self.assertIn('HULL_TEST_SYSTEMD_SAMPLE', runner_notes[0])
+        write(self.target, {
+            'tests/test_runtime.py': import_line,
+            'tests/run-runtime.sh': migrated_runner})
+        self.assertFalse([note for note in tool.migration_notes(self.target) if note.startswith(marker)])
+        # One forwarded override is not enough: both names must reach the runner container.
+        write(self.target, {
+            'tests/run-runtime.sh': 'HULL_TEST_ENGINE_SAMPLE only\n'})
+        notes = tool.migration_notes(self.target)
+        self.assertEqual(len([note for note in notes if note.startswith(marker + 'run-runtime.sh:')]), 1, notes)
 
     def test_storage_migration_notes_identify_each_leftover(self):
         tool = self.claude_like({})

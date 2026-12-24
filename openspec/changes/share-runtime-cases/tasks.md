@@ -4,17 +4,17 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
 
 ## 1. The shared engine cases
 
-- [ ] 1.1 On the branch `share-runtime-cases`, created from `main` `67efe78`, commit this change's planning artifacts. Before any code edit, keep these outputs in the scratch log:
+- [x] 1.1 On the branch `share-runtime-cases`, created from `main` `67efe78`, commit this change's planning artifacts. Before any code edit, keep these outputs in the scratch log:
   - the six dry runs `python3 -I tools/propagate.py ../<wrapper> hull-ref-22 HEAD`;
   - `python3 -I tools/update-check.py inventory`.
 
   Verify that `openspec validate share-runtime-cases --strict` passes, and that the six wrappers stay clean.
-- [ ] 1.2 Write a scratch script that compares each wrapper's `SessionEngineTests` with the reference's, after the product names are replaced. List every difference in the scratch log, each with its D4 outcome: folded in or dropped, and why.
+- [x] 1.2 Write a scratch script that compares each wrapper's `SessionEngineTests` with the reference's, after the product names are replaced. List every difference in the scratch log, each with its D4 outcome: folded in or dropped, and why.
 
   Verify that:
   - the case counts per wrapper equal the proposal's table: 4 for `hull-amber`, `hull-cobalt` and `hull-jade`, 6 for `hull-quartz` and `hull-slate`, and no class in `hull-opal`;
   - every difference has an outcome.
-- [ ] 1.3 Write `tests/engine_runtime_cases.py` (design D3, D5):
+- [x] 1.3 Write `tests/engine_runtime_cases.py` (design D3, D5):
   - the ten cases, with the D3 names, and the differences that 1.2 folds in;
   - the helpers and the sample pins.
 
@@ -25,22 +25,22 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
   - `python3 -I -m unittest -v tests.test_runtime -k SessionEngineTests` lists the ten cases as skipped;
   - a word diff of each case body against `main` shows only the D3 names and the 1.2 folds;
   - the identifier scans of `test_alignment` pass.
-- [ ] 1.4 Add the checkout check of design D7 to `tests/test_alignment.py`, with its detection test on a temporary copy.
+- [x] 1.4 Add the checkout check of design D7 to `tests/test_alignment.py`, with its detection test on a temporary copy.
 
   Verify that:
   - `python3 -B tools/parallel_tests.py test_alignment` passes;
   - the detection test fails twice, one mutation at a time, each reverted: when the check accepts a missing import, and when it accepts a class of its own.
-- [ ] 1.5 Run `python3 -I tools/select-tests.py` on the branch's changes so far, and keep its output. If it names runner modes whose images the session engine lacks, ask the user now for an unrestricted session (shared memory, working practices, "Runner modes in change sessions"). Verify that the output and the user's answer are in the scratch log.
+- [x] 1.5 Run `python3 -I tools/select-tests.py` on the branch's changes so far, and keep its output. If it names runner modes whose images the session engine lacks, ask the user now for an unrestricted session (shared memory, working practices, "Runner modes in change sessions"). Verify that the output and the user's answer are in the scratch log.
 
 ## 2. Selection and the pin inventory
 
-- [ ] 2.1 In `tools/test-areas.json`, add the `engine-runtime-cases` area, and change the `runtime-engine` selection pattern to the two forms of design D8. In `tests/test_propagate.py`, give the engine fixture the import form beside the class form. In `tests/test_areas.py`, add a case for a change of the module alone.
+- [x] 2.1 In `tools/test-areas.json`, add the `engine-runtime-cases` area, and change the `runtime-engine` selection pattern to the two forms of design D8. In `tests/test_propagate.py`, give the engine fixture the import form beside the class form. In `tests/test_areas.py`, add a case for a change of the module alone.
 
   Verify that:
   - `python3 -B tools/parallel_tests.py test_areas test_propagate` passes;
   - with the real map, a change of `tests/engine_runtime_cases.py` alone selects `test_runtime`, `test_update_check`, the full default mode and the `engine` preparation;
   - for a target with the import form and an engine input change, the checklist names `bash tests/run-runtime.sh -k SessionEngineTests`.
-- [ ] 2.2 In `tools/update-inputs.json`, move `hull-core`'s three Alpine sample locations from `tests/test_runtime.py` to `tests/engine_runtime_cases.py`, with the same forms and owner (design D6).
+- [x] 2.2 In `tools/update-inputs.json`, move `hull-core`'s three Alpine sample locations from `tests/test_runtime.py` to `tests/engine_runtime_cases.py`, with the same forms and owner (design D6).
 
   Verify that:
   - `python3 -I tools/update-check.py inventory` exits 0 on the workspace;
@@ -49,19 +49,19 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
 
 ## 3. Adoption
 
-- [ ] 3.1 Add the two migration lines of design D8 to `migration_notes()` in `tools/propagate.py`. Add a `tests/test_propagate.py` case for each scenario of "Plan names the engine case migration".
+- [x] 3.1 Add the two migration lines of design D8 to `migration_notes()` in `tools/propagate.py`. Add a `tests/test_propagate.py` case for each scenario of "Plan names the engine case migration".
 
   Verify that:
   - `python3 -B tools/parallel_tests.py test_propagate` passes;
   - removing the rule of each line, one mutation at a time and reverted, fails its case.
-- [ ] 3.2 Run the six dry runs of 1.1 again.
+- [x] 3.2 Run the six dry runs of 1.1 again.
 
   Verify that:
   - each wrapper stays clean;
   - `hull-amber`, `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate` each print the `tests/test_runtime.py` migration line;
   - `hull-opal` prints that line and the `tests/run-runtime.sh` line;
   - apart from those lines, each plan equals its 1.1 output.
-- [ ] 3.3 Make one disposable clone of each wrapper under the scratch directory, and apply the D10 edits: copy the module, the recipes and the new `tests/test_alignment.py`, and replace the class with the import. In `hull-opal`, add the import.
+- [x] 3.3 Make one disposable clone of each wrapper under the scratch directory, and apply the D10 edits: copy the module, the recipes and the new `tests/test_alignment.py`, and replace the class with the import. In `hull-opal`, add the import.
 
   Verify in each clone that:
   - `python3 -I -m unittest tests.test_runtime` imports the module and skips;
@@ -73,13 +73,13 @@ Session scratch goes under `.scratch/share-runtime-cases/` in the workspace root
 
 ## 4. Documentation, the map and records
 
-- [ ] 4.1 In `docs/launcher-test-map.md`, add the "Runtime cases" section (design D9). In the "Session container engine" section, name the module, and list the 1.2 differences with their outcomes.
+- [x] 4.1 In `docs/launcher-test-map.md`, add the "Runtime cases" section (design D9). In the "Session container engine" section, name the module, and list the 1.2 differences with their outcomes.
 
   Verify that:
   - a scratch script finds exactly one row for each of the 74 case names, with the repositories that hold it;
   - each row has one of the four classes and a "Covered by" cell;
   - `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py .` and `git diff --check` pass.
-- [ ] 4.2 Update `docs/propagation.md`:
+- [x] 4.2 Update `docs/propagation.md`:
   - "First adoption with the shared engine cases", with the two edits, the session limit of `-k SessionEngineTests` and the reference's inventory commit (design D6, D8);
   - the release-host pull script and the sentence before it, which read the Alpine sample from the module.
 

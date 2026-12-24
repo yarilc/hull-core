@@ -565,6 +565,9 @@ Shared cases added for Windows support, with the requirement each one covers.
 
 Shared and per-wrapper cases of the `session-container-engine` capability and of
 the leftover delegation refusal (change `replace-podman-delegation-with-session-engine`).
+The session engine runtime cases live once in the shared module
+`tests/engine_runtime_cases.py`; each product's `tests/test_runtime.py` imports
+`SessionEngineTests` from it (change `share-runtime-cases`).
 
 | File | Cases | Requirement |
 | --- | --- | --- |
@@ -579,8 +582,52 @@ the leftover delegation refusal (change `replace-podman-delegation-with-session-
 | `tests/test_qualification.py` | `test_engine_launch_requires_a_qualified_engine` | Engine containment is qualified; Engine errors name the opt-out (qualification without engine checks) |
 | `tests/test_toolchains.py` | `test_image_recipe_validation`, `test_image_recipe_pulls_into_the_store_through_an_engine_helper`, `test_local_image_is_copied_by_id_and_checked`, `test_shared_image_stays_until_its_last_toolchain_is_removed`, `test_image_removal_waits_for_idle_engines`, `test_engines_without_the_store_do_not_block_removal`, `test_image_check_runs_against_a_temporary_engine_without_network`, `test_images_are_listed_for_the_agent_and_reported_to_the_launcher` | toolchain-library image requirements |
 | `tests/test_toolchains.py` | `test_launch_env_initializes_the_image_store`, `test_launch_env_without_an_engine_leaves_the_store_alone` | Empty image store at launch |
-| `tests/test_runtime.py` (`run-runtime.sh`) | `SessionEngineTests` | Engine in every session (no images, mount disabled, engine disabled, first image added during a session); Empty image store at launch (new library); Library images run offline from a read-only store; Nested containers have private process and host-name views; Two sessions; Image added during a session; Prompt cleanup of finished exec sessions; Nested containers have no default task limit |
+| `tests/engine_runtime_cases.py` (`run-runtime.sh`; imported by each product's `tests/test_runtime.py`) | `SessionEngineTests` | Engine in every session (no images, mount disabled, engine disabled, first image added during a session); Empty image store at launch (new library); Library images run offline from a read-only store; Nested containers have private process and host-name views; Two sessions; Image added during a session; Prompt cleanup of finished exec sessions; Nested containers have no default task limit |
 | `tests/test_network_runtime.py` (`--network`) | `test_offline_session_engine_has_no_external_path` | Engine shares the session network boundary |
+
+The wrapper copies of `SessionEngineTests` compared with the reference at the
+change base (`67efe78`) differed as follows; design D4 resolved each
+difference and the shared module carries the folded-in behavior:
+
+- **Folded in:**
+  - the `test ! -S /run/podman/podman.sock` session assertion in
+    `test_session_engine_runs_library_images_inside_the_session_boundaries`
+    (`hull-cobalt`, `hull-quartz`, `hull-slate`; shared `container-isolation`);
+  - graceful `terminate`/`wait`/`kill`/`communicate` cleanup helpers and the
+    `select` readiness wait in the concurrent and cgroup delegation cases
+    (`hull-cobalt`, `hull-quartz`, `hull-slate`);
+  - `bash <entry>` invocation, which does not depend on the entry mode bit
+    (`hull-quartz`, and the module for every entry call);
+  - `env=self.env` on the `podman ps` engine listing and the cgroup
+    `podman exec` listing (`hull-quartz`);
+  - resolved temporary base and native paths (`hull-quartz`, `hull-slate`);
+  - the workspace root from `HULL_TEST_STATE_ROOT` with a
+    `REAL_ROOT / '.test-state'` fallback and `parents=True, exist_ok=True`,
+    removing the writable-checkout assumption (`hull-cobalt`, `hull-jade`,
+    `hull-quartz`, `hull-slate`) without the agent-named root variables;
+  - forwarding `XDG_RUNTIME_DIR` beside `CONTAINER_HOST` when set
+    (`hull-quartz`, and design D3 for every product).
+- **Dropped:**
+  - the agent-named root variables `CODEX_TEST_ROOT` (`hull-jade`) and
+    `PI_TEST_ROOT` (`hull-quartz`);
+  - naming the project from `self.base.name` instead of `project-<token>`
+    (`hull-cobalt`, `hull-quartz`, `hull-slate`);
+  - older skip-message text and comment-only wording differences
+    (`hull-cobalt`, `hull-jade`, `hull-quartz`, `hull-slate`);
+  - the older `add_image()` signature without `image_id`
+    (`hull-amber`, `hull-cobalt`, `hull-jade`);
+  - the systemd case's skip-unless-override harness and direct
+    `SYSTEMD_SAMPLE` reference (`hull-quartz`, `hull-slate`), replaced by the
+    shared `systemd_sample()` recipe builder;
+  - the cgroup delegation case's older text without the
+    `NESTED_DEFAULT_PIDS` probe and `align-nested-task-limit` assertion
+    (`hull-quartz`, `hull-slate`);
+  - the agent-tied `start_crowd` name prefixes (`claude-`, `antigravity-`,
+    `codex-`, `pi-`, `opencode-`), replaced by the neutral
+    `hull-test-crowd-` name;
+  - the missing cases supplied by the shared class (six in `hull-amber`,
+    `hull-cobalt` and `hull-jade`; four in `hull-quartz` and `hull-slate`;
+    all ten in `hull-opal`).
 
 ## Network runtime cases
 
@@ -632,3 +679,93 @@ until then they keep running every case.
 | `test_toolchain_added_during_offline_session_without_network` | CXAOP | reference: `test_toolchain_added_during_offline_session_without_network` |
 | `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` | CXAOP | reference: `test_unsafe_policy_and_missing_proxy_image_fail_before_agent` |
 | `test_windows_workspace_ordinary_files_and_restricted_modes` | CXAOP | reference: `test_windows_workspace_ordinary_files_and_restricted_modes` |
+
+## Runtime cases
+
+Every case of the `RuntimeTests` classes in the seven repositories at the
+commits measured (change `share-runtime-cases`): `hull-core` at `67efe78`
+(this change's base), and each wrapper at its `main` that pins `hull-ref-22`:
+`hull-amber` `e5c4a67`, `hull-jade` `a8932c7`, `hull-cobalt` `f96a17f`,
+`hull-opal` `d11c68e`, `hull-slate` `fd752ec` and `hull-quartz` `085eef3`.
+Repository letters: S `hull-core`, C `hull-amber`, X `hull-jade`,
+A `hull-cobalt`, O `hull-slate`, P `hull-quartz`, R `hull-opal`.
+Classes: `shared`, `shared (profile)`, `image` and `agent`. "Covered by" names
+the reference case of `tests/test_runtime.py` that runs the same behavior, or
+`none`. No `RuntimeTests` case moves in this change.
+
+| Case | Repositories | Class | Covered by |
+| --- | --- | --- | --- |
+| `test_account_session_has_no_bus_and_uses_file_tokens` | A | agent | none |
+| `test_acli_plugin_guest_cache_is_writable_executable_and_warm` | R | shared (profile) | `test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir` |
+| `test_antigravity_settings_win_over_toolchain_variables` | A | shared (profile) | none |
+| `test_bash_arguments_and_status_without_tty` | S | shared | `test_bash_arguments_and_status_without_tty` |
+| `test_both_state_modes` | R | shared (profile) | `test_isolated_profiles_do_not_import_or_merge` |
+| `test_bounded_signal_shutdown_preserves_other_session` | SC | shared | `test_bounded_signal_shutdown_preserves_other_session` |
+| `test_build_context` | O | image | `test_build_context_excludes_sensitive_and_unrelated_files` |
+| `test_build_context_allows_only_required_inputs` | A | image | `test_build_context_excludes_sensitive_and_unrelated_files` |
+| `test_build_context_excludes_sensitive_and_unknown_inputs` | XP | image | `test_build_context_excludes_sensitive_and_unrelated_files` |
+| `test_build_context_excludes_sensitive_and_unrelated_files` | SC | image | `test_build_context_excludes_sensitive_and_unrelated_files` |
+| `test_ca_mount_and_environment` | SC | shared (profile) | `test_ca_mount_and_environment` |
+| `test_concurrent_reservation_with_stopped_container` | XOP | shared | `test_exit_code_and_concurrent_sessions` |
+| `test_connection_defaults_are_cleared_without_an_engine` | A | shared | `test_image_environment_defaults_are_cleared_and_delegation_is_refused` |
+| `test_containerized_caller_and_leftover_delegation_refusal` | P | shared | none |
+| `test_containerized_caller_with_remapped_socket` | XO | shared | none |
+| `test_declared_runtime_limits_and_owned_id` | P | shared | `test_effective_hardening_and_budgets_in_every_unrestricted_variant` |
+| `test_effective_hardening_and_budgets` | XAOP | shared | `test_effective_hardening_and_budgets_in_every_unrestricted_variant` |
+| `test_effective_hardening_and_budgets_in_every_unrestricted_variant` | SC | shared (profile) | `test_effective_hardening_and_budgets_in_every_unrestricted_variant` |
+| `test_exit_code_and_concurrent_sessions` | SCA | shared | `test_exit_code_and_concurrent_sessions` |
+| `test_explicit_temporary_mounts` | A | shared (profile) | `test_explicit_temporary_mounts_and_lifecycle` |
+| `test_explicit_temporary_mounts_and_lifecycle` | SC | shared (profile) | `test_explicit_temporary_mounts_and_lifecycle` |
+| `test_gitconfig_is_never_mounted_and_skills_are_an_opt_in` | P | shared (profile) | none |
+| `test_global_skills_are_read_only_only_on_exact_opt_in` | R | shared (profile) | `test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir` |
+| `test_home_layout_tools_and_isolated_state` | P | shared (profile) | none |
+| `test_identity_storage_hardening_and_ephemeral_lifetime` | P | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_image_and_mount_boundaries` | X | shared | `test_mount_boundary_identity_and_persistence` |
+| `test_image_default_host_is_removed` | O | shared | `test_image_environment_defaults_are_cleared_and_delegation_is_refused` |
+| `test_image_environment_defaults_are_cleared_and_delegation_is_refused` | SC | shared (profile) | `test_image_environment_defaults_are_cleared_and_delegation_is_refused` |
+| `test_image_smoke` | A | image | `test_image_smoke_both_state_modes` |
+| `test_image_smoke_both_state_modes` | SC | image | `test_image_smoke_both_state_modes` |
+| `test_isolated_profiles_do_not_import_or_merge` | SC | shared (profile) | `test_isolated_profiles_do_not_import_or_merge` |
+| `test_isolated_state_persists` | O | shared (profile) | `test_isolated_profiles_do_not_import_or_merge` |
+| `test_lifetime_limit` | O | shared | `test_session_lifetime_limit_and_early_exit` |
+| `test_mount_boundary_identity_and_persistence` | SC | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_mount_boundary_identity_and_state` | A | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_mounts_state_identity_and_entrypoint` | O | shared (profile) | none |
+| `test_native_help_and_api_missing_key_without_tty` | A | agent | none |
+| `test_native_help_and_version_without_tty` | C | agent | none |
+| `test_native_lifetime_timeout` | P | shared | `test_session_lifetime_limit_and_early_exit` |
+| `test_native_pi_help_version_npm_git_and_no_bun` | P | agent | none |
+| `test_nonterminal_input_exit_status_and_pty` | XOP | shared | `test_bash_arguments_and_status_without_tty` |
+| `test_openspec_is_not_bundled_in_the_image` | R | image | none |
+| `test_opentui_renderer` | O | agent | none |
+| `test_owned_cleanup_leaves_no_session` | R | shared (profile) | `test_exit_code_and_concurrent_sessions` |
+| `test_private_state_and_readonly_mode` | P | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_process_limit_enforced` | OP | shared | `test_process_rlimit_counts_per_container` |
+| `test_process_rlimit_counts_per_container` | SCXAOP | shared | `test_process_rlimit_counts_per_container` |
+| `test_pseudo_terminals_and_device_masks` | SCXAOP | shared | `test_pseudo_terminals_and_device_masks` |
+| `test_read_only_state` | O | shared (profile) | `test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir` |
+| `test_real_worktree_and_outside_metadata` | SCA | shared | `test_real_worktree_and_outside_metadata` |
+| `test_real_worktrees` | XO | shared | `test_real_worktree_and_outside_metadata` |
+| `test_runtime_file_modes_by_execution_path` | A | shared (profile) | `test_runtime_permissions_are_measured_separately` |
+| `test_runtime_permissions_are_measured_separately` | SC | shared (profile) | `test_runtime_permissions_are_measured_separately` |
+| `test_sensitive_home_refused` | OP | shared | `test_sensitive_workspace_refused_before_engine` |
+| `test_sensitive_workspace_refused_before_engine` | SCXA | shared | `test_sensitive_workspace_refused_before_engine` |
+| `test_session_carries_only_the_ownership_label` | O | shared (profile) | none |
+| `test_session_lifetime_limit_and_early_exit` | SCXA | shared | `test_session_lifetime_limit_and_early_exit` |
+| `test_shared_acli_config_is_writable_and_image_home_is_clean` | R | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_shared_gemini_state_is_the_default` | A | shared (profile) | `test_isolated_profiles_do_not_import_or_merge` |
+| `test_shared_state_ephemeral_home_ignores_image_layer_leftovers` | S | shared (profile) | `test_shared_state_ephemeral_home_ignores_image_layer_leftovers` |
+| `test_shell_mode_is_independent_of_the_application` | R | shared | `test_bash_arguments_and_status_without_tty` |
+| `test_signal_delivery_owned_cleanup_and_stubborn_process` | XOP | shared | `test_bounded_signal_shutdown_preserves_other_session` |
+| `test_state_and_all_ephemeral_locations` | X | shared (profile) | `test_mount_boundary_identity_and_persistence` |
+| `test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir` | S | shared (profile) | `test_storage_classes_cache_scratch_overlays_readonly_and_agents_dir` |
+| `test_stubborn_shutdown_preserves_unrelated_container` | A | shared | `test_bounded_signal_shutdown_preserves_other_session` |
+| `test_tmpfs_capacities_noexec_and_exhaustion` | X | shared (profile) | `test_explicit_temporary_mounts_and_lifecycle` |
+| `test_toolchain_library_can_be_omitted` | SCXAOP | shared | `test_toolchain_library_can_be_omitted` |
+| `test_toolchain_library_sources_environment_and_read_only_mount` | SCXAOP | shared | `test_toolchain_library_sources_environment_and_read_only_mount` |
+| `test_toolchain_state_persists_between_shared_sessions` | S | shared | `test_toolchain_state_persists_between_shared_sessions` |
+| `test_tools_and_codex_sandbox_without_capabilities` | X | agent | none |
+| `test_tools_without_capabilities` | AO | image | `test_effective_hardening_and_budgets_in_every_unrestricted_variant` |
+| `test_unauthenticated_version_and_argument_boundaries` | R | agent | none |
+| `test_version` | O | agent | none |
+| `test_yolo_resolved_permission` | O | agent | none |

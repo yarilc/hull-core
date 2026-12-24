@@ -735,21 +735,21 @@
     },
     {
      "repo": "hull-core",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "amd64",
      "pattern": "^\\s+'x86_64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": true
     },
     {
      "repo": "hull-core",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'aarch64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": true
     },
     {
      "repo": "hull-core",
-     "path": "tests/test_runtime.py",
+     "path": "tests/engine_runtime_cases.py",
      "form": "arm64",
      "pattern": "^\\s+'arm64': 'docker\\.io/library/alpine@(?P<pin>sha256:[0-9a-f]{64})',$",
      "owner": false

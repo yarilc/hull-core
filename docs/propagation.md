@@ -219,7 +219,7 @@ digest-pinned bases of the checked-out recipes and the test samples of its
 architecture, `x86_64` or `aarch64` as `uname -m` reports it. The recipes
 cover the runtime, guard toolchain, session engine, proxy, PowerShell lint
 image and the architecture's systemd sample. The Alpine sample comes from
-`tests/test_runtime.py`. Without the systemd sample,
+`tests/engine_runtime_cases.py`. Without the systemd sample,
 `test_systemd_runs_in_nested_containers` skips as `NOT PREPARED` and the run
 fails. Write the pull script once on each host, beside the clones and outside
 the `hull-core` clone, because the release runner refuses a clone with
@@ -243,8 +243,8 @@ bases=$(awk '$1 == "FROM" && $2 ~ /@sha256:/ {print $2}' \
     network/Containerfile tools/powershell.Containerfile \
     "tests/systemd-sample.$arch.Containerfile")
 mapfile -t images <<< "$bases"
-alpine=$(sed -n "s/^ *'$arch': '\([^']*\)',\$/\1/p" tests/test_runtime.py)
-[[ -n "$alpine" ]] || { printf 'no %s engine sample in tests/test_runtime.py\n' "$arch" >&2; exit 1; }
+alpine=$(sed -n "s/^ *'$arch': '\([^']*\)',\$/\1/p" tests/engine_runtime_cases.py)
+[[ -n "$alpine" ]] || { printf 'no %s engine sample in tests/engine_runtime_cases.py\n' "$arch" >&2; exit 1; }
 images+=("$alpine")
 for image in "${images[@]}"; do
     podman pull "$image"
@@ -1021,6 +1021,39 @@ earlier release's sessions read the rebuilt store. However, its
 again. Until every installed wrapper runs an adopted release, run those
 commands only from `hull-core` or from an adopted wrapper. A store marked again
 needs the documented rebuild once more.
+
+### First adoption with the shared engine cases
+
+The release that shares the session engine runtime cases (`share-runtime-cases`)
+adds `tests/engine_runtime_cases.py` and the two
+`tests/systemd-sample.<arch>.Containerfile` recipes to the shared set. The
+adoption edits the wrapper's own files on the same branch:
+
+- `tests/test_runtime.py`: replace the wrapper's own `SessionEngineTests`
+  class, and the helpers and sample pins that only it used, with the shared
+  import on its own line:
+  `from engine_runtime_cases import SessionEngineTests  # noqa: F401  (shared session engine cases)`.
+  Keep the helpers that the wrapper's `RuntimeTests` still use. The plan prints
+  a `migration:` line while the class is defined or the shared import is
+  missing.
+- `tests/run-runtime.sh`: pass `HULL_TEST_ENGINE_SAMPLE` and
+  `HULL_TEST_SYSTEMD_SAMPLE` to the runner container when set, as the
+  reference's runner does. The plan prints a `migration:` line while either
+  name is absent.
+
+`-k SessionEngineTests` is unavailable inside a session: the session engine
+stops at `newuidmap` and cannot start the nested rootless engine. Run the
+checklist's follow-up through `tools/adoption-run.sh` from `hull-core` on WSL
+or on the macOS Podman Machine; the checklist itself names `-k SessionEngineTests`
+or the full default mode, and runs the shared cases against the wrapper's own
+image.
+
+After each wrapper's `hull-ref-23` adoption merges, a `hull-core` commit moves
+that wrapper's Alpine sample locations in `tools/update-inputs.json` from
+`tests/test_runtime.py` to `tests/engine_runtime_cases.py`, and adds the
+wrapper's copies of the two systemd recipe locations. For `hull-opal`, which
+has neither today, the commit adds both kinds of locations. Then
+`python3 -I tools/update-check.py inventory` passes again for that wrapper.
 
 ## 3. Verify and record
 

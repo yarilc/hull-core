@@ -262,13 +262,13 @@ co-author trailer.
   - `python3 -I tools/render_docs.py --check` and `git diff --check main
     HEAD` still pass;
   - `git status --short` is empty.
-- [ ] 5.6 Check the contents of `<scratch>` and `<native>`: every result
+- [x] 5.6 Check the contents of `<scratch>` and `<native>`: every result
   that a record cites must be in that record. Then remove any
   `git worktree` and clone of this change, and both directories.
 
   Verify that neither directory exists and that `git worktree list` shows
   only the main checkout in `hull-core` and the three wrappers.
-- [ ] 5.7 Check the boxes of 5.6 and 5.7 in `tasks.md`, and commit it alone
+- [x] 5.7 Check the boxes of 5.6 and 5.7 in `tasks.md`, and commit it alone
   as "Check off polish-align-wrapper-specs-followups tasks".
 
   Then run the branch privacy check in `hull-core` and the three wrappers.

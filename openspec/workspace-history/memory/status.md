@@ -148,6 +148,22 @@ Updated: 2026-12-24
   refresh.
   Record: `hull-quartz` `docs/validation.md`, "Change: `fix-quartz-fd-warning`
   (2026-12-24)".
+- **`hull-jade` image editor:** `add-jade-nano-editor` was verified with
+  `openspec-verify-change`, synced (`runtime-image` "A terminal editor is
+  available in the runtime image"), archived (`b5a5905`) and merged locally
+  into `hull-jade` `main` with `--no-ff` (`9124c58`, from `a8932c7`) on
+  2026-12-24. `Containerfile` installs Debian `nano` and appends
+  `unset historylog` to `/etc/nanorc`; the `omitted` exception is removed
+  from `openspec/reference-exceptions.json`; `tests/test_image_pins.py` adds
+  the `TOOLSET` and `nanorc` checks with mutations; and `tests/test_runtime.py`
+  checks `nano`, `EDITOR`/`VISUAL`, `/etc/nanorc` and the mapped UID.
+  `tools/propagate.py ../hull-jade hull-ref-22 HEAD` returns to only the two
+  `range` items of `align-nested-task-limit`. The user push, hosted CI and
+  deletion of the merged branch `add-jade-nano-editor` remain pending; the
+  next host runs cover `SessionEngineTests`, 3-container runtime cases and the
+  bare `bwrap` check.
+  Record: `hull-jade` `docs/validation.md`, "Change: `add-jade-nano-editor`
+  (2026-12-24)".
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

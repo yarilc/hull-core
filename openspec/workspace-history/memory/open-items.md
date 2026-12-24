@@ -32,9 +32,9 @@ Windows or macOS use or add no information: record "Open items review
    The gate of design D8 runs again on the commit to tag. `check specs` stays
    red against `hull-ref-22` until each wrapper adopts `hull-ref-23`; its
    `--apply` writes the manifest. No defect found by the wrapper groups
-   remains open except `hull-jade`'s missing `nano`, recorded under Candidate
-   changes; the `tools/legacy-names.py` old-option citation fix is in that
-   record.
+   remains open (`hull-jade`'s missing `nano` closed in
+   `add-jade-nano-editor`); the `tools/legacy-names.py` old-option citation
+   fix is in that record.
 3. `share-runtime-cases` is merged into `hull-core` `main` with
    `--no-ff` on 2026-12-24 (`fd55357`, `bca29e5`, memory commit). Its
    verification fixes merged as `8db9a08`, and it was archived the same day
@@ -99,22 +99,17 @@ record.
   one with `<P>_ENGINE=0` (`$env:<P>_ENGINE='0'` on Windows), each timed,
   unrestricted and offline, next to the S2 results. On the Mac, also add
   the first image toolchain from another shell during a session and run it
-  there without a restart. Record: "Host run follow-ups review
-  (2026-12-23)".
+  there without a restart. For `hull-jade`, open a session after rebuilding
+  and run `git commit` without `-m` in a disposable repository to confirm
+  `nano` opens with no history-directory warning (`hull-jade`
+  `docs/validation.md`, "Change: `add-jade-nano-editor` (2026-12-24)").
+  Record: "Host run follow-ups review (2026-12-23)".
 
 ## Candidate changes
 
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.
-- **`hull-jade` image editor** (`hull-jade`): its `Containerfile` does not
-  install `nano`, so `runtime-image` "A terminal editor is available in the
-  runtime image" is declared `omitted` in
-  `openspec/reference-exceptions.json` (digest
-  `7e215bdaae5e7594dfbc9ae00933a8acca73048ea682644ccc024dd526233dca`). A
-  maintenance change adds `nano` to the image recipe and removes the
-  exception. Record:
-  [Warning fixes after verification](../../../docs/validation.md#warning-fixes-after-verification-2026-12-24).
 - **Shared `RuntimeTests` cases** (`hull-core`): the 74 `RuntimeTests` case
   names across the seven repositories are classified in
   [the runtime case map](../../../docs/launcher-test-map.md#runtime-cases)

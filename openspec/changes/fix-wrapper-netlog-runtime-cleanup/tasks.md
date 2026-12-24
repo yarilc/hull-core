@@ -19,7 +19,7 @@ repository root with `<ref>` set to
 
 ## 1. Preparation
 
-- [ ] 1.1 Check the starting state, then create the branches (design D7):
+- [x] 1.1 Check the starting state, then create the branches (design D7):
   - `hull-core` is on `main` at `9c7fb93`, and `git status --short` lists only
     `openspec/changes/fix-wrapper-netlog-runtime-cleanup/`;
   - `hull-amber` `e5c4a67`, `hull-cobalt` `f96a17f`, `hull-jade` `9124c58`,
@@ -33,7 +33,7 @@ repository root with `<ref>` set to
 
   Verify that `git branch --show-current` prints the new branch in the six
   repositories and `main` in `hull-opal`.
-- [ ] 1.2 In `hull-core`, commit the planning artifacts as
+- [x] 1.2 In `hull-core`, commit the planning artifacts as
   "Propose fix-wrapper-netlog-runtime-cleanup", with the co-author trailer.
 
   Verify that `git show --stat --format= HEAD` lists only `.openspec.yaml`,
@@ -42,7 +42,7 @@ repository root with `<ref>` set to
 
 ## 2. Check scripts and the base control
 
-- [ ] 2.1 Write the source check of design D3 as
+- [x] 2.1 Write the source check of design D3 as
   `<scratch>/scripts/source_check.py`. It uses only the standard library, runs
   with `python3 -I`, never imports the files it reads, and exits non-zero on any
   mismatch. For each file it prints:
@@ -62,7 +62,7 @@ repository root with `<ref>` set to
     that design Context lists;
   - `hull-opal` has none;
   - `hull-core` has none outside `sessions()` and one inside it.
-- [ ] 2.2 Write the behavior check of design D4 as
+- [x] 2.2 Write the behavior check of design D4 as
   `<scratch>/scripts/sessions_check.py`. It takes a wrapper's `tests/`
   directory and a new `0700` directory under `<scratch>`. It imports
   `test_network_runtime` from there with `python3 -B -I`, creates
@@ -75,7 +75,7 @@ repository root with `<ref>` set to
 
 ## 3. Wrapper fix and its checks
 
-- [ ] 3.1 In `tests/test_network_runtime.py` of `hull-amber`, `hull-cobalt`,
+- [x] 3.1 In `tests/test_network_runtime.py` of `hull-amber`, `hull-cobalt`,
   `hull-jade`, `hull-quartz` and `hull-slate`, on their branches:
   - add `sessions()` right after `assert_success()`, with the name, docstring
     and body of `hull-core`'s (design D1);
@@ -99,7 +99,7 @@ repository root with `<ref>` set to
     `hull-opal`;
   - `sessions_check.py` passes its six cases for each of the five wrappers,
     with one log per wrapper in `<scratch>/logs/`.
-- [ ] 3.2 Compile the five edited files in memory with
+- [x] 3.2 Compile the five edited files in memory with
   `compile(source, path, 'exec')`, so that nothing is written under a
   repository (design D5):
   - with the host `python3 -I`;
@@ -111,7 +111,7 @@ repository root with `<ref>` set to
   Verify that both runs print `COMPILE_OK 5` and exit 0, with their logs in
   `<scratch>/logs/`. If the image is absent, record the Python 3.9 compilation
   as unavailable with that reason.
-- [ ] 3.3 Prepare one script per wrapper,
+- [x] 3.3 Prepare one script per wrapper,
   `<scratch>/scripts/units-<wrapper>.sh`. Each script:
   - sets the working directory to the wrapper's checkout;
   - sets a `PATH` without `/usr/local/bin`;
@@ -137,7 +137,7 @@ repository root with `<ref>` set to
   If a case fails, run the same command on the base commit in a
   `git worktree` under `<scratch>`. Record a failure that both commits share as
   caused by the session. Fix a failure that only the branch has.
-- [ ] 3.4 In each of the five wrappers, commit `tests/test_network_runtime.py`
+- [x] 3.4 In each of the five wrappers, commit `tests/test_network_runtime.py`
   alone as "Ignore retained traffic logs in network cleanup checks", with the
   co-author trailer.
 
@@ -149,7 +149,7 @@ repository root with `<ref>` set to
 
 ## 4. Records
 
-- [ ] 4.1 In each of the five wrappers, add the record
+- [x] 4.1 In each of the five wrappers, add the record
   ``## Change: `fix-wrapper-netlog-runtime-cleanup` (<date>)`` at the top of
   `docs/validation.md`, with the contents that design D7 lists. Use the date
   of the run. The record:
@@ -172,7 +172,7 @@ repository root with `<ref>` set to
   - the new record has blank lines around its headings, lists and tables;
   - the branch privacy check passes;
   - `git status --short` is empty.
-- [ ] 4.2 In `hull-core`, add the record
+- [x] 4.2 In `hull-core`, add the record
   ``## Change `fix-wrapper-netlog-runtime-cleanup` (<date>)`` at the top of
   `docs/validation.md`, with the contents that design D7 lists. With the
   record in the working tree, run `python3 -I tools/select-tests.py main` and

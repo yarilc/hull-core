@@ -215,7 +215,7 @@ Covering tests: `test_sensitive_workspaces_refused_before_engine`,
 | Home in shared-state mode | image home (read-only root) | as S | tmpfs, exec, no size | tmpfs, exec, 64m | tmpfs, exec, 512m | tmpfs, **noexec**, 64M, plus `~/.npm` tmpfs (`HULL_QUARTZ_NPM_CACHE_SIZE`) | union and U7: always a 512m tmpfs home, `noexec` unless the profile declares executable temporary storage; extra agent tmpfs through a hook | `agent_mounts` |
 | Native configuration variable inside the session | `HULL_CORE_CONFIG_DIR`, `HISTFILE` | `CLAUDE_CONFIG_DIR` | `CODEX_HOME` | `<P>_CONFIG_DIR` | XDG variables and `<P>_CONFIG_DIR` | `HULL_QUARTZ_CONFIG_DIR=/hull-home/.pi` | same: the profile's `config_dir_env` points at `<home>/<config_home>`; other fixed variables through data | `agent_environment` |
 | `TERM` forwarded | with a terminal | with a terminal | no | with a terminal | whenever set (base allowlist with `COLORTERM`, `LANG`, `LC_ALL`) | with a terminal | union (U11): `TERM`, `COLORTERM`, `LANG`, `LC_ALL` whenever set | - |
-| `EDITOR`, `VISUAL` | `nano` | `nano` | unset | `nano` | unset | host value or `nano` | user (U15): always `nano`, as the `runtime-image` spec requires | - |
+| `EDITOR`, `VISUAL` | `nano` | `nano` | unset | `nano` | unset | host value or `nano` | user (U15): always `nano`, as `container-launcher` "Transparent invocation and terminal handling" states | - |
 | `USER` | unset | unset | unset | unset | host user name | unset | union | - |
 | CA bundle at `<home>/ca/bundle.pem` with the four CA variables | yes | yes | yes | yes | yes | yes | same | - |
 | Fixed agent settings (telemetry, update, traffic switches) | `HISTFILE` (and the config variable) | provider mode (6 variables) | none | always (`AGY_CLI_DISABLE_AUTO_UPDATE`, `--unsetenv DBUS_SESSION_BUS_ADDRESS`) | restricted modes (`OPENCODE_DISABLE_*`) | restricted modes (`PI_OFFLINE`, `PI_SKIP_VERSION_CHECK`, `PI_TELEMETRY`) | same: data in `agent/launcher.sh` per scope (always, restricted, provider; M2), applied after every forwarded variable so they win; S declares `HISTFILE` in `AGENT_SESSION_ENV` | - |
@@ -776,7 +776,7 @@ adoption change; the reference rows are marked "reference: none".
 | phase 1-2 | `container-launcher` | Predictable image operations | MODIFIED: an image name with whitespace or control characters is refused before any engine operation |
 | phase 1-2 | `persistent-state` | Resolved state paths and isolation scope | MODIFIED: `STATE_DIR` and the configuration override are absolute, without colon, CR or LF, checked before the engine |
 | phase 3-4 | `container-launcher` | Verified launch engine | MODIFIED: every engine query is bounded by a timeout; responses with CR or extra records are refused |
-| phase 5 | `container-launcher` | Transparent invocation and terminal handling | MODIFIED: `USER` is set; `TERM` is forwarded; `EDITOR` and `VISUAL` are `nano` (the `runtime-image` editor requirement is unchanged, U15) |
+| phase 5 | `container-launcher` | Transparent invocation and terminal handling | MODIFIED: `USER` is set; `TERM` is forwarded; `EDITOR` and `VISUAL` are `nano` (the `container-launcher` requirement states them, U15) |
 | phase 1-2 (A) | wrapper specs | toolchain switch | reference: none; the Antigravity adoption treats an empty `<P>_TOOLCHAINS` as the default |
 | U9 | `container-launcher` | Bounded session shutdown | reference: none (already family A); X, A and P adoptions state the shared 20 s deadline |
 | H1 | `container-setup` | Protected complete installation | MODIFIED: the installation contains `launcher/core.sh` and `agent/launcher.sh` |
@@ -854,8 +854,9 @@ decisions U10-U14 on the findings that needed one:
 A second independent review (2026-11-16) checked the corrected document and
 found 7 high, 14 medium and 13 low findings. The user decided:
 
-- **U15.** `EDITOR` and `VISUAL` are always `nano`, as the `runtime-image`
-  editor requirement states; the host value is not kept (changes P).
+- **U15.** `EDITOR` and `VISUAL` are always `nano`, as `container-launcher`
+  "Transparent invocation and terminal handling" states; the host value is not
+  kept (changes P).
 - **U16.** The build-only path validates every launch setting before building
   and skips only workspace refusal, state creation, toolchains, cgroups,
   restricted preparation and the session.
@@ -873,7 +874,7 @@ found 7 high, 14 medium and 13 low findings. The user decided:
 | H-c reference command | shell profiles are always in shell mode and run `/bin/<command>` |
 | H-d build-only versus tests | U16, U17; tests marked "shared (rewrite)" |
 | H-e preflight and managed-launch trust lists | Files: `control.py`, `setup/launch.py`; deltas |
-| H-f editor versus `runtime-image` spec | U15 |
+| H-f editor versus `container-launcher` requirement | U15 |
 | H-g OpenCode native-variable allowlist | phase 5 row and helper table: `agent_environment` |
 | M1 probe path | Core rules: Probe |
 | M2 combined build flags | U17 |

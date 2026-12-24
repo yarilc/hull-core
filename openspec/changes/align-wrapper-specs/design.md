@@ -256,6 +256,48 @@ These texts reach `main` before any wrapper takes them, through the steps of gro
 - **Checkboxes.** The checkbox rules of D9 hold.
 - **`hull-core` record.** The record "Change `align-wrapper-specs` (2026-12-23)" gains the same subsection. It holds the findings, the decision list, the texts, the tool fix, a summary of each wrapper, the final plans and the checks. The earlier summaries stay as written, and the subsection names what supersedes them.
 
+### D12. Fixes after the verification of 2026-12-24
+
+The verification of 2026-12-24 found five warnings in the fixes of D11, and checking the image texts for them found two more problems. The user asked to fix all the warnings, and chose to declare `hull-jade`'s missing editor rather than change its image (2026-12-24).
+
+**Findings.**
+- **Image texts false for three wrappers.** The own requirements "Runtime image entrypoint and home" of `hull-cobalt`, `hull-quartz` and `hull-slate` state that the image sets the profile's configuration variable. Their `Containerfile` sets none; the shared launcher sets it in every session (`launcher/core.sh`).
+- **A test that misses its defect.** The case that task 10.5 added to `tests/test_legacy_names.py` passes with the citation of `90397ea`, because the line it expects reported has no backtick.
+- **One rule in six wrappers.**
+  - All six "Runtime image entrypoint and home" requirements state the same home and working directory, which is the second sentence of `runtime-image` "The runtime image starts Bash".
+  - `hull-quartz` and `hull-slate` list the same common toolset, which every image of the family installs.
+- **Partial restatements.** Requirements classed as agent rules still restate product requirements:
+  - `hull-opal` "Private Rovo Dev state" restates `toolchain-state` "Launch-time conflicts stop the session" and the state-path rules of `persistent-state`;
+  - the toolset requirements of `hull-cobalt`, `hull-quartz` and `hull-slate` restate `runtime-image` "Runtime image inputs are pinned": no OpenSpec, a base by digest. Those of `hull-quartz` and `hull-slate` also repeat their entrypoint;
+  - `hull-slate` "Common label namespace" states the ownership label, which `launcher/core.sh` sets and checks for every wrapper.
+- **A missing follow-up.** The selector output of task 2.6 lists a manual Windows PowerShell 5.1 step for `tests/windows/shim_tests.ps1`, but "Follow-up after closure" said "None".
+- **Image texts false for wrappers, found while checking the above.**
+  - `runtime-image` "The runtime image sets the default editor" is false for `hull-jade`, `hull-quartz` and `hull-slate`, whose image `ENV` sets no editor. Every session still receives `EDITOR=nano` and `VISUAL=nano` from the shared launcher.
+  - `hull-jade`'s image does not install `nano`. `runtime-image` "A terminal editor is available in the runtime image" is false for it, and its sessions name an editor they lack.
+
+**Reference texts.**
+- "The runtime image starts Bash" keeps only the entrypoint and the absence of an agent CLI.
+- "The runtime image home and working directory" states the shared part: `HOME=/hull-home` created in a layer, `/workspace`, and a home without credentials.
+- "The runtime image provides the common toolset" lists the packages every image installs. Python 3, Bubblewrap and `nano` keep their own requirements, so the list holds for `hull-jade` too.
+- "The runtime image sets the default editor" is removed. `container-launcher` "Transparent invocation and terminal handling" already states that every session receives `EDITOR=nano` and `VISUAL=nano`, and its scenario "Locale and proxy forwarding" states that a host editor does not reach the session.
+- `container-launcher` "Session containers carry one ownership label" states the label rule that `hull-slate` held.
+
+**Wrappers.**
+- Each own requirement "Runtime image entrypoint and home" becomes "Runtime image entrypoint". It states the image's entrypoint. Where the image's `ENV` sets the agent's configuration variable, it also states that variable: `CLAUDE_CONFIG_DIR` in `hull-amber`, `CODEX_HOME` in `hull-jade` and `HULL_OPAL_CONFIG_DIR` in `hull-opal`.
+- Each `runtime-image` "The runtime image starts Bash" entry carries the new digest and names "Runtime image entrypoint".
+- The decisions of 10.2 for the requirements of the partial-restatement finding are revised with the restatement test of D11. Each revised decision supersedes the earlier one, and the record names both.
+- `hull-jade` declares `runtime-image` "A terminal editor is available in the runtime image" `omitted`, with the reason that its image does not install `nano`. An open item in the shared memory records the defect for a maintenance change that adds `nano` to its `Containerfile`. This follows the proposal's rule for a behavior that a wrapper's own files lack.
+
+**Image check.** A scratch script reads the seven `Containerfile`s. It checks each `runtime-image` product requirement that names an image fact against each one: a package, an `ENV` value, `WORKDIR`, `ENTRYPOINT` or the home. It checks each own entrypoint requirement against its wrapper's `Containerfile` too. A mismatch that this section does not name gets a text or an exception decided as in D4, and the record names it.
+
+**Test.** The line that the case expects reported names the old option in backticks, so the case fails with the citation of `90397ea`. A disposable clone shows it failing there and passing with the fix.
+
+**Follow-up.** `tasks.md` lists the Windows PowerShell 5.1 run under "Follow-up after closure", and the record lists it as pending.
+
+**Branches and records.**
+- The rules of D11 hold, with new branch names: `align-wrapper-specs-warnings-reference` and `align-wrapper-specs-warnings` in `hull-core`, and `align-wrapper-specs-warnings` in each wrapper.
+- Each record gains a subsection "Warning fixes after verification (<date>)". It names the decisions and texts it supersedes, and the earlier subsections stay as written.
+
 ## Risks / Trade-offs
 
 - [A wrong neutral text spreads to six wrappers] → The survey of group 1 reads all six wrappers before any text is written. The texts merge in `hull-core` before any wrapper copies them, and the change's verification reviews them once.
@@ -265,3 +307,4 @@ These texts reach `main` before any wrapper takes them, through the steps of gro
 - [Hundreds of hand edits hide mistakes] → The plan is mechanical and lists every remaining item. Each record lists every exception, deletion and move, and the verification can sample them.
 - [The work spans many sessions] → Each wrapper group closes on its own, with its checks, record and merge. The shared memory names the groups that are still open.
 - [A check that compares titles and digests misses a copy, as step C's did] → The fixes judge each own requirement by its behavior (D11). The screening script only orders the review, each decision carries its reason, and the record keeps the list.
+- [Image texts are checked against the specs, not against the images, as with `nano` in `hull-jade`] → The image check of D12 reads every `Containerfile` against the image requirements.

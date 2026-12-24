@@ -8,6 +8,8 @@ Groups 1 and 2 run first. The wrapper groups 3 to 8 are independent once group 2
 
 Groups 10 to 12 apply the fixes of the verification of 2026-12-23 (design D11). Group 10 merges into `main` before group 11 starts. The wrapper tasks of group 11 are independent of one another, and `hull-opal` goes first. Group 12 closes the fixes.
 
+Groups 13 to 15 apply the fixes of the verification of 2026-12-24 (design D12), in the same order. Group 13 merges into `main` before group 14 starts. The wrapper tasks of group 14 are independent of one another, and `hull-opal` goes first. Group 15 closes them.
+
 Each wrapper group follows the same four steps, A to D:
 - **A. Capabilities.** Create branch `align-wrapper-specs` from the wrapper's `main`. Create each product capability the wrapper lacks from the reference, with the wrapper's names: the reference Purpose (D7) and every requirement, each judged with D4.
 - **B. Departures.**
@@ -290,12 +292,107 @@ Each task verifies that:
   - `git status` is clean in `hull-core` and in the six wrappers;
   - `.scratch/align-wrapper-specs/` is gone.
 
+## 13. Warning fixes in `hull-core` (design D12)
+
+- [x] 13.1 Create branch `align-wrapper-specs-warnings-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
+
+  Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
+- [x] 13.2 Run the image check of design D12 on the seven `Containerfile`s, and keep its output under the scratch directory. A mismatch that D12 does not name gets a text or an exception, decided as in D4.
+
+  Verify that the output names, for each repository, every `runtime-image` product requirement that names an image fact, with its result, and that every mismatch has its decision.
+- [x] 13.3 Write the texts of D12 in this change's deltas:
+  - in `runtime-image`, the MODIFIED "The runtime image starts Bash", the ADDED "The runtime image home and working directory" and "The runtime image provides the common toolset", and the REMOVED "The runtime image sets the default editor" with its reason and migration;
+  - in `container-launcher`, the ADDED "Session containers carry one ownership label".
+
+  Verify that:
+  - `openspec validate align-wrapper-specs --strict --no-interactive` passes, and each requirement body is at most 500 characters;
+  - each new or changed text is true for the reference, read against its `Containerfile` and, for the label, against `launcher/core.sh` at session creation and in `recover_container`;
+  - the image check finds each new or changed `runtime-image` text true for all seven images.
+- [x] 13.4 Search `hull-core` for "The runtime image sets the default editor" and "The runtime image starts Bash", outside `openspec/changes/archive/` and `docs/validation.md`. Update each reference whose meaning changed.
+
+  Verify that the search finds the removed title only in this change's `REMOVED` delta and in `docs/validation.md`.
+- [x] 13.5 In the case `test_container_launcher_citation_matches_wrapper_scenario_and_reports_another_line` of `tests/test_legacy_names.py`, name the old option in backticks on the line that the case expects reported.
+
+  Verify that:
+  - `test_legacy_names` passes on the branch;
+  - in a disposable clone under the scratch directory, the case fails with the `tools/legacy-names.py` of `90397ea`;
+  - `python3 -I tools/legacy-names.py` passes in `hull-core` and on each of the six wrappers.
+- [x] 13.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
+
+  Verify that:
+  - `openspec validate --specs` passes for all 43 specs;
+  - each synced block equals its delta, the removed requirement is gone, and untouched blocks and their order are unchanged, by a script that rebuilds the main specs;
+  - an archive of the change in a disposable clone under the scratch directory reports the specs already in sync, with the removed requirement treated as already removed.
+- [x] 13.7 Run what `python3 -I tools/select-tests.py main` prints for the branch, and keep its output with its `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-warnings-reference`. Commit, and merge into `main`.
+
+  Verify that:
+  - every selected check and the privacy check pass;
+  - the merge commit holds no edit of its own;
+  - besides the two `range` items of D2, each wrapper's plan against the new `HEAD` lists only this group's texts and the stale `runtime-image` exception they cause.
+
+## 14. Wrapper warning fixes (design D12)
+
+Each task works in its wrapper on branch `align-wrapper-specs-warnings`, created from the wrapper's `main`. It does the following:
+- Take the reference texts of group 13: add the two `runtime-image` requirements and the `container-launcher` one, and delete "The runtime image sets the default editor".
+- Rename "Runtime image entrypoint and home" to "Runtime image entrypoint", and limit it as D12 states.
+- Give the `runtime-image` "The runtime image starts Bash" entry the new digest and a reason that names "Runtime image entrypoint".
+- Apply the revised decisions of D12, each with its reason and the product requirement that applies.
+- Run the D10 checks, and write the subsection "Warning fixes after verification (<date>)" of the wrapper's record (D12).
+- Commit, merge locally into the wrapper's `main`, and mark the task in a `hull-core` commit on `main`.
+
+Each task verifies that:
+- the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception;
+- the image check finds each `runtime-image` product requirement and the own entrypoint requirement true for the wrapper's `Containerfile`, or declared;
+- a scratch script finds none of the removed sentences and requirements;
+- every D10 check passes.
+
+- [ ] 14.1 `hull-opal`: "Private Rovo Dev state", and "Runtime image entrypoint" with `acli` and `HULL_OPAL_CONFIG_DIR`.
+- [ ] 14.2 `hull-amber`: "Runtime image entrypoint" with `claude` and `CLAUDE_CONFIG_DIR`.
+- [ ] 14.3 `hull-cobalt`: "Complete documented toolset", and "Runtime image entrypoint" with `/usr/local/bin/hull-cobalt-entrypoint` only.
+- [ ] 14.4 `hull-jade`: "Runtime image entrypoint" with `codex` and `CODEX_HOME`, and the `omitted` entry for `runtime-image` "A terminal editor is available in the runtime image", whose reason states that the image does not install `nano`.
+- [ ] 14.5 `hull-quartz`: "Image with the common toolset", and "Runtime image entrypoint" with `pi` only.
+- [ ] 14.6 `hull-slate`: "Generic image with the common toolset", the removal of "Common label namespace", and "Runtime image entrypoint" with `opencode` only.
+
+## 15. Acceptance, record and memory of the warning fixes
+
+- [ ] 15.1 Create branch `align-wrapper-specs-warnings` in `hull-core` from `main` after the last wrapper merge of group 14. Run the six plans of design D2.
+
+  Verify that each plan lists only the two `range` items of D2, and keep their `requirement work:` lines for the record.
+- [ ] 15.2 Write the subsection "Warning fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D12). It holds:
+  - the findings and the image check output of 13.2;
+  - the reference texts;
+  - the revised decisions, each naming the entry of the 10.2 list it supersedes;
+  - the test fix, with its run on `90397ea`;
+  - a summary of each wrapper, with a link to its subsection;
+  - the final plans;
+  - the selector outputs of 13.7 and of this branch, with their `map sha256`;
+  - the checks.
+
+  In the record's "Follow-up after closure", list the Windows PowerShell 5.1 run as pending.
+
+  Verify that:
+  - the subsection names every requirement added, removed, renamed or split, every exception edited or added, and every wrapper subsection;
+  - `git diff --check` passes.
+- [ ] 15.3 Update the shared memory:
+  - `status.md` states that the warning fixes merged;
+  - in `open-items.md`, step 2 of "Next reference tag" names them and their record;
+  - a new open item records that `hull-jade`'s image does not install `nano`, with its exception and the maintenance change that fixes it.
+
+  Verify that the memory names no person other than "the user" or "the operator", and holds no email, credential, token or account detail.
+- [ ] 15.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
+
+  Verify that:
+  - every selected check passes;
+  - the merge commit holds no edit of its own;
+  - `git status` is clean in `hull-core` and in the six wrappers;
+  - `.scratch/align-wrapper-specs/` is gone.
+
 ## Follow-up after closure
 
-None. The change edits specs and documents, the test labels of `tests/windows/shim_tests.ps1`, and `tools/legacy-names.py` with its test, so it needs no run on another host.
+- On a Windows host, run `.\tools\windows-validate.ps1 -Checkout <the Windows checkout>` from `hull-core` on Windows PowerShell 5.1, for the renamed test labels of `tests/windows/shim_tests.ps1`, as the selector output of task 2.6 lists. Record the result in `docs/validation.md`.
 
 ## Workflow follow-up
 
-- Archive this change when the user asks. Its deltas are already synced (2.5 and 10.6), so the archive finds them synced.
+- Archive this change when the user asks. Its deltas are already synced (2.5, 10.6 and 13.6), so the archive finds them synced.
 - `share-runtime-cases`, then the gate of design D8 on the commit to tag, then `hull-ref-23` and the six adoptions. Each adoption's `--apply` writes the manifest.
 - Push `hull-core` and the six wrappers when the user asks.

@@ -108,7 +108,7 @@ class LegacyNames(unittest.TestCase):
         self.write('openspec/specs/container-launcher/spec.md',
                    f'- **WHEN** an operator runs `hull-amber {option}`\n'
                    f'- **THEN** the session receives `{option}` as its argument\n'
-                   f'- **WHEN** another line has {option} elsewhere\n')
+                   f'- **WHEN** another line has `{option}` elsewhere\n')
         result = self.run_tool()
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(),

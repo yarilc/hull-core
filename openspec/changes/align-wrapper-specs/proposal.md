@@ -50,6 +50,16 @@ These neutral texts reach `main` before any tag. So, on 2026-12-23, the user cho
   - an unrecorded tool fix.
 
   The change removes the copies and adds to the reference any shared behavior they reveal. It corrects the two texts, states each wrapper's entrypoint, narrows the `tools/legacy-names.py` citation with a test, and records the fixes (design D11).
+- **Fixes after the second verification.** The verification of 2026-12-24 found five warnings, and checking the image texts for them found two more problems:
+  - entrypoint texts that are false for three wrappers' images;
+  - a test that misses the defect it was written for;
+  - one rule stated in six wrappers;
+  - partial restatements in own capabilities;
+  - a missing Windows follow-up;
+  - the default-editor text, false for three wrappers;
+  - no `nano` in `hull-jade`'s image.
+
+  The change splits `runtime-image` "The runtime image starts Bash", adds the home and common-toolset requirements, and removes the default-editor requirement. It adds a `container-launcher` ownership-label requirement and narrows the wrappers' entrypoint requirements. It fixes the test, lists the follow-up, and declares `hull-jade`'s missing editor as an exception with an open item (design D12).
 - **No product code and no tag.** No launcher, network, setup, image, profile or CI file changes. Only two code changes are made: the `tools/legacy-names.py` old-option citation, with its test, and the test labels of the shared `tests/windows/shim_tests.ps1`, renamed with their requirement. `hull-ref-23` follows as planned. It carries this change, `share-runtime-cases`, `check-wrapper-spec-alignment`, `align-nested-task-limit` and `drop-unguarded-vsock-control`.
 
 ## Capabilities

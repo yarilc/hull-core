@@ -22,6 +22,41 @@ The wrapper SHALL check for GNU coreutils `timeout` before session creation and 
 - **WHEN** wrapper help is requested without Podman or timeout
 - **THEN** help succeeds without state or engine side effects and describes shutdown behavior
 
+### Requirement: Approval bypass preference validation
+A profile's approval-bypass variable SHALL accept `0`, `1`, `true`, `false`, `yes`, `no` and empty, case-insensitively; other values SHALL fail first. Enabled SHALL affect only application approvals, never shell mode or qualification probes, and change no mounts, forwarding, delegation or hardening. Help documents it.
+
+#### Scenario: Invalid value
+- **WHEN** it has another value
+- **THEN** launch fails before engine or state operations
+
+### Requirement: Launch verification boundaries are documented
+Wrapper help SHALL explain the absolute Unix `CONTAINER_HOST` path beyond `/`, one-record launch verification with no terminator or one final LF, and that extra records stop startup; `docs/linux.md` SHALL state the endpoint rule.
+
+#### Scenario: Launch guidance
+- **WHEN** help or `docs/linux.md` is read
+- **THEN** the endpoint and response boundaries are stated
+
+### Requirement: Workspace-index container names
+The wrapper SHALL derive the name prefix from the physical launch directory with sanitization and fallback, list running and stopped containers, and start above the highest one-to-nine-digit decimal suffix; other suffixes SHALL be ignored, and a listing failure SHALL stop startup.
+
+#### Scenario: Existing suffixes
+- **WHEN** names include `project-08` and `project-2`
+- **THEN** the first candidate is `project-9` and invalid suffixes are ignored
+
+### Requirement: Owned container identity evidence
+The wrapper SHALL track its container in a private creation record with one full 64-character hexadecimal ID and at most one final LF; malformed, empty or extra records SHALL NOT authorize removal. Removal SHALL target only a verified owned ID, never a name; create diagnostics SHALL stay separate from the ID.
+
+#### Scenario: Failed create
+- **WHEN** create fails after a valid record
+- **THEN** only that ID is removed, preserving status
+
+### Requirement: Interrupted creation reconciliation
+A handled signal during creation SHALL cancel the client within the shutdown budget and recover a container from the validated record, create output, then ownership label. It SHALL remove only that verified container, never start or retry the application, report unresolved creation, and claim no engine cancellation.
+
+#### Scenario: Stalled create
+- **WHEN** a signal arrives during creation
+- **THEN** it exits with that status after cleanup
+
 ## MODIFIED Requirements
 
 ### Requirement: Minimal image build context

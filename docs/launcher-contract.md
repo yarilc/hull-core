@@ -782,7 +782,7 @@ adoption change; the reference rows are marked "reference: none".
 | H1 | `container-setup` | Protected complete installation | MODIFIED: the installation contains `launcher/core.sh` and `agent/launcher.sh` |
 | H1 | `network-egress` | Credential-free local enforcement qualification | MODIFIED: qualification evidence binds `launcher/core.sh` and `agent/launcher.sh` |
 | H2, U7, U8 | `network-egress` | Single protected agent profile | MODIFIED: the profile declares `native.exec` and `native.exec_tmp`; `install.runtime_build` is gone |
-| U1 | `network-egress` | Runtime modes with an offline default | reference: none; each agent adoption MODIFIES it to a provider default |
+| U1 | `network-egress` | Runtime modes with a profile default | reference: none; each agent adoption MODIFIES it to a provider default |
 | phase 3-4 | `container-launcher` | Single-record launch verification response | MODIFIED: every read-only engine query is bounded and refuses CR and extra records |
 | U10, U11, U13 | `container-launcher` | Transparent invocation and terminal handling | MODIFIED: unrestricted sessions forward `TERM`, `COLORTERM`, `LANG`, `LC_ALL` and the proxy variables, and no credential; provider sessions forward only the selected method's credential; `<P>_ENV_VARS` reserved names |
 | U12 | `container-launcher` | Owned container lifecycle | MODIFIED: unrestricted sessions run with `--init`; every create attempt sets `CONTAINER_NAME` |

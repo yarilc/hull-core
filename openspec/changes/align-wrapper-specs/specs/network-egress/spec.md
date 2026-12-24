@@ -3,6 +3,15 @@
 - FROM: `### Requirement: Runtime modes with an offline default`
 - TO: `### Requirement: Runtime modes with a profile default`
 
+## ADDED Requirements
+
+### Requirement: Other provider upstreams need named profiles
+Provider mode SHALL admit only the selected profile's hosts. Other upstreams, endpoints and gateways SHALL need separately named, approved profiles; a base profile SHALL NOT be extended in place, and writable settings, keys and extensions SHALL NOT add hosts. Browser callbacks SHALL open no port or host-network exception.
+
+#### Scenario: Other upstream
+- **WHEN** settings name another host
+- **THEN** it is denied, adding no host
+
 ## MODIFIED Requirements
 
 ### Requirement: Agent-neutral shared sandbox components

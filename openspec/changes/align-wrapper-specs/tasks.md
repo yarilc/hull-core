@@ -200,10 +200,10 @@ Each wrapper group follows the same four steps, A to D:
 
 ## 10. Fixes in `hull-core` (design D11)
 
-- [ ] 10.1 Create branch `align-wrapper-specs-fixes-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
+- [x] 10.1 Create branch `align-wrapper-specs-fixes-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
 
   Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
-- [ ] 10.2 Classify every requirement of the six wrappers' own capabilities with the restatement test of design D11: agent rule, restatement, split, or shared behavior that the reference lacks.
+- [x] 10.2 Classify every requirement of the six wrappers' own capabilities with the restatement test of design D11: agent rule, restatement, split, or shared behavior that the reference lacks.
   - Each decision has its reason. A restatement or a split names the product requirement that applies.
   - Run the screening script of D11 first.
   - Every title or rule found in two or more wrappers' own capabilities gets a decision that names a product requirement, or the agent fact that makes it the agent's own.
@@ -212,7 +212,7 @@ Each wrapper group follows the same four steps, A to D:
   - every own requirement of the six wrappers has exactly one decision;
   - every product requirement that a decision names exists in the reference main specs, or in an ADDED block of 10.3;
   - every repeated title has a decision with its reason.
-- [ ] 10.3 Write in this change's deltas an ADDED block for each shared behavior that 10.2 finds. Each block is true for the reference, is implemented by its shared code, and stays at most 500 characters. Update the proposal's "Modified Capabilities" when a capability joins.
+- [x] 10.3 Write in this change's deltas an ADDED block for each shared behavior that 10.2 finds. Each block is true for the reference, is implemented by its shared code, and stays at most 500 characters. Update the proposal's "Modified Capabilities" when a capability joins.
 
   Verify that:
   - `openspec validate align-wrapper-specs --strict --no-interactive` passes;
@@ -220,13 +220,13 @@ Each wrapper group follows the same four steps, A to D:
     - the "Shell invocation" and "Guarded pipeline and terminal" scenarios, against `launcher/core.sh` and the guard bootstrap;
     - the renamed title, against `default_mode`;
     - each ADDED block, against the code that implements it.
-- [ ] 10.4 Search `hull-core` for "Runtime modes with an offline default", outside `openspec/changes/archive/` and `docs/validation.md`, for example in `docs/launcher-contract.md`. Update each reference.
+- [x] 10.4 Search `hull-core` for the old `network-egress` runtime-mode title, outside `openspec/changes/archive/` and `docs/validation.md`, for example in `docs/launcher-contract.md`. Update each reference.
 
   Verify that the search finds the old title only in this change's `RENAMED` delta.
-- [ ] 10.5 In `tools/legacy-names.py`, narrow the old-option citation to `` an operator runs `hull- ``. Add the test case of D11 to `tests/test_legacy_names.py`.
+- [x] 10.5 In `tools/legacy-names.py`, narrow the old-option citation to `` an operator runs `hull- ``. Add the test case of D11 to `tests/test_legacy_names.py`.
 
   Verify that `test_legacy_names` passes, and that `python3 -I tools/legacy-names.py` passes in `hull-core` and on each of the six wrappers.
-- [ ] 10.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
+- [x] 10.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
 
   Verify that:
   - `openspec validate --specs` passes for all 43 specs;
@@ -245,7 +245,7 @@ Each task works in its wrapper on branch `align-wrapper-specs-fixes`, created fr
 - Take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and each requirement that 10.3 added.
 - Apply the decisions of 10.2 to the wrapper's own capabilities, and delete a capability left empty.
 - Where no own requirement states the image's entrypoint and home, add one, from the `Containerfile` and the profile. Name that requirement in the reason of the wrapper's `runtime-image` "The runtime image starts Bash" entry.
-- Replace "Runtime modes with an offline default" in each exception reason, and anywhere else outside `openspec/changes/archive/` and `docs/validation.md`.
+- Replace the old `network-egress` runtime-mode title in each exception reason, and anywhere else outside `openspec/changes/archive/` and `docs/validation.md`.
 - Run the D10 checks, and write the subsection "Fixes after verification (<date>)" of the wrapper's record (D11).
 - Commit, merge locally into the wrapper's `main`, and mark the task in a `hull-core` commit on `main`.
 

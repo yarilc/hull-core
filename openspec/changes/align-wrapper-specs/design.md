@@ -218,7 +218,7 @@ The verification of 2026-12-23 found that the merged work misses part of this ch
   - `hull-jade`'s "Session name and init process" repeats the `--init` and `CONTAINER_NAME` scenario of `container-launcher` "Owned container lifecycle";
   - "First-user setup guidance", which `hull-amber` deleted as superseded, stays in four wrappers.
 - **A scenario false for the wrappers.** `container-launcher` "Transparent invocation and terminal handling" has the scenario "Shell invocation", which holds only where the application is Bash: with and without `--hull-shell`, an agent wrapper runs different programs. The body also lost the TTY rule, and the bootstrap's scenario lost signals and exit status.
-- **A title false for the wrappers.** The `network-egress` title "Runtime modes with an offline default" is false for every wrapper. Each profile declares authentication methods, so its default is `provider` (`default_mode` in `launcher/core.sh`).
+- **A title false for the wrappers.** The old `network-egress` runtime-mode title is false for every wrapper. Each profile declares authentication methods, so its default is `provider` (`default_mode` in `launcher/core.sh`).
 - **Entrypoints not stated.** `hull-amber`'s exception for `runtime-image` "The runtime image starts Bash" says that `claude-wrapper` states the image entrypoint, and it does not. `hull-amber` and `hull-jade` state their entrypoint nowhere, against the scenario "Behavior only the reference has".
 - **An unrecorded tool fix.** Commit `90397ea` changed `tools/legacy-names.py` on `main`, outside a branch, and its selector output is not recorded. Its citation matches any line of `container-launcher` that contains `` --container-setup` ``, and no test covers a wrapper's form.
 
@@ -233,7 +233,7 @@ A title or a rule found in two or more wrappers' own capabilities is a shared-be
 **Reference texts.**
 - "Shell invocation" states what `--hull-shell` does in every wrapper: Bash receives the remaining arguments and input unchanged, and the wrapper returns Bash's exit status. The equivalence with an invocation without `--hull-shell` stays in `shared-launcher` "Common launcher interface", for a profile whose command is a shell.
 - The body of "Transparent invocation and terminal handling" states the TTY rule again, and "Guarded pipeline and terminal" names signals and exit status again.
-- "Runtime modes with an offline default" is renamed to "Runtime modes with a profile default".
+- The old `network-egress` runtime-mode title is renamed to "Runtime modes with a profile default".
 - `wrapper-spec-alignment` "A wrapper's own capability holds only its agent's rules" states that a restatement counts under any title or wording, with two scenarios.
 
 These texts reach `main` before any wrapper takes them, through the steps of group 2, and are synced early. Each wrapper takes them, so the plans again list only the two `range` items of D2.

@@ -268,14 +268,14 @@ commit ends with the co-author trailer.
   Verify that the record names the commits of 3.4, 4.3 and 5.3, the selector
   output and `map sha256`, the comparison outcomes and every unavailable
   check with its reason, and that `git status --short` is empty.
-- [ ] 6.9 Check the contents of `<scratch>` and `<native>`: every result
+- [x] 6.9 Check the contents of `<scratch>` and `<native>`: every result
   that the record cites must be in the record. Then remove every
   `git worktree` and clone of this change, and both directories.
 
   Verify that neither directory exists, that `git worktree list` shows only
   the main checkout in `hull-core`, and that the six wrapper checkouts are
   clean on the `main` commits of 1.1.
-- [ ] 6.10 Check the boxes of 6.9 and 6.10 in `tasks.md`, and commit it
+- [x] 6.10 Check the boxes of 6.9 and 6.10 in `tasks.md`, and commit it
   alone as "Check off share-common-runtime-tests tasks". Then run the branch
   privacy check.
 

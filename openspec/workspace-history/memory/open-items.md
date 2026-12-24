@@ -52,12 +52,14 @@ Windows or macOS use or add no information: record "Open items review
    [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
 4. `hull-ref-23` carries `check-wrapper-spec-alignment`,
    `share-runtime-cases`, `polish-align-wrapper-specs-followups`,
-   `align-nested-task-limit` and `drop-unguarded-vsock-control` (plus any
-   shared `RuntimeTests` change landed before tagging). Each wrapper's
-   `hull-ref-23` adoption renders the corrected `docs/security.md` tool
-   sentence (with its own `CHANGELOG.md` entry), writes its
-   `openspec/reference-requirements.json` manifest, and `tests/test_alignment.py`
-   turns the spec check on green in wrapper CI.
+   `share-common-runtime-tests`, `align-nested-task-limit` and
+   `drop-unguarded-vsock-control`. Each wrapper's `hull-ref-23` adoption
+   imports both `SessionEngineTests` and `CommonRuntimeTests` (removing
+   dropped shared cases per `docs/launcher-test-map.md#runtime-cases`),
+   renders the corrected `docs/security.md` tool sentence (with its own
+   `CHANGELOG.md` entry), writes its `openspec/reference-requirements.json`
+   manifest, and `tests/test_alignment.py` turns the spec check on green in
+   wrapper CI.
 
 ## Host runs of the next product release
 
@@ -116,13 +118,6 @@ record.
 - **ACLI deprecation** (`hull-opal`): the ACLI 1.3.43 help announces that
   Atlassian will deprecate ACLI in favor of the Teamwork Graph CLI (`twg`). A
   later change evaluates the move.
-- **Shared `RuntimeTests` cases** (`hull-core`): the 74 `RuntimeTests` case
-  names across the seven repositories are classified in
-  [the runtime case map](../../../docs/launcher-test-map.md#runtime-cases)
-  (28 `shared`, 29 `shared (profile)`, 8 `image`, 9 `agent`). A later change
-  judges and moves the shared cases before the next product release; no case
-  moves in `share-runtime-cases`. Record:
-  [Change `share-runtime-cases`](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
 - **Low-priority polish deferred from `polish-align-wrapper-specs-followups`**:
   drop redundant `ENV EDITOR=nano` / `VISUAL=nano` lines from the four
   `Containerfile`s (`hull-core`, `hull-amber`, `hull-cobalt`, `hull-opal`) and

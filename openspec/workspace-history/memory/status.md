@@ -193,6 +193,21 @@ Updated: 2026-12-24
   when adopting `hull-ref-23`. User push, hosted CI and deletion of the four
   merged branches remain pending.
   [Change record](../../../docs/validation.md#change-polish-align-wrapper-specs-followups-2026-12-24).
+- **Shared common runtime cases:** `share-common-runtime-tests` was verified
+  with `openspec-verify-change`, synced (`reference-propagation`: two ADDED
+  and three MODIFIED requirements), archived (`fe0c26d`) and merged locally
+  into `hull-core` `main` with `--no-ff` (`9c529fb`) on 2026-12-24. It shares
+  25 profile-parameterized `CommonRuntimeTests` cases in
+  `tests/common_runtime_cases.py`, leaves 3 image cases in `hull-core`'s
+  `tests/test_runtime.py`, generalizes the `tests/test_alignment.py` checkout
+  check and `tools/propagate.py` migration line with agreement tests, adds the
+  `common-runtime-cases` test area, documents "First adoption with the shared
+  runtime cases" in `docs/propagation.md` and updates the 74-row runtime case
+  map in `docs/launcher-test-map.md`. No wrapper is edited; all six wrappers
+  adopt both `SessionEngineTests` and `CommonRuntimeTests` with `hull-ref-23`.
+  User push, hosted CI, deletion of the merged branch and host runs of the
+  unavailable 3-container/Unix-socket cases remain pending.
+  [Change record](../../../docs/validation.md#change-share-common-runtime-tests-2026-12-24).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
   The user pushed `main` at `fcc5f79` the same day, and hosted CI passed

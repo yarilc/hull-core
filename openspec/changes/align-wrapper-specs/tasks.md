@@ -255,7 +255,7 @@ Each task verifies that:
 - an own requirement states the `ENTRYPOINT` of the wrapper's `Containerfile`;
 - every D10 check passes.
 
-- [ ] 11.1 `hull-opal`: `rovo-dev-wrapper`, for example "Shared isolation boundary" and "Static rendered management help".
+- [x] 11.1 `hull-opal`: `rovo-dev-wrapper`, for example "Shared isolation boundary" and "Static rendered management help".
 - [ ] 11.2 `hull-amber`: the reference texts, and a `claude-wrapper` requirement for the `claude` entrypoint and home, which the corrected exception reason names.
 - [ ] 11.3 `hull-cobalt`: `container-session` and `agent-authentication`, for example "First-user setup guidance" and "Session name and init process".
 - [ ] 11.4 `hull-jade`: `container-session`, for example "Session name and init process", "Reserve session names atomically" and "Preserve session exit status", and a requirement for the `codex` entrypoint and home.

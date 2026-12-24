@@ -90,6 +90,21 @@ product release, covering the eight cases above; check hosted CI in `hull-core`
 and the five wrappers after the user pushes. Each branch record lists the
 affected cases and the pending rerun.
 
+### Archive (2026-12-24)
+
+Verification with `openspec-verify-change` found no critical issue, no warning
+and no suggestion (12/12 tasks complete, `skip_specs: true`, all design
+decisions D1–D7 followed). Two parallel verification subagents on a cheaper,
+faster model independently re-ran all five wrapper unit suites (`test_reference_copy`,
+`test_alignment`, `test_agent_profile`, `test_network_runtime`: 69, 70, 72, 69
+and 69 tests OK), `ast.dump()` parity and zero-outside-`sessions()` checks,
+synthetic `sessions()` tests, `legacy-names.py`, `git diff --check`,
+`openspec validate fix-wrapper-netlog-runtime-cleanup --strict` and
+`privacy.py check` across all six branches; both logs were read directly and
+passed. The change moved to
+`openspec/changes/archive/2026-12-24-fix-wrapper-netlog-runtime-cleanup/` with
+no main-spec edits (`skip_specs: true`).
+
 ## Change `share-runtime-cases` (2026-12-24)
 
 The change shares the ten session engine runtime cases in

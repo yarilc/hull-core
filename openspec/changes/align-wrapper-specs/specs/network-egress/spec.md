@@ -1,3 +1,17 @@
+## RENAMED Requirements
+
+- FROM: `### Requirement: Runtime modes with an offline default`
+- TO: `### Requirement: Runtime modes with a profile default`
+
+## ADDED Requirements
+
+### Requirement: Other provider upstreams need named profiles
+Provider mode SHALL admit only the selected profile's hosts. Other upstreams, endpoints and gateways SHALL need separately named, approved profiles; a base profile SHALL NOT be extended in place, and writable settings, keys and extensions SHALL NOT add hosts. Browser callbacks SHALL open no port or host-network exception.
+
+#### Scenario: Other upstream
+- **WHEN** settings name another host
+- **THEN** it is denied, adding no host
+
 ## MODIFIED Requirements
 
 ### Requirement: Agent-neutral shared sandbox components
@@ -80,7 +94,7 @@ For profiles with authentication methods the launcher help and README SHALL expl
 - **WHEN** the documentation describes supported modes for a profile without authentication methods
 - **THEN** it identifies provider access as a feature of wrappers with authentication methods and states that the profile has no provider access
 
-### Requirement: Runtime modes with an offline default
+### Requirement: Runtime modes with a profile default
 The wrapper SHALL accept `HULL_CORE_NETWORK=offline|mirror|provider|unrestricted`, with `provider` accepted only for a profile that declares authentication methods. An unset or empty mode SHALL select `provider` with authentication methods and `offline` otherwise. `mirror` SHALL require explicit selection or a validated saved choice. Other values SHALL fail before image operations. Only explicit `unrestricted` SHALL remove the boundary; session-writable configuration SHALL NOT broaden it.
 
 #### Scenario: Default and invalid selection

@@ -6,6 +6,8 @@ Checkboxes are marked in branch commits. A wrapper group's checkboxes are marked
 
 Groups 1 and 2 run first. The wrapper groups 3 to 8 are independent once group 2 has merged, and `hull-opal` goes first. A wrapper group that finds another reference text false only because of its wording stops, and the rewrite goes through group 2's steps on a new `hull-core` branch (design D3, "Late finding").
 
+Groups 10 to 12 apply the fixes of the verification of 2026-12-23 (design D11). Group 10 merges into `main` before group 11 starts. The wrapper tasks of group 11 are independent of one another, and `hull-opal` goes first. Group 12 closes the fixes.
+
 Each wrapper group follows the same four steps, A to D:
 - **A. Capabilities.** Create branch `align-wrapper-specs` from the wrapper's `main`. Create each product capability the wrapper lacks from the reference, with the wrapper's names: the reference Purpose (D7) and every requirement, each judged with D4.
 - **B. Departures.**
@@ -196,12 +198,104 @@ Each wrapper group follows the same four steps, A to D:
   - `git status` is clean in `hull-core` and in the six wrappers;
   - `.scratch/align-wrapper-specs/` is gone.
 
+## 10. Fixes in `hull-core` (design D11)
+
+- [x] 10.1 Create branch `align-wrapper-specs-fixes-reference` in `hull-core` from `main`, and commit this change's updated planning artifacts on it.
+
+  Verify that `openspec validate align-wrapper-specs --strict --no-interactive` passes on the branch.
+- [x] 10.2 Classify every requirement of the six wrappers' own capabilities with the restatement test of design D11: agent rule, restatement, split, or shared behavior that the reference lacks.
+  - Each decision has its reason. A restatement or a split names the product requirement that applies.
+  - Run the screening script of D11 first.
+  - Every title or rule found in two or more wrappers' own capabilities gets a decision that names a product requirement, or the agent fact that makes it the agent's own.
+
+  Write the list under the scratch directory. Verify with a script that:
+  - every own requirement of the six wrappers has exactly one decision;
+  - every product requirement that a decision names exists in the reference main specs, or in an ADDED block of 10.3;
+  - every repeated title has a decision with its reason.
+- [x] 10.3 Write in this change's deltas an ADDED block for each shared behavior that 10.2 finds. Each block is true for the reference, is implemented by its shared code, and stays at most 500 characters. Update the proposal's "Modified Capabilities" when a capability joins.
+
+  Verify that:
+  - `openspec validate align-wrapper-specs --strict --no-interactive` passes;
+  - each text that design D11 or 10.3 changes is true for the reference, read against its own files:
+    - the "Shell invocation" and "Guarded pipeline and terminal" scenarios, against `launcher/core.sh` and the guard bootstrap;
+    - the renamed title, against `default_mode`;
+    - each ADDED block, against the code that implements it.
+- [x] 10.4 Search `hull-core` for the old `network-egress` runtime-mode title, outside `openspec/changes/archive/` and `docs/validation.md`, for example in `docs/launcher-contract.md`. Update each reference.
+
+  Verify that the search finds the old title only in this change's `RENAMED` delta.
+- [x] 10.5 In `tools/legacy-names.py`, narrow the old-option citation to `` an operator runs `hull- ``. Add the test case of D11 to `tests/test_legacy_names.py`.
+
+  Verify that `test_legacy_names` passes, and that `python3 -I tools/legacy-names.py` passes in `hull-core` and on each of the six wrappers.
+- [x] 10.6 Sync this change's deltas into `openspec/specs/` through `openspec-sync-specs`.
+
+  Verify that:
+  - `openspec validate --specs` passes for all 43 specs;
+  - each synced block equals its delta, and untouched blocks and their order are unchanged, by a script that rebuilds the main specs;
+  - an archive of the change in a disposable clone under the scratch directory reports the specs already in sync.
+- [x] 10.7 Run what `python3 -I tools/select-tests.py main` prints for the branch, and what `python3 -I tools/select-tests.py 6b5eb05 90397ea` prints for commit `90397ea`, its manual Python 3.9 compile included. Keep both outputs with their `map sha256` for the record. Run `python3 -I .github/scripts/privacy.py check --ref refs/heads/align-wrapper-specs-fixes-reference`. Commit, and merge into `main`.
+
+  Verify that:
+  - every selected check and the privacy check pass;
+  - the merge commit holds no edit of its own;
+  - besides the two `range` items of D2, each wrapper's plan against the new `HEAD` lists this group's changed texts as `range` items.
+
+## 11. Wrapper fixes (design D11)
+
+Each task works in its wrapper on branch `align-wrapper-specs-fixes`, created from the wrapper's `main`. It does the following:
+- Take the reference texts of group 10: "Transparent invocation and terminal handling", the renamed "Runtime modes with a profile default", and each requirement that 10.3 added.
+- Apply the decisions of 10.2 to the wrapper's own capabilities, and delete a capability left empty.
+- Where no own requirement states the image's entrypoint and home, add one, from the `Containerfile` and the profile. Name that requirement in the reason of the wrapper's `runtime-image` "The runtime image starts Bash" entry.
+- Replace the old `network-egress` runtime-mode title in each exception reason, and anywhere else outside `openspec/changes/archive/` and `docs/validation.md`.
+- Run the D10 checks, and write the subsection "Fixes after verification (<date>)" of the wrapper's record (D11).
+- Commit, merge locally into the wrapper's `main`, and mark the task in a `hull-core` commit on `main`.
+
+Each task verifies that:
+- the plan lists only the two `range` items of design D2, and no stale, unknown or unneeded exception;
+- a scratch script finds none of the requirements that 10.2 classed as restatements, and each split leaves only the agent's part;
+- an own requirement states the `ENTRYPOINT` of the wrapper's `Containerfile`;
+- every D10 check passes.
+
+- [ ] 11.1 `hull-opal`: `rovo-dev-wrapper`, for example "Shared isolation boundary" and "Static rendered management help".
+- [ ] 11.2 `hull-amber`: the reference texts, and a `claude-wrapper` requirement for the `claude` entrypoint and home, which the corrected exception reason names.
+- [ ] 11.3 `hull-cobalt`: `container-session` and `agent-authentication`, for example "First-user setup guidance" and "Session name and init process".
+- [ ] 11.4 `hull-jade`: `container-session`, for example "Session name and init process", "Reserve session names atomically" and "Preserve session exit status", and a requirement for the `codex` entrypoint and home.
+- [ ] 11.5 `hull-quartz`: `container-session`, for example "Name collisions are confirmed by ownership" and "Interrupted creation is recovered by ownership label".
+- [ ] 11.6 `hull-slate`: `container-session`, for example "Explicit network mode admission", "Read-only engine queries are bounded", and "Provider credentials follow the selected provider", whose move reason in the first record names Pi.
+
+## 12. Acceptance, record and memory of the fixes
+
+- [ ] 12.1 Create branch `align-wrapper-specs-fixes` in `hull-core` from `main` after the last wrapper merge of group 11. Run the six plans of design D2.
+
+  Verify that each plan lists only the two `range` items of D2, and keep their `requirement work:` lines for the record.
+- [ ] 12.2 Write the subsection "Fixes after verification (<date>)" of the record "Change `align-wrapper-specs` (2026-12-23)" in `docs/validation.md` (design D11). It holds:
+  - the findings and the decision list of 10.2;
+  - the reference texts;
+  - the tool fix, with both selector outputs of 10.7 and the departure of `90397ea` from D9;
+  - a summary of each wrapper, with a link to its subsection;
+  - the final plans;
+  - the selector output of this branch, with its `map sha256`;
+  - the checks.
+
+  Verify that:
+  - the subsection names every own requirement removed, split or added, every exception reason edited, and every wrapper subsection;
+  - `git diff --check` passes.
+- [ ] 12.3 Update the shared memory. `status.md` states that the fixes merged. In `open-items.md`, step 2 of "Next reference tag" names the fixes and their record.
+
+  Verify that the memory names no person other than "the user" or "the operator", and holds no email, credential, token or account detail.
+- [ ] 12.4 Run what `python3 -I tools/select-tests.py main` prints for the branch, and the privacy check of the branch. Commit, merge into `main`, and remove the scratch directory.
+
+  Verify that:
+  - every selected check passes;
+  - the merge commit holds no edit of its own;
+  - `git status` is clean in `hull-core` and in the six wrappers;
+  - `.scratch/align-wrapper-specs/` is gone.
+
 ## Follow-up after closure
 
-None. The change edits only specs and documents, so it needs no run on another host.
+None. The change edits specs and documents, the test labels of `tests/windows/shim_tests.ps1`, and `tools/legacy-names.py` with its test, so it needs no run on another host.
 
 ## Workflow follow-up
 
-- Archive this change when the user asks. Its deltas are already synced (2.5), so the archive finds them synced.
+- Archive this change when the user asks. Its deltas are already synced (2.5 and 10.6), so the archive finds them synced.
 - `share-runtime-cases`, then the gate of design D8 on the commit to tag, then `hull-ref-23` and the six adoptions. Each adoption's `--apply` writes the manifest.
 - Push `hull-core` and the six wrappers when the user asks.

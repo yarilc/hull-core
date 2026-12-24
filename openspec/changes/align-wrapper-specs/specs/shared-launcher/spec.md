@@ -1,3 +1,12 @@
+## ADDED Requirements
+
+### Requirement: Agent session settings win over toolchain variables
+The launcher core SHALL apply the agent part's fixed session settings after toolchain and forwarded variables, so those settings keep their values. A toolchain recipe SHALL NOT override them.
+
+#### Scenario: Toolchain sets an agent setting
+- **WHEN** a toolchain sets a variable the agent part fixes
+- **THEN** the session keeps the agent part's value
+
 ## MODIFIED Requirements
 
 ### Requirement: Analyzer pin follows the powershell toolchain kit

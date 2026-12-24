@@ -125,11 +125,19 @@ A requirement of a product capability SHALL state behavior that holds for the re
 - **THEN** the reference adds the requirement, and the wrapper carries the reference's text
 
 ### Requirement: A wrapper's own capability holds only its agent's rules
-A wrapper capability that `tools/spec-classes.json` does not name SHALL hold only the rules of the wrapper's own agent, such as its CLI, authentication, approvals and agent-specific state. It SHALL NOT restate a requirement of a product capability, whose text is the one that applies. The wrapper check does not compare these capabilities, so each change or adoption that edits one keeps this rule by review.
+A wrapper capability that `tools/spec-classes.json` does not name SHALL hold only the rules of the wrapper's own agent, such as its CLI, authentication, approvals and agent-specific state. It SHALL NOT restate a requirement of a product capability, whose text is the one that applies, under any title or wording. The wrapper check does not compare these capabilities, so each change or adoption that edits one keeps this rule by review.
 
 #### Scenario: Copy of a product requirement
 - **WHEN** `hull-jade`'s `container-session` restates `container-launcher` "Optional session lifetime limit"
 - **THEN** the copy is removed, and `container-launcher` states the rule
+
+#### Scenario: Restatement under another title
+- **WHEN** `hull-jade`'s `container-session` "Session name and init process" states, under its own title, the `--init` and `CONTAINER_NAME` rule of `container-launcher` "Owned container lifecycle"
+- **THEN** it is removed as a copy, and a part that only the agent has stays as a requirement of its own
+
+#### Scenario: Same rule in several wrappers
+- **WHEN** the own capabilities of two wrappers state the same rule
+- **THEN** a product requirement states it, an existing reference requirement or one the reference adds, and the copies are removed, unless the wrapper's record names the agent fact that makes the rule its own
 
 #### Scenario: Agent rule
 - **WHEN** `hull-opal` states how its approval preference adds the native `--yolo` option

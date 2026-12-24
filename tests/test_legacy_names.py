@@ -103,6 +103,17 @@ class LegacyNames(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout.splitlines(), ['openspec/specs/product-naming/spec.md:2: ' + image])
 
+    def test_container_launcher_citation_matches_wrapper_scenario_and_reports_another_line(self):
+        option = OLD['option']
+        self.write('openspec/specs/container-launcher/spec.md',
+                   f'- **WHEN** an operator runs `hull-amber {option}`\n'
+                   f'- **THEN** the session receives `{option}` as its argument\n'
+                   f'- **WHEN** another line has {option} elsewhere\n')
+        result = self.run_tool()
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout.splitlines(),
+                         ['openspec/specs/container-launcher/spec.md:3: ' + OLD['option'][:12]])
+
     def test_untracked_files_and_binary_files_are_ignored(self):
         (self.root / 'scratch.txt').write_text(OLD['reference'] + '\n')
         self.write('image.bin', '\0' + OLD['reference'])

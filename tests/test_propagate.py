@@ -663,6 +663,46 @@ class Propagation(unittest.TestCase):
         notes = tool.migration_notes(self.target)
         self.assertEqual(len([note for note in notes if note.startswith(marker + 'run-runtime.sh:')]), 1, notes)
 
+    def test_engine_case_migration_agrees_with_the_alignment_check(self):
+        # The plan and the shared checkout check parse tests/test_runtime.py separately: the plan
+        # names the migration exactly when the target's alignment check would fail.
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('alignment_check', ROOT / 'tests/test_alignment.py')
+        alignment = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(alignment)
+        tool = load_tool(self.areas_map)
+        write(self.target, {'tests/run-runtime.sh': 'HULL_TEST_ENGINE_SAMPLE HULL_TEST_SYSTEMD_SAMPLE\n'})
+        sources = {
+            'import': ('from engine_runtime_cases import SessionEngineTests  # noqa: F401\n', False),
+            'import among names': ('from engine_runtime_cases import engine_budgets, SessionEngineTests\n', False),
+            'aliased import': ('from engine_runtime_cases import SessionEngineTests as Engine\n', True),
+            'other module': ('from runtime_cases import SessionEngineTests\n', True),
+            'relative import': ('from .engine_runtime_cases import SessionEngineTests\n', True),
+            'import inside a function': ('def load():\n    from engine_runtime_cases import SessionEngineTests\n', True),
+            'own class': ('class SessionEngineTests:\n    pass\n', True),
+            'import and own class': ('from engine_runtime_cases import SessionEngineTests\n'
+                                     'class SessionEngineTests:\n    pass\n', True),
+            'nested own class': ('from engine_runtime_cases import SessionEngineTests\n'
+                                 'class Outer:\n    class SessionEngineTests:\n        pass\n', True),
+            'no engine cases': ('# none\n', True),
+            'syntax error': ('class (\n', True),
+        }
+        for name, (source, expected) in sources.items():
+            with self.subTest(source=name):
+                write(self.target, {'tests/test_runtime.py': source})
+                planned = any(note.startswith('tests/test_runtime.py:') for note in tool.migration_notes(self.target))
+                self.assertEqual(planned, expected)
+                self.assertEqual(bool(alignment.engine_runtime_case_problems(self.target)), expected)
+
+    def test_shared_engine_cases_change_selects_the_full_default_mode(self):
+        # Spec "Checklist commands for each changed component", scenario "Shared engine cases changed".
+        tool = self.claude_like(ENGINE_IMPORT_TESTS)
+        entries = tool.checklist(self.target, ['tests/engine_runtime_cases.py'])
+        self.assertIn(tool.Entry('mode', 'runtime', 'bash tests/run-runtime.sh'), entries)
+        self.assertIn(tool.Entry('prepare', 'engine', 'podman build --pull=never --tag '
+                                 'localhost/pi-engine:latest launcher/engine'), entries)
+        self.assertNotIn('runtime-engine', self.names(entries))
+
     def test_storage_migration_notes_identify_each_leftover(self):
         tool = self.claude_like({})
         profile_path = self.target / tool.PROFILE_FILE

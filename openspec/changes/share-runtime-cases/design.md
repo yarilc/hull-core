@@ -56,9 +56,11 @@ It sets the image defaults as `test_qualification.py` does: the profile's variab
 
 Harness settings stay neutral (spec "Shared session engine runtime cases", scenario "Harness settings are neutral"):
 - `HULL_RUNTIME_TESTS` enables the class;
-- `HULL_TEST_STATE_ROOT` holds the native volumes;
+- `HULL_TEST_STATE_ROOT` holds the native volumes and the workspace root;
 - `HULL_TEST_ENGINE_SAMPLE` and `HULL_TEST_SYSTEMD_SAMPLE` override the samples;
-- the workspace root is `REAL_ROOT / '.test-state'`.
+- without `HULL_TEST_STATE_ROOT`, the workspace root is `REAL_ROOT / '.test-state'`.
+
+The workspace root follows `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate`, a D4 fold that removes the assumption of a writable checkout. Every product's runner sets `HULL_TEST_STATE_ROOT`, so in a runner the cases' workspace lies on the native volume, `hull-core` included. Before this change, the reference's cases kept it in the checkout's `.test-state`.
 
 The entry runs as `bash <entry>`, which does not depend on the file's mode bit. `CONTAINER_HOST` and `XDG_RUNTIME_DIR` are forwarded when set. `hull-quartz` forwards both, and forwarding an unset value is a no-op. The module imports `agent_budgets` from `REAL_ROOT / 'network'`, as `test_runtime.py` does today.
 
@@ -169,6 +171,7 @@ No product spec changes, so no wrapper's `openspec/reference-exceptions.json` en
 
 - **[A shared case fails on a wrapper image for a reason the reference image hides, such as a missing tool]** → The adoption checklist and the host runs run the cases against each image. A product defect is fixed in that wrapper. A defect of the shared case is fixed in the reference, through the continuous cycle.
 - **[The four cases new to the wrappers first run on a real engine only on the hosts]** → In the session, the clones prove that each wrapper resolves the right names and images (D10). The host runs are listed as pending in the record.
+- **[The reference's own cases move their workspace from the checkout to the native volume (D3)]** → The runners of `hull-cobalt`, `hull-jade`, `hull-quartz` and `hull-slate` already place their cases' workspace on the native volume. The host runs of the next product release run the reference's cases with the new root, and a failure there is fixed in the reference.
 - **[A wrapper copy held an assertion the reference lacked, and the import drops it]** → D4 folds such assertions in before the move, and the map lists each difference.
 - **[The reference's inventory commit after an adoption is forgotten]** → `update-check inventory` exits 1 on the stale location and on the undeclared pin. The adoption section and the shared memory's `hull-ref-23` sequence name the step.
 - **[A change to the module runs the full default mode in each adoption]** → It is the same cost as any change to `tests/test_runtime.py` today (D8).

@@ -753,6 +753,8 @@ def migration_notes(target):
             notes.append(f'{name} still describes a FUSE device for the session engine: name the TUN device and no '
                          f'FUSE device, as the reference\'s network contract does (docs/propagation.md, '
                          f'"{NATIVE_OVERLAY_SECTION}")')
+    # The same rule as engine_runtime_case_problems() in the shared tests/test_alignment.py, which a
+    # wrapper runs without this tool; tests/test_propagate.py checks that the two agree.
     runtime = target / 'tests/test_runtime.py'
     if runtime.is_file():
         try:

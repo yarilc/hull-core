@@ -166,6 +166,24 @@ Updated: 2026-12-25
   [Change record](../../../docs/validation.md#change-share-runtime-cases-2026-12-24).
   [Change archive](../../../docs/validation.md#change-archive-2026-12-24).
   [Hosted CI](../../../docs/validation.md#hosted-ci-after-the-archive-push-2026-12-24).
+- **`hull-cobalt` GREASE ECH:** `disable-grease-ech-in-restricted-sessions`
+  was merged locally into `hull-cobalt` `main` with `--no-ff` on 2026-12-25
+  (`56e08c7`), verified with `openspec-verify-change`, synced
+  (`agent-authentication` "Restricted sessions disable Go GREASE ECH", 4
+  scenarios), archived (`a5dd712`, merged with `--no-ff` as `1f01fba`), and
+  pushed by the user at `1f01fba` the same day. `agent/launcher.sh` sets
+  `AGENT_RESTRICTED_ENV=(GODEBUG=tlsechgrease=0)` so `agy` 1.6.1 (compiled
+  with Go 1.28 RC) does not send TLS 1.3 GREASE ECH (`0xfe0d`) rejected by
+  the trusted proxy with `tls-ech`, while `unrestricted` stays untouched and
+  proxy ECH enforcement is unchanged (no runtime image rebuild needed, only
+  protected-installation refresh and requalification). The operator confirmed
+  a live `google-account` provider session with `agy` 1.6.1 without passing
+  `GODEBUG` manually, hosted CI passed on `1f01fba` (run `51718326717`,
+  12/12 steps on attempt 1), and the merged local branch was deleted.
+  Deferred `--network`, `--qualification` runtime, `--setup-runtime` and
+  default/engine host runner modes remain pending.
+  Record: `hull-cobalt` `docs/validation.md`, "Change:
+  `disable-grease-ech-in-restricted-sessions` (2026-12-25)".
 - **`hull-quartz` fd warning:** `fix-quartz-fd-warning` was merged locally
   into `hull-quartz` `main` with `--no-ff` on 2026-12-24 (`baf1728`, from
   `085eef3`). The runtime image installs Debian `fd-find` and exposes

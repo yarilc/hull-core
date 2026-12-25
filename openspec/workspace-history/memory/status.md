@@ -1,6 +1,6 @@
 # Status
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.
@@ -26,10 +26,17 @@ Updated: 2026-12-24
   zero gaps and zero differing copies (`tools/update-check.py inventory`), and
   family parity was synchronized across all seven products with
   `tools/parity.py check` reporting `table`, `block`, `section`, `specs` and
-  `claude` all aligned. User push of the seven `main` branches and tag
-  `hull-ref-23`, hosted CI verification and merged-branch cleanup remain
-  pending. Record: `hull-core` `docs/validation.md`, "Tag `hull-ref-23`
-  (2026-12-24)", and each wrapper's "Adoption of `hull-ref-23`: 2026-12-24".
+  `claude` all aligned. The user pushed the annotated tag `hull-ref-23`
+  (`f70a698f`, peeling to `b9ec8a27`) and the seven `main` branches on
+  2026-12-25; hosted CI passed (12/12 steps) at every published commit
+  (`hull-core` `f9a91f4` run `51700089471`, `hull-amber` `8395fca` run
+  `51700068053`, `hull-cobalt` `cd4742e` run `51700077934`, `hull-jade`
+  `d4fddfd` run `51700101746`, `hull-opal` `23309dc` run `51700112807`,
+  `hull-quartz` `03e4849` run `51700123720`, `hull-slate` `550b3a5` run
+  `51700134406`), and the merged local branches were deleted. Record:
+  `hull-core` `docs/validation.md`, "Tag `hull-ref-23` (2026-12-24)" /
+  "Adoption push (2026-12-25)", and each wrapper's "Adoption of `hull-ref-23`:
+  2026-12-24".
   Before it, `hull-ref-22` (annotated tag on the merge `439f740`,
   2026-12-22) carries the shared test changes of `host-runs-on-wsl-and-macos`.
   The user pushed it on 2026-12-23. All six wrappers adopted it on
@@ -50,8 +57,11 @@ Updated: 2026-12-24
   `align-nested-task-limit` into `session-container-engine`, writing
   `openspec/reference-requirements.json` with `tests/test_alignment.py` spec
   checks green, rendering the updated `docs/security.md` and
-  `docs/toolchains.md`, and synchronizing family parity (awaiting user push
-  and hosted CI). Before it, all six adopted `hull-ref-22` on 2026-12-23
+  `docs/toolchains.md`, and synchronizing family parity; the user pushed the
+  seven `main` branches on 2026-12-25, hosted CI passed at each published
+  commit (`hull-core` `docs/validation.md`, "Tag `hull-ref-23`", "Adoption push
+  (2026-12-25)"), and the merged local branches were deleted. Before it, all
+  six adopted `hull-ref-22` on 2026-12-23
   ("Adoption of `hull-ref-22`"). The user pushed their `main` the same day,
   and hosted CI passed at each published commit: `hull-core` `docs/validation.md`,
   "Tag `hull-ref-22`", "Adoption push".
@@ -182,10 +192,10 @@ Updated: 2026-12-24
   the `TOOLSET` and `nanorc` checks with mutations; and `tests/test_runtime.py`
   checks `nano`, `EDITOR`/`VISUAL`, `/etc/nanorc` and the mapped UID.
   `tools/propagate.py ../hull-jade hull-ref-22 HEAD` returns to only the two
-  `range` items of `align-nested-task-limit`. The user push, hosted CI and
-  deletion of the merged branch `add-jade-nano-editor` remain pending; the
-  next host runs cover `SessionEngineTests`, 3-container runtime cases and the
-  bare `bwrap` check.
+  `range` items of `align-nested-task-limit`. Published with `hull-jade` `main`
+  (`d4fddfd`, CI run `51700101746` passed on 2026-12-25) and the merged branch
+  `add-jade-nano-editor` was deleted; the next host runs cover
+  `SessionEngineTests`, 3-container runtime cases and the bare `bwrap` check.
   Record: `hull-jade` `docs/validation.md`, "Change: `add-jade-nano-editor`
   (2026-12-24)".
 - **Wrapper netlog cleanup checks:** `fix-wrapper-netlog-runtime-cleanup`
@@ -196,9 +206,10 @@ Updated: 2026-12-24
   (`229fe14`); `hull-opal` stayed untouched on `main` (`d11c68e`). Each of the
   five wrappers' `tests/test_network_runtime.py` now defines `hull-core`'s
   `sessions()` helper (ignoring `netlog/`) and uses it across all 11 cleanup
-  sites. No tag is needed. User push, hosted CI and deletion of the six merged
-  branches remain pending; the eight affected provider cases rerun during the
-  next product release's `tools/adoption-run.sh` host runs.
+  sites. No tag is needed. Published with the `hull-ref-23` push on 2026-12-25
+  (hosted CI passed across all seven products) and the six merged branches were
+  deleted; the eight affected provider cases rerun during the next product
+  release's `tools/adoption-run.sh` host runs.
   [Change record](../../../docs/validation.md#change-fix-wrapper-netlog-runtime-cleanup-2026-12-24).
 - **`align-wrapper-specs` follow-ups:** `polish-align-wrapper-specs-followups`
   (`skip_specs: true`) was verified with `openspec-verify-change`, archived
@@ -214,8 +225,9 @@ Updated: 2026-12-24
   ("Antigravity YOLO flag") and `hull-jade` ("Codex YOLO flag"), and removes
   stale service-socket and delegation wording in `hull-slate`
   `container-session`. Every wrapper will render the fixed `docs/security.md`
-  when adopting `hull-ref-23`. User push, hosted CI and deletion of the four
-  merged branches remain pending.
+  when adopting `hull-ref-23`. Published with the `hull-ref-23` push on
+  2026-12-25 (hosted CI passed across all seven products) and the four merged
+  branches were deleted.
   [Change record](../../../docs/validation.md#change-polish-align-wrapper-specs-followups-2026-12-24).
 - **Shared common runtime cases:** `share-common-runtime-tests` was verified
   with `openspec-verify-change`, synced (`reference-propagation`: two ADDED
@@ -229,8 +241,9 @@ Updated: 2026-12-24
   runtime cases" in `docs/propagation.md` and updates the 74-row runtime case
   map in `docs/launcher-test-map.md`. No wrapper is edited; all six wrappers
   adopt both `SessionEngineTests` and `CommonRuntimeTests` with `hull-ref-23`.
-  User push, hosted CI, deletion of the merged branch and host runs of the
-  unavailable 3-container/Unix-socket cases remain pending.
+  Published with the `hull-ref-23` push on 2026-12-25 (`hull-core` `f9a91f4`,
+  CI run `51700089471` passed) and the merged branch was deleted; host runs of
+  the unavailable 3-container/Unix-socket cases remain pending.
   [Change record](../../../docs/validation.md#change-share-common-runtime-tests-2026-12-24).
 - **Guard control:** `drop-unguarded-vsock-control` was merged into
   `hull-core` `main` on 2026-12-23 and archived, syncing `release-cycles`.
@@ -300,9 +313,10 @@ Updated: 2026-12-24
   Record: "Kit reference `kit-ref-7` (2026-12-22)".
 - **Published refs and CI:** GitHub's `kit-ref-7`, `hull-ref-20`, `kit-ref-6`,
   `hull-ref-19` and `hull-ref-18` match their local tags, and so does
-  `hull-ref-21` (`cfa98a2`, peeling to `ac7cbfe`) and `hull-ref-22`
-  (`d77f13a`, peeling to `439f740`). Every repository publishes
-  only `main`; the merged local branches were deleted on 2026-12-22. GitHub's
+  `hull-ref-21` (`cfa98a2`, peeling to `ac7cbfe`), `hull-ref-22` (`d77f13a`,
+  peeling to `439f740`) and `hull-ref-23` (`f70a698`, peeling to `b9ec8a2`).
+  Every repository publishes only `main`; the merged local branches were
+  deleted on 2026-12-25 after hosted CI passed at each published commit. GitHub's
   `hull-ref-12^{}` still peels to `48fa126e…`. CI passed at the ten kits'
   published commits. The adoption pushes of 2026-12-19 failed at "Host unit
   tests" in five wrappers. On 2026-12-20 the push of the

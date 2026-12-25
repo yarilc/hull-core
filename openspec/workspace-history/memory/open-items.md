@@ -1,33 +1,12 @@
 # Open items
 
-Updated: 2026-12-24
+Updated: 2026-12-25
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
 The user reviewed every item on 2026-12-22 and dropped those that serve no
 Windows or macOS use or add no information: record "Open items review
 (2026-12-22)" in `hull-core` `docs/validation.md`.
-
-## Pending operator publication (`hull-ref-23` cycle)
-
-`hull-ref-23` (`b9ec8a27`, annotated tag) and all six wrapper adoptions,
-reference pin inventory updates (`tools/update-inputs.json`, `update-check.py
-inventory` clean) and family parity synchronization (`tools/parity.py check`:
-`table`, `block`, `section`, `specs` and `claude` all aligned) are complete
-and merged locally into `main` across all seven products on 2026-12-24.
-[Tag record](../../../docs/validation.md#tag-hull-ref-23-2026-12-24).
-
-- Push local `main` in all seven products (`hull-core`, `hull-amber`,
-  `hull-cobalt`, `hull-jade`, `hull-opal`, `hull-quartz`, `hull-slate`) and
-  the annotated tag `hull-ref-23` in `hull-core`.
-- Verify hosted CI (`verify`) on each pushed `main` commit and record the
-  results.
-- Delete the merged local branches once pushed and verified (`hull-core`:
-  `fix-wrapper-netlog-runtime-cleanup`, `polish-align-wrapper-specs-followups`,
-  `share-common-runtime-tests`, `release-hull-ref-23`; wrappers:
-  `adopt-hull-ref-23`, `fix-wrapper-netlog-runtime-cleanup`, plus
-  `polish-align-wrapper-specs-followups` in `hull-cobalt`/`hull-jade`/`hull-slate`
-  and `add-jade-nano-editor` in `hull-jade`).
 
 ## Host runs of the next product release
 

@@ -115,6 +115,30 @@ No check that ran failed because of the changes since `hull-ref-22`. Annotated
 tag `hull-ref-23` goes on the `--no-ff` merge of `release-hull-ref-23` into
 `main`.
 
+### Adoption push (2026-12-25)
+
+All six wrappers adopted `hull-ref-23` on 2026-12-24, `tools/update-inputs.json`
+was updated (`tools/update-check.py inventory`: zero gaps, zero differing
+copies), and family parity was synchronized (`tools/parity.py check`: `table`,
+`block`, `section`, `specs` and `claude` all aligned). The user pushed the
+annotated tag `hull-ref-23` (`f70a698f121256ed9ee760d297dfc55567a5f0ce`,
+peeling to `b9ec8a27b70bf455a633b19f6da928484fff8e1b`) and the seven `main`
+branches on 2026-12-25. Every remote ref matched its local commit (`git ls-remote`
+over HTTPS) and hosted CI (`verify`) passed at each published commit:
+
+| Repository | Published `main` commit | Workflow run (`ci.yml`) | Result |
+| --- | --- | --- | --- |
+| `hull-core` | `f9a91f4fd344a0cb102d1f82d495a930f0251b03` | `51700089471` | `success` (12/12 steps) |
+| `hull-amber` | `8395fcace51d323ef6844fe132da80fc61f98de6` | `51700068053` | `success` (12/12 steps) |
+| `hull-cobalt` | `cd4742eb6be8b1c5da15c59cf13f29daedf1a0be` | `51700077934` | `success` (12/12 steps) |
+| `hull-jade` | `d4fddfd40d6075c0c2e997590a0541145e6048ec` | `51700101746` | `success` (12/12 steps) |
+| `hull-opal` | `23309dc3b4a48a565e710c7e3108fe47f91b5bb8` | `51700112807` | `success` (12/12 steps) |
+| `hull-quartz` | `03e4849145eb8663f827ccb8ba43688432fdfed4` | `51700123720` | `success` (12/12 steps) |
+| `hull-slate` | `550b3a5944d06092770a9e186d3d0635ec91f3f0` | `51700134406` | `success` (12/12 steps) |
+
+After hosted CI passed, all merged local branches across the seven product
+repositories were deleted.
+
 ## Change `share-common-runtime-tests` (2026-12-24)
 
 The change moves the common runtime cases into `tests/common_runtime_cases.py`

@@ -1,6 +1,6 @@
 # Open items
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 Open follow-ups and backlog. Each item names the record or change it comes
 from. When an item closes, record the result there, then remove the item here.
@@ -59,6 +59,21 @@ record.
   `nano` opens with no history-directory warning (`hull-jade`
   `docs/validation.md`, "Change: `add-jade-nano-editor` (2026-12-24)").
   Record: "Host run follow-ups review (2026-12-23)".
+
+## bbrelay and its kit
+
+- **Public baselines before the first push.** `bbrelay` is an independent
+  repository next to the family, packaged by the kit `bbrelay-toolchain`.
+  Its change `add-bbrelay` is archived and merged locally on `main`, and
+  not pushed. `privacy.py check` and the pre-push hook refuse every ref of
+  `bbrelay` and `bbrelay-toolchain` until `BOUNDARIES` in `hull-core`
+  `.github/scripts/privacy.py` lists their initial commits and the script
+  is propagated. The `hull-core` family change that admits the kit adds
+  them, with the rest of its list: `bbrelay-toolchain`
+  `openspec/changes/add-bbrelay-toolchain/tasks.md`, "Workflow follow-up",
+  and `bbrelay` design D17
+  (`openspec/changes/archive/2026-12-26-add-bbrelay/design.md`). Only then
+  push `bbrelay` and publish its `v0.1.0`, which the kit pins.
 
 ## Candidate changes
 

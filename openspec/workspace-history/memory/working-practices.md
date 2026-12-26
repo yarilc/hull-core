@@ -1,6 +1,6 @@
 # Working practices
 
-Updated: 2026-12-23
+Updated: 2026-12-26
 
 How the user wants work done, beyond the "Family workspace" block of
 `AGENTS.md`.
@@ -94,6 +94,15 @@ How the user wants work done, beyond the "Family workspace" block of
   - A redirect once overwrote the head of a log while the report said PASS.
   - Claude Haiku drops long `cd … &&` prefixes from commands, and may claim
     that output was cut off.
+  - A Claude Haiku subagent may send a first completion notice before its
+    script ends, with figures that are not in the log. On 2026-12-26 three of
+    eleven runs did so, with run times and once a test count that the log
+    did not hold yet. A later notice for the same task matched the log. A final
+    `== script finished` marker in the script, and a prompt asking to report
+    only after it, did not prevent it.
+    - How to apply: take every figure from the log, only once the log holds
+      its exit line. If a notice comes first, wait on the log, for example
+      with an until-loop on `grep -q '^== exit'`.
 
 ## OpenSpec
 

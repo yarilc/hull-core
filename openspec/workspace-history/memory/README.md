@@ -1,6 +1,6 @@
 # Shared agent memory
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 What every agent of the Hull family should know about this workspace that no
 repository records: where the family stands, open follow-ups, how the user
@@ -39,7 +39,7 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: scope, limits, runner modes in change
   sessions, subagent runs, OpenSpec, maintenance, releases and adoptions,
-  kits. Updated 2026-12-23.
+  kits. Updated 2026-12-26.
 - [session-environment.md](session-environment.md): what an agent session in a
   Hull wrapper looks like on each host, its traps and their workarounds.
   Updated 2026-12-23.

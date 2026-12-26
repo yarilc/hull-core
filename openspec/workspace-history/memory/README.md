@@ -32,7 +32,7 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 ## Index
 
 - [status.md](status.md): releases, adoptions, local merges, published refs,
-  CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-25.
+  CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-26.
 - [open-items.md](open-items.md): the next `hull-ref-*` sequence, the next
   WSL and macOS Podman Machine host runs, the bbrelay push prerequisite and
   candidate changes, with links to their records. Updated 2026-12-26.

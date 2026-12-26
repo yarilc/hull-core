@@ -1,5 +1,39 @@
 # Validation record
 
+## Kit reference `kit-ref-8` (2026-12-26)
+
+Annotated tag `kit-ref-8` is tag object `aac83f7e0f0901f27f78ed0c190e8c385660cfae`,
+peeling to merge commit `adea130e855e41f600bbe25c4538470ad65245a7`
+("Merge add-bbrelay-privacy-baselines") on `hull-core` `main`. The branch
+`add-bbrelay-privacy-baselines` carried Commit 1 `79ac924` (the two bbrelay
+baseline OIDs in both copies of `.github/scripts/privacy.py`) and Commit 2
+`fffbfb0` (its validation record). `git cat-file -t kit-ref-8` prints `tag`,
+and `git rev-parse kit-ref-8^{commit}` prints `adea130e855e41f600bbe25c4538470ad65245a7`.
+`python3 -I .github/scripts/privacy.py check --ref refs/tags/kit-ref-8`
+exited 0.
+
+The dry run `python3 -I tools/propagate_kit.py ../go-toolchain kit-ref-8`
+without `--apply` printed only:
+
+```text
+write  .github/scripts/privacy.py
+write  tests/test_reference_copy.py
+dry run: pass --apply to write
+```
+
+and left the `go-toolchain` checkout clean. (`../openspec-toolchain` had a
+pre-existing ignored `.github/scripts/__pycache__/privacy.cpython-311.pyc`
+that the dry run also offered to remove; it was left untouched.)
+
+`bbrelay-toolchain` will adopt `kit-ref-8` in its
+`add-bbrelay-toolchain` change. The ten existing kits will adopt `kit-ref-8`
+in Step 4 alongside the `AGENTS.md` family sync. All of this is local and
+awaits the user's push of `hull-core` `main` and `kit-ref-8`; hosted CI,
+the push of `bbrelay` and its `v0.1.0` release, the
+`add-bbrelay-toolchain` apply and the family admission change follow the
+user's push, and the next `hull-ref-*` propagates this privacy checker to the
+six wrappers.
+
 ## Add bbrelay and bbrelay-toolchain privacy baselines (2026-12-26)
 
 **Change.** Maintenance update in `hull-core` on branch

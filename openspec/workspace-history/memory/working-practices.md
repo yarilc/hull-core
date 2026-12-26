@@ -19,6 +19,13 @@ How the user wants work done, beyond the "Family workspace" block of
   - How to apply: do not open items for clone or push defects inside a
     session. Test traps for agent sessions that clone stay in
     `session-environment.md`.
+- **`bbrelay`:** an independent sibling checkout outside the Hull family:
+  `tools/parity.py` never syncs it and `tools/update-inputs.json`
+  `repositories.kits` does not list it. Only `bbrelay-toolchain` is a family
+  kit; `bbrelay` is pinned as an upstream input.
+  - Why: bbrelay is an independent project, not a family repository.
+  - How to apply: do not add it to parity or the inventory repository lists;
+    track its releases through the `bbrelay` input owned by the kit.
 
 - **`gemini-api` in `hull-cobalt`:** the profile stays untested with a real
   key, and its support theoretical.
@@ -69,6 +76,7 @@ How the user wants work done, beyond the "Family workspace" block of
   - `.claude/` and `.agents/`, which hold the OpenSpec skills;
   - `.hull-mirrors.json`, which the launcher reads to enable this workspace's
     npm mirror;
+  - `.bbrelay/`, the bbrelay board used by a group of sessions;
   - the root `openspec/`, with its `README.md` pointer and `config.yaml`.
 
 ## Subagent runs

@@ -2,13 +2,20 @@
 
 Updated: 2026-12-26
 
-- **`kit-ref-8`:** on 2026-12-26 the maintenance update
-  `add-bbrelay-privacy-baselines` merged locally into `hull-core` `main` and
-  was tagged with annotated `kit-ref-8`; both are local and await the user's
-  push. The ten existing kits adopt `kit-ref-8` in Step 4 alongside the
-  `AGENTS.md` family sync, and `bbrelay-toolchain` adopts it in
-  `add-bbrelay-toolchain`. Record: `docs/validation.md`, "Kit reference
-  `kit-ref-8` (2026-12-26)".
+- **`kit-ref-8` and `bbrelay-toolchain`:** the user pushed `hull-core`
+  `main` at `77df74b` and annotated tag `kit-ref-8`; hosted CI run
+  `51989103663` passed. Independent `bbrelay` `v0.1.0` was published on
+  GitHub at `2026-12-26T18:24:20Z` (`yarilc/bbrelay`). `bbrelay-toolchain`
+  completed, verified, archived and merged `add-bbrelay-toolchain` locally
+  onto `main` (record: `bbrelay-toolchain/docs/validation.md`).
+  `admit-bbrelay-toolchain` was verified (`PASS`), merged `--no-ff` locally
+  onto `main` across all 18 family repositories (the ten existing kits
+  adopted `kit-ref-8`, and all 18 repositories and the workspace root synced
+  the 11-kit family block), and archived in `hull-core`, syncing
+  `family-alignment`, `family-workspace`, `upstream-update-admission` and
+  `upstream-update-check`. All 18 `main` branches await the user's push.
+  Record: `hull-core` `docs/validation.md`, "Change:
+  `admit-bbrelay-toolchain` (2026-12-26)".
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.
@@ -18,8 +25,8 @@ Updated: 2026-12-26
 - **Update check tool:** `add-update-check-tool` was merged into `hull-core`
   `main` on 2026-12-22, archived and pushed at `361c266`; hosted CI passed
   (run `51013116450`). Its spec is `upstream-update-check`:
-  `tools/update-check.py` and the inventory `tools/update-inputs.json` (41
-  inputs of the 17 repositories).
+  `tools/update-check.py` and the inventory `tools/update-inputs.json` (now
+  42 inputs of the 18 repositories).
   [Validation record](../../../docs/validation.md#change-add-update-check-tool-2026-12-22).
 - **Reference release:** `hull-ref-23` (annotated tag on the merge `b9ec8a27`,
   2026-12-24) carries `check-wrapper-spec-alignment`, `align-wrapper-specs`,

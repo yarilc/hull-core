@@ -1,7 +1,7 @@
 """Checks for tools/parity.py, the family alignment tool, on a disposable workspace.
 
 Reference-only, like tests/test_legacy_names.py. Each case builds a workspace
-with the seven Hull checkouts of setup/family-paths.json, the ten toolchain kits
+with the seven Hull checkouts of setup/family-paths.json, the eleven toolchain kits
 and the root files, then runs the tool on it with --workspace.
 """
 import importlib.util
@@ -22,8 +22,9 @@ TOOL = ROOT / 'tools/parity.py'
 HULL = list(json.loads((ROOT / 'setup/family-paths.json').read_text())['products'])
 NAMES = {'hull-core': 'Hull core', 'hull-amber': 'Claude', 'hull-cobalt': 'Antigravity', 'hull-jade': 'Codex',
          'hull-opal': 'Rovo Dev', 'hull-quartz': 'Pi', 'hull-slate': 'OpenCode'}
-KITS = ['al2023-systemd-toolchain', 'docgen-toolchain', 'go-toolchain', 'jvm-toolchain', 'node-toolchain',
-        'openspec-toolchain', 'powershell-toolchain', 'python-toolchain', 'rocky9-systemd-toolchain', 'rust-toolchain']
+KITS = ['al2023-systemd-toolchain', 'bbrelay-toolchain', 'docgen-toolchain', 'go-toolchain', 'jvm-toolchain',
+        'node-toolchain', 'openspec-toolchain', 'powershell-toolchain', 'python-toolchain',
+        'rocky9-systemd-toolchain', 'rust-toolchain']
 CONTRACT = 'docs/network-contract.md'
 SPEC_CAPABILITY = 'wrapper-help'
 SPEC_TEXT = ('# wrapper-help Specification\n\n'

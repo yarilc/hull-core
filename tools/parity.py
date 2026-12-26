@@ -49,7 +49,7 @@ REFERENCE = 'hull-core'
 # The kits named in docs/propagation.md, "Toolchain kits"; tests/test_parity.py keeps the two equal.
 KITS = ('go-toolchain', 'node-toolchain', 'python-toolchain', 'rust-toolchain', 'jvm-toolchain',
         'openspec-toolchain', 'powershell-toolchain', 'al2023-systemd-toolchain', 'rocky9-systemd-toolchain',
-        'docgen-toolchain')
+        'docgen-toolchain', 'bbrelay-toolchain')
 ITEMS = ('table', 'block', 'section', 'specs')
 SYNC_ITEMS = ('table', 'block', 'section')
 REFERENCE_TAG_FILE = 'tests/test_reference_copy.py'

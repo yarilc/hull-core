@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and no read-only host `/sys`. A restricted session without an engine needs no
   engine qualification. Engine errors now name this setting. See
   `docs/toolchains.md`.
+- **Toolchain guide row.** `docs/toolchains.md` lists the `bbrelay-toolchain`
+  kit, a default toolchain that pins a bbrelay release archive from GitHub.
 
 ### Changed
 

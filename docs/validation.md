@@ -1,5 +1,96 @@
 # Validation record
 
+## Change: `admit-bbrelay-toolchain` (2026-12-26)
+
+### Selector
+
+`python3 -I tools/select-tests.py main` printed:
+
+```text
+19 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_launcher test_macos_launcher test_parity test_propagate test_release_packaging test_render_docs test_setup test_update_check test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): tests/test_parity.py tests/test_update_check.py tools/parity.py tools/update-check.py
+Checks:
+  git diff --check
+  python3 -I tools/parity.py check block section
+  python3 -I tools/render_docs.py --check
+  python3 -I tools/legacy-names.py
+  openspec validate admit-bbrelay-toolchain --strict
+map sha256 cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b
+```
+
+### Environment
+
+Linux `aarch64` (kernel `7.2.11-300.fc45.aarch64`), host Python 3.11.2,
+Podman 4.3.1, workspace on `virtiofs`. Host unit tests ran without
+`/usr/local/bin` in `PATH`, with private `TMPDIR`/`HULL_TEST_TMPDIR`
+directories under `.scratch/admit-bbrelay-toolchain/` (and native
+`/hull-scratch/admit-bbrelay-toolchain/` for the launcher and setup groups).
+`bbrelay-toolchain` was archived and merged on `main` (`7cb42b9`) before this
+change; all 18 repositories started on branch `admit-bbrelay-toolchain`.
+
+### Results (task 7.1)
+
+| Check | Result |
+| --- | --- |
+| Fast host unit group: `test_alignment test_parity test_propagate test_release_packaging test_render_docs test_update_check test_verify_published_release` | Pass: 256 tests, OK (`Ran 256 tests in 114.762s`). |
+| `test_launcher test_macos_launcher` | 215 tests: 4 failures, 1 skipped, 1 unfinished. The failures are the known session results `test_process_rlimit_step_wraps_the_entry_program` (isolated and shared; `cgroup controller pids is not delegated to the rootless engine`) and `test_selinux_launch_labels_only_the_directories_it_creates` (isolated and shared; `toolchain library has no container label on this SELinux host`); unfinished `test_macos_launcher.MacOSLauncherTests.test_guest_consume_admits_virtiofs_host_state_and_rejects_control_or_sibling_overlaps` (worker exit status 1), matching the prior session baseline records. |
+| `test_setup` | 135 tests: 1 failure, 2 errors. Failure `test_selinux_smoke_labels_only_its_disposable_workspace` (`selinux=True`; `label_for_containers` not called); errors `test_legacy_dispatcher_fails_closed_until_atomically_upgraded` and `test_unrelated_command_and_interrupted_update_leave_previous_release` (`OSError: [Errno 9] Bad file descriptor`), matching known session baseline records. |
+| Python 3.9 compilation (cached Rocky Linux 9 image `459155a169a0`, `--interactive --network=none --read-only`) | Pass: `COMPILE_OK 4` for `tests/test_parity.py`, `tests/test_update_check.py`, `tools/parity.py`, `tools/update-check.py`. |
+| Static checks | `git diff --check`, `python3 -I tools/parity.py check block section` (block and section aligned), `python3 -I tools/render_docs.py --check`, `python3 -I tools/legacy-names.py`, and `openspec validate admit-bbrelay-toolchain --strict` all passed (exit 0). |
+| Family block | SHA-256 `298812e83b616f06ebdd334d4341c405746697d8a31302b7f0ed3006a194c40d` in all 18 repositories and the workspace root; `python3 -I tools/parity.py check` reported `table`, `block`, `section`, `specs`, `claude` aligned; each of the 17 siblings changed only `AGENTS.md` in the sync commit and has no CRLF in a kit `AGENTS.md`. |
+| Inventory | `tools/update-inputs.json` SHA-256 `980adb87c0008c42f965d7397d7438fc14935b00a14c8b458783588b63798a77`; `python3 -I tools/update-check.py inventory` exited 0 with no gaps and no differing copies over the 18 repositories; `inventory --input bbrelay` printed `bbrelay (kits): version=0.1.0` with its recipe owner and README/recipe copies. |
+| `test_update_check` | Pass: 57 tests, OK (including the six `WaitExemptionTests` with the committed pre-release tag pattern, all invalid-value declarations before any query, and `InventoryGuardTests.test_only_bbrelay_declares_a_wait_exemption` / `test_bbrelay_source_uses_the_prerelease_tag_pattern`). |
+| Change validation | `openspec validate admit-bbrelay-toolchain --strict` passed with 0 warnings. |
+
+### Kit validations (task 7.1)
+
+All ten existing kits passed the `kit-ref-7` validation pattern on branch
+`admit-bbrelay-toolchain`: reference-copy test 2/2, `privacy.py check --ref
+refs/heads/admit-bbrelay-toolchain`, `git diff --check` against the empty tree,
+CRLF scan, `package_kit.py --check-version`, `--check-tag`, `--report-smoke`,
+`tools/legacy-names.py ../<kit>`, and two packaging dry runs with identical
+`SHA256SUMS`. The adopt commit changed only `.github/scripts/privacy.py` and
+`tests/test_reference_copy.py`; the sync commit changed only `AGENTS.md`.
+
+| Kit | Branch commits (adopt, sync) | Host unit tests |
+| --- | --- | --- |
+| `al2023-systemd-toolchain` | `7053ab8`, `83db01a` | `test_build_sh` 33: 4 failures, 3 errors (known `aarch64` host-dependent mirror filename cases); `test_machine_lease` 20/20; `test_reference_copy` 2/2; `test_release` 2/2. |
+| `docgen-toolchain` | `fe5d26c`, `2412267` | `test_build_sh` 19/19; `test_machine_lease` 20/20; `test_release` 1/1; `test_reference_copy` 2/2: 42/42 passed, 0 skips (`HULL_REFERENCE_CHECKOUT` pointing at `hull-core`). |
+| `go-toolchain` | `f6dbb3e`, `82b56ac` | `test_build_sh` 26/26; `test_reference_copy` 2/2; `test_release` 1/1: 29/29 passed. |
+| `jvm-toolchain` | `114e301`, `08c2874` | `test_build_sh` 25/25; `test_reference_copy` 2/2; `test_release` 1/1: 28/28 passed. |
+| `node-toolchain` | `1e19269`, `1611c00` | `test_build_sh` 25/25; `test_reference_copy` 2/2; `test_release` 1/1: 28/28 passed. |
+| `openspec-toolchain` | `aa85232`, `d2a46ad` | `test_build_sh` 16/16, `test_bundle` 37/37, `test_readme` 8/8, `test_recipes` 9/9, `test_reference_copy` 2/2, `test_release` 1/1, `test_release_payload` 1/1, `test_smoke` 5/5: 79/79 passed. |
+| `powershell-toolchain` | `dc726af`, `02bce5a` | `test_build_sh` 13/13; `test_machine_lease` 20/20; `test_reference_copy` 2/2; `test_release` 2/2: 37/37 passed. |
+| `python-toolchain` | `87b134b`, `90c14d0` | `test_build_sh` 26/26; `test_reference_copy` 2/2; `test_release` 1/1: 29/29 passed. |
+| `rocky9-systemd-toolchain` | `54d5732`, `6b6af17` | `test_build_sh` 27: 2 failures (known `aarch64` host-dependent Rocky digest cases); `test_reference_copy` 2/2; `test_release` 2/2. |
+| `rust-toolchain` | `44b8b38`, `8efb958` | `test_build_sh` 25/25; `test_reference_copy` 2/2; `test_release` 1/1: 28/28 passed. |
+
+The six wrappers and `bbrelay-toolchain` changed only `AGENTS.md`; `python3
+-I tools/legacy-names.py ../<repo>` and `git diff --check main` exited 0 for
+all 17 siblings. Sibling branch heads: `hull-amber` `80fc57d`,
+`hull-cobalt` `62d51af`, `hull-jade` `53c81f7`, `hull-opal` `7ffd1e1`,
+`hull-quartz` `bbc02d5`, `hull-slate` `8d83a25`, and the ten kit sync commits
+above, plus `bbrelay-toolchain` `e11f8c1`.
+
+### Follow-up after closure
+
+- Hosted CI on each of the 18 published `main` commits, after the user's
+  push; record the runs here. It will cover the session-caused results:
+  - `hull-core`: `test_launcher` (4 failures), `test_macos_launcher` (1
+    unfinished) and `test_setup` (1 failure, 2 errors);
+  - `al2023-systemd-toolchain`: `test_build_sh` (4 failures, 3 errors; known
+    `aarch64` host-dependent cases; see the baseline in
+    `al2023-systemd-toolchain/docs/validation.md`);
+  - `rocky9-systemd-toolchain`: `test_build_sh` (2 failures; known `aarch64`
+    host-dependent cases; see the baseline in
+    `rocky9-systemd-toolchain/docs/validation.md`).
+- The `actionlint` check of `toolchain-kit/.github/workflows/{ci,release}.yml`,
+  still pending from "Add bbrelay and bbrelay-toolchain privacy baselines
+  (2026-12-26)", in a session that has the pinned image.
+
 ## Kit reference `kit-ref-8` (2026-12-26)
 
 Annotated tag `kit-ref-8` is tag object `aac83f7e0f0901f27f78ed0c190e8c385660cfae`,
@@ -90,14 +181,14 @@ used Podman.
 
 **Follow-ups (pending).**
 
-- Push `hull-core` `main` and annotated tag `kit-ref-8` (user action; no push was performed).
-- Hosted CI after the user pushes, covering these pending checks:
-  - the session-caused failures/errors/unfinished case in `test_launcher`
-    (4 failures), `test_macos_launcher` (1 unfinished) and `test_setup`
-    (1 failure, 2 errors), matching the prior session baseline records;
-  - the unavailable `actionlint` check on
-    `toolchain-kit/.github/workflows/{ci,release}.yml` (image absent locally
-    without network).
+- Hosted CI run `51989103663` passed on `hull-core` `main`
+  `77df74b0f5aef916d432f2b73f70d8192ff431ce` (with annotated tag `kit-ref-8`
+  pushed), covering the session-caused `test_launcher` (4 failures),
+  `test_macos_launcher` (1 unfinished) and `test_setup` (1 failure, 2 errors)
+  results.
+- The unavailable `actionlint` check on
+  `toolchain-kit/.github/workflows/{ci,release}.yml` remains pending (image
+  absent locally without network); hosted CI does not run it.
 - The ten existing kits adopt `kit-ref-8` in Step 4 alongside the `AGENTS.md`
   family sync; `bbrelay-toolchain` adopts `kit-ref-8` in its
   `add-bbrelay-toolchain` change.

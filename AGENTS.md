@@ -4,7 +4,7 @@
 
 <!-- family-workspace:start -->
 The Hull repositories are developed as sibling checkouts in one workspace:
-`hull-core` (the reference), the six wrappers and the ten toolchain kits. The
+`hull-core` (the reference), the six wrappers and the eleven toolchain kits. The
 workspace root is not a Git repository: nothing kept there is versioned or
 safe from cleanup.
 

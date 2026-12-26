@@ -62,11 +62,13 @@ record.
 
 ## bbrelay and its kit
 
-- **Publish `bbrelay-toolchain` `v0.1.0`:** follow `toolchain-releases`, with
-  native `x86_64` and `aarch64` operator smoke runs recorded in
-  `bbrelay-toolchain/release-smoke.json` and
-  `bbrelay-toolchain/docs/validation.md`, tag `v0.1.0`, and verify the
-  published assets.
+- **Publish `bbrelay-toolchain` `v0.1.0`:** follow `toolchain-releases`.
+  macOS `aarch64` build/add, live 5-role test and `tests/smoke-bbrelay.sh`
+  passed (`bbrelay-toolchain/docs/validation.md`). Still pending: native
+  `x86_64` (Windows/WSL) smoke, `release-smoke.json` confirmation for both
+  architectures, tagging `v0.1.0` and verifying the published assets, plus
+  macOS `--hull-toolchain restore` and Windows `build.ps1` verification
+  tracked in `bbrelay-toolchain/docs/validation.md`.
 - **Pending `actionlint`:** check
   `toolchain-kit/.github/workflows/{ci,release}.yml` in a session with the
   pinned `docker.io/rhysd/actionlint:1.7.7` image (from "Add bbrelay and

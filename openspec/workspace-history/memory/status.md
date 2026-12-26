@@ -14,9 +14,11 @@ Updated: 2026-12-26
   and archived in `hull-core`, syncing `family-alignment`,
   `family-workspace`, `upstream-update-admission` and
   `upstream-update-check`. The merged local branches were deleted at the
-  user's request. Records: `hull-core` `docs/validation.md`, "Change:
-  `admit-bbrelay-toolchain` (2026-12-26)", and `bbrelay-toolchain`
-  `docs/validation.md`.
+  user's request. Apple Silicon macOS (`aarch64`) installation, live 5-role
+  `bbrelay` smoke, and offline `tests/smoke-bbrelay.sh` passed
+  (`bbrelay-toolchain/docs/validation.md`). Records: `hull-core`
+  `docs/validation.md`, "Change: `admit-bbrelay-toolchain` (2026-12-26)", and
+  `bbrelay-toolchain` `docs/validation.md`.
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.

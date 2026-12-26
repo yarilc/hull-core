@@ -1,5 +1,67 @@
 # Validation record
 
+## Add bbrelay and bbrelay-toolchain privacy baselines (2026-12-26)
+
+**Change.** Maintenance update in `hull-core` on branch
+`add-bbrelay-privacy-baselines` from `main` `5dd5a40`: add the public
+baseline commits of `bbrelay`
+(`daa8aa4badc7e2c3b81d318cbe818fb7dffa4bc8`) and `bbrelay-toolchain`
+(`049c1060ca53208f1d9f1c411d680b6a3ab0be7e`) to `BOUNDARIES` in both copies
+of `.github/scripts/privacy.py`. No OpenSpec change is created
+(`openspec list --json` returned `{"changes": [], ...}`), and no
+`CHANGELOG.md` entry is added.
+
+**Pre-flight.** `hull-core` was clean on `main` `5dd5a40`;
+`openspec list --json` showed no active change; `bbrelay` was clean on `main`
+at `10f4a277612fa4af3f9d4bba5ea2d5624b2cb0c8` with root commit
+`daa8aa4badc7e2c3b81d318cbe818fb7dffa4bc8`; `bbrelay-toolchain` root commit
+was `049c1060ca53208f1d9f1c411d680b6a3ab0be7e` (its working tree, with
+untracked `.agents/` and `.claude/`, was left untouched). `diff -u
+.github/scripts/privacy.py toolchain-kit/.github/scripts/privacy.py` was empty
+after the edit.
+
+**Selector.** The checkout's selector takes the base as a positional
+argument (`--base` is not accepted by `tools/select-tests.py` in this
+checkout). `python3 -I tools/select-tests.py main` printed:
+
+```text
+2 changed paths since main (working tree), tier default
+Unit tests:
+  python3 -B tools/parallel_tests.py test_alignment test_kit_packaging test_launcher test_macos_launcher test_privacy test_release_packaging test_setup test_update_check test_verify_published_release
+Lint:
+  compile with Python 3.9 (Rocky 9 image): .github/scripts/privacy.py toolchain-kit/.github/scripts/privacy.py
+Checks:
+  git diff --check
+  podman run --rm -v "$PWD/toolchain-kit:$PWD/toolchain-kit:ro" -w "$PWD/toolchain-kit" docker.io/rhysd/actionlint:1.7.7 -no-color .github/workflows/ci.yml .github/workflows/release.yml
+map sha256 cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b
+```
+
+**Selected checks and results.** Linux `aarch64`, host Python 3.11.2,
+workspace on `virtiofs`, native scratch at `/hull-scratch/kit-ref-8`;
+`PATH` excluded `/usr/local/bin`, and private `TMPDIR`/`HULL_TEST_TMPDIR`
+directories were used for each group. No container engine was used.
+
+| Command / check | Result |
+| --- | --- |
+| `test_alignment` (`TMPDIR` and `HULL_TEST_TMPDIR` under `.scratch/kit-ref-8/`) | Passed: 55 tests, OK. |
+| `test_kit_packaging test_privacy test_release_packaging test_update_check test_verify_published_release` | Passed: 152 tests, OK. |
+| `test_launcher test_macos_launcher` | 215 tests: 4 failures, 1 skipped, 1 unfinished. Failures are the known session results `test_process_rlimit_step_wraps_the_entry_program` (isolated and shared layouts; `cgroup controller pids is not delegated to the rootless engine`) and `test_selinux_launch_labels_only_the_directories_it_creates` (isolated and shared layouts; `toolchain library has no container label on this SELinux host`); unfinished `test_macos_launcher.MacOSLauncherTests.test_guest_consume_admits_virtiofs_host_state_and_rejects_control_or_sibling_overlaps` (worker exit status 1), matching the prior session record. |
+| `test_setup` | 135 tests: 1 failure, 2 errors. Failure `test_selinux_smoke_labels_only_its_disposable_workspace` (`selinux=True`; `label_for_containers` not called); errors `test_legacy_dispatcher_fails_closed_until_atomically_upgraded` and `test_unrelated_command_and_interrupted_update_leave_previous_release` (`OSError: [Errno 9] Bad file descriptor`), matching known session results. |
+| Host and Python 3.9 compilation | `COMPILE_OK 2` on host `python3 -I`; `COMPILE_OK` for each of `.github/scripts/privacy.py` and `toolchain-kit/.github/scripts/privacy.py` in cached Rocky Linux 9 image `459155a169a0` with `--interactive --network=none --read-only`. |
+| `actionlint` check | Unavailable: `docker.io/rhysd/actionlint:1.7.7` is absent (`podman image exists` exit 1), no `actionlint` CLI is installed, and the session has no registry access; `podman run --rm --pull=never ...` exited 125. The workflow files are unchanged. |
+| Static checks | `git diff --check`, `python3 -I tools/legacy-names.py` and `python3 -I tools/parity.py check` exited 0. `openspec validate --specs`: 43 passed, 0 failed. `openspec validate --all --strict`: 31 passed, 12 failed for pre-existing >500-character requirement warnings in the same 12 specs as the baseline before the edit (`container-isolation`, `container-launcher`, `container-setup`, `dependency-mirror`, `host-ca-trust`, `macos-launcher`, `network-egress`, `persistent-state`, `session-container-engine`, `toolchain-library`, `windows-installation`, `windows-launcher`); no spec changed. |
+| Privacy and commit checks | `python3 -I .github/scripts/privacy.py staged` passed before Commit 1; `python3 -I .github/scripts/privacy.py check --ref HEAD` (Commit 1 `79ac924`) and `python3 -I .github/scripts/privacy.py check --ref refs/heads/add-bbrelay-privacy-baselines` passed. |
+
+**Follow-ups (pending).**
+
+- Push `hull-core` `main` and annotated tag `kit-ref-8` (user action; no push was performed).
+- Hosted CI after the user pushes.
+- The ten existing kits adopt `kit-ref-8` in Step 4 alongside the `AGENTS.md`
+  family sync; `bbrelay-toolchain` adopts `kit-ref-8` in its
+  `add-bbrelay-toolchain` change.
+- Next `hull-ref-*` propagation of the updated privacy checker to the six
+  wrappers.
+
 ## Tag `hull-ref-23` (2026-12-24)
 
 `hull-ref-23` tags the shared work merged into `hull-core` `main` since

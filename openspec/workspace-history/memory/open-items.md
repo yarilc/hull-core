@@ -63,25 +63,20 @@ record.
 ## bbrelay and its kit
 
 - **Public baselines added locally under `kit-ref-8`, awaiting push.**
-  `bbrelay` is an independent repository next to the family, packaged by the
-  kit `bbrelay-toolchain`. Its change `add-bbrelay` is archived and merged
-  locally on `main`, and not pushed. On 2026-12-26 `hull-core` added the
-  public baseline commits of `bbrelay`
-  (`daa8aa4badc7e2c3b81d318cbe818fb7dffa4bc8`) and `bbrelay-toolchain`
-  (`049c1060ca53208f1d9f1c411d680b6a3ab0be7e`) to `BOUNDARIES` in both copies
-  of `.github/scripts/privacy.py`, merged `add-bbrelay-privacy-baselines`
-  locally into `hull-core` `main` (`adea130e855e41f600bbe25c4538470ad65245a7`)
-  and tagged annotated `kit-ref-8`
-  (`aac83f7e0f0901f27f78ed0c190e8c385660cfae`, peeling to
-  `adea130e855e41f600bbe25c4538470ad65245a7`). This awaits the user's push of
-  `hull-core` `main` and `kit-ref-8`, followed by the user's push of `bbrelay`
-  and its `v0.1.0` release, then the `add-bbrelay-toolchain` apply of
-  `kit-ref-8` and the `hull-core` family admission change, which adds
-  `bbrelay` and `bbrelay-toolchain` to the family, with the rest of its list:
-  `bbrelay-toolchain` `openspec/changes/add-bbrelay-toolchain/tasks.md`,
-  "Workflow follow-up", and `bbrelay` design D17
-  (`openspec/changes/archive/2026-12-26-add-bbrelay/design.md`). Record:
-  `hull-core` `docs/validation.md`, "Kit reference `kit-ref-8` (2026-12-26)".
+  `bbrelay` is an independent project outside the Hull family; only its kit
+  `bbrelay-toolchain` joins the family. `bbrelay`'s change `add-bbrelay` is
+  archived and merged locally on its `main`, and not pushed. This awaits the
+  user's push of `hull-core` `main` and `kit-ref-8`, followed by the user's
+  push of `bbrelay` and its `v0.1.0` release, then `bbrelay-toolchain` adopts
+  `kit-ref-8` in its `add-bbrelay-toolchain` change. The `hull-core` family
+  admission change admits `bbrelay-toolchain` as the eleventh kit and records
+  `bbrelay` as a pinned upstream input in `tools/update-inputs.json`, with the
+  rest of its list in `bbrelay-toolchain`
+  `openspec/changes/add-bbrelay-toolchain/tasks.md`, "Workflow follow-up", and
+  `bbrelay` design D17
+  (`openspec/changes/archive/2026-12-26-add-bbrelay/design.md`). Records:
+  `hull-core` `docs/validation.md`, "Kit reference `kit-ref-8` (2026-12-26)"
+  and "Add bbrelay and bbrelay-toolchain privacy baselines (2026-12-26)".
 
 ## Candidate changes
 

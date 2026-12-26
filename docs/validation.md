@@ -73,7 +73,9 @@ map sha256 cb047a9eefdcef2cdc775d60e9a3c0f0b225b730ad78e720bc8b85a438baa66b
 **Selected checks and results.** Linux `aarch64`, host Python 3.11.2,
 workspace on `virtiofs`, native scratch at `/hull-scratch/kit-ref-8`;
 `PATH` excluded `/usr/local/bin`, and private `TMPDIR`/`HULL_TEST_TMPDIR`
-directories were used for each group. No container engine was used.
+directories were used for each group. No container engine was used for the
+host unit tests; the Rocky Linux 9 compilation and the `actionlint` attempt
+used Podman.
 
 | Command / check | Result |
 | --- | --- |
@@ -89,7 +91,13 @@ directories were used for each group. No container engine was used.
 **Follow-ups (pending).**
 
 - Push `hull-core` `main` and annotated tag `kit-ref-8` (user action; no push was performed).
-- Hosted CI after the user pushes.
+- Hosted CI after the user pushes, covering these pending checks:
+  - the session-caused failures/errors/unfinished case in `test_launcher`
+    (4 failures), `test_macos_launcher` (1 unfinished) and `test_setup`
+    (1 failure, 2 errors), matching the prior session baseline records;
+  - the unavailable `actionlint` check on
+    `toolchain-kit/.github/workflows/{ci,release}.yml` (image absent locally
+    without network).
 - The ten existing kits adopt `kit-ref-8` in Step 4 alongside the `AGENTS.md`
   family sync; `bbrelay-toolchain` adopts `kit-ref-8` in its
   `add-bbrelay-toolchain` change.

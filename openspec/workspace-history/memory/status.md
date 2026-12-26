@@ -3,13 +3,10 @@
 Updated: 2026-12-26
 
 - **`kit-ref-8`:** on 2026-12-26 the maintenance update
-  `add-bbrelay-privacy-baselines` added the public baseline commits of
-  `bbrelay` and `bbrelay-toolchain` to `BOUNDARIES` in both copies of
-  `.github/scripts/privacy.py`, merged locally into `hull-core` `main`
-  (`adea130`) and tagged with annotated `kit-ref-8` (`aac83f7`, peeling to
-  `adea130`). It is merged/tagged locally and awaits the user's push of
-  `hull-core` `main` and `kit-ref-8`; the ten existing kits adopt it in Step 4
-  alongside the `AGENTS.md` family sync, and `bbrelay-toolchain` adopts it in
+  `add-bbrelay-privacy-baselines` merged locally into `hull-core` `main` and
+  was tagged with annotated `kit-ref-8`; both are local and await the user's
+  push. The ten existing kits adopt `kit-ref-8` in Step 4 alongside the
+  `AGENTS.md` family sync, and `bbrelay-toolchain` adopts it in
   `add-bbrelay-toolchain`. Record: `docs/validation.md`, "Kit reference
   `kit-ref-8` (2026-12-26)".
 

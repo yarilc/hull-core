@@ -1241,10 +1241,10 @@ that format also runs `tests/test_parity.py`.
 
 ## Toolchain kits
 
-The ten toolchain kit repositories (`go-toolchain`, `node-toolchain`,
+The eleven toolchain kit repositories (`go-toolchain`, `node-toolchain`,
 `python-toolchain`, `rust-toolchain`, `jvm-toolchain`, `openspec-toolchain`,
 `powershell-toolchain`, `al2023-systemd-toolchain`,
-`rocky9-systemd-toolchain`, `docgen-toolchain`) share their release files
+`rocky9-systemd-toolchain`, `docgen-toolchain`, `bbrelay-toolchain`) share their release files
 with each other, not with the wrappers. The source is `toolchain-kit/` in this
 checkout:
 
@@ -1315,7 +1315,7 @@ or a kit selects such software:
 - the GitHub Actions pinned by commit in every workflow.
 
 `tools/update-inputs.json` in `hull-core` declares each of these inputs for
-the 17 repositories. An entry gives the input's group (`products` or
+the 18 repositories. An entry gives the input's group (`products` or
 `kits`), its sources, its release line or channel and its support window. It
 also lists the locations that hold its pin: one owner and its copies. A change
 that adds a pin, moves one to another file or adds a copy updates the
@@ -1389,6 +1389,14 @@ because hotfixes show up in the younger releases.
    counts, because a re-upload or a late tag move restarts the clock. Record
    the source of each time. A release under 36 hours is pending: the record
    states when it reaches 36 hours.
+
+   **Bounded exemption for bbrelay.** For the `bbrelay` input only, a release
+   below `1.0.0` is not pending for its age: the 36-hour wait does not apply,
+   every other condition still applies, and the record states that the
+   exemption ends at `1.0.0`. From `1.0.0` on the wait applies again without
+   another change. `tools/update-inputs.json` declares this with
+   `wait_exempt_below`, which the tool honors and the guard test limits to
+   `bbrelay`.
 5. **No younger fix.** Exclude a candidate when a newer release, public for
    less than 36 hours, fixes a defect that meets three conditions: it affects
    the family's use, the candidate carries it, and it came in after the current
@@ -1618,7 +1626,7 @@ in the checkouts beside this one, and copies each text from its source:
 | Item | Text | Repositories | Source |
 | --- | --- | --- | --- |
 | `table` | the parity table of `docs/network-contract.md` | the seven Hull repositories of `setup/family-paths.json` | each row from its owner: the reference row from `hull-core`, a wrapper's row from that wrapper, found by the `display_name` of its `agent/profile.json` |
-| `block` | the "Family workspace" block of `AGENTS.md`, from `<!-- family-workspace:start -->` to `<!-- family-workspace:end -->` | the seven, the ten kits above and the workspace root | `hull-core` |
+| `block` | the "Family workspace" block of `AGENTS.md`, from `<!-- family-workspace:start -->` to `<!-- family-workspace:end -->` | the seven, the eleven kits above and the workspace root | `hull-core` |
 | `section` | the body of the "Change workflow and validation environments" section of `AGENTS.md` | the seven | `hull-core`; each repository keeps its own heading level |
 | `specs` | each wrapper's product specs | the six wrappers, compared with `hull-core` | the reference's main specs and profile at the tag the wrapper pins in `tests/test_reference_copy.py`, with that tag's capability classes, or the running checkout's for a tag that has none |
 

@@ -22,8 +22,10 @@ check runs the same scan, then queries the source of each input in scope. It
 applies the mechanical conditions of the update admission policy
 (docs/propagation.md, "Updating pinned upstream inputs"), marks the signals
 for the review, and prints a Markdown draft of the record, or JSON with
---json. --now sets the check time (UTC). The draft decides nothing: the agent
-completes the review. Requests carry the user agent hull-update-check/1 and
+--json. --now sets the check time (UTC). An input may declare
+wait_exempt_below: a version release below that final semantic version is not
+pending for its age and carries a signal instead. The draft decides nothing:
+the agent completes the review. Requests carry the user agent hull-update-check/1 and
 reach only the hosts that the inventory declares for each source kind.
 GITHUB_TOKEN, when set, is sent only to api.github.com, and never printed.
 
@@ -85,6 +87,7 @@ MAX_BYTES = 128 * 1024 * 1024
 MAX_REDIRECTS = 5
 REDIRECTS = (301, 302, 303, 307, 308)
 WINDOW = timedelta(hours=36)
+FINAL_SEMVER = re.compile(r'^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')
 HORIZON = timedelta(days=180)
 BURST = 3
 GITHUB_PER_PAGE = 100
@@ -261,7 +264,16 @@ def validate_inventory(data):
             require(nonempty_string(entry['final_suffix']), f'{label} has an invalid final_suffix')
         if 'pin_id' in entry:
             compile_pattern(entry['pin_id'], f'{label} pin_id', named='id')
+        if 'wait_exempt_below' in entry:
+            bound = entry['wait_exempt_below']
+            require(isinstance(bound, str) and FINAL_SEMVER.fullmatch(bound),
+                    f'{label} wait_exempt_below must be a final semantic version X.Y.Z')
+            require(entry.get('scheme', 'semver') == 'semver',
+                    f'{label} wait_exempt_below requires the semver scheme')
         validate_locations(entry.get('locations'), repos, label)
+        if 'wait_exempt_below' in entry:
+            require(any(loc.get('form') == 'version' for loc in entry.get('locations') or []),
+                    f'{label} wait_exempt_below requires a version location')
         require(isinstance(entry.get('sources'), list) and entry['sources'], f'{label} requires sources')
         for source in entry['sources']:
             validate_source(source, entry, sources, label)
@@ -812,6 +824,7 @@ class Target:
         self.label = label or entry['id']
         self.scheme = entry.get('scheme', 'semver') if package is None else 'semver'
         self.final_suffix = entry.get('final_suffix') if package is None else None
+        self.wait_exempt_below = entry.get('wait_exempt_below') if package is None else None
         self.status = 'answered'
         self.reason = None
         self.releases = []
@@ -1352,8 +1365,15 @@ def evaluate(target, releases, now):
         elif moment is None:
             release['status'], release['condition'] = 'excluded', 'no publication time found'
         elif moment > boundary:
-            release['status'], release['condition'] = 'pending', 'under 36 hours'
-            release['pending_until'] = moment + WINDOW
+            exempt = (version and target.wait_exempt_below is not None
+                      and target.key(release['id']) is not None
+                      and target.key(release['id']) < version_key(target.wait_exempt_below, 'semver'))
+            if exempt:
+                release['signals'].append(
+                    f'under 36 hours: the 36-hour condition does not apply below {target.wait_exempt_below}')
+            else:
+                release['status'], release['condition'] = 'pending', 'under 36 hours'
+                release['pending_until'] = moment + WINDOW
     eligible = [release for release in ordered if release['status'] == 'eligible']
     target.candidate = eligible[-1] if eligible else None
     for release in eligible[:-1]:

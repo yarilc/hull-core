@@ -20,7 +20,8 @@
    "powershell-toolchain",
    "al2023-systemd-toolchain",
    "rocky9-systemd-toolchain",
-   "docgen-toolchain"
+   "docgen-toolchain",
+   "bbrelay-toolchain"
   ]
  },
  "sources": {
@@ -1981,6 +1982,20 @@
      "form": "commit",
      "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
      "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/checkout@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
     }
    ]
   },
@@ -2169,6 +2184,20 @@
      "form": "commit",
      "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
      "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/setup-python@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
     }
    ]
   },
@@ -2276,6 +2305,13 @@
     },
     {
      "repo": "docgen-toolchain",
+     "path": ".github/workflows/release.yml",
+     "form": "commit",
+     "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
      "path": ".github/workflows/release.yml",
      "form": "commit",
      "pattern": "uses: actions/attest-build-provenance@(?P<pin>[0-9a-f]{40}) # v",
@@ -2399,6 +2435,13 @@
      "path": "tests/smoke.sh",
      "form": "version",
      "pattern": "^EXPECTED_PSSA_VERSION=\"(?P<pin>[^\"]+)\"$",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": ".github/workflows/ci.yml",
+     "form": "version",
+     "pattern": "^\\s+pssa_version=(?P<pin>\\S+)$",
      "owner": false
     }
    ]
@@ -3205,6 +3248,59 @@
      "form": "lock",
      "parser": "requirements-lock",
      "owner": true
+    }
+   ]
+  },
+  {
+   "id": "bbrelay",
+   "name": "bbrelay (`bbrelay-toolchain`)",
+   "group": "kits",
+   "table": "Kit components and base images",
+   "line": "GitHub releases `vX.Y.Z`",
+   "wait_exempt_below": "1.0.0",
+   "sources": [
+    {
+     "kind": "github-releases",
+     "repo": "yarilc/bbrelay",
+     "tag": "^v(?P<version>[0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$"
+    }
+   ],
+   "notes": [
+    "https://github.com/yarilc/bbrelay/releases",
+    "https://github.com/yarilc/bbrelay/blob/main/CHANGELOG.md"
+   ],
+   "support": {
+    "end": null,
+    "reason": "bbrelay publishes no support window: fixes ship in new releases."
+   },
+   "locations": [
+    {
+     "repo": "bbrelay-toolchain",
+     "path": "recipes/bbrelay.json",
+     "form": "version",
+     "pattern": "\"version\": \"(?P<pin>[^\"]+)\"",
+     "owner": true
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": "recipes/bbrelay.json",
+     "form": "version",
+     "pattern": "\"url\": \"https://github\\.com/yarilc/bbrelay/releases/download/v(?P<pin>[^/]+)/bbrelay-[^\"]+\\.tar\"",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": "README.md",
+     "form": "version",
+     "pattern": "^- release: https://github\\.com/yarilc/bbrelay/releases/tag/v(?P<pin>\\S+)$",
+     "owner": false
+    },
+    {
+     "repo": "bbrelay-toolchain",
+     "path": "README.md",
+     "form": "version",
+     "pattern": "^- archive: https://github\\.com/yarilc/bbrelay/releases/download/v(?P<pin>[^/]+)/bbrelay-\\S+\\.tar$",
+     "owner": false
     }
    ]
   }

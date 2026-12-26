@@ -1,5 +1,6 @@
 """Exercise the reference update checker with local Git workspaces and synthetic answers."""
 import contextlib
+import copy
 import hashlib
 import importlib.util
 import io
@@ -719,6 +720,163 @@ class CheckTests(FixtureWorkspace):
         self.assertEqual(transport.requests, [])
 
 
+
+class WaitExemptionTests(FixtureWorkspace):
+    """The bounded wait exemption declared by wait_exempt_below."""
+
+    def setUp(self):
+        super().setUp()
+        self.tool = load_tool()
+        self.inventory['sources'] = {'github-releases': {'hosts': HOSTS['github-releases']}}
+        self.inventory['scan']['patterns'] = []
+        committed = json.loads((ROOT / 'tools/update-inputs.json').read_text(encoding='utf-8'))
+        bbrelay_entry = next(entry for entry in committed['inputs'] if entry['id'] == 'bbrelay')
+        bbrelay_source = next(source for source in bbrelay_entry['sources']
+                              if source['kind'] == 'github-releases')
+        self.bbrelay_tag = bbrelay_source['tag']
+        self.write(KIT, 'pins/bbrelay.env', 'PIN_BBRELAY_VERSION=0.1.0\n')
+        entry = item('bbrelay', 'kits', [location(
+            KIT, 'pins/bbrelay.env', 'version', r'^PIN_BBRELAY_VERSION=(?P<pin>\S+)$')])
+        entry.update(
+            table='Fixture inputs',
+            line='GitHub releases `vX.Y.Z`',
+            sources=[{'kind': 'github-releases', 'repo': 'fixture-org/bbrelay',
+                      'tag': self.bbrelay_tag}],
+            wait_exempt_below='1.0.0',
+        )
+        self.inventory['inputs'].append(entry)
+
+    def run_check(self, releases):
+        payload = [
+            {'tag_name': 'v0.1.0', 'published_at': '2026-12-01T00:00:00Z',
+             'prerelease': False, 'draft': False, 'html_url': 'https://github.com/fixture-org/bbrelay/releases/tag/v0.1.0'},
+        ]
+        for release in releases:
+            version, published, prerelease = release[:3]
+            draft = bool(release[3]) if len(release) > 3 else False
+            payload.append({
+                'tag_name': f'v{version}', 'published_at': published,
+                'prerelease': prerelease, 'draft': draft,
+                'html_url': f'https://github.com/fixture-org/bbrelay/releases/tag/v{version}',
+            })
+        answers = {
+            'GET https://api.github.com/repos/fixture-org/bbrelay/releases?per_page=100&page=1':
+                {'status': 200, 'headers': {}, 'json': payload},
+        }
+        self.save_inventory()
+        transport = FakeTransport(self.tool, answers)
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = self.tool.main(
+                ['check', '--workspace', str(self.workspace), '--inventory', str(self.inventory_path),
+                 '--now', NOW, '--json'], transport=transport, environ={})
+        data = json.loads(out.getvalue()) if code == 0 else None
+        return code, data, transport, out.getvalue() + err.getvalue()
+
+    def releases(self, data):
+        return {release['id']: release for release in data['inputs'][0]['releases']}
+
+    def test_young_release_below_bound_is_candidate_with_signal(self):
+        code, data, _, output = self.run_check([('0.2.0', '2026-12-22T09:00:00Z', False)])
+        self.assertEqual(code, 0, output)
+        entry = data['inputs'][0]
+        release = self.releases(data)['0.2.0']
+        self.assertEqual(release['status'], 'candidate')
+        self.assertTrue(any('under 36 hours: the 36-hour condition does not apply below 1.0.0' == signal
+                            for signal in release['signals']))
+        self.assertEqual(entry['pending'], [])
+        self.assertEqual(entry['decision'], 'review: candidate 0.2.0')
+        self.assertFalse(any('At or after' in line for line in data['follow_up']))
+
+    def test_release_at_bound_is_pending_with_time(self):
+        code, data, _, output = self.run_check([('1.0.0', '2026-12-22T09:00:00Z', False)])
+        self.assertEqual(code, 0, output)
+        entry = data['inputs'][0]
+        release = self.releases(data)['1.0.0']
+        self.assertEqual(release['status'], 'pending')
+        self.assertEqual(release['pending_until'], '2026-12-23T21:00Z')
+        self.assertEqual(entry['pending'], [{'id': '1.0.0', 'at': '2026-12-23T21:00Z'}])
+        self.assertTrue(any('2026-12-23T21:00Z' in line and 'bbrelay' in line for line in data['follow_up']))
+        self.assertNotIn('under 36 hours: the 36-hour condition does not apply below 1.0.0', release['signals'])
+
+    def test_prerelease_below_bound_is_excluded(self):
+        code, data, _, output = self.run_check([('0.3.0-rc.1', '2026-12-22T09:00:00Z', False)])
+        self.assertEqual(code, 0, output)
+        release = self.releases(data)['0.3.0-rc.1']
+        self.assertEqual(release['status'], 'excluded')
+        self.assertEqual(release['condition'], 'not general availability')
+        self.assertEqual(data['inputs'][0]['pending'], [])
+        self.assertNotEqual(data['inputs'][0]['decision'], 'review: candidate 0.3.0-rc.1')
+
+    def test_real_tag_pattern_young_ga_withdrawn_and_bound_releases(self):
+        code, data, _, output = self.run_check([
+            ('0.2.0', '2026-12-22T08:00:00Z', False),
+            ('0.2.1', '2026-12-22T08:30:00Z', False, True),
+            ('1.0.0', '2026-12-22T09:00:00Z', False),
+        ])
+        self.assertEqual(code, 0, output)
+        releases = self.releases(data)
+        self.assertEqual(releases['0.2.0']['status'], 'candidate')
+        self.assertTrue(any('under 36 hours: the 36-hour condition does not apply below 1.0.0' == signal
+                            for signal in releases['0.2.0']['signals']))
+        self.assertEqual(releases['0.2.1']['status'], 'excluded')
+        self.assertEqual(releases['0.2.1']['condition'], 'withdrawn (draft on GitHub)')
+        self.assertEqual(releases['1.0.0']['status'], 'pending')
+        self.assertEqual(releases['1.0.0']['pending_until'], '2026-12-23T21:00Z')
+
+    def test_burst_of_three_young_exempt_releases_is_still_marked(self):
+        code, data, _, output = self.run_check([
+            ('0.2.0', '2026-12-22T08:00:00Z', False),
+            ('0.2.1', '2026-12-22T09:00:00Z', False),
+            ('0.2.2', '2026-12-22T10:00:00Z', False),
+        ])
+        self.assertEqual(code, 0, output)
+        entry = data['inputs'][0]
+        self.assertEqual(entry['decision'], 'review: candidate 0.2.2')
+        self.assertEqual(entry['pending'], [])
+        self.assertTrue(any(
+            'burst: 3 releases from 2026-12-22T08:00Z to 2026-12-22T10:00Z (0.2.0 to 0.2.2), '
+            'at least 3 within 36 hours' == signal for signal in entry['signals']), entry['signals'])
+        self.assertTrue(all(any(
+            'under 36 hours: the 36-hour condition does not apply below 1.0.0' == signal
+            for signal in self.releases(data)[version]['signals'])
+            for version in ('0.2.0', '0.2.1', '0.2.2')))
+
+    def test_invalid_wait_exemptions_exit_before_any_query(self):
+        original = copy.deepcopy(self.inventory)
+        cases = (
+            ('non-ascii-digit', 'value', '1.0.1\u0660'),
+            ('leading-zero', 'value', '01.0.0'),
+            ('prerelease', 'value', '0.2.0-rc.1'),
+            ('build-metadata', 'value', '1.0.0+build'),
+            ('scheme', 'scheme', None),
+            ('no-version-location', 'location', None),
+        )
+        for label, case, value in cases:
+            with self.subTest(case=label):
+                self.inventory = copy.deepcopy(original)
+                entry = self.inventory['inputs'][0]
+                if case == 'value':
+                    entry['wait_exempt_below'] = value
+                elif case == 'scheme':
+                    entry['scheme'] = 'date'
+                else:
+                    entry['locations'][0]['form'] = 'index'
+                self.save_inventory()
+                transport = FakeTransport(self.tool, {})
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = self.tool.main(
+                        ['check', '--workspace', str(self.workspace), '--inventory', str(self.inventory_path),
+                         '--now', NOW, '--json'], transport=transport, environ={})
+                self.assertEqual(code, 2, out.getvalue() + err.getvalue())
+                self.assertIn('bbrelay', err.getvalue())
+                self.assertEqual(transport.requests, [])
+                inventory = self.run_inventory()
+                self.assertEqual(inventory.returncode, 2, inventory.stdout + inventory.stderr)
+                self.assertIn('bbrelay', inventory.stdout + inventory.stderr)
+
+
 class VersionTests(unittest.TestCase):
     def setUp(self):
         self.tool = load_tool()
@@ -814,6 +972,31 @@ class InventoryGuardTests(unittest.TestCase):
             for loc in entry['locations']:
                 if loc['form'] != 'lock':
                     self.assertIn('pin', re.compile(loc['pattern'], re.M).groupindex, entry['id'])
+
+    def assert_wait_exemption_guard(self, data):
+        exempt = {entry['id']: entry.get('wait_exempt_below')
+                  for entry in data['inputs'] if 'wait_exempt_below' in entry}
+        for input_id in sorted(exempt):
+            if input_id != 'bbrelay':
+                self.fail(f'wait_exempt_below is only allowed on bbrelay, not {input_id}')
+        self.assertEqual(exempt.get('bbrelay'), '1.0.0',
+                         'bbrelay must declare wait_exempt_below 1.0.0')
+
+    def test_only_bbrelay_declares_a_wait_exemption(self):
+        self.assert_wait_exemption_guard(self.data)
+        fixture = copy.deepcopy(self.data)
+        for entry in fixture['inputs']:
+            if entry['id'] == 'openspec':
+                entry['wait_exempt_below'] = '1.0.0'
+        with self.assertRaisesRegex(AssertionError, 'openspec'):
+            self.assert_wait_exemption_guard(fixture)
+
+    def test_bbrelay_source_uses_the_prerelease_tag_pattern(self):
+        entry = next(entry for entry in self.data['inputs'] if entry['id'] == 'bbrelay')
+        sources = [source for source in entry['sources'] if source['kind'] == 'github-releases']
+        self.assertEqual(len(sources), 1)
+        self.assertEqual(sources[0]['tag'],
+                         r'^v(?P<version>[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$')
 
     @unittest.skipUnless(shutil.which('git') and (ROOT / '.git').exists(), 'needs this checkout and git')
     def test_this_checkout_is_covered(self):

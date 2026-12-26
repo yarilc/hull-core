@@ -63,7 +63,7 @@ Apply this change only after `add-bbrelay-toolchain` has been verified, archived
 ## 7. Checks, record, commits and merges
 
 - [x] 7.1 Run what `python3 -I tools/select-tests.py main` prints for the `hull-core` branch, and keep its output with its `map sha256`. Run each kit check with a prepared script that has its own scratch directory and log under `.scratch/admit-bbrelay-toolchain/`, on a cheaper, faster model where subagents are available. Run at most two containers at once. For each of the ten existing kits, run the `kit-ref-7` validation pattern of design D2 on its branch. For each of the seventeen siblings, run `python3 -I tools/legacy-names.py ../<repository>` from `hull-core` and `git diff --check main`. Check every report against its log. Record a check that the session cannot run as unavailable, with its reason. Verify that every selected check passes or is recorded, and that `openspec validate admit-bbrelay-toolchain --strict` passes.
-- [ ] 7.2 Add a section "Change: `admit-bbrelay-toolchain` (<date>)" to `hull-core/docs/validation.md`. It holds:
+- [x] 7.2 Add a section "Change: `admit-bbrelay-toolchain` (<date>)" to `hull-core/docs/validation.md`. It holds:
   - the selector output and its `map sha256`;
   - the results of 7.1, with one row per kit;
   - the block SHA-256;
@@ -81,7 +81,7 @@ Apply this change only after `add-bbrelay-toolchain` has been verified, archived
 
 ## 8. Shared memory and housekeeping
 
-- [ ] 8.1 Update the shared memory in `hull-core/openspec/workspace-history/memory/` (design D6):
+- [x] 8.1 Update the shared memory in `hull-core/openspec/workspace-history/memory/` (design D6):
   - `working-practices.md`: `bbrelay` is an independent sibling checkout outside the family, which the parity and inventory tools never cover; add `.bbrelay/` to "Workspace root: never delete these items";
   - `status.md`: hosted CI run `51989103663` passed on `77df74b`, bbrelay `v0.1.0` was published at 2026-12-26T18:24:20Z, and `admit-bbrelay-toolchain` is complete locally and awaits the push;
   - `open-items.md`: replace the bbrelay item with what remains: the push of the eighteen `main` branches, hosted CI, the kit release `bbrelay-toolchain` `v0.1.0` and the pending `actionlint` check.
@@ -92,7 +92,7 @@ Apply this change only after `add-bbrelay-toolchain` has been verified, archived
   - the hosted CI of that `main` passed: run `51989103663` for `hull-core`, and the public Actions API for `bbrelay` `main`.
 
   Verify that `git branch --list` no longer shows them. Without the request, or when a check fails, keep the branch and add an item to `open-items.md`.
-- [ ] 8.3 Remove `.scratch/admit-bbrelay-toolchain/`. Verify that it no longer exists.
+- [x] 8.3 Remove `.scratch/admit-bbrelay-toolchain/`. Verify that it no longer exists.
 
 ## Follow-up after closure
 

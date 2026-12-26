@@ -91,6 +91,28 @@ above, plus `bbrelay-toolchain` `e11f8c1`.
   still pending from "Add bbrelay and bbrelay-toolchain privacy baselines
   (2026-12-26)", in a session that has the pinned image.
 
+
+### Archive (2026-12-26)
+
+Verifier's final `openspec-verify-change` check returned clean `PASS` (0
+critical, 0 warnings, 0 suggestions). The change was archived to
+`openspec/changes/archive/2026-12-26-admit-bbrelay-toolchain/`, syncing the
+four delta specs into `openspec/specs/`:
+
+- `family-alignment`
+- `family-workspace`
+- `upstream-update-admission`
+- `upstream-update-check`
+
+`openspec list --json` reported no active changes; `openspec validate --specs`
+reported `43 passed, 0 failed (43 items)`; strict validation of each of the
+four synced specs (`openspec validate <spec> --strict --type spec`) passed
+with 0 errors and 0 warnings; `python3 -I tools/parity.py check` reported
+`table`, `block`, `section`, `specs`, `claude` aligned; `python3 -I
+tools/update-check.py inventory` exited 0 with no gaps and no differing
+copies; `python3 -I tools/render_docs.py --check`, `python3 -I
+tools/legacy-names.py` and `git diff --check` exited 0.
+
 ## Kit reference `kit-ref-8` (2026-12-26)
 
 Annotated tag `kit-ref-8` is tag object `aac83f7e0f0901f27f78ed0c190e8c385660cfae`,

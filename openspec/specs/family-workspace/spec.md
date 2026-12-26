@@ -168,4 +168,4 @@ The family workspace block SHALL state that a pinned upstream input changes only
 
 #### Scenario: Same rule everywhere
 - **WHEN** `tools/parity.py check` runs after the rule is added
-- **THEN** the block, with the rule, is identical in all seventeen repositories and in the workspace root
+- **THEN** the block, with the rule, is identical in all eighteen repositories and in the workspace root

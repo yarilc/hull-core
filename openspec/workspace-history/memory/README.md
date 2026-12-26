@@ -34,9 +34,9 @@ update it: Claude, Codex, OpenCode, Pi, Rovo Dev, Antigravity or another.
 - [status.md](status.md): releases, adoptions, local merges, published refs,
   CI, and WSL and macOS Podman Machine release hosts. Updated 2026-12-26.
 - [open-items.md](open-items.md): the next `hull-ref-*` sequence, the next
-  WSL and macOS Podman Machine host runs, the bbrelay push/publication and
-  branch-deletion follow-ups, and candidate changes, with links to their
-  records. Updated 2026-12-26.
+  WSL and macOS Podman Machine host runs, the bbrelay-toolchain release
+  follow-ups and candidate changes, with links to their records.
+  Updated 2026-12-26.
 - [working-practices.md](working-practices.md): how the user wants work done,
   beyond the `AGENTS.md` block: scope, limits, runner modes in change
   sessions, subagent runs, OpenSpec, maintenance, releases and adoptions,

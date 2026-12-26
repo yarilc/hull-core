@@ -2,20 +2,21 @@
 
 Updated: 2026-12-26
 
-- **`kit-ref-8` and `bbrelay-toolchain`:** the user pushed `hull-core`
-  `main` at `77df74b` and annotated tag `kit-ref-8`; hosted CI run
-  `51989103663` passed. Independent `bbrelay` `v0.1.0` was published on
+- **`kit-ref-8` and `bbrelay-toolchain`:** the user pushed `hull-core` `main`
+  and annotated tag `kit-ref-8` (hosted CI passed), and on 2026-12-26 pushed
+  all 18 family `main` branches; hosted CI passed (`success`) at every
+  published commit (18/18). Independent `bbrelay` `v0.1.0` was published on
   GitHub at `2026-12-26T18:24:20Z` (`yarilc/bbrelay`). `bbrelay-toolchain`
-  completed, verified, archived and merged `add-bbrelay-toolchain` locally
-  onto `main` (record: `bbrelay-toolchain/docs/validation.md`).
-  `admit-bbrelay-toolchain` was verified (`PASS`), merged `--no-ff` locally
-  onto `main` across all 18 family repositories (the ten existing kits
-  adopted `kit-ref-8`, and all 18 repositories and the workspace root synced
-  the 11-kit family block), and archived in `hull-core`, syncing
-  `family-alignment`, `family-workspace`, `upstream-update-admission` and
-  `upstream-update-check`. All 18 `main` branches await the user's push.
-  Record: `hull-core` `docs/validation.md`, "Change:
-  `admit-bbrelay-toolchain` (2026-12-26)".
+  completed, verified, archived and merged `add-bbrelay-toolchain` locally;
+  `admit-bbrelay-toolchain` was verified (`PASS`), merged `--no-ff` across
+  all 18 family repositories (the ten existing kits adopted `kit-ref-8`, and
+  all 18 repositories and the workspace root synced the 11-kit family block),
+  and archived in `hull-core`, syncing `family-alignment`,
+  `family-workspace`, `upstream-update-admission` and
+  `upstream-update-check`. The merged local branches were deleted at the
+  user's request. Records: `hull-core` `docs/validation.md`, "Change:
+  `admit-bbrelay-toolchain` (2026-12-26)", and `bbrelay-toolchain`
+  `docs/validation.md`.
 
 - **Two-cycle process:** `define-two-cycle-process` is merged and archived
   locally; its spec is `release-cycles`.

@@ -62,10 +62,6 @@ record.
 
 ## bbrelay and its kit
 
-- **Push and hosted CI:** push the 18 family `main` branches (including
-  `bbrelay-toolchain` `main` carrying `add-bbrelay-toolchain`) and record
-  hosted CI on each published commit in `hull-core` `docs/validation.md`,
-  "Change: `admit-bbrelay-toolchain` (2026-12-26)".
 - **Publish `bbrelay-toolchain` `v0.1.0`:** follow `toolchain-releases`, with
   native `x86_64` and `aarch64` operator smoke runs recorded in
   `bbrelay-toolchain/release-smoke.json` and
@@ -75,12 +71,6 @@ record.
   `toolchain-kit/.github/workflows/{ci,release}.yml` in a session with the
   pinned `docker.io/rhysd/actionlint:1.7.7` image (from "Add bbrelay and
   bbrelay-toolchain privacy baselines (2026-12-26)").
-- **Branch deletion awaits an explicit user request (Task 8.2):** delete
-  `add-bbrelay-privacy-baselines` in `hull-core` and `add-bbrelay` in
-  `bbrelay` only after confirming `git merge-base --is-ancestor` and passing
-  hosted CI; delete `add-bbrelay-toolchain` in `bbrelay-toolchain` and
-  `admit-bbrelay-toolchain` across the 18 family repositories after the push
-  and hosted CI pass.
 - **Next `hull-ref-*`:** carry the new `bbrelay-toolchain` toolchain-guide
   row and the `kit-ref-8` privacy checker to the six wrappers.
 

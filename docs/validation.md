@@ -77,16 +77,9 @@ above, plus `bbrelay-toolchain` `e11f8c1`.
 
 ### Follow-up after closure
 
-- Hosted CI on each of the 18 published `main` commits, after the user's
-  push; record the runs here. It will cover the session-caused results:
-  - `hull-core`: `test_launcher` (4 failures), `test_macos_launcher` (1
-    unfinished) and `test_setup` (1 failure, 2 errors);
-  - `al2023-systemd-toolchain`: `test_build_sh` (4 failures, 3 errors; known
-    `aarch64` host-dependent cases; see the baseline in
-    `al2023-systemd-toolchain/docs/validation.md`);
-  - `rocky9-systemd-toolchain`: `test_build_sh` (2 failures; known `aarch64`
-    host-dependent cases; see the baseline in
-    `rocky9-systemd-toolchain/docs/validation.md`).
+- **Resolved:** all 18 published `main` commits passed hosted CI and the
+  merged local branches were deleted; see "Hosted CI and branch cleanup
+  (2026-12-26)" below.
 - The `actionlint` check of `toolchain-kit/.github/workflows/{ci,release}.yml`,
   still pending from "Add bbrelay and bbrelay-toolchain privacy baselines
   (2026-12-26)", in a session that has the pinned image.
@@ -112,6 +105,43 @@ with 0 errors and 0 warnings; `python3 -I tools/parity.py check` reported
 tools/update-check.py inventory` exited 0 with no gaps and no differing
 copies; `python3 -I tools/render_docs.py --check`, `python3 -I
 tools/legacy-names.py` and `git diff --check` exited 0.
+
+### Hosted CI and branch cleanup (2026-12-26)
+
+All 18 published `origin/main` refs matched local `main`, and all 18 GitHub
+Actions `ci.yml` runs passed (`completed` / `success`) at those commits,
+covering the session-caused results in `hull-core` (`test_launcher`,
+`test_macos_launcher`, `test_setup`), `al2023-systemd-toolchain`
+(`test_build_sh`) and `rocky9-systemd-toolchain` (`test_build_sh`):
+
+| Repository | Published `main` | CI run | Outcome |
+| --- | --- | --- | --- |
+| `hull-core` | `3c4f342` | `51999446608` | `success` |
+| `hull-amber` | `49998f7` | `51999427550` | `success` |
+| `hull-cobalt` | `02e6981` | `51999436839` | `success` |
+| `hull-jade` | `c0356d9` | `51999455848` | `success` |
+| `hull-opal` | `f1c5df1` | `51999464793` | `success` |
+| `hull-quartz` | `69a688a` | `51999474182` | `success` |
+| `hull-slate` | `3a19764` | `51999482982` | `success` |
+| `al2023-systemd-toolchain` | `cfd0578` | `51999381267` | `success` |
+| `bbrelay-toolchain` | `07c6359` | `51999406214` | `success` |
+| `docgen-toolchain` | `22deccd` | `51999410141` | `success` |
+| `go-toolchain` | `20b37d6` | `51999417956` | `success` |
+| `jvm-toolchain` | `604eaad` | `51999492846` | `success` |
+| `node-toolchain` | `c5a1e6e` | `51999502756` | `success` |
+| `openspec-toolchain` | `5351c7e` | `51999511540` | `success` |
+| `powershell-toolchain` | `c7dc106` | `51999520122` | `success` |
+| `python-toolchain` | `49cec52` | `51999528242` | `success` |
+| `rocky9-systemd-toolchain` | `9c3353f` | `51999537935` | `success` |
+| `rust-toolchain` | `886ed12` | `51999546147` | `success` |
+
+The user authorized branch deletion. After `git merge-base --is-ancestor`
+verification against the published `main` commits, `git branch -d` deleted 21
+merged local branches: `add-bbrelay-privacy-baselines` (`hull-core`, also an
+ancestor of CI-verified `77df74b`), `add-bbrelay` (`bbrelay`, which
+intentionally has no GitHub Actions workflows), `add-bbrelay-toolchain`
+(`bbrelay-toolchain`), and `admit-bbrelay-toolchain` across all 18 family
+repositories. Every repository now holds only `main`.
 
 ## Kit reference `kit-ref-8` (2026-12-26)
 
